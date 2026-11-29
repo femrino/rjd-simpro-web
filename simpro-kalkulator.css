@@ -9,7 +9,8 @@
 /* ---------- kerangka halaman ----------
    body global sudah padding-top:68px (simpro-global.css) -- jangan ditambah
    padding besar lagi di sini, dulu sempat dobel dan halamannya melorot. */
-#kh-app{max-width:1080px;margin:0 auto;padding:20px 20px 80px;position:relative;z-index:1}
+/* v453: lebar seragam 1.400 px -- nisan di simpro-cutting.css */
+#kh-app{max-width:1400px;margin:0 auto;padding:20px 20px 80px;position:relative;z-index:1}
 
 /* ---------- header (RESEP lo-header, disalin utuh) ----------
    Transparan tanpa bar -- itu gaya rumah halaman staff.

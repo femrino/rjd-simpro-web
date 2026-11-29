@@ -10,7 +10,8 @@
 
 body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
 #sp-hero { position: relative; z-index: 1; animation: dbFadeUp .6s ease-out backwards; }
-.sp-wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px 100px; }
+/* v453: lebar seragam 1.400 px -- nisan di simpro-cutting.css */
+.sp-wrap { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 100px; }
 /* Lebih lebar dari qc.html (720px) karena tabel isian punya kolom per size,
    tapi lebih sempit dari order-list (1500px) karena kolomnya tetap terbatas. */
 
@@ -1877,10 +1878,16 @@ button.sp-cetak-btn { border: 0; font-family: inherit; cursor: pointer; line-hei
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 9px 13px; background: var(--cream, #F5F1EA);
 }
-.sp-siap-serahan-cek { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1 1 auto; min-width: 0; }
+/* v453: + flex-wrap. Tanpa itu isi label diperas dalam SATU baris, dan bundel Blogger (body word-break: break-word) memotong nomor PO
+   di tengah kata begitu lencana umur tumbuh satu digit: di 390 px "99 hari" muat, "100 hari" -> "260810/Denar/a". Ketemu gerbang
+   rilis 30 Nov 2026 -- jalan2 merah semata-mata karena tanggal berganti (umur serahan fixture genap 100 hari), CSS-nya tidak berubah.
+   Dua aturan, dua tugas (terukur: masing-masing SENDIRIAN sudah menghilangkan patahan pada fixture jalan2, jadi jangan dibaca
+   'yang satu tidak perlu'): word-break normal di .sp-siap-serahan-po = nomor PO tidak pernah dipatah di tengah; flex-wrap di sini =
+   kalau tidak muat ia turun ke baris berikutnya di dalam label, bukan meluber. Tinggi panel di 1200/900/620 px tidak berubah. */
+.sp-siap-serahan-cek { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .sp-siap-serahan-cek input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--ink, #17212F); }
 .sp-siap-serahan-tgl { font-weight: 700; font-size: 13px; color: var(--thread, #C2410C); }
-.sp-siap-serahan-po { font-size: 12px; color: var(--ink-soft, #5F6B7A); font-family: 'IBM Plex Mono', monospace; }
+.sp-siap-serahan-po { font-size: 12px; color: var(--ink-soft, #5F6B7A); font-family: 'IBM Plex Mono', monospace; word-break: normal; overflow-wrap: normal; }
 .sp-siap-serahan-ringkas { font-size: 12px; color: var(--ink-soft, #5F6B7A); font-variant-numeric: tabular-nums; }
 .sp-siap-serahan .sp-siap-baris { padding-left: 28px; }
 @media (max-width: 620px) { .sp-siap-serahan .sp-siap-baris { padding-left: 13px; } }

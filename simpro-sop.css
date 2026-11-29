@@ -10,7 +10,8 @@
      yang membedakan garis tepinya, bukan latar berwarna
    ============================================================ */
 
-.sop-wrap { max-width: 920px; margin: 0 auto; padding: 0 20px 80px; }
+/* v453: lebar seragam 1.400 px -- nisan di simpro-cutting.css */
+.sop-wrap { max-width: 1400px; margin: 0 auto; padding: 0 20px 80px; }
 
 /* ---------- login ---------- */
 .sop-kotak {

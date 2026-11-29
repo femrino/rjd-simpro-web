@@ -49,6 +49,10 @@ body {
    yang tidak punya keturunan sticky. */
 #db-hero, #db-app { position: relative; z-index: 1; }
 #db-hero { animation: dbFadeUp 0.6s ease-out backwards; }
+/* v453: lebar seragam 1.400 px (nisan di simpro-cutting.css). #db-app membawa style='max-width:1140px' INLINE dari template Blogger
+   (di luar repo); tanpa tempel template hanya !important yang mengalahkannya -- dipakai untuk satu properti ini saja. Kalau template
+   suatu hari ditempel ulang, buang gaya inline-nya dan !important ini bersama-sama. */
+#db-app { max-width: 1400px !important; }
 @keyframes dbFadeUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }

@@ -105,10 +105,11 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 .lo-nav-cta:hover { opacity: .85; }
 
 /* ============ KERANGKA KONTEN ============ */
+/* v453: lebar seragam 1.400 px -- nisan di simpro-cutting.css */
 #lo-app {
   position: relative;
   z-index: 1;
-  max-width: 1000px;
+  max-width: 1400px;
   margin: 8px auto 40px;
   padding: 0 24px;
   animation: loFadeUp 0.6s ease-out backwards;

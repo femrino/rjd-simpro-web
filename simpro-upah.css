@@ -8,7 +8,8 @@
    sambil berdiri di dekat mesin.
    ============================================================ */
 
-.up-wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 80px; }
+/* v453: lebar seragam 1.400 px -- nisan di simpro-cutting.css */
+.up-wrap { max-width: 1400px; margin: 0 auto; padding: 0 20px 80px; }
 
 /* ---------- login ---------- */
 .up-kotak-login {
