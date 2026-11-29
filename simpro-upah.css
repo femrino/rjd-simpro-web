@@ -88,6 +88,9 @@
 }
 .up-waspada li span { color: var(--ink-soft, #5F6B7A); white-space: nowrap; }
 .up-waspada .up-info { margin: 8px 0 0; }
+/* v450: tanda Buku Kasbon di blok Impor gajian -- satu baris per orang, teks membungkus (bukan li flex + span nowrap di atas:
+   catatannya kalimat panjang, dan di 390 px span nowrap akan meluber keluar kartu). */
+.up-gj-kb-baris { padding: 4px 0; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 12.5px; margin-top: 6px; }
 
 /* ---------- tabel ---------- */
 .up-tabelwrap { overflow-x: auto; }

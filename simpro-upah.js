@@ -523,6 +523,8 @@ function upSlipRender_() {
  *             kasbon, Ref = ID Gajian. Baris kas gaji tanpa slip di tanggal yang sama (baris global) DITOLAK server; layar
  *             menampilkannya dan mengirim konfirmasi HANYA kalau kotaknya dicentang orang.
  *   Batal  -- batalkanGajian (alasan wajib): pembalik kas + slip Dibatalkan; membayar lagi = impor ulang lalu bayar.
+ * v450 (butuh gs >= @484): sesudah Buku Kasbon aktif, pratinjau impor membawa kasbon{melebihi, bedaUsulan, baris} -- ditampilkan
+ * di blok Impor (#up-gj-kasbon-awas); Bayar menolak potongan > sisa dan sebabnya tampil di tabel slip tertinggal yang sudah ada.
  * Hanya lingkup PENUH (sama dengan kartu slip; server menolak lewat area "penggajian"). Periode HCM (mis. 2026 10 = 26 Sep - 25 Okt)
  * BERDIRI SENDIRI, tidak mengikuti rentang tanggal upah di atas. Tulis: rjdKunciIsian_ (kiriman ulang = server menjawab
  * sudahTercatat) + tombol dikunci selama sibuk. Jawaban yang disusul dibuang (UP_GJ_URUT). Teks lewat upEsc_, ID di handler lewat rjdAttrJs_.
@@ -653,6 +655,19 @@ function upGjRender_() {
   if ((im.padananGalat || []).length) awasImpor += '<div class="up-waspada" id="up-gj-padanan-galat"><b>SD Padanan Nama Gaji bermasalah</b> -- impor ditolak: ' + upEsc_(im.padananGalat.join("; ")) + '</div>';
   if ((im.namaGanda || []).length) awasImpor += '<div class="up-waspada up-waspada-lembut" id="up-gj-ganda"><b>' + im.namaGanda.length + ' nama muncul dua kali</b> di periode ini (tidak ditolak -- periksa apakah memang dua orang): ' +
     im.namaGanda.map(function (g) { return upEsc_(g.kunci) + ' (' + upEsc_((g.baris || []).join(" | ")) + ')'; }).join("; ") + '</div>';
+  // v450 (butuh gs >= @484): Buku Kasbon menandai potongan HCM yang melebihi sisa kasbon / beda dari usulan. Impor TIDAK ditolak
+  // (Buku Gaji tetap lengkap); yang melebihi ditolak di Bayar, jadi tandanya ditaruh di SINI, sebelum tombol Impor -- di blok Bayar ia
+  // baru terbaca sesudah slipnya terlanjur diimpor. Diam selama Buku Kasbon belum aktif (server mengirim aktif:false).
+  const kb = im.kasbon || {};
+  if (kb.aktif && (kb.baris || []).length) {
+    const judulKb = [kb.melebihi ? kb.melebihi + ' orang potongannya MELEBIHI sisa kasbon' : '', kb.bedaUsulan ? kb.bedaUsulan + ' orang beda dari usulan' : ''].filter(String).join(', ');
+    awasImpor += '<div class="up-waspada' + (kb.melebihi ? '' : ' up-waspada-lembut') + '" id="up-gj-kasbon-awas"><b>Buku Kasbon: ' + upEsc_(judulKb) + '</b>' +
+      (kb.melebihi ? ' -- Bayar gajian akan menolak slipnya. Betulkan Potongan di sheet HCM (kalau slipnya sudah diimpor: batalkan slip, lalu impor ulang).' : ' -- tidak ditolak; periksa apakah memang disengaja.') +
+      kb.baris.map(function (x) {
+        return '<div class="up-gj-kb-baris"><b>' + upEsc_(x.nama) + '</b>' + (x.idGaji ? ' <span class="up-rek">' + upEsc_(x.idGaji) + '</span>' : '') + ': potongan HCM ' + rp(x.potongan) +
+          ' &middot; sisa kasbon ' + rp(x.sisa) + ' &middot; usulan ' + rp(x.usulan) + ' -- ' + upEsc_((x.catatan || []).join("; ")) + '</div>';
+      }).join("") + '</div>';
+  }
   const ringImpor = '<div class="up-slip-ringkas" id="up-gj-ringkas-impor"><span>Baris HCM<b>' + (R.baris || 0) + '</b></span><span>Baru<b>' + (R.baru || 0) + '</b></span><span>Sudah diimpor<b>' + (R.sudah || 0) + '</b></span>' +
     '<span>Berubah<b>' + (R.berubah || 0) + '</b></span><span>Ditolak<b>' + (R.ditolak || 0) + '</b></span><span>Dikecualikan<b>' + (R.dikecualikan || 0) + '</b></span><span>Nol<b>' + (R.nol || 0) + '</b></span>' +
     '<span>Bruto<b>' + rp(R.bruto) + '</b></span><span>Potongan kasbon<b>' + rp(R.potongan) + '</b></span><span>Netto<b>' + rp(R.netto) + '</b></span></div>';
