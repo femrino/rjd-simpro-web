@@ -189,9 +189,8 @@
   .up-tabel { font-size: 11px; }
 }
 
-/* v385 (ROADMAP-ERP Tahap 5C): kartu Slip gaji di bawah hasil upah. Tabelnya 12 kolom -> lantai 980px di dalam
-   .up-tabelwrap yang sudah menggulir (PF-21); tombol kecil untuk aksi per baris; baris Dibatalkan dicoret. */
-#up-slip { margin-top: 16px; }
+/* v385 (ROADMAP-ERP Tahap 5C): kartu Slip gaji. Sampai v450 tabelnya 12 kolom tetap berlantai 980px (menggulir mendatar di kartu
+   958 px); v451 meringkasnya jadi 7 kolom + kolom yang berisi saja -> lantai 760px (lihat blok v451 di bawah). Baris Dibatalkan dicoret. */
 .up-slip-judul { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
 .up-slip-bilah { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0 12px; }
 .up-slip-bilah label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft, #5F6B7A); }
@@ -204,7 +203,7 @@
 .up-slip-ok { color: #1D6B3A; }
 .up-slip-ringkas { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; margin-bottom: 8px; }
 .up-slip-ringkas b { margin-left: 4px; }
-.up-slip-tabel { min-width: 980px; }
+.up-slip-tabel { min-width: 760px; }
 .up-slip-tabel td.num { white-space: nowrap; }
 /* bundel widget Blogger memberi body { word-break: break-word } (PF-19): tanpa dua aturan ini ID slip, nama, dan tombol 'Ubah' PECAH
    di tengah huruf pada 12 kolom (terukur jalan130 H: SLP2/609-001, Wahyunin/gsih, U/bah di 1300 px). Kata utuh, tabel melebar, pembungkusnya menggulir. */
@@ -220,7 +219,6 @@
 
 /* v431 (tiga buku): kartu Gajian HCM di bawah kartu slip -- tiga blok (impor, bayar, gajian). Tabelnya ber-ID panjang & rupiah:
    kata utuh (PF-19, bundel Blogger memberi body word-break) dan lantai lebar di dalam .up-tabelwrap yang menggulir (PF-21). */
-#up-gajian { margin-top: 16px; }
 .up-gj-blok { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line, #E5E0D6); }
 .up-gj-subjudul { font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
 .up-gj-tabel { min-width: 760px; }
@@ -230,3 +228,126 @@
 .up-gj-dobel { margin-top: 6px; padding: 8px 10px; background: #FFF4E5; border-left: 3px solid #D98A00; font-size: 12px; max-width: 420px; white-space: normal; }
 .up-gj-konfirmasi-label { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-weight: 700; }
 .up-gj-konfirmasi-label input { margin-top: 2px; }
+
+/* ============================================================
+ * v451 (Femri 29 Nov 2026) -- TAB HALAMAN UPAH + tabel slip ringkas + penjaga akun gajian.
+ * Bahasa visual tab = halaman Kas v448 (.ks-tab*): pil putih bertepi, yang aktif pil tinta; bilah melekat di bawah .db-header
+ * (tinggi dikunci 68 px di simpro-global.css). <= 640 px: tiga tab jadi kisi tiga kolom dan bilah TIDAK melekat.
+ * ============================================================ */
+.up-tab-luar { display: none !important; }
+.up-tabbilah {
+  position: sticky; top: 68px; z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  margin: 0 -8px 14px; padding: 8px 8px 10px;
+  background: rgba(249, 247, 242, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line, #E5E0D6);
+}
+.up-tabbilah.hidden { display: none; }
+.up-tabs { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; padding: 2px; }
+.up-tab {
+  flex: 0 0 auto; min-height: 40px; padding: 9px 18px; border-radius: 9999px;
+  font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  color: var(--ink-soft, #6B7280); background: var(--white, #FFFFFF); border: 1px solid var(--line, #E5E0D6);
+}
+.up-tab:hover { color: var(--navy, #17212F); border-color: var(--navy, #17212F); }
+.up-tab.active { background: var(--ink, #172134); color: var(--white, #FFFFFF); border-color: var(--ink, #172134); box-shadow: 0 2px 8px rgba(23, 33, 52, .25); }
+.up-tab:focus-visible { outline: 2px solid var(--terra, #B4532A); outline-offset: 2px; }
+
+/* ---------- tabel slip ringkas: satu baris per slip, rincian dibuka dengan klik ---------- */
+.up-slip-tabel td { padding: 8px 10px; vertical-align: middle; }
+.up-s-baris { cursor: pointer; }
+.up-s-baris:hover, .up-s-terbuka { background: var(--paper, #FAF7F2); }
+.up-s-nama b { font-weight: 600; }
+.up-s-bagian { color: var(--ink-soft, #5F6B7A); white-space: nowrap; }
+.up-s-st { white-space: nowrap; }
+.up-s-ket { font-weight: 400; color: var(--ink-soft, #5F6B7A); font-size: 12px; margin-left: 4px; }
+.up-s-ket.up-slip-hcm { color: #8A5A00; }
+.up-s-nol { color: #B6BCC6; }
+.up-s-rinci > td { background: var(--paper, #FAF7F2); padding: 2px 12px 12px; text-decoration: none; }
+.up-s-rinci dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 18px; margin: 0; }
+.up-s-rinci dt { font-size: 11px; color: var(--ink-soft, #5F6B7A); }
+.up-s-rinci dd { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.up-s-jumlah { margin: 8px 0 0; }
+
+/* ---------- saringan status + cari ---------- */
+.up-saring { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+.up-chip-deret { display: flex; flex-wrap: wrap; gap: 6px; }
+.up-chip {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #E5E0D6); background: #fff;
+  font-family: inherit; font-size: 12.5px; color: var(--ink-soft, #5F6B7A); cursor: pointer; white-space: nowrap;
+}
+.up-chip b { font-weight: 700; color: var(--ink, #17212F); margin-left: 2px; }
+.up-chip.active { background: var(--navy, #17212F); border-color: var(--navy, #17212F); color: #fff; }
+.up-chip.active b { color: #fff; }
+.up-saring-cari { flex: 1 1 200px; max-width: 280px; padding: 8px 12px; border: 1px solid var(--line, #E5E0D6); border-radius: 9px; font-family: inherit; font-size: 13.5px; }
+.up-saring-cari:focus { outline: none; border-color: var(--ink, #17212F); }
+.up-bilah-sela { flex: 1 1 auto; }
+
+/* ---------- peringatan yang dilipat ---------- */
+details.up-lipat { padding: 9px 14px; margin-bottom: 10px; }
+details.up-lipat > summary { cursor: pointer; }
+details.up-lipat > p { margin: 8px 0 0; font-size: 12.5px; }
+.up-lipat-buka { text-decoration: underline; white-space: nowrap; color: var(--ink-soft, #5F6B7A); }
+details[open] > summary .up-lipat-buka { display: none; }
+details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
+
+/* ---------- tab Upah borongan dipadatkan: satu baris per operator ---------- */
+/* HANYA padding atas-bawah: padding samping milik aturan lama (10 px; 7 px di <= 620 px) -- menimpanya dengan 10 px di HP memakan
+   24 px dari lantai 600 px dan margin kata terpanjang turun 12,7 -> 6,7 px (terukur jalan117). */
+#up-hasil .up-tabel > tbody > tr.up-baris > td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
+#up-hasil .up-tabel > tbody > tr.up-baris > td b { font-weight: 600; }
+.up-o-jenis { white-space: nowrap; color: var(--ink-soft, #5F6B7A); font-size: 12.5px; }
+.up-o-panah { font-size: 10px; margin-left: 2px; }
+#up-hasil .up-ringkas { margin-bottom: 12px; }
+#up-hasil .up-kotak { padding: 9px 14px; }
+#up-hasil .up-kotak b { font-size: 16px; }
+
+/* ---------- gajian: akun kas tidak diam-diam ---------- */
+.up-gj-akun-kosong { border-color: var(--thread, #C2410C) !important; background: #FFF7F3; }
+.up-gj-akun-ket, .up-gj-akun-awas { flex: 1 1 280px; margin: 0; align-self: flex-end; }
+.up-gj-akun-awas { padding: 8px 12px; background: #FDECEA; border-left-color: #C0392B; color: #8F2C22; font-size: 12.5px; }
+.up-btn.up-gj-bayar-beda { background: #B4532A; }
+/* Tombol Bayar menyebut AKUNNYA di baris kedua: label satu baris ("Bayar dari BANK1") melebarkan tabel 60 px melewati kartunya
+   (terukur di pratinjau pertama: tombol terpotong "Bayar dari B"). */
+.up-gj-bayar { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 6px 12px; }
+.up-gj-bayar-akun { font-size: 10.5px; font-weight: 600; opacity: .85; }
+.up-gj-subket { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); margin: 14px 0 6px; }
+.up-gj-sebab { min-width: 220px; }
+
+@media (max-width: 640px) {
+  .up-tabbilah { position: static; margin: 0 0 12px; padding: 4px 0 8px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .up-tabs { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .up-tab { padding: 8px 4px; font-size: 12.5px; text-align: center; }
+  .up-saring-cari { max-width: none; flex-basis: 100%; font-size: 16px; }   /* 16 px: iOS tidak nge-zoom saat kotaknya diketuk */
+  /* Slip jadi KARTU dua kolom (nama + netto; bagian + status; potongan + aksi) kalau tabelnya tanpa kolom tambahan -- tabel 7 kolom
+     tidak muat di 390 px dan menggulir mendatar menyembunyikan Netto, angka yang justru dicari. Hadir & bruto ada di rincian. */
+  .up-slip-tabel.up-s-kartu { min-width: 0; display: block; }
+  .up-slip-tabel.up-s-kartu thead { display: none; }
+  .up-slip-tabel.up-s-kartu tbody { display: block; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 2px; border-bottom: 1px solid var(--line-soft, #EFEBE2); }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td { display: block; padding: 0; border: 0; text-align: left; }
+  /* Selektor di bawah SENGAJA sepanjang aturan umum di atas (tr.up-s-baris > td.kelas): versi pendek (.up-s-kartu .up-s-bruto)
+     kalah spesifisitas -- terukur di pratinjau pertama: Hadir & Bruto tetap tampil dan Netto rata kiri. */
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-nama { grid-column: 1; grid-row: 1; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-netto { grid-column: 2; grid-row: 1; text-align: right; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-bagian { grid-column: 1; grid-row: 2; font-size: 12px; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-st { grid-column: 2; grid-row: 2; text-align: right; font-size: 12px; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-pot { grid-column: 1; grid-row: 3; font-size: 12px; color: var(--ink-soft, #5F6B7A); align-self: center; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-pot::before { content: "pot. kasbon "; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-pot:has(.up-s-nol) { display: none; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-slip-aksi { grid-column: 2; grid-row: 3; text-align: right; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-slip-aksi:empty { display: none; }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-hadir, .up-slip-tabel.up-s-kartu tr.up-s-baris > td.up-s-bruto { display: none; }
+  .up-slip-tabel.up-s-kartu tr.up-s-rinci, .up-slip-tabel.up-s-kartu tr.up-s-rinci > td { display: block; }
+  .up-slip-tabel.up-s-kartu tr.up-s-rinci > td { padding: 8px 10px 12px; border-bottom: 1px solid var(--line-soft, #EFEBE2); }
+}
+/* Kolom Pekerjaan hanya di >= 900 px. Terukur jalan117 saat kolom ini pertama ditambahkan: di 621 px (satu piksel di atas ambang HP)
+   lima kata PECAH (`1.00/0`, rekening 16 digit) -- lantai 600 px tabel ini dihitung untuk EMPAT kolom (nisan PF-21: "yang menambah kolom
+   nanti: min-width harus ikut naik"). Menaikkan lantainya memberi penggeser baru di 760 px; di 760 px lima kolom menyisakan 7 px, di
+   900 px 19 px. Di bawah 900 px sel nama hanya membawa panah kecil (.up-o-jenis-sempit); jumlah jenisnya terlihat saat rincian dibuka. */
+.up-o-jenis-sempit { display: none; font-size: 11.5px; color: var(--ink-soft, #5F6B7A); }
+@media (max-width: 899px) { .up-o-jenis { display: none; } .up-o-jenis-sempit { display: inline; } }
+@media print {
+  .up-tabs { display: none !important; }
+  .up-tabbilah { position: static; border: 0; background: none; backdrop-filter: none; margin: 0 0 8px; padding: 0; }
+}

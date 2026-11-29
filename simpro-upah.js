@@ -100,7 +100,7 @@ function upMulaiIsi_() {
   if (b) b.classList.remove("hidden");
   upIsiPeriodeDefault_();
   upShow("up-isi");
-  upMuat();
+  upTabMulai_();   // v451: yang dimuat hanya isi tab yang terbuka (dulu: upMuat() -- hitungan upah belasan detik tiap halaman dibuka)
 }
 
 /**
@@ -136,6 +136,7 @@ function upMuat() {
       'tanggal akhir.</p></div>';
     return;
   }
+  UP_UPAH_DIMINTA = true;   // v451: tab Upah borongan menghitung saat PERTAMA dibuka, sesudah itu hanya lewat tombol Hitung
 
   document.getElementById("up-hasil").innerHTML =
     '<div class="up-kartu">' +
@@ -186,8 +187,7 @@ function upMuat() {
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_(kunciSnap, d);
     upRender_();
     if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("up-hasil");
-    upSlipPasang_(d);   // v385 (Tahap 5C): kartu slip gaji di bawah hasil, hanya lingkup penuh
-    upGjPasang_(d);     // v431 (tiga buku): kartu Gajian HCM di bawah kartu slip, hanya lingkup penuh
+    upTabSesudahUpah_(d);   // v451: lingkup kini pasti dari server -> tab ditata; bukan lingkup penuh = slip & gajian dikosongkan
   })
   .catch(function () {
     document.getElementById("up-hasil").innerHTML =
@@ -221,21 +221,21 @@ function upRender_() {
   let peringatan = "";
   if ((p.prosesTanpaTarif || []).length) {
     const total = p.prosesTanpaTarif.reduce(function (a, x) { return a + (x.pcs || 0); }, 0);
+    // v451: KALIMAT peringatannya tetap terlihat penuh di atas tabel (alasan di atas tidak berubah); yang dilipat hanya
+    // DAFTAR prosesnya -- 8 baris contoh dari 237 memakan 313 px dan tidak bisa ditindaklanjuti dari layar ini (isinya di sheet).
     peringatan +=
-      '<div class="up-waspada">' +
-        '<b>' + p.prosesTanpaTarif.length + ' proses belum punya tarif</b> ' +
+      '<details class="up-waspada up-lipat up-lipat-tarif" id="up-tarif-awas">' +
+        '<summary><b>' + p.prosesTanpaTarif.length + ' proses belum punya tarif</b> ' +
         '(' + total.toLocaleString("id-ID") + ' pcs). Pekerjaan itu TIDAK ikut ' +
         'terhitung di angka bawah &#8212; upah yang tampil lebih kecil dari yang ' +
-        'seharusnya dibayar.' +
-        '<ul>' + p.prosesTanpaTarif.slice(0, 8).map(function (x) {
+        'seharusnya dibayar. Lengkapi di sheet <b>SD Tarif Borongan</b>. <span class="up-lipat-buka">Lihat daftarnya</span></summary>' +
+        '<ul>' + p.prosesTanpaTarif.slice(0, 40).map(function (x) {
           return '<li>' + upEsc_(x.divisi) + ' &#183; ' + upEsc_(x.proses) +
             ' <span>' + (x.pcs || 0).toLocaleString("id-ID") + ' pcs</span></li>';
         }).join("") + '</ul>' +
-        (p.prosesTanpaTarif.length > 8
-          ? '<p class="up-info">dan ' + (p.prosesTanpaTarif.length - 8) + ' lainnya. ' +
-            'Lengkapi di sheet <b>SD Tarif Borongan</b>.</p>'
-          : '<p class="up-info">Lengkapi di sheet <b>SD Tarif Borongan</b>.</p>') +
-      '</div>';
+        (p.prosesTanpaTarif.length > 40
+          ? '<p class="up-info">dan ' + (p.prosesTanpaTarif.length - 40) + ' lainnya (urut pcs terbanyak).</p>' : '') +
+      '</details>';
   }
   if ((p.operatorBelumTerdaftar || []).length) {
     peringatan +=
@@ -270,22 +270,26 @@ function upRender_() {
 
     (baris.length
       ? '<div class="up-tabelwrap"><table class="up-tabel"><thead><tr>' +
-          '<th>Operator</th><th class="num">Pcs</th><th class="num">Upah</th>' +
+          '<th>Operator</th><th class="num up-o-jenis">Pekerjaan</th><th class="num">Pcs</th><th class="num">Upah</th>' +
           (lingkupPenuh ? '<th>Rekening</th>' : '<th>Lokasi</th>') +
         '</tr></thead><tbody>' +
         baris.map(function (o, i) {
           const bolehRinci = !o.rincianDisembunyikan && (o.rincian || []).length;
           const lok = (o.lokasi || []).map(function (x) { return upEsc_(x.lokasi); }).join(", ");
           return '<tr class="up-baris' + (bolehRinci ? ' up-baris-klik' : '') + '"' +
-              (bolehRinci ? ' onclick="upToggleRincian_(' + i + ')"' : '') + '>' +
+              (bolehRinci ? ' onclick="upToggleRincian_(' + i + ')" title="Klik untuk rincian pekerjaan"' : '') + '>' +
               '<td><b>' + upEsc_(o.nama || "-") + '</b>' +
                 (o.terdaftar ? '' : ' <span class="up-tag">belum terdaftar</span>') +
                 (o.adaProsesTanpaTarif
                   ? ' <span class="up-tag up-tag-warn">' + o.pcsTanpaTarif +
                     ' pcs tanpa tarif</span>' : '') +
-                (bolehRinci ? '<div class="up-sub">' + o.rincian.length +
-                  ' jenis pekerjaan &#183; klik untuk rincian</div>' : '') +
+                // < 900 px kolom Pekerjaan tidak digambar (lihat CSS): yang tersisa PANAH kecil penanda barisnya bisa dibuka. Teks
+                // "N jenis" di sini memperlebar sel nama dan memakan margin kolom angka (jalan117: 13,7 -> 7,7 px di <= 620 px).
+                (bolehRinci ? ' <span class="up-o-jenis-sempit" aria-hidden="true">&#9662;</span>' : '') +
               '</td>' +
+              // v451: "N jenis pekerjaan - klik untuk rincian" pindah dari baris kedua sel nama ke kolom sendiri
+              // (baris 63 -> satu baris); panah kecil = bisa dibuka.
+              '<td class="num up-o-jenis">' + (bolehRinci ? o.rincian.length + ' jenis <span class="up-o-panah" aria-hidden="true">&#9662;</span>' : '') + '</td>' +
               '<td class="num">' + (o.totalPcs || 0).toLocaleString("id-ID") + '</td>' +
               '<td class="num"><b>' + upRp_(o.totalUpah) + '</b></td>' +
               (lingkupPenuh
@@ -293,7 +297,7 @@ function upRender_() {
                 : '<td>' + (lok || "-") + '</td>') +
             '</tr>' +
             (bolehRinci
-              ? '<tr class="hidden up-rinci" id="up-rinci-' + i + '"><td colspan="4">' +
+              ? '<tr class="hidden up-rinci" id="up-rinci-' + i + '"><td colspan="5">' +
                   '<table class="up-tabel-rinci"><tbody>' +
                   o.rincian.map(function (x) {
                     return '<tr>' +
@@ -332,6 +336,111 @@ window.addEventListener("load", function () {
 
 
 /* ============================================================================
+ * v451 (Femri 29 Nov 2026: "halaman upah ini cukup panjang, bisakah ditata ulang seperti halaman kas?")
+ * TAB HALAMAN UPAH: Gajian HCM | Slip gaji | Upah borongan -- urut menurut seberapa sering dipakai, bukan urutan dibangun.
+ * Terukur sebelum (uji/ukur-panjang-upah.py, data seukuran data hidup, 1440x1050): halaman 13.891 px = 13,2 layar; kartu Gajian HCM
+ * (pekerjaan bulanan) mulai di layar ke-13 DAN baru muncul sesudah hitungan upah borongan selesai (belasan detik tiap halaman dibuka).
+ * Bahasa visual & mesin = tab halaman Kas (v448): pil, bilah melekat di bawah header 68 px, tab diingat (localStorage) + alamat (#).
+ * Tab ditentukan PERAN: lingkup penuh (owner/finance) = tiga tab; selain itu hanya Upah borongan dan deret tab disembunyikan --
+ * persis halaman lama. Lingkup diketahui dari peran tersimpan satpam (rjdPeranBaca_) sebelum server menjawab; server tetap penegaknya.
+ * Isi tab dimuat MALAS saat pertama dibuka: hitungan upah tidak lagi jalan tiap halaman dibuka.
+ * ========================================================================== */
+const UP_TAB_DAFTAR = [["gajian", "Gajian HCM"], ["slip", "Slip gaji"], ["upah", "Upah borongan"]];
+const UP_TAB_SIMPAN = "up-tab";
+let UP_TAB = null, UP_UPAH_DIMINTA = false, UP_GJ_BASI = false;
+
+function upPenuh_() {
+  if (window.UP_DATA && window.UP_DATA.lingkup) return window.UP_DATA.lingkup.penuh !== false;
+  const p = typeof rjdPeranBaca_ === "function" ? rjdPeranBaca_() : null;
+  return !!(p && (p.peran === "full" || p.peran === "finance"));
+}
+function upTabAda_(t) { return UP_TAB_DAFTAR.some(function (x) { return x[0] === t; }); }
+function upTabBoleh_(t) { return t === "upah" || (upTabAda_(t) && upPenuh_()); }
+function upTabDariAlamat_() {
+  const h = String((typeof location !== "undefined" && location.hash) || "").replace(/^#/, "");
+  return upTabAda_(h) ? h : null;
+}
+function upTabAwal_() {
+  const a = upTabDariAlamat_(); if (a && upTabBoleh_(a)) return a;
+  try { const s = localStorage.getItem(UP_TAB_SIMPAN); if (s && upTabBoleh_(s)) return s; } catch (e) { /* penyimpanan diblokir */ }
+  return upPenuh_() ? "gajian" : "upah";
+}
+function upTabPasang_() {
+  const isi = document.getElementById("up-isi"); if (!isi) return null;
+  let bilah = document.getElementById("up-tabbilah");
+  if (!bilah) {
+    const jangkar = document.createElement("div"); jangkar.id = "up-tabjangkar";   // posisi ALAMI bilah (bilahnya sendiri melekat)
+    bilah = document.createElement("div"); bilah.id = "up-tabbilah"; bilah.className = "up-tabbilah";
+    bilah.innerHTML = '<div class="up-tabs" id="up-tabs" role="tablist" aria-label="Bagian halaman upah"></div>';
+    isi.insertBefore(bilah, isi.firstChild); isi.insertBefore(jangkar, bilah);
+    if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("hashchange", function () { const t = upTabDariAlamat_(); if (t && t !== UP_TAB) upPilihTab(t); });
+  }
+  return bilah;
+}
+/** Judul halaman ada di template ("Upah Borongan."): untuk lingkup penuh ia kini menaungi tiga pekerjaan, jadi teksnya diganti dari sini. */
+function upJudul_(bertab) {
+  const h = document.querySelector("header.hero h1"), p = document.querySelector("header.hero .lead");
+  if (!h || !p) return;
+  if (!h.dataset.asli) { h.dataset.asli = h.innerHTML; p.dataset.asli = p.innerHTML; }
+  h.innerHTML = bertab ? "Upah <em>&amp; Gaji</em>." : h.dataset.asli;
+  p.innerHTML = bertab ? "Gajian dari HCM, slip gaji, dan hitungan upah borongan." : p.dataset.asli;
+}
+function upTerapkanTab_() {
+  const bilah = upTabPasang_(); if (!bilah) return;
+  const boleh = UP_TAB_DAFTAR.filter(function (t) { return upTabBoleh_(t[0]); });
+  if (!boleh.some(function (t) { return t[0] === UP_TAB; })) UP_TAB = boleh.length > 1 ? "gajian" : "upah";
+  const deret = document.getElementById("up-tabs"), kunci = boleh.map(function (t) { return t[0]; }).join(",") + "|" + UP_TAB;
+  if (deret.dataset.kunci !== kunci) {
+    deret.innerHTML = boleh.map(function (t) {
+      const aktif = t[0] === UP_TAB;
+      return '<button type="button" role="tab" class="up-tab' + (aktif ? ' active' : '') + '" data-tab="' + t[0] + '" aria-selected="' + aktif + '" onclick="upPilihTab(\'' + t[0] + '\')">' + upEsc_(t[1]) + '</button>';
+    }).join("");
+    deret.dataset.kunci = kunci;
+  }
+  bilah.classList.toggle("hidden", boleh.length < 2);
+  const penuh = boleh.length > 1;
+  const peta = { gajian: [penuh ? upGjWadah_() : document.getElementById("up-gajian")], slip: [penuh ? upSlipWadah_() : document.getElementById("up-slip")],
+    upah: [document.querySelector("#up-isi > .up-alat"), document.getElementById("up-hasil")] };
+  Object.keys(peta).forEach(function (t) { peta[t].forEach(function (el) { if (el) el.classList.toggle("up-tab-luar", t !== UP_TAB); }); });
+  upJudul_(penuh);
+}
+/** Isi tab dimuat saat PERTAMA dibuka; sesudah itu hanya digambar ulang (muat ulang lewat tombolnya sendiri). */
+function upTabIsi_(t) {
+  if (t === "upah") { if (!UP_UPAH_DIMINTA) upMuat(); }
+  else if (t === "slip") { if (!UP_SLIP && !UP_SLIP_STATUS) upSlipMuat(); else upSlipRender_(); }
+  else if (t === "gajian") {
+    if (!UP_GJ && !UP_GJ_STATUS) upGjMuat();
+    else if (UP_GJ && UP_GJ_BASI && UP_GJ_STATUS !== "memuat") { UP_GJ_BASI = false; upGjMuat(UP_GJ.periode); }   // slip berubah lewat tab Slip sejak terakhir dimuat
+    else upGjRender_();
+  }
+}
+function upTabMulai_() { UP_TAB = upTabAwal_(); upTerapkanTab_(); upTabIsi_(UP_TAB); }
+/** Pindah tab. opsi.tanpaGulir: pemanggil menggulir sendiri. */
+function upPilihTab(t, opsi) {
+  if (!upTabBoleh_(t)) return;
+  const ganti = t !== UP_TAB; UP_TAB = t;
+  try { localStorage.setItem(UP_TAB_SIMPAN, t); } catch (e) { /* penyimpanan diblokir: tab tidak diingat, halaman tetap jalan */ }
+  try { if (history.replaceState) history.replaceState(null, "", "#" + t); } catch (e) { /* file:// atau sandbox */ }
+  upTerapkanTab_();
+  upTabIsi_(t);
+  if (!ganti || (opsi && opsi.tanpaGulir)) return;
+  // halaman sudah digulir jauh (ujung tabel slip): tab baru dimulai dari atas isinya, bukan dari posisi gulir tab lama
+  const jangkar = document.getElementById("up-tabjangkar"), kepala = document.querySelector(".db-header");
+  if (!jangkar || typeof window.scrollTo !== "function") return;
+  const y = jangkar.getBoundingClientRect().top + (window.scrollY || 0) - (kepala ? kepala.offsetHeight : 0);
+  if ((window.scrollY || 0) > y) window.scrollTo(0, Math.max(0, y));
+}
+/** Sesudah getUpahBorongan menjawab: lingkup pasti. Bukan lingkup penuh -> kartu slip & gajian dikosongkan (perilaku lama). */
+function upTabSesudahUpah_(d) {
+  if (d && d.lingkup && d.lingkup.penuh === false) {
+    ["up-slip", "up-gajian"].forEach(function (id) { const el = document.getElementById(id); if (el) el.innerHTML = ""; });
+    UP_SLIP = null; UP_SLIP_STATUS = ""; UP_GJ = null; UP_GJ_STATUS = "";
+  }
+  upTerapkanTab_();
+}
+
+
+/* ============================================================================
  * ROADMAP-ERP Tahap 5 sub-rilis C (v385, butuh gs >= @420) -- KARTU SLIP GAJI di bawah hasil upah.
  * Hanya untuk lingkup PENUH (owner/finance): kepala line melihat upah lokasinya, bukan slip (server juga menolak lewat
  * area "penggajian"). Alur: Muat slip (getPenggajian, malas) -> Buat draf periode ini (buatDrafSlip) -> Ubah per baris Draf
@@ -350,16 +459,53 @@ function upSlipWadah_() {
   j.parentNode.insertBefore(el, j.nextSibling);
   return el;
 }
+/* v451: tab Slip gaji punya RENTANG SENDIRI (UP_SLIP_RENTANG). Dulu ia membaca kotak Dari/Sampai milik hitungan upah, jadi
+   untuk melihat slip periode HCM 2026 08 orang harus menyetel 26 Jul - 25 Agu, menekan Hitung, menunggu hitungan upah, baru Muat slip.
+   Urutan sumber: rentang yang dipilih di tab ini / dikirim tombol "Lihat slip periode ini" (tab Gajian) -> rentang periode HCM yang
+   sedang terbuka di tab Gajian -> kotak tanggal tab Upah. (upSlipPasang_ lama, yang membuang slip saat periode upah berganti, dicabut.) */
+let UP_SLIP_RENTANG = null, UP_SLIP_SARING = "aktif", UP_SLIP_CARI = "", UP_SLIP_BUKA = "";
+function upGjRentang_() {
+  const b = ((UP_GJ && UP_GJ.impor && UP_GJ.impor.baris) || []).filter(function (o) { return /^\d{4}-\d{2}-\d{2}$/.test(String(o.mulai || "")) && /^\d{4}-\d{2}-\d{2}$/.test(String(o.sampai || "")); });
+  if (!b.length) return null;
+  return { dari: b.map(function (o) { return o.mulai; }).sort()[0], sampai: b.map(function (o) { return o.sampai; }).sort().pop() };
+}
 function upSlipPeriode_() {
+  if (UP_SLIP_RENTANG) return UP_SLIP_RENTANG;
+  const g = upGjRentang_(); if (g) return g;
   return { dari: (document.getElementById("up-dari") || {}).value || "", sampai: (document.getElementById("up-sampai") || {}).value || "" };
 }
-/** Dipanggil sesudah getUpahBorongan sukses: kartu hanya untuk lingkup penuh; periode berganti -> slip lama dibuang. */
-function upSlipPasang_(d) {
-  const el = upSlipWadah_(); if (!el) return;
-  if (d && d.lingkup && d.lingkup.penuh === false) { el.innerHTML = ""; UP_SLIP = null; UP_SLIP_STATUS = ""; return; }
-  const per = upSlipPeriode_();
-  if (UP_SLIP_PERIODE && (UP_SLIP_PERIODE.dari !== per.dari || UP_SLIP_PERIODE.sampai !== per.sampai)) { UP_SLIP = null; UP_SLIP_STATUS = ""; UP_SLIP_PESAN = null; UP_SLIP_EDIT = null; UP_SLIP_PERIODE = null; }
-  upSlipRender_();
+/** Tombol "Muat slip" di bilah tab Slip: rentang dari dua kotak tanggal tab ini. */
+function upSlipGantiRentang() {
+  const a = (document.getElementById("up-slip-dari") || {}).value || "", b = (document.getElementById("up-slip-sampai") || {}).value || "";
+  if (!a || !b) { upSlipPesan_("Isi tanggal Dari dan Sampai dulu.", true); return; }
+  if (a > b) { upSlipPesan_("Tanggal Dari lebih baru daripada Sampai.", true); return; }
+  UP_SLIP_RENTANG = { dari: a, sampai: b }; UP_SLIP = null; UP_SLIP_PESAN = null; UP_SLIP_BUKA = "";
+  upSlipMuat();
+}
+/** Saring, cari, dan buka rincian hanya mengganti TABEL: kotak cari tidak digambar ulang (fokus & kursor bertahan), dan centang slip
+ *  yang sudah dipilih untuk dibayar DIPERTAHANKAN -- menggambar ulang seluruh kartu membuang keduanya. */
+function upSlipGambarTabel_() {
+  const w = document.getElementById("up-slip-tabelwadah"); if (!w || !UP_SLIP) return;
+  const centang = {}; Array.prototype.forEach.call(w.querySelectorAll("input.up-slip-pilih:checked"), function (c) { centang[c.value] = true; });
+  w.innerHTML = upSlipTabel_();
+  Array.prototype.forEach.call(w.querySelectorAll("input.up-slip-pilih"), function (c) { if (centang[c.value]) c.checked = true; });
+}
+function upSlipSaring(k) {
+  UP_SLIP_SARING = k; UP_SLIP_BUKA = ""; UP_SLIP_EDIT = null;
+  Array.prototype.forEach.call(document.querySelectorAll("#up-slip-saring .up-chip"), function (b) { const a = b.dataset.saring === k; b.classList.toggle("active", a); b.setAttribute("aria-pressed", String(a)); });
+  upSlipGambarTabel_();
+}
+function upSlipCari_(v) { UP_SLIP_CARI = String(v || ""); UP_SLIP_BUKA = ""; UP_SLIP_EDIT = null; upSlipGambarTabel_(); }
+/** Klik baris = buka/tutup rincian. Selama satu baris sedang diubah klik baris diabaikan: menggambar ulang membuang isian yang diketik. */
+function upSlipBuka(id) {
+  if (UP_SLIP_EDIT) return;
+  UP_SLIP_BUKA = UP_SLIP_BUKA === id ? "" : id;
+  upSlipGambarTabel_();
+}
+const UP_BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function upTglPendek_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); if (!m) return String(iso || "");
+  return Number(m[3]) + " " + UP_BULAN_PENDEK[Number(m[2]) - 1] + (m[1] === String(new Date().getFullYear()) ? "" : " " + m[1]);
 }
 function upSlipKirim_(action, payload) {
   return fetch(UP_API_URL, { method: "POST", body: JSON.stringify({ idToken: UP_ID_TOKEN, action: action, payload: payload || {} }) })
@@ -381,6 +527,7 @@ function upSlipPesanGagal_(e) {
 }
 function upSlipMuat() {
   const per = upSlipPeriode_(); if (!per.dari || !per.sampai) return;
+  UP_SLIP_RENTANG = per;   // rentang yang dimuat DIPAKU: periode HCM di tab Gajian yang berganti sesudahnya tidak menggeser tab ini diam-diam
   const urut = ++UP_SLIP_URUT;
   UP_SLIP_PERIODE = per; UP_SLIP_STATUS = "memuat"; UP_SLIP_EDIT = null; upSlipRender_();
   upSlipKirim_("getPenggajian", per)
@@ -398,7 +545,7 @@ function upSlipAksi_(action, payload, sesudah, kunci) {
   if (UP_SLIP_SIBUK) return;
   UP_SLIP_SIBUK = true; upSlipPesan_("Mengirim...", false); upSlipRender_();
   upSlipKirim_(action, payload)
-    .then(function (d) { upKunciLepas_(kunci); UP_SLIP_SIBUK = false; UP_SLIP_EDIT = null; UP_SLIP_PESAN = { teks: sesudah(d), galat: false }; upSlipMuat(); })
+    .then(function (d) { upKunciLepas_(kunci); UP_SLIP_SIBUK = false; UP_SLIP_EDIT = null; UP_SLIP_PESAN = { teks: sesudah(d), galat: false }; UP_GJ_BASI = true; upSlipMuat(); })   // tab Gajian dimuat ulang saat dibuka lagi
     .catch(function (e) { upKunciLepas_(kunci, e); UP_SLIP_SIBUK = false; upSlipPesan_(upSlipPesanGagal_(e), true); upSlipRender_(); });
 }
 function upSlipBuatDraf() {
@@ -444,74 +591,126 @@ function upSlipBatal(id) {
   upSlipAksi_("batalkanSlip", { idSlip: id, alasan: alasan }, function (d) { return "Slip " + d.idSlip + " dibatalkan" + ((d.pembalik || []).length ? " -- " + d.pembalik.length + " baris kas dibalik" : "") + "."; });
 }
 function upSlipRp_(v) { return upRp_(Number(v) || 0); }
+function upSlipSaringCocok_(s) {
+  const st = String(s.Status || "");
+  if (UP_SLIP_SARING === "aktif") { if (st === "Dibatalkan") return false; }
+  else if (UP_SLIP_SARING !== "semua" && st !== UP_SLIP_SARING) return false;
+  const q = UP_SLIP_CARI.trim().toLowerCase();
+  return !q || String(s.Nama || "").toLowerCase().indexOf(q) !== -1 || String(s["ID Slip"] || "").toLowerCase().indexOf(q) !== -1;
+}
+/**
+ * v451: TABEL SLIP RINGKAS. Dulu 12 kolom tetap (lantai 980 px, menggulir mendatar di kartu 958 px) dengan nama + keterangan
+ * terbungkus di kolom sempit: median 103 px per baris, 74 slip = 7.924 px (57% panjang halaman). Sekarang:
+ *   - satu baris per slip; keterangan (ID slip, periode, ID gajian, alasan batal, ...) pindah ke RINCIAN yang dibuka dengan klik baris;
+ *   - kolom yang seluruhnya nol di daftar yang tampil (Pcs, Tunjangan, THR, Pot. lain -- selalu nol untuk slip HCM) TIDAK digambar,
+ *     kecuali ada baris yang sedang diubah (kotak isiannya ada di kolom itu);
+ *   - saringan status (bawaan: Aktif = tanpa Dibatalkan) + cari nama.
+ */
+function upSlipTabel_() {
+  const d = UP_SLIP, semua = d.slip || [], saldo = (d.kasbon && d.kasbon.saldo) || {};
+  if (!semua.length) return '<p class="up-info" id="up-slip-kosong">Belum ada slip pada rentang ini. Slip HCM dibuat lewat <b>Impor</b> di tab Gajian HCM.</p>';
+  const tampil = semua.filter(upSlipSaringCocok_);
+  if (!tampil.length) return '<p class="up-info" id="up-slip-tanpa-hasil">Tidak ada slip yang cocok dengan saringan ini.</p>';
+  const drafBiasa = function (s) { return String(s.Status || "") === "Draf" && String(s.Jenis || "") !== "HCM"; };
+  const ada = function (k) { return tampil.some(function (s) { return Number(s[k]) > 0; }); };
+  const edit = !!UP_SLIP_EDIT;
+  const kol = { pilih: tampil.some(drafBiasa), hadir: tampil.some(function (s) { return s["Hari Hadir"] !== "" && s["Hari Hadir"] !== undefined; }), pcs: ada("Pcs"),
+    tunj: edit || ada("Tunjangan"), thr: edit || ada("THR"), lain: edit || ada("Potongan Lain") };
+  const nKol = 7 + Object.keys(kol).filter(function (k) { return kol[k]; }).length;   // 7 tetap: nama, bagian, bruto, pot. kasbon, netto, status, aksi
+  const baris = tampil.map(function (s) {
+    const id = String(s["ID Slip"] || ""), st = String(s.Status || ""), sunting = UP_SLIP_EDIT === id, buka = UP_SLIP_BUKA === id;
+    // v431: slip HCM dibayar & dibatalkan per GAJIAN di tab Gajian HCM -- server menolak bayar/ubah per slip dan batal slip Dibayar,
+    // jadi tombolnya tidak ditawarkan (tombol yang pasti ditolak lebih buruk daripada tidak ada tombol).
+    const hcm = String(s.Jenis || "") === "HCM", isDraf = st === "Draf" && !hcm;
+    const kelas = st === "Dibatalkan" ? "up-slip-batal" : (st === "Dibayar" ? "up-slip-dibayar" : "");
+    const idJs = typeof rjdAttrJs_ === "function" ? rjdAttrJs_(id) : upEsc_(id);
+    const inp = function (medan, nilai, kelasTambah) { return '<input data-medan="' + medan + '" class="' + (kelasTambah || "") + '" value="' + upEsc_(nilai) + '" onclick="event.stopPropagation()">'; };
+    const sk = saldo[String(s["ID Karyawan"] || "")];
+    const stTeks = st === "Dibayar" ? 'Dibayar <span class="up-s-ket">' + upEsc_(upTglPendek_(s["Tanggal Bayar"])) + ' &#183; ' + upEsc_(s["Akun Kas"]) + '</span>'
+      : (hcm && st === "Draf" ? 'Draf <span class="up-s-ket up-slip-hcm">bayar di tab Gajian</span>' : upEsc_(st));
+    const rinci = !buka ? '' : '<tr class="up-s-rinci" data-rinci="' + upEsc_(id) + '"><td colspan="' + nKol + '"><dl>' + [
+      ["ID slip", id], ["ID gaji HCM", s["ID Gaji HCM"]], ["Periode", upTglPendek_(s["Periode Dari"]) + " \u2013 " + upTglPendek_(s["Periode Sampai"])], ["Bulan gaji", s["Bulan Gaji"]],
+      ["Jenis", s.Jenis], ["Hari hadir", s["Hari Hadir"]], ["Pcs", Number(s.Pcs) > 0 ? Number(s.Pcs).toLocaleString("id-ID") : ""],
+      ["Tunjangan", Number(s.Tunjangan) > 0 ? upSlipRp_(s.Tunjangan) : ""], ["THR", Number(s.THR) > 0 ? upSlipRp_(s.THR) : ""],
+      ["Potongan lain", Number(s["Potongan Lain"]) > 0 ? upSlipRp_(s["Potongan Lain"]) : ""], ["Keterangan potongan", s["Keterangan Potongan"]],
+      ["Dibayar", st === "Dibayar" ? s["Tanggal Bayar"] + " dari " + s["Akun Kas"] : ""], ["ID gajian", s["ID Gajian"]], ["Alasan batal", s["Alasan Batal"]]
+    ].filter(function (x) { return x[1] !== "" && x[1] !== undefined && x[1] !== null; }).map(function (x) { return '<div><dt>' + upEsc_(x[0]) + '</dt><dd>' + upEsc_(x[1]) + '</dd></div>'; }).join("") + '</dl></td></tr>';
+    return '<tr data-slip="' + upEsc_(id) + '" class="up-s-baris ' + kelas + (sunting ? ' up-slip-edit' : '') + (buka ? ' up-s-terbuka' : '') + '" onclick="upSlipBuka(\'' + idJs + '\')" title="Klik untuk rincian slip">' +
+      (kol.pilih ? '<td class="up-s-pilih">' + (isDraf ? '<input type="checkbox" class="up-slip-pilih" value="' + upEsc_(id) + '" onclick="event.stopPropagation()">' : '') + '</td>' : '') +
+      '<td class="up-s-nama"><b>' + upEsc_(s.Nama) + '</b>' + (hcm ? '' : ' <span class="up-tag">' + upEsc_(s.Jenis) + '</span>') + '</td>' +
+      '<td class="up-s-bagian">' + upEsc_(s.Bagian || "-") + '</td>' +
+      (kol.hadir ? '<td class="num up-s-hadir">' + upEsc_(s["Hari Hadir"] === undefined ? "" : s["Hari Hadir"]) + '</td>' : '') +
+      (kol.pcs ? '<td class="num">' + (Number(s.Pcs) || 0).toLocaleString("id-ID") + '</td>' : '') +
+      '<td class="num up-s-bruto">' + upSlipRp_((Number(s["Upah Borongan"]) || 0) + (Number(s["Gaji Pokok"]) || 0)) + '</td>' +
+      (kol.tunj ? '<td class="num">' + (sunting ? inp("tunjangan", Number(s.Tunjangan) || 0) : upSlipRp_(s.Tunjangan)) + '</td>' : '') +
+      (kol.thr ? '<td class="num">' + (sunting ? inp("thr", Number(s.THR) || 0) : upSlipRp_(s.THR)) + '</td>' : '') +
+      '<td class="num up-s-pot">' + (sunting ? inp("potonganKasbon", Number(s["Potongan Kasbon"]) || 0) : (Number(s["Potongan Kasbon"]) > 0 ? upSlipRp_(s["Potongan Kasbon"]) : '<span class="up-s-nol">&#8211;</span>')) +
+        (sk !== undefined ? '<div class="up-sub">saldo ' + upSlipRp_(sk) + '</div>' : '') + '</td>' +
+      (kol.lain ? '<td class="num">' + (sunting ? inp("potonganLain", Number(s["Potongan Lain"]) || 0) + '<div>' + inp("keteranganPotongan", s["Keterangan Potongan"] || "", "up-slip-ket") + '</div>' : upSlipRp_(s["Potongan Lain"])) + '</td>' : '') +
+      '<td class="num up-s-netto"><b>' + upSlipRp_(s.Netto) + '</b></td>' +
+      '<td class="up-slip-st up-s-st">' + stTeks + '</td>' +
+      '<td class="up-slip-aksi">' + (sunting
+        ? '<button class="up-btn up-btn-kecil" type="button" onclick="event.stopPropagation(); upSlipSimpanEdit(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Simpan</button> <button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipEditBatal()">Batal ubah</button>'
+        : (isDraf ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipEdit(\'' + idJs + '\')">Ubah</button> ' : '') +
+          (st !== "Dibatalkan" && !(hcm && st === "Dibayar") ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipBatal(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Batal</button>' : '')) + '</td></tr>' + rinci;
+  }).join("");
+  // mode kartu HP (CSS .up-s-kartu) hanya untuk tabel TANPA kolom tambahan: kolom itu tidak punya tempat di kartu dua kolom
+  const kartu = !kol.pilih && !kol.pcs && !kol.tunj && !kol.thr && !kol.lain;
+  return '<div class="up-tabelwrap"><table class="up-tabel up-slip-tabel' + (kartu ? ' up-s-kartu' : '') + '" id="up-slip-tabel"><thead><tr>' + (kol.pilih ? '<th></th>' : '') + '<th>Karyawan</th><th>Bagian</th>' +
+    (kol.hadir ? '<th class="num">Hadir</th>' : '') + (kol.pcs ? '<th class="num">Pcs</th>' : '') + '<th class="num">Bruto</th>' + (kol.tunj ? '<th class="num">Tunjangan</th>' : '') +
+    (kol.thr ? '<th class="num">THR</th>' : '') + '<th class="num">Pot. kasbon</th>' + (kol.lain ? '<th class="num">Pot. lain</th>' : '') + '<th class="num">Netto</th><th>Status</th><th></th></tr></thead><tbody>' + baris + '</tbody></table></div>' +
+    '<p class="up-info up-s-jumlah" id="up-slip-jumlah">Menampilkan ' + tampil.length + ' dari ' + semua.length + ' slip' + (UP_SLIP_SARING === "aktif" && semua.length > tampil.length && !UP_SLIP_CARI.trim() ? ' (yang Dibatalkan disembunyikan)' : '') + '. Klik baris untuk rincian.</p>';
+}
 function upSlipRender_() {
   const el = upSlipWadah_(); if (!el) return;
   const judul = '<div class="up-slip-judul">Slip gaji</div>';
+  const per = UP_SLIP_PERIODE || upSlipPeriode_();
+  const rentang = '<label>Dari<input id="up-slip-dari" type="date" value="' + upEsc_(per.dari) + '"></label><label>Sampai<input id="up-slip-sampai" type="date" value="' + upEsc_(per.sampai) + '"></label>' +
+    '<button id="up-slip-muat" class="up-btn up-btn-kecil" type="button" onclick="upSlipGantiRentang()"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Muat slip</button>';
   if (UP_SLIP_STATUS) {
     const memuat = UP_SLIP_STATUS === "memuat";
-    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-slip-status">' + upEsc_(memuat ? "Memuat slip gaji..." : UP_SLIP_STATUS) + '</p>' +
+    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-slip-status">' + upEsc_(memuat ? "Memuat slip gaji " + upTglPendek_(per.dari) + " \u2013 " + upTglPendek_(per.sampai) + "..." : UP_SLIP_STATUS) + '</p>' +
       (memuat ? '' : '<button class="up-btn up-btn-kecil" type="button" onclick="upSlipMuat()">Coba lagi</button>') + '</div>';
     return;
   }
-  const per = upSlipPeriode_();
   if (!UP_SLIP) {
-    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="up-info">Draf per karyawan dari upah di atas (borongan) dan Gaji Pokok di master (tetap), potongan kasbon diusulkan dari saldo; Bayar menulis buku kas bruto + pengembalian kasbon dan membekukan slipnya.</p>' +
-      '<button id="up-slip-buka" class="up-btn" type="button" onclick="upSlipMuat()">Muat slip ' + upEsc_(per.dari) + ' &#8212; ' + upEsc_(per.sampai) + '</button></div>';
+    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="up-info">Buku Gaji: semua slip pada satu rentang tanggal -- slip HCM (dibuat lewat Impor di tab Gajian HCM) dan slip draf dari upah borongan / gaji pokok.</p>' +
+      '<div class="up-slip-bilah">' + rentang + '</div><div id="up-slip-pesan" class="up-slip-pesan' + (UP_SLIP_PESAN ? (UP_SLIP_PESAN.galat ? ' up-galat' : ' up-slip-ok') : '') + '">' + (UP_SLIP_PESAN ? upEsc_(UP_SLIP_PESAN.teks) : '') + '</div></div>';
     return;
   }
-  const d = UP_SLIP, slip = d.slip || [], saldo = (d.kasbon && d.kasbon.saldo) || {};
+  const d = UP_SLIP, slip = d.slip || [];
   const jum = function (st) { return slip.filter(function (s) { return s.Status === st; }); };
   const draf = jum("Draf"), dibayar = jum("Dibayar"), batal = jum("Dibatalkan");
-  const nettoDibayar = dibayar.reduce(function (t, s) { return t + (Number(s.Netto) || 0); }, 0);
+  const drafBiasa = draf.filter(function (s) { return String(s.Jenis || "") !== "HCM"; });
+  const jumlah = function (arr, k) { return arr.reduce(function (t, s) { return t + (Number(s[k]) || 0); }, 0); };
   const pesan = '<div id="up-slip-pesan" class="up-slip-pesan' + (UP_SLIP_PESAN ? (UP_SLIP_PESAN.galat ? ' up-galat' : ' up-slip-ok') : '') + '">' + (UP_SLIP_PESAN ? upEsc_(UP_SLIP_PESAN.teks) : '') + '</div>';
   let peringatan = "";
+  // Peringatan yang PANJANG dilipat jadi satu baris (isi utuh di dalamnya): ia menjelaskan keadaan, bukan pekerjaan hari ini.
   const tanpaPadanan = (d.kasbon && d.kasbon.tanpaPadanan) || [];
-  if (tanpaPadanan.length) peringatan += '<div class="up-waspada" id="up-slip-kasbon-awas"><b>' + tanpaPadanan.length + ' baris kasbon tidak bertemu siapa pun di master</b> (Pihak kosong/tidak dikenal) -- tidak bisa dipotong dari gaji: ' +
-    tanpaPadanan.slice(0, 5).map(function (x) { return upEsc_(x.id) + ' ' + upEsc_(x.tanggal) + ' ' + upEsc_(x.pihak || "(tanpa Pihak)") + ' ' + upSlipRp_(x.jumlah); }).join("; ") + (tanpaPadanan.length > 5 ? "; ..." : "") + '. Isi kolom Pihak di Buku Kas.</div>';
+  if (tanpaPadanan.length) peringatan += '<details class="up-waspada up-lipat" id="up-slip-kasbon-awas"><summary><b>' + tanpaPadanan.length + ' baris kasbon tidak bertemu siapa pun di master</b> (Pihak kosong/tidak dikenal) -- lihat</summary>' +
+    '<p>Tidak bisa diusulkan sebagai potongan slip draf: ' + tanpaPadanan.map(function (x) { return upEsc_(x.id) + ' ' + upEsc_(x.tanggal) + ' ' + upEsc_(x.pihak || "(tanpa Pihak)") + ' ' + upSlipRp_(x.jumlah); }).join("; ") +
+    '. Isi kolom Pihak di Buku Kas. Sisa kasbon per orang yang berlaku ada di <a href="/p/kas.html#kasbon">tab Kasbon halaman Kas</a>.</p></details>';
   const tetapKosong = (d.karyawan || []).filter(function (k) { return String(k.status).toLowerCase() === "tetap" && k.aktif !== false && !(k.gajiPokok > 0); });
   if (tetapKosong.length) peringatan += '<div class="up-waspada up-waspada-lembut" id="up-slip-tetap-awas"><b>' + tetapKosong.length + ' karyawan Tetap tanpa Gaji Pokok</b> di SD Master Operator (dilewati saat draf): ' + upEsc_(tetapKosong.map(function (k) { return k.nama; }).join(", ")) + '</div>';
   if (d.bulanTertutup) peringatan += '<div class="up-waspada" id="up-slip-tutup-awas">Bulan gaji periode ini SUDAH DITUTUP di buku kas -- draf baru & pembayaran bertanggal bulan itu ditolak server.</div>';
   const hariIni = new Date(), isoHariIni = hariIni.getFullYear() + "-" + String(hariIni.getMonth() + 1).padStart(2, "0") + "-" + String(hariIni.getDate()).padStart(2, "0");
   const tglBayar = (document.getElementById("up-slip-tanggal") || {}).value || isoHariIni, akunPilih = (document.getElementById("up-slip-akun") || {}).value || "";
-  const bilah = '<div class="up-slip-bilah">' +
-    '<button id="up-slip-draf" class="up-btn up-btn-kecil" type="button" onclick="upSlipBuatDraf()"' + (UP_SLIP_SIBUK || d.bulanTertutup ? ' disabled' : '') + '>Buat draf periode ini</button>' +
+  // Bayar per slip hanya untuk slip draf NON-HCM (borongan / gaji pokok): kalau tidak ada satu pun, kontrolnya tidak digambar --
+  // di periode yang seluruhnya HCM (semua periode sejak 2026 08) tiga kontrol itu hanya mengundang klik yang pasti ditolak.
+  const bayarSlip = !drafBiasa.length ? '' :
     '<label>Akun kas<select id="up-slip-akun">' + (d.akun || []).map(function (a) { return '<option value="' + upEsc_(a.kode) + '"' + (a.kode === akunPilih ? ' selected' : '') + '>' + upEsc_(a.kode + " - " + a.nama) + '</option>'; }).join("") + '</select></label>' +
     '<label>Tanggal bayar<input id="up-slip-tanggal" type="date" value="' + upEsc_(tglBayar) + '"></label>' +
-    '<button id="up-slip-bayar" class="up-btn up-btn-kecil" type="button" onclick="upSlipBayar()"' + (UP_SLIP_SIBUK || !draf.length ? ' disabled' : '') + '>' + (UP_SLIP_SIBUK ? 'Mengirim...' : 'Bayar slip yang dicentang') + '</button>' +
-    '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipMuat()">Muat ulang</button></div>';
-  const ringkas = '<div class="up-slip-ringkas" id="up-slip-ringkas"><span>Draf<b>' + draf.length + '</b></span><span>Dibayar<b>' + dibayar.length + '</b></span><span>Dibatalkan<b>' + batal.length + '</b></span><span>Netto dibayar<b>' + upSlipRp_(nettoDibayar) + '</b></span></div>';
-  const baris = slip.map(function (s) {
-    const id = String(s["ID Slip"] || ""), st = String(s.Status || ""), edit = UP_SLIP_EDIT === id;
-    // v431: slip HCM (Buku Gaji dari HCM) dibayar & dibatalkan per GAJIAN di kartu Gajian HCM -- server menolak bayar/ubah per slip
-    // dan batal slip Dibayar, jadi tombolnya tidak ditawarkan (tombol yang pasti ditolak lebih buruk daripada tidak ada tombol).
-    const hcm = String(s.Jenis || "") === "HCM", isDraf = st === "Draf" && !hcm;
-    const kelas = st === "Dibatalkan" ? "up-slip-batal" : (st === "Dibayar" ? "up-slip-dibayar" : "");
-    const idJs = typeof rjdAttrJs_ === "function" ? rjdAttrJs_(id) : upEsc_(id);
-    const inp = function (medan, nilai, kelasTambah) { return '<input data-medan="' + medan + '" class="' + (kelasTambah || "") + '" value="' + upEsc_(nilai) + '">'; };
-    const sk = saldo[String(s["ID Karyawan"] || "")];
-    return '<tr data-slip="' + upEsc_(id) + '" class="' + kelas + (edit ? ' up-slip-edit' : '') + '">' +
-      '<td>' + (isDraf ? '<input type="checkbox" class="up-slip-pilih" value="' + upEsc_(id) + '">' : '') + '</td>' +
-      '<td><span class="up-rek">' + upEsc_(id) + '</span></td>' +
-      '<td><b>' + upEsc_(s.Nama) + '</b><div class="up-sub">' + upEsc_(s.Jenis) + (s.Bagian ? ' &#183; ' + upEsc_(s.Bagian) : '') + (s["Hari Hadir"] !== "" && s["Hari Hadir"] !== undefined ? ' &#183; hadir ' + upEsc_(s["Hari Hadir"]) + ' hari' : '') + '</div></td>' +
-      '<td class="num">' + (Number(s.Pcs) || 0).toLocaleString("id-ID") + '</td>' +
-      '<td class="num">' + upSlipRp_((Number(s["Upah Borongan"]) || 0) + (Number(s["Gaji Pokok"]) || 0)) + '</td>' +
-      '<td class="num">' + (edit ? inp("tunjangan", Number(s.Tunjangan) || 0) : upSlipRp_(s.Tunjangan)) + '</td>' +
-      '<td class="num">' + (edit ? inp("thr", Number(s.THR) || 0) : upSlipRp_(s.THR)) + '</td>' +
-      '<td class="num">' + (edit ? inp("potonganKasbon", Number(s["Potongan Kasbon"]) || 0) : upSlipRp_(s["Potongan Kasbon"])) + (sk !== undefined ? '<div class="up-sub">saldo ' + upSlipRp_(sk) + '</div>' : '') + '</td>' +
-      '<td class="num">' + (edit ? inp("potonganLain", Number(s["Potongan Lain"]) || 0) + '<div>' + inp("keteranganPotongan", s["Keterangan Potongan"] || "", "up-slip-ket") + '</div>' : upSlipRp_(s["Potongan Lain"]) + (s["Keterangan Potongan"] ? '<div class="up-sub">' + upEsc_(s["Keterangan Potongan"]) + '</div>' : '')) + '</td>' +
-      '<td class="num"><b>' + upSlipRp_(s.Netto) + '</b></td>' +
-      '<td class="up-slip-st">' + upEsc_(st) + (st === "Dibayar" ? '<div class="up-sub">' + upEsc_(s["Tanggal Bayar"]) + ' &#183; ' + upEsc_(s["Akun Kas"]) + (hcm && s["ID Gajian"] ? ' &#183; ' + upEsc_(s["ID Gajian"]) : '') + '</div>' : '') +
-        (hcm && st === "Draf" ? '<div class="up-sub up-slip-hcm">bayar lewat kartu Gajian HCM</div>' : '') + (st === "Dibatalkan" && s["Alasan Batal"] ? '<div class="up-sub">' + upEsc_(s["Alasan Batal"]) + '</div>' : '') + '</td>' +
-      '<td class="up-slip-aksi">' + (edit
-        ? '<button class="up-btn up-btn-kecil" type="button" onclick="upSlipSimpanEdit(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Simpan</button> <button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipEditBatal()">Batal ubah</button>'
-        : (isDraf ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipEdit(\'' + idJs + '\')">Ubah</button> ' : '') +
-          (st !== "Dibatalkan" && !(hcm && st === "Dibayar") ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipBatal(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Batal</button>' : '')) + '</td></tr>';
-  }).join("");
-  const tabel = slip.length
-    ? '<div class="up-tabelwrap"><table class="up-tabel up-slip-tabel" id="up-slip-tabel"><thead><tr><th></th><th>Slip</th><th>Karyawan</th><th class="num">Pcs</th><th class="num">Upah / pokok</th><th class="num">Tunjangan</th><th class="num">THR</th><th class="num">Pot. kasbon</th><th class="num">Pot. lain</th><th class="num">Netto</th><th>Status</th><th></th></tr></thead><tbody>' + baris + '</tbody></table></div>'
-    : '<p class="up-info" id="up-slip-kosong">Belum ada slip untuk periode ini. Tekan <b>Buat draf periode ini</b> sesudah memeriksa upah di atas.</p>';
-  el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-sub">Periode ' + upEsc_((d.periode || {}).dari || per.dari) + ' &#8212; ' + upEsc_((d.periode || {}).sampai || per.sampai) + (d.drafLain ? ' &#183; ' + d.drafLain + ' draf periode lain masih menggantung' : '') + '</div>' +
-    ringkas + peringatan + bilah + pesan + tabel + '</div>';
+    '<button id="up-slip-bayar" class="up-btn up-btn-kecil" type="button" onclick="upSlipBayar()"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>' + (UP_SLIP_SIBUK ? 'Mengirim...' : 'Bayar slip yang dicentang') + '</button>';
+  const bilah = '<div class="up-slip-bilah">' + rentang + '<span class="up-bilah-sela"></span>' + bayarSlip +
+    '<button id="up-slip-draf" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipBuatDraf()"' + (UP_SLIP_SIBUK || d.bulanTertutup ? ' disabled' : '') + ' title="Slip draf per karyawan dari upah borongan rentang ini dan Gaji Pokok di master (bukan dari HCM)">Buat draf dari upah borongan</button></div>';
+  const chip = function (k, teks, n) { return '<button type="button" class="up-chip' + (UP_SLIP_SARING === k ? ' active' : '') + '" data-saring="' + k + '" aria-pressed="' + (UP_SLIP_SARING === k) + '" onclick="upSlipSaring(\'' + k + '\')">' + teks + ' <b>' + n + '</b></button>'; };
+  const saring = '<div class="up-saring" id="up-slip-saring"><div class="up-chip-deret" role="group" aria-label="Saring status slip">' + chip("aktif", "Aktif", draf.length + dibayar.length) + chip("Draf", "Draf", draf.length) +
+    chip("Dibayar", "Dibayar", dibayar.length) + chip("Dibatalkan", "Dibatalkan", batal.length) + chip("semua", "Semua", slip.length) + '</div>' +
+    '<input id="up-slip-cari" class="up-saring-cari" type="search" placeholder="Cari nama / ID slip..." aria-label="Cari slip" oninput="upSlipCari_(this.value)" value="' + upEsc_(UP_SLIP_CARI) + '"></div>';
+  const ringkas = '<div class="up-slip-ringkas" id="up-slip-ringkas"><span>Dibayar<b>' + dibayar.length + ' slip</b></span><span>Bruto<b>' + upSlipRp_(jumlah(dibayar, "Gaji Pokok") + jumlah(dibayar, "Upah Borongan") + jumlah(dibayar, "Tunjangan") + jumlah(dibayar, "THR")) + '</b></span>' +
+    '<span>Potongan kasbon<b>' + upSlipRp_(jumlah(dibayar, "Potongan Kasbon")) + '</b></span><span>Netto dibayar<b>' + upSlipRp_(jumlah(dibayar, "Netto")) + '</b></span>' + (draf.length ? '<span>Draf menunggu<b>' + draf.length + ' slip &#183; ' + upSlipRp_(jumlah(draf, "Netto")) + '</b></span>' : '') + '</div>';
+  el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-sub">Rentang ' + upEsc_(upTglPendek_((d.periode || {}).dari || per.dari)) + ' &#8212; ' + upEsc_(upTglPendek_((d.periode || {}).sampai || per.sampai)) + (d.drafLain ? ' &#183; ' + d.drafLain + ' draf periode lain masih menggantung' : '') + '</div>' +
+    bilah + pesan + peringatan + ringkas + saring + '<div id="up-slip-tabelwadah">' + upSlipTabel_() + '</div></div>';
 }
 
 
@@ -530,6 +729,43 @@ function upSlipRender_() {
  * sudahTercatat) + tombol dikunci selama sibuk. Jawaban yang disusul dibuang (UP_GJ_URUT). Teks lewat upEsc_, ID di handler lewat rjdAttrJs_.
  * ========================================================================== */
 let UP_GJ = null, UP_GJ_URUT = 0, UP_GJ_STATUS = "", UP_GJ_PESAN = null, UP_GJ_SIBUK = false;
+/* v451 -- AKUN KAS TIDAK LAGI PUNYA BAWAAN DIAM-DIAM. Dulu <select> akun jatuh ke pilihan PERTAMA (KAS - Kas Tunai) tiap
+   kartu digambar sesudah halaman dimuat ulang, dan Bayar langsung mengirim: 29 Nov 2026 gajian 2 Sep (6 slip, Rp 5,8 jt) terbayar dari
+   KAS padahal gajian 1 Sep periode yang sama dari BANK1 -- harus dibatalkan, slipnya diimpor ulang. Sekarang, berurutan:
+     1. pilihan orang untuk periode yang sedang terbuka (UP_GJ_AKUN) bertahan melewati gambar ulang;
+     2. akun gajian Dibayar TERAKHIR periode itu;
+     3. akun Bayar terakhir yang berhasil di perangkat ini (localStorage);
+     4. kosong ("-- pilih akun --") dan tombol Bayar menolak di layar.
+   Tombolnya menyebut akunnya ("Bayar dari BANK1"), dan akun yang BEDA dari gajian lain periode itu diberi peringatan di tempat. */
+let UP_GJ_AKUN = null;
+const UP_GJ_AKUN_SIMPAN = "up-gj-akun";
+function upGjAkunGajianLain_(by) {
+  const g = ((by && by.gajian) || []).filter(function (x) { return x.status === "Dibayar" && x.akun; })
+    .sort(function (a, b) { return String(a.tanggal) < String(b.tanggal) ? -1 : String(a.tanggal) > String(b.tanggal) ? 1 : 0; });
+  return g.length ? g[g.length - 1] : null;
+}
+function upGjAkunAwal_(by) {
+  const ada = function (k) { return ((by && by.akun) || []).some(function (a) { return a.kode === k; }); };
+  if (UP_GJ_AKUN && UP_GJ && UP_GJ_AKUN.periode === UP_GJ.periode && (UP_GJ_AKUN.kode === "" || ada(UP_GJ_AKUN.kode))) return UP_GJ_AKUN.kode;
+  const g = upGjAkunGajianLain_(by); if (g && ada(g.akun)) return g.akun;
+  try { const s = localStorage.getItem(UP_GJ_AKUN_SIMPAN); if (s && ada(s)) return s; } catch (e) { /* penyimpanan diblokir */ }
+  return "";
+}
+function upGjPilihAkun(kode) { UP_GJ_AKUN = { periode: UP_GJ ? UP_GJ.periode : "", kode: String(kode || "") }; upGjRender_(); }
+/** Tombol "Lihat slip periode ini": tab Slip gaji dibuka pada rentang tanggal periode HCM ini. */
+function upGjLihatSlip() {
+  const r = upGjRentang_(); if (r) UP_SLIP_RENTANG = r;
+  UP_SLIP = null; UP_SLIP_STATUS = ""; UP_SLIP_PESAN = null; UP_SLIP_SARING = "aktif"; UP_SLIP_CARI = ""; UP_SLIP_BUKA = "";
+  upPilihTab("slip");
+}
+/** Batalkan SATU slip Draf dari tab Gajian (baris "berubah" / "ditolak"): dulu orang harus pindah ke kartu Slip gaji, menyetel
+ *  tanggalnya, mencari namanya di 60-an baris, lalu kembali ke sini untuk Impor. Jalurnya sama: batalkanSlip (alasan wajib). */
+function upGjBatalSlip(idSlip, nama) {
+  const alasan = String(window.prompt("Alasan membatalkan slip " + idSlip + (nama ? " (" + nama + ")" : "") + " -- min. 5 huruf. Sesudah itu tekan Impor untuk membuat slip barunya:") || "").trim();
+  if (!alasan) return;
+  if (alasan.length < 5) { upGjPesan_("Alasan pembatalan minimal 5 huruf.", true); return; }
+  upGjAksi_("batalkanSlip", { idSlip: idSlip, alasan: alasan }, function (d) { return "Slip " + d.idSlip + (nama ? " (" + nama + ")" : "") + " dibatalkan. Tekan Impor untuk membuat slip barunya dari HCM."; });
+}
 
 function upGjWadah_() {
   let el = document.getElementById("up-gajian");
@@ -539,12 +775,7 @@ function upGjWadah_() {
   j.parentNode.insertBefore(el, j.nextSibling);
   return el;
 }
-/** Dipanggil sesudah getUpahBorongan sukses: kartu hanya untuk lingkup penuh. Isinya tidak bergantung pada rentang upah. */
-function upGjPasang_(d) {
-  const el = upGjWadah_(); if (!el) return;
-  if (d && d.lingkup && d.lingkup.penuh === false) { el.innerHTML = ""; UP_GJ = null; UP_GJ_STATUS = ""; return; }
-  upGjRender_();
-}
+/* (upGjPasang_ dicabut bersama tab: kartu ini tidak lagi menunggu getUpahBorongan -- lihat upTabIsi_ / upTabSesudahUpah_.) */
 function upGjPesanGagal_(e) {
   const m = String(e && e.message || e);
   return /Failed to fetch|NetworkError|jaringan/i.test(m) ? "Gajian HCM tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : m;
@@ -573,7 +804,9 @@ function upGjAksi_(action, payload, sesudah, kunci) {
       upKunciLepas_(kunci);   // v443
       UP_GJ_SIBUK = false; UP_GJ_PESAN = { teks: sesudah(d), galat: false };
       upGjMuat(UP_GJ && UP_GJ.periode);
-      if (UP_SLIP) upSlipMuat();
+      // v451: tab Slip tidak terlihat dari sini -- daftar slipnya DIBUANG (bukan dimuat ulang diam-diam) dan dimuat lagi
+      // saat tabnya dibuka; keadaan sebelum tulisan tidak boleh tampil sesudah tulisan.
+      UP_SLIP = null; UP_SLIP_STATUS = ""; UP_SLIP_BUKA = "";
     })
     .catch(function (e) { upKunciLepas_(kunci, e); UP_GJ_SIBUK = false; upGjPesan_(upGjPesanGagal_(e), true); upGjRender_(); });
 }
@@ -606,6 +839,7 @@ function upGjBayar(tanggal) {
   upGjAksi_("bayarGajian", isian, function (d) {
     if (d.sudahTercatat) return "Gajian " + d.idGajian + " sudah tercatat sebelumnya (" + d.jumlahSlip + " slip) -- tidak dibayar dua kali.";
     if (d.dipulihkan) return d.jumlahSlip + " slip ditambal (kas gajiannya sudah tertulis sebelumnya, tidak ditulis lagi).";
+    try { localStorage.setItem(UP_GJ_AKUN_SIMPAN, String(d.akun || akun)); } catch (e) { /* penyimpanan diblokir: akun tidak diingat */ }
     return "Gajian " + d.idGajian + " dibayar " + d.tanggal + " dari " + d.akun + ": " + d.jumlahSlip + " slip, keluar dari bank " + upRp_(d.release) +
       " (potongan kasbon " + upRp_(d.potongan) + "), " + (d.kas || []).length + " baris kas" + ((d.tertinggal || []).length ? "; " + d.tertinggal.length + " slip belum ikut" : "") + ".";
   }, "up-gj-bayar");
@@ -647,6 +881,10 @@ function upGjRender_() {
   const im = UP_GJ.impor || {}, by = UP_GJ.bayar || {}, R = im.ringkas || {}, B = by.ringkas || {}, kunci = UP_GJ_SIBUK ? ' disabled' : '';
   const rp = function (v) { return upRp_(Number(v) || 0); };
   const pesan = '<div id="up-gj-pesan" class="up-slip-pesan' + (UP_GJ_PESAN ? (UP_GJ_PESAN.galat ? ' up-galat' : ' up-slip-ok') : '') + '">' + (UP_GJ_PESAN ? upEsc_(UP_GJ_PESAN.teks) : '') + '</div>';
+  // v451: tombol Batalkan slip di baris yang bermasalah (impor: "berubah"; bayar: "ditolak") -- lihat upGjBatalSlip.
+  const tombolBatalSlip = function (o) {
+    return o.idSlip ? '<button class="up-btn up-btn-kecil up-btn-putih up-gj-batal-slip" type="button" onclick="upGjBatalSlip(\'' + upGjJs_(o.idSlip) + '\', \'' + upGjJs_(o.nama) + '\')"' + kunci + '>Batalkan slip</button>' : '';
+  };
   const pilihPeriode = '<label>Periode HCM<select id="up-gj-periode" onchange="upGjMuat(this.value)"' + kunci + '>' + (im.periodeAda || [UP_GJ.periode]).map(function (p) {
     return '<option value="' + upEsc_(p) + '"' + (p === UP_GJ.periode ? ' selected' : '') + '>' + upEsc_(p) + '</option>'; }).join("") + '</select></label>';
   // ---- 1. Impor
@@ -674,13 +912,20 @@ function upGjRender_() {
   const tombolImpor = '<button id="up-gj-impor" class="up-btn up-btn-kecil" type="button" onclick="upGjImpor()"' + (UP_GJ_SIBUK || !R.baru || !im.padananAda || (im.padananGalat || []).length ? ' disabled' : '') + '>' +
     (UP_GJ_SIBUK ? 'Mengirim...' : 'Impor ' + (R.baru || 0) + ' slip baru') + '</button>';
   const masalahImpor = (im.baris || []).filter(function (o) { return o.status === "ditolak" || o.status === "berubah" || o.status === "dikecualikan"; });
-  const tabelImpor = masalahImpor.length ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-impor"><thead><tr><th>ID Gaji</th><th>Nama</th><th>Divisi</th><th class="num">Total</th><th>Status</th><th>Sebab</th></tr></thead><tbody>' +
-    masalahImpor.map(function (o) { return '<tr data-gaji="' + upEsc_(o.idGaji) + '"><td><span class="up-rek">' + upEsc_(o.idGaji || "-") + '</span></td><td>' + upEsc_(o.nama) + '</td><td>' + upEsc_(o.divisi) + '</td><td class="num">' + rp(o.total) + '</td><td>' + upEsc_(o.status) + '</td><td>' + upEsc_((o.sebab || []).join("; ")) + '</td></tr>'; }).join("") +
+  const tabelImpor = masalahImpor.length ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-impor"><thead><tr><th>ID Gaji</th><th>Nama</th><th>Divisi</th><th class="num">Total</th><th>Status</th><th>Sebab</th><th></th></tr></thead><tbody>' +
+    masalahImpor.map(function (o) { return '<tr data-gaji="' + upEsc_(o.idGaji) + '"><td><span class="up-rek">' + upEsc_(o.idGaji || "-") + '</span></td><td>' + upEsc_(o.nama) + '</td><td>' + upEsc_(o.divisi) + '</td><td class="num">' + rp(o.total) + '</td><td>' + upEsc_(o.status) + '</td><td class="up-gj-sebab">' + upEsc_((o.sebab || []).join("; ")) + '</td>' +
+      '<td class="up-slip-aksi">' + (o.status === "berubah" && o.statusSlip === "Draf" ? tombolBatalSlip(o) : '') + '</td></tr>'; }).join("") +
     '</tbody></table></div>' : '';
   const blokImpor = '<div class="up-gj-blok" id="up-gj-blok-impor"><div class="up-gj-subjudul">1. Impor dari HCM ke Buku Gaji</div>' + awasImpor + ringImpor + '<div class="up-slip-bilah">' + tombolImpor + '</div>' + tabelImpor + '</div>';
   // ---- 2. Bayar
-  const akunPilih = upGjAkun_();
-  const pilihAkun = '<label>Akun kas<select id="up-gj-akun">' + (by.akun || []).map(function (a) { return '<option value="' + upEsc_(a.kode) + '"' + (a.kode === akunPilih ? ' selected' : '') + '>' + upEsc_(a.kode + " - " + a.nama) + '</option>'; }).join("") + '</select></label>';
+  const akunPilih = upGjAkunAwal_(by), gajianLain = upGjAkunGajianLain_(by);
+  const akunBeda = !!(akunPilih && gajianLain && gajianLain.akun !== akunPilih);
+  const pilihAkun = '<label>Akun kas (uangnya keluar dari)<select id="up-gj-akun" onchange="upGjPilihAkun(this.value)"' + kunci + (akunPilih ? '' : ' class="up-gj-akun-kosong"') + '>' +
+    (akunPilih ? '' : '<option value="" selected>-- pilih akun --</option>') +
+    (by.akun || []).map(function (a) { return '<option value="' + upEsc_(a.kode) + '"' + (a.kode === akunPilih ? ' selected' : '') + '>' + upEsc_(a.kode + " - " + a.nama) + '</option>'; }).join("") + '</select></label>' +
+    (akunBeda ? '<div class="up-waspada up-gj-akun-awas" id="up-gj-akun-beda"><b>Akun terpilih ' + upEsc_(akunPilih) + ', padahal gajian ' + upEsc_(upTglPendek_(gajianLain.tanggal)) + ' periode ini dibayar dari ' + upEsc_(gajianLain.akun) + '.</b> Lanjutkan hanya kalau memang dari akun berbeda.</div>'
+      : (gajianLain ? '<div class="up-info up-gj-akun-ket" id="up-gj-akun-ket">Mengikuti gajian ' + upEsc_(upTglPendek_(gajianLain.tanggal)) + ' periode ini (' + upEsc_(gajianLain.akun) + ').</div>'
+        : (akunPilih ? '' : '<div class="up-info up-gj-akun-ket" id="up-gj-akun-ket">Belum ada gajian periode ini -- pilih akun yang benar-benar membayar.</div>')));
   const ringBayar = '<div class="up-slip-ringkas" id="up-gj-ringkas-bayar"><span>Slip Draf<b>' + (B.draf || 0) + '</b></span><span>Siap dibayar<b>' + (B.siap || 0) + '</b></span><span>Belum bertanggal bayar<b>' + (B.belum || 0) + '</b></span>' +
     '<span>Ditolak<b>' + (B.ditolak || 0) + '</b></span><span>Menunggu tambal<b>' + (B.ditahan || 0) + '</b></span></div>';
   const awasTahan = B.ditahan ? '<div class="up-waspada" id="up-gj-tahan-awas"><b>' + B.ditahan + ' slip menunggu tambal</b> -- kas gajiannya sudah tertulis tapi slipnya belum ditandai (pembayaran sebelumnya terputus). ' +
@@ -692,14 +937,18 @@ function upGjRender_() {
     const peringatan = dobel.length ? '<div class="up-gj-dobel"><b>Tanggal ini sudah punya ' + dobel.length + ' baris kas gaji TANPA slip</b>: ' + dobel.map(function (t) { return upEsc_(t.id) + ' ' + upEsc_(t.kategori) + ' ' + rp(t.jumlah) + (t.keterangan ? ' (' + upEsc_(t.keterangan) + ')' : ''); }).join("; ") +
       '. Kalau itu gajian yang sama (dicatat global), batalkan barisnya di Buku Kas dulu.<label class="up-gj-konfirmasi-label"><input type="checkbox" class="up-gj-konfirmasi" data-tanggal="' + upEsc_(tgl) + '"> Sudah kuperiksa: itu BUKAN gajian ini, tetap bayar</label></div>' : '';
     return '<tr data-tanggal="' + upEsc_(tgl) + '"><td><b>' + upEsc_(tgl) + '</b>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td><td class="num"><b>' + rp(g.release) + '</b></td><td class="num">' + rp(g.selisih) + '</td>' +
-      '<td class="up-slip-aksi"><button class="up-btn up-btn-kecil up-gj-bayar" type="button" onclick="upGjBayar(\'' + tJs + '\')"' + kunci + '>' + (UP_GJ_SIBUK ? 'Mengirim...' : 'Bayar') + '</button></td></tr>';
+      '<td class="up-slip-aksi"><button class="up-btn up-btn-kecil up-gj-bayar' + (akunBeda ? ' up-gj-bayar-beda' : '') + '" type="button" onclick="upGjBayar(\'' + tJs + '\')"' + (UP_GJ_SIBUK || !akunPilih ? ' disabled' : '') + '>' +
+        (UP_GJ_SIBUK ? 'Mengirim...' : (akunPilih ? '<span>Bayar</span> <span class="up-gj-bayar-akun">dari ' + upEsc_(akunPilih) + '</span>' : 'Pilih akun dulu')) + '</button></td></tr>';
   }).join("");
   const tabelGrup = (by.grup || []).length
     ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-bayar"><thead><tr><th>Tanggal bayar HCM</th><th class="num">Slip</th><th class="num">Keluar per kategori</th><th class="num">Potongan kasbon</th><th class="num">Keluar dari bank (Release)</th><th class="num">Pembulatan</th><th></th></tr></thead><tbody>' + barisGrup + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-bayar-kosong">Tidak ada slip yang siap dibayar untuk periode ini' + (B.draf ? ' -- lihat sebabnya di bawah.' : (R.baru ? ' -- impor dulu.' : '.')) + '</p>';
   const tertinggal = (by.slip || []).filter(function (o) { return o.status !== "siap"; });
-  const tabelTinggal = tertinggal.length ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-tinggal"><thead><tr><th>ID Gaji</th><th>Nama</th><th>Bagian</th><th class="num">Netto</th><th>Status</th><th>Sebab</th></tr></thead><tbody>' +
-    tertinggal.map(function (o) { return '<tr data-gaji="' + upEsc_(o.idGaji) + '"><td><span class="up-rek">' + upEsc_(o.idGaji) + '</span></td><td>' + upEsc_(o.nama) + '</td><td>' + upEsc_(o.bagian) + '</td><td class="num">' + rp(o.netto) + '</td><td>' + upEsc_(o.status) + '</td><td>' + upEsc_((o.sebab || []).join("; ")) + '</td></tr>'; }).join("") +
+  // v451: slip yang DITOLAK bisa dibatalkan di baris ini juga (tombolBatalSlip) -- "belum" (HCM belum lengkap) tidak:
+  // obatnya melengkapi HCM, bukan membatalkan slip.
+  const tabelTinggal = tertinggal.length ? '<div class="up-gj-subket">Slip yang belum bisa dibayar:</div><div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-tinggal"><thead><tr><th>ID Gaji</th><th>Nama</th><th>Bagian</th><th class="num">Netto</th><th>Status</th><th>Sebab</th><th></th></tr></thead><tbody>' +
+    tertinggal.map(function (o) { return '<tr data-gaji="' + upEsc_(o.idGaji) + '"><td><span class="up-rek">' + upEsc_(o.idGaji) + '</span></td><td>' + upEsc_(o.nama) + '</td><td>' + upEsc_(o.bagian) + '</td><td class="num">' + rp(o.netto) + '</td><td>' + upEsc_(o.status) + '</td><td class="up-gj-sebab">' + upEsc_((o.sebab || []).join("; ")) + '</td>' +
+      '<td class="up-slip-aksi">' + (o.status === "ditolak" ? tombolBatalSlip(o) : '') + '</td></tr>'; }).join("") +
     '</tbody></table></div>' : '';
   const blokBayar = '<div class="up-gj-blok" id="up-gj-blok-bayar"><div class="up-gj-subjudul">2. Bayar per tanggal bayar HCM</div>' + ringBayar + awasTahan + '<div class="up-slip-bilah">' + pilihAkun + '</div>' + tabelGrup + tabelTinggal + '</div>';
   // ---- 3. Gajian periode ini
@@ -712,6 +961,8 @@ function upGjRender_() {
           '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
       }).join("") + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-gajian-kosong">Belum ada gajian yang dibayar untuk periode ini.</p>') + '</div>';
-  el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjMuat(\'' + upGjJs_(UP_GJ.periode) + '\')"' + kunci + '>Muat ulang</button></div>' +
+  const nSlip = (R.sudah || 0) + (R.berubah || 0);
+  el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjMuat(\'' + upGjJs_(UP_GJ.periode) + '\')"' + kunci + '>Muat ulang</button>' +
+    (nSlip ? '<button id="up-gj-lihat-slip" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjLihatSlip()">Lihat ' + nSlip + ' slip periode ini</button>' : '') + '</div>' +
     pesan + blokImpor + blokBayar + blokGajian + '</div>';
 }
