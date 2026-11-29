@@ -626,14 +626,15 @@ function upSlipTabel_() {
     const idJs = typeof rjdAttrJs_ === "function" ? rjdAttrJs_(id) : upEsc_(id);
     const inp = function (medan, nilai, kelasTambah) { return '<input data-medan="' + medan + '" class="' + (kelasTambah || "") + '" value="' + upEsc_(nilai) + '" onclick="event.stopPropagation()">'; };
     const sk = saldo[String(s["ID Karyawan"] || "")];
-    const stTeks = st === "Dibayar" ? 'Dibayar <span class="up-s-ket">' + upEsc_(upTglPendek_(s["Tanggal Bayar"])) + ' &#183; ' + upEsc_(s["Akun Kas"]) + '</span>'
+    const tabung = Number(s["Titipan Gaji"]) > 0;   // v452: Release-nya ditabung (titipan gaji), tidak ditransfer
+    const stTeks = st === "Dibayar" ? 'Dibayar <span class="up-s-ket">' + upEsc_(upTglPendek_(s["Tanggal Bayar"])) + ' &#183; ' + upEsc_(s["Akun Kas"]) + '</span>' + (tabung ? ' <span class="up-tag up-tag-tabung">ditabung</span>' : '')
       : (hcm && st === "Draf" ? 'Draf <span class="up-s-ket up-slip-hcm">bayar di tab Gajian</span>' : upEsc_(st));
     const rinci = !buka ? '' : '<tr class="up-s-rinci" data-rinci="' + upEsc_(id) + '"><td colspan="' + nKol + '"><dl>' + [
       ["ID slip", id], ["ID gaji HCM", s["ID Gaji HCM"]], ["Periode", upTglPendek_(s["Periode Dari"]) + " \u2013 " + upTglPendek_(s["Periode Sampai"])], ["Bulan gaji", s["Bulan Gaji"]],
       ["Jenis", s.Jenis], ["Hari hadir", s["Hari Hadir"]], ["Pcs", Number(s.Pcs) > 0 ? Number(s.Pcs).toLocaleString("id-ID") : ""],
       ["Tunjangan", Number(s.Tunjangan) > 0 ? upSlipRp_(s.Tunjangan) : ""], ["THR", Number(s.THR) > 0 ? upSlipRp_(s.THR) : ""],
       ["Potongan lain", Number(s["Potongan Lain"]) > 0 ? upSlipRp_(s["Potongan Lain"]) : ""], ["Keterangan potongan", s["Keterangan Potongan"]],
-      ["Dibayar", st === "Dibayar" ? s["Tanggal Bayar"] + " dari " + s["Akun Kas"] : ""], ["ID gajian", s["ID Gajian"]], ["Alasan batal", s["Alasan Batal"]]
+      ["Dibayar", st === "Dibayar" ? s["Tanggal Bayar"] + " dari " + s["Akun Kas"] : ""], ["Ditabung (titipan gaji, tidak ditransfer)", tabung ? upSlipRp_(s["Titipan Gaji"]) : ""], ["ID gajian", s["ID Gajian"]], ["Alasan batal", s["Alasan Batal"]]
     ].filter(function (x) { return x[1] !== "" && x[1] !== undefined && x[1] !== null; }).map(function (x) { return '<div><dt>' + upEsc_(x[0]) + '</dt><dd>' + upEsc_(x[1]) + '</dd></div>'; }).join("") + '</dl></td></tr>';
     return '<tr data-slip="' + upEsc_(id) + '" class="up-s-baris ' + kelas + (sunting ? ' up-slip-edit' : '') + (buka ? ' up-s-terbuka' : '') + '" onclick="upSlipBuka(\'' + idJs + '\')" title="Klik untuk rincian slip">' +
       (kol.pilih ? '<td class="up-s-pilih">' + (isDraf ? '<input type="checkbox" class="up-slip-pilih" value="' + upEsc_(id) + '" onclick="event.stopPropagation()">' : '') + '</td>' : '') +
@@ -840,7 +841,8 @@ function upGjBayar(tanggal) {
     if (d.sudahTercatat) return "Gajian " + d.idGajian + " sudah tercatat sebelumnya (" + d.jumlahSlip + " slip) -- tidak dibayar dua kali.";
     if (d.dipulihkan) return d.jumlahSlip + " slip ditambal (kas gajiannya sudah tertulis sebelumnya, tidak ditulis lagi).";
     try { localStorage.setItem(UP_GJ_AKUN_SIMPAN, String(d.akun || akun)); } catch (e) { /* penyimpanan diblokir: akun tidak diingat */ }
-    return "Gajian " + d.idGajian + " dibayar " + d.tanggal + " dari " + d.akun + ": " + d.jumlahSlip + " slip, keluar dari bank " + upRp_(d.release) +
+    return "Gajian " + d.idGajian + " dibayar " + d.tanggal + " dari " + d.akun + ": " + d.jumlahSlip + " slip, keluar dari bank " + upRp_(d.titipan ? d.bank : d.release) +
+      (d.titipan ? " (Release " + upRp_(d.release) + "; " + upRp_(d.titipan) + " DITABUNG, tidak keluar -- masuk titipan gaji)" : "") +
       " (potongan kasbon " + upRp_(d.potongan) + "), " + (d.kas || []).length + " baris kas" + ((d.tertinggal || []).length ? "; " + d.tertinggal.length + " slip belum ikut" : "") + ".";
   }, "up-gj-bayar");
 }
@@ -936,7 +938,10 @@ function upGjRender_() {
     const kat = Object.keys(g.perKategori || {}).sort().map(function (k) { return upEsc_(k) + ' ' + rp(g.perKategori[k]); }).join("<br>");
     const peringatan = dobel.length ? '<div class="up-gj-dobel"><b>Tanggal ini sudah punya ' + dobel.length + ' baris kas gaji TANPA slip</b>: ' + dobel.map(function (t) { return upEsc_(t.id) + ' ' + upEsc_(t.kategori) + ' ' + rp(t.jumlah) + (t.keterangan ? ' (' + upEsc_(t.keterangan) + ')' : ''); }).join("; ") +
       '. Kalau itu gajian yang sama (dicatat global), batalkan barisnya di Buku Kas dulu.<label class="up-gj-konfirmasi-label"><input type="checkbox" class="up-gj-konfirmasi" data-tanggal="' + upEsc_(tgl) + '"> Sudah kuperiksa: itu BUKAN gajian ini, tetap bayar</label></div>' : '';
-    return '<tr data-tanggal="' + upEsc_(tgl) + '"><td><b>' + upEsc_(tgl) + '</b>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td><td class="num"><b>' + rp(g.release) + '</b></td><td class="num">' + rp(g.selisih) + '</td>' +
+    return '<tr data-tanggal="' + upEsc_(tgl) + '"><td><b>' + upEsc_(tgl) + '</b>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td>' +
+      // v452 (gs >= @485): Release yang DITABUNG tidak keluar dari bank -- angka tebalnya yang benar-benar keluar (g.bank), rinciannya di bawah
+      '<td class="num up-gj-bank"><b>' + rp(g.titipan ? g.bank : g.release) + '</b>' + (g.titipan ? '<div class="up-sub up-gj-tabung">Release ' + rp(g.release) + ' &#8722; ditabung ' + rp(g.titipan) + ' (' + (g.orangTitipan || 0) + ' orang)</div>' : '') + '</td>' +
+      '<td class="num">' + rp(g.selisih) + '</td>' +
       '<td class="up-slip-aksi"><button class="up-btn up-btn-kecil up-gj-bayar' + (akunBeda ? ' up-gj-bayar-beda' : '') + '" type="button" onclick="upGjBayar(\'' + tJs + '\')"' + (UP_GJ_SIBUK || !akunPilih ? ' disabled' : '') + '>' +
         (UP_GJ_SIBUK ? 'Mengirim...' : (akunPilih ? '<span>Bayar</span> <span class="up-gj-bayar-akun">dari ' + upEsc_(akunPilih) + '</span>' : 'Pilih akun dulu')) + '</button></td></tr>';
   }).join("");
@@ -950,14 +955,22 @@ function upGjRender_() {
     tertinggal.map(function (o) { return '<tr data-gaji="' + upEsc_(o.idGaji) + '"><td><span class="up-rek">' + upEsc_(o.idGaji) + '</span></td><td>' + upEsc_(o.nama) + '</td><td>' + upEsc_(o.bagian) + '</td><td class="num">' + rp(o.netto) + '</td><td>' + upEsc_(o.status) + '</td><td class="up-gj-sebab">' + upEsc_((o.sebab || []).join("; ")) + '</td>' +
       '<td class="up-slip-aksi">' + (o.status === "ditolak" ? tombolBatalSlip(o) : '') + '</td></tr>'; }).join("") +
     '</tbody></table></div>' : '';
-  const blokBayar = '<div class="up-gj-blok" id="up-gj-blok-bayar"><div class="up-gj-subjudul">2. Bayar per tanggal bayar HCM</div>' + ringBayar + awasTahan + '<div class="up-slip-bilah">' + pilihAkun + '</div>' + tabelGrup + tabelTinggal + '</div>';
+  // v452 (gs >= @485): gaji yang DITABUNG (Keterangan HCM persis "Ditabung") -- siapa & berapa disebut sebelum tombol Bayar; keterangan
+  // yang hanya MIRIP diperlakukan ditransfer dan diperingatkan (server tidak menebak).
+  const ditabung = (by.slip || []).filter(function (o) { return o.status === "siap" && o.titipan > 0; });
+  const infoTabung = ditabung.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tabung-info"><b>' + ditabung.length + ' slip DITABUNG</b> (Keterangan HCM "Ditabung") -- tidak keluar dari bank, masuk titipan gaji: ' +
+    ditabung.map(function (o) { return upEsc_(o.nama) + ' ' + rp(o.titipan); }).join("; ") + '. Saldonya di <a href="/p/kas.html#kasbon">tab Kasbon halaman Kas</a>.</div>' : '';
+  const mirip = by.titipanMirip || [];
+  const awasMirip = mirip.length ? '<div class="up-waspada" id="up-gj-mirip-awas"><b>' + mirip.length + ' baris HCM berketerangan MIRIP "Ditabung" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
+    mirip.map(function (m) { return upEsc_(m.nama) + ' (' + upEsc_(m.idGaji) + ') "' + upEsc_(m.keterangan) + '"'; }).join("; ") + '. Kalau maksudnya ditabung, tulis Keterangan persis <b>Ditabung</b> di HCM lalu Muat ulang.</div>' : '';
+  const blokBayar = '<div class="up-gj-blok" id="up-gj-blok-bayar"><div class="up-gj-subjudul">2. Bayar per tanggal bayar HCM</div>' + ringBayar + awasTahan + awasMirip + infoTabung + '<div class="up-slip-bilah">' + pilihAkun + '</div>' + tabelGrup + tabelTinggal + '</div>';
   // ---- 3. Gajian periode ini
   const gajian = by.gajian || [];
   const blokGajian = '<div class="up-gj-blok" id="up-gj-blok-gajian"><div class="up-gj-subjudul">3. Gajian periode ini</div>' + (gajian.length
     ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-gajian"><thead><tr><th>ID Gajian</th><th>Tanggal</th><th>Akun</th><th class="num">Slip</th><th class="num">Keluar dari bank</th><th class="num">Potongan kasbon</th><th>Status</th><th></th></tr></thead><tbody>' +
       gajian.map(function (x) {
         const batal = x.status !== "Dibayar";
-        return '<tr data-gajian="' + upEsc_(x.idGajian) + '" class="' + (batal ? 'up-slip-batal' : 'up-slip-dibayar') + '"><td><span class="up-rek">' + upEsc_(x.idGajian) + '</span></td><td>' + upEsc_(x.tanggal) + '</td><td>' + upEsc_(x.akun) + '</td><td class="num">' + x.jumlah + '</td><td class="num">' + rp(x.release) + '</td><td class="num">' + rp(x.potongan) + '</td>' +
+        return '<tr data-gajian="' + upEsc_(x.idGajian) + '" class="' + (batal ? 'up-slip-batal' : 'up-slip-dibayar') + '"><td><span class="up-rek">' + upEsc_(x.idGajian) + '</span></td><td>' + upEsc_(x.tanggal) + '</td><td>' + upEsc_(x.akun) + '</td><td class="num">' + x.jumlah + '</td><td class="num up-gj-bank">' + rp(x.release - (x.titipan || 0)) + (x.titipan ? '<div class="up-sub up-gj-tabung">ditabung ' + rp(x.titipan) + '</div>' : '') + '</td><td class="num">' + rp(x.potongan) + '</td>' +
           '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
       }).join("") + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-gajian-kosong">Belum ada gajian yang dibayar untuk periode ini.</p>') + '</div>';

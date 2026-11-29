@@ -1627,6 +1627,8 @@ function ksRenderJurnal_() {
   if (p.piutang) baris.push(['Piutang usaha (121), bruto per invoice' + rinci(p.piutang), ksRp(p.piutang.gl), ksRp(p.piutang.buku), lencana(p.piutang.beda === 0 && !(p.piutang.rinci || []).length, p.piutang.beda)]);
   if (p.uangMuka) baris.push(['Uang muka order (219), per PO' + rinci(p.uangMuka), ksRp(p.uangMuka.gl), ksRp(p.uangMuka.buku), lencana(p.uangMuka.beda === 0 && !(p.uangMuka.rinci || []).length, p.uangMuka.beda)]);
   if (p.kasbon) baris.push(['Kasbon karyawan (' + ksEsc_(p.kasbon.akun) + ')', ksRp(p.kasbon.gl), ksRp(p.kasbon.buku), lencana(p.kasbon.beda === 0, p.kasbon.beda)]);
+  // v452 (gs >= @485): titipan gaji 213 -- hanya digambar kalau ada isinya (kebanyakan bulan: nol vs nol)
+  if (p.titipan && (p.titipan.gl || p.titipan.buku)) baris.push(['Titipan gaji karyawan (' + ksEsc_(p.titipan.akun) + ')', ksRp(p.titipan.gl), ksRp(p.titipan.buku), lencana(p.titipan.beda === 0, p.titipan.beda)]);
   // Tahap 2B (gs @413): utang usaha per tagihan supplier. Server lama tanpa medan -> baris tidak dirender (bukan Rp 0 palsu).
   if (p.utang) baris.push(['Utang usaha (211), per tagihan supplier' + rinci(p.utang), ksRp(p.utang.gl), ksRp(p.utang.buku), lencana(p.utang.beda === 0 && !(p.utang.rinci || []).length, p.utang.beda)]);
   // Tahap 3B (gs @416): persediaan 131+133 vs SD Stok RJD x rata-rata. null (mode beban langsung) / tanpa medan (server lama) -> baris tidak ada.
@@ -2543,7 +2545,7 @@ function ksKasbonRender_() {
   const pesan = '<div id="ks-kb-pesan" class="rjd-beli-pesan' + (KS_KB_PESAN ? (KS_KB_PESAN.galat ? ' rjd-beli-galat' : ' rjd-beli-ok') : '') + '">' + (KS_KB_PESAN ? ksEsc_(KS_KB_PESAN.teks) : '') + '</div>';
   if (!d.aktif) {   // BELUM AKTIF: angka per orang belum bisa dipercaya tanpa saldo awal -- yang tampil hanya panel migrasi
     el.innerHTML = '<div class="ks-kartu" id="ks-kb-kartu">' + judul + '<p class="ks-info" id="ks-kb-belum">Buku kasbon belum aktif: saldo awal kasbon per orang belum diisi. ' +
-      'Sesudah disimpan, sisa kasbon tiap orang dihitung dari saldo awal itu, kasbon buku kas, dan potongan gajian.</p>' + pesan + ksKbAwalHtml_() + '</div>';
+      'Sesudah disimpan, sisa kasbon tiap orang dihitung dari saldo awal itu, kasbon buku kas, dan potongan gajian.</p>' + pesan + ksKbAwalHtml_() + '</div>' + ksTtHtml_();
     return;
   }
   const isi = KS_KB_SUB === "pinjaman" ? ksKbPinjamanHtml_() : KS_KB_SUB === "usulan" ? ksKbUsulanHtml_() : ksKbOrangHtml_();
@@ -2552,7 +2554,7 @@ function ksKasbonRender_() {
     '<div class="ks-kb-bilah-aksi">' + (KS_KB_AWAL.buka ? '' : '<button type="button" class="ks-btn" data-aksi="awal-buka" id="ks-kb-awal-buka">Saldo awal &amp; pendaftaran</button>') +
     (KS_KB_FORM ? '' : '<button type="button" class="ks-btn ks-btn-utama" data-aksi="form" id="ks-kb-tambah">+ Catat kasbon baru</button>') + '</div></div>' +
     (KS_KB_AWAL.buka ? ksKbAwalHtml_() : '') + (KS_KB_FORM ? ksKbFormHtml_() : '') + pesan + isi +
-    '<div class="ks-aksi"><button class="ks-btn" type="button" data-aksi="muat">Muat ulang</button></div></div>';
+    '<div class="ks-aksi"><button class="ks-btn" type="button" data-aksi="muat">Muat ulang</button></div></div>' + ksTtHtml_();   // v452: kartu kedua, titipan gaji
   if (KS_KB_FORM) ksKbFormPasang_();
 }
 
@@ -2861,10 +2863,125 @@ function ksKbCetak_(id) {
   try { window.print(); } catch (e) { lepas(); }
 }
 
+// ---------- TITIPAN GAJI (v452, butuh gs >= @485): bagian kedua tab Kasbon ----------
+/* Gaji yang DITABUNG karyawan = utang RJD kepada mereka (akun 213), kebalikan kasbon. Server (titipan-gaji.js) menurunkan saldonya:
+   saldo awal (register) + Release slip berketerangan "Ditabung" di HCM saat gajian dibayar - pencairan di buku kas. Layar TIDAK
+   menghitung apa pun: semuanya medan `titipan` jawaban getBukuKasbon. Bagian ini berdiri sendiri -- tampil juga selama Buku Kasbon belum
+   aktif -- dan tidak digambar sama sekali kalau server belum mengirim medannya (gs < @485).
+   Cairkan = baris buku kas Keluar "Pencairan titipan gaji" (pola Catat bayar tunai kasbon): pindah ke tab Buku kas, form terisi; server
+   menolak yang melebihi saldo. Saldo awal: satu per orang; angka lain hanya dengan centang Ganti. */
+let KS_TT_BUKA = "", KS_TT_AWAL = { buka: false, sibuk: false }, KS_TT_PESAN = null;   // pesan kartu ini DISIMPAN: kartunya digambar ulang sesudah tiap tulisan
+function ksTtHtml_() {
+  const t = KS_KB && KS_KB.titipan; if (!t) return "";
+  const orang = t.orang || [], pr = t.predikat || null, E = ksEsc_;
+  const judul = '<div class="ks-kartu-judul">Titipan gaji <small>gaji yang ditabung karyawan &#8212; utang RJD kepada mereka</small></div>';
+  const info = '<p class="ks-info" id="ks-tt-info">Baris HCM berketerangan <b>' + E(t.keteranganHCM || "Ditabung") + '</b> tidak keluar dari bank saat Bayar gajian: jumlah Release-nya masuk ke sini. ' +
+    'Saat karyawan mengambilnya, tekan <b>Cairkan</b> (buku kas, kategori ' + E(t.kategoriKeluar || "") + ').</p>';
+  const awasKat = t.kategoriAda === false ? '<div class="ks-jt-awas" id="ks-tt-kategori"><b>Kategori kas titipan belum ada di SD Kategori Kas.</b> Bayar gajian yang memuat gaji ditabung dan pencairan akan ditolak sampai ' +
+    '<b>jalankanMigrasiKategoriKas()</b> (berkas migrasi-kategori-kas.js) dijalankan dari editor Apps Script.</div>' : '';
+  const ring = '<div class="rjd-beli-ringkas ks-kb-ringkas" id="ks-tt-ringkas"><div>Saldo titipan<b>Rp ' + ksRp((t.ringkas || {}).saldo || 0) + '</b></div><div>Orang<b>' + ((t.ringkas || {}).orang || 0) + '</b></div>' +
+    '<div>Akun ' + E(t.akun || "213") + ' vs saldo per orang<b>' + (pr ? (pr.cocok ? '<span class="ks-jt-cocok">COCOK</span>' : '<span class="ks-jt-beda">BEDA ' + ksRp(pr.beda) + '</span>') : '-') + '</b></div></div>';
+  const awas = (t.peringatan || []).length ? '<div class="ks-jt-awas" id="ks-tt-awas"><b>Perlu dirapikan:</b><ul>' + t.peringatan.map(function (p) { return '<li>' + E(p.pesan) + '</li>'; }).join("") + '</ul></div>' : '';
+  const tabel = !orang.length ? '<p class="ks-info" id="ks-tt-kosong">Belum ada titipan gaji.</p>' :
+    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-tt-tabel" id="ks-tt-orang"><thead><tr><th>Nama</th><th class="ks-td-rp">Saldo awal</th><th class="ks-td-rp">Ditabung</th>' +
+    '<th class="ks-td-rp">Dicairkan</th><th class="ks-td-rp">Saldo</th><th>Terakhir</th><th></th></tr></thead><tbody>' +
+    orang.map(function (o) {
+      const buka = KS_TT_BUKA === o.nama, jenis = { awal: "saldo awal", tabung: "ditabung", cair: "dicairkan" };
+      return '<tr class="ks-tt-baris' + (buka ? ' ks-kb-terbuka' : '') + '" data-aksi="tt-buka" data-nama="' + E(o.nama) + '" aria-expanded="' + buka + '" title="Klik untuk riwayat">' +
+        '<td><b>' + E(o.nama) + '</b>' + (o.dikenal === false ? '<div class="ks-kb-tanda">nama tidak dikenal &#8212; tambah padanan</div>' : '') + '</td>' +
+        '<td class="ks-td-rp">' + (o.saldoAwal ? ksRp(o.saldoAwal) : '-') + '</td><td class="ks-td-rp">' + (o.ditabung ? ksRp(o.ditabung) : '-') + '</td><td class="ks-td-rp">' + (o.dicairkan ? ksRp(o.dicairkan) : '-') + '</td>' +
+        '<td class="ks-td-rp ks-tt-saldo' + (o.saldo < 0 ? ' ks-minus' : '') + '"><b>' + ksRp(o.saldo || 0) + '</b></td>' +
+        '<td class="ks-tt-akhir">' + (o.terakhir ? E(ksKbTgl_(o.terakhir.tanggal)) + ' &#183; ' + E(jenis[o.terakhir.jenis] || o.terakhir.jenis) + ' ' + ksRp(o.terakhir.jumlah) : '-') + '</td>' +
+        '<td class="ks-tt-aksi">' + (o.saldo > 0 ? '<button type="button" class="ks-btn" data-aksi="tt-cair" data-nama="' + E(o.nama) + '">Cairkan</button>' : '') + '</td></tr>' +
+        (buka ? '<tr class="ks-kb-rinci-baris"><td colspan="7">' + ksTtRinciHtml_(o) + '</td></tr>' : '');
+    }).join("") + '</tbody></table></div>';
+  const a = KS_TT_AWAL, nama = (KS_KB.namaBaku || []);
+  const form = !a.buka ? '' : '<div class="ks-kb-form" id="ks-tt-awal"><div class="ks-kb-form-judul">Saldo awal titipan gaji</div>' +
+    '<p class="ks-info">Gaji yang sudah ditabung <b>sebelum</b> ' + E(ksKbTgl_(KS_KB.mulaiKas || "")) + ' (di luar buku SIMPRO), per ' + E(ksKbTgl_(t.tanggalAwal || "")) + '. Satu angka per orang; yang sesudah itu dicatat otomatis saat Bayar gajian.</p>' +
+    '<div class="rjd-beli-form"><div class="rjd-beli-field"><label for="ks-tt-nama">Nama karyawan</label><select id="ks-tt-nama"><option value="">-- pilih nama --</option>' +
+    nama.map(function (n) { return '<option value="' + E(n) + '">' + E(n) + '</option>'; }).join("") + '</select></div>' +
+    '<div class="rjd-beli-field"><label for="ks-tt-jumlah">Saldo awal (Rp)</label><input id="ks-tt-jumlah" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>' +
+    '<label class="ks-sr-cek ks-tt-cek"><input id="ks-tt-ganti" type="checkbox"> ganti saldo awal yang sudah ada (yang lama dibatalkan; isi 0 untuk menghapusnya)</label>' +
+    '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="tt-awal-simpan" id="ks-tt-simpan"' + (a.sibuk ? ' disabled' : '') + '>' + (a.sibuk ? 'Menyimpan...' : 'Simpan saldo awal') + '</button>' +
+    '<button type="button" class="ks-btn" data-aksi="tt-awal-tutup">Batal</button></div></div>';
+  const terdaftar = (t.awal || []).length ? '<p class="ks-info" id="ks-tt-terdaftar">Saldo awal tercatat: ' + t.awal.map(function (x) { return E(x.nama) + ' Rp ' + ksRp(x.jumlah) + ' (' + E(x.no) + ')'; }).join("; ") + '.</p>' : '';
+  return '<div class="ks-kartu ks-tt-kartu" id="ks-tt-kartu">' + judul + info + awasKat + ring + awas +
+    '<div class="ks-kb-bilah"><div></div><div class="ks-kb-bilah-aksi">' + (a.buka ? '' : '<button type="button" class="ks-btn" data-aksi="tt-awal-buka" id="ks-tt-awal-buka">Saldo awal titipan</button>') + '</div></div>' +
+    form + '<div id="ks-tt-pesan" class="rjd-beli-pesan' + (KS_TT_PESAN ? (KS_TT_PESAN.galat ? ' rjd-beli-galat' : ' rjd-beli-ok') : '') + '">' + (KS_TT_PESAN ? E(KS_TT_PESAN.teks) : '') + '</div>' + tabel + terdaftar + '</div>';
+}
+function ksTtRinciHtml_(o) {
+  const m = ((KS_KB.titipan || {}).mutasi || {})[o.nama] || [];
+  return '<div class="ks-kb-rinci" id="ks-tt-rinci"><div class="ks-kb-rinci-kepala"><div><b>' + ksEsc_(o.nama) + '</b> &#183; saldo titipan <b>Rp ' + ksRp(o.saldo || 0) + '</b></div>' +
+    '<div class="ks-kb-rinci-aksi"><button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-tt-rinci">Cetak</button></div></div>' +
+    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-tt-mutasi"><thead><tr><th>Tanggal</th><th>Kejadian</th><th>Ref</th><th class="ks-td-rp">Ditabung</th><th class="ks-td-rp">Dicairkan</th><th class="ks-td-rp">Saldo</th></tr></thead><tbody>' +
+    m.map(function (x) {
+      return '<tr><td class="ks-td-tgl">' + ksEsc_(ksKbTgl_(x.tanggal)) + '</td><td class="ks-tt-ket">' + ksEsc_(x.keterangan) + '</td><td class="ks-mono">' + ksEsc_(x.ref || "") + '</td>' +
+        '<td class="ks-td-rp">' + (x.masuk ? ksRp(x.masuk) : '') + '</td><td class="ks-td-rp">' + (x.keluar ? ksRp(x.keluar) : '') + '</td><td class="ks-td-rp"><b>' + ksRp(x.saldo) + '</b></td></tr>';
+    }).join("") + '</tbody></table></div></div>';
+}
+function ksTtPesan_(teks, galat) {
+  KS_TT_PESAN = teks ? { teks: teks, galat: !!galat } : null;
+  const el = document.getElementById("ks-tt-pesan");
+  if (el) { el.textContent = teks || ""; el.className = "rjd-beli-pesan" + (teks ? (galat ? " rjd-beli-galat" : " rjd-beli-ok") : ""); }
+}
+/** Cairkan = form buku kas terisi (Keluar, kategori pencairan, Pihak = orangnya). Jumlah & akun diisi orang; server menolak > saldo. */
+function ksTtCairkan_(nama) {
+  const t = (KS_KB && KS_KB.titipan) || {}, o = (t.orang || []).filter(function (x) { return x.nama === nama; })[0] || {};
+  const kat = t.kategoriKeluar || "Pencairan titipan gaji";
+  // Nilai yang dipasang ke <select> yang tidak memuatnya hilang DIAM-DIAM (form terbaca "kategori belum dipilih", atau lebih buruk: orang
+  // memilih kategori lain). Kategori ini baru ada sesudah jalankanMigrasiKategoriKas() -- kalau belum, katakan itu DI SINI, jangan pindah tab.
+  const adaKat = !!(KS_DATA && (KS_DATA.kategori || []).some(function (k) { return k.arah === "Keluar" && k.kategori === kat && k.aktif !== false; }));
+  if (!adaKat) { ksTtPesan_('Kategori kas "' + kat + '" belum ada di buku kas -- jalankan jalankanMigrasiKategoriKas() (berkas migrasi-kategori-kas.js) dari editor Apps Script, lalu muat ulang halaman ini.', true); return; }
+  if (typeof ksPilihTab === "function") ksPilihTab("buku", { tanpaGulir: true });
+  const radio = document.querySelector('input[name="ks-arah"][value="Keluar"]'); if (radio) { radio.checked = true; if (typeof ksFormArahBerubah === "function") ksFormArahBerubah(); }
+  const isi = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+  isi("ks-in-kategori", kat); isi("ks-in-pihak", nama); isi("ks-in-ket", "Pencairan titipan gaji " + nama); isi("ks-in-jumlah", "");
+  if (typeof ksPanduanKategori_ === "function") ksPanduanKategori_();
+  ksPesan_("Form kas terisi untuk pencairan titipan gaji " + nama + " (saldo Rp " + ksRp(o.saldo || 0) + "). Isi jumlah & akun, lalu Simpan -- server menolak yang melebihi saldonya.", false);
+  const f = document.getElementById("ks-in-jumlah"); if (f) { try { f.scrollIntoView({ block: "center" }); } catch (e) { /* browser tua */ } f.focus(); }
+}
+function ksTtAwalSimpan_() {
+  if (KS_TT_AWAL.sibuk) return;
+  const v = function (id) { const e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
+  const x = { nama: v("ks-tt-nama"), jumlah: ksParseRp_(v("ks-tt-jumlah")), ganti: !!(document.getElementById("ks-tt-ganti") || {}).checked };
+  if (!x.nama) { ksTtPesan_("Pilih nama karyawan dari daftar.", true); return; }
+  if (v("ks-tt-jumlah") === "" || isNaN(x.jumlah) || x.jumlah < 0 || (!x.ganti && !(x.jumlah > 0))) { ksTtPesan_("Saldo awal belum terbaca.", true); return; }
+  const payload = Object.assign({}, x); payload.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_("ks-tt-awal", x) : "";
+  KS_TT_AWAL.sibuk = true; const b = document.getElementById("ks-tt-simpan"); if (b) { b.disabled = true; b.textContent = "Menyimpan..."; }
+  ksKirim_("simpanSaldoAwalTitipan", { payload: payload }).then(function (d) {
+    if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-tt-awal");
+    KS_TT_AWAL = { buka: false, sibuk: false };
+    KS_TT_PESAN = { teks: d.sudahTercatat ? "Saldo awal titipan " + (d.nama || x.nama) + " sudah tercatat (" + (d.no || "") + ")." :
+      (d.jumlah ? "Saldo awal titipan " + (d.nama || x.nama) + " Rp " + ksRp(d.jumlah) + " tercatat (" + (d.no || "") + ")" + (d.dibatalkan ? ", menggantikan yang lama" : "") + "." : "Saldo awal titipan " + (d.nama || x.nama) + " dihapus."), galat: false };
+    ksKbSegarkan_();
+  }).catch(function (e) {
+    KS_TT_AWAL.sibuk = false;
+    if (e && e.server && typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-tt-awal");   // ditolak server = jawaban pasti; putus = kunci dipertahankan
+    const b2 = document.getElementById("ks-tt-simpan"); if (b2) { b2.disabled = false; b2.textContent = "Simpan saldo awal"; }
+    ksTtPesan_(e && e.server ? String(e.message) : "Saldo awal tidak sampai ke server -- sambungan terputus. Tekan Simpan lagi (aman: tidak tercatat dua kali).", true);
+  });
+}
+/** Menggambar ulang KARTU TITIPAN saja: form "Catat kasbon baru" / panel saldo awal kasbon yang sedang diisi di kartu atas tidak ikut dibuang. */
+function ksTtGambar_() {
+  const k = document.getElementById("ks-tt-kartu"); if (!k) { ksKasbonRender_(); return; }
+  k.outerHTML = ksTtHtml_();
+  const s = document.getElementById("ks-tt-nama"); if (s && typeof ksKomboPasang_ === "function") ksKomboPasang_(s);   // nama dicari dengan mengetik (kombo v449)
+}
+/** Klik di bagian titipan (dipanggil ksKbKlik_). true = sudah ditangani. */
+function ksTtKlik_(a, t) {
+  if (a === "tt-buka") { const n = t.getAttribute("data-nama"); KS_TT_BUKA = KS_TT_BUKA === n ? "" : n; ksTtGambar_(); return true; }
+  if (a === "tt-cair") { ksTtCairkan_(t.getAttribute("data-nama")); return true; }
+  if (a === "tt-awal-buka") { KS_TT_AWAL = { buka: true, sibuk: false }; KS_TT_PESAN = null; ksTtGambar_(); const j = document.getElementById("ks-tt-jumlah"); if (j) j.inputMode = "decimal"; return true; }
+  if (a === "tt-awal-tutup") { KS_TT_AWAL = { buka: false, sibuk: false }; KS_TT_PESAN = null; ksTtGambar_(); return true; }
+  if (a === "tt-awal-simpan") { ksTtAwalSimpan_(); return true; }
+  return false;
+}
+
 // ---------- pendengar (satu per wadah) ----------
 function ksKbKlik_(e) {
   const t = e.target && e.target.closest ? e.target.closest("[data-aksi]") : null; if (!t) return;
   const a = t.getAttribute("data-aksi");
+  if (ksTtKlik_(a, t)) return;   // v452: aksi kartu titipan gaji (awalan tt-)
   if (a === "muat") { KS_KB = null; KS_KB_STATUS = ""; KS_KB_PESAN = null; ksKasbonMuat(); }
   else if (a === "sub") { KS_KB_SUB = t.getAttribute("data-sub"); ksKasbonRender_(); }
   else if (a === "buka") {

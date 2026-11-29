@@ -416,6 +416,20 @@
 .ks-kb-aksi-sel .ks-btn-kecil { color: var(--ink, #17212F); border-color: var(--line, #E5E0D6); }   /* netral; .ks-btn-kecil polos = merah (Batalkan buku kas) */
 .ks-kb-aksi-sel .ks-btn-kecil.ks-kb-batal { color: #8f2c22; border-color: #E6C3BF; }
 .ks-kb-form { border: 1px solid var(--line, #E5E0D6); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; background: #FFFDF8; }
+/* v452: kartu TITIPAN GAJI (bagian kedua tab Kasbon). Tabelnya 7 kolom berisi rupiah: kata utuh + lantai lebar di dalam .ks-gulir
+   (bundel Blogger memberi body word-break; tanpa ini angka terbelah di layar sempit). Baris bisa diklik untuk riwayat. */
+.ks-tt-kartu { margin-top: 16px; }
+.ks-tt-tabel { min-width: 680px; }
+.ks-tt-tabel td, .ks-tt-tabel th, .ks-tt-mutasi td, .ks-tt-mutasi th { word-break: normal; overflow-wrap: normal; }
+.ks-tt-tabel td.ks-td-rp, .ks-tt-tabel td.ks-tt-akhir, .ks-tt-tabel td.ks-tt-aksi, .ks-tt-mutasi td.ks-td-rp, .ks-tt-mutasi td.ks-td-tgl { white-space: nowrap; }
+.ks-tt-mutasi { min-width: 560px; }
+.ks-tt-baris { cursor: pointer; }
+.ks-tt-baris:hover { background: var(--paper, #FAF7F2); }
+.ks-tt-aksi { text-align: right; }
+/* .ks-sr-cek ber-nowrap (dibuat untuk label pendek di bilah saring); kalimat centang "ganti" panjang -- di 390 px ia meluber 135 px keluar
+   layar dan menggeser halaman (jalan167 G). Di kartu ini labelnya membungkus, kotaknya tetap di baris pertama. */
+.ks-sr-cek.ks-tt-cek { white-space: normal; display: flex; align-items: flex-start; margin-top: 8px; }
+.ks-sr-cek.ks-tt-cek input { flex: 0 0 16px; margin-top: 1px; }
 .ks-kb-form-judul { font-weight: 800; font-size: 13px; color: var(--ink, #17212F); margin: 0 0 10px; }
 .ks-kb-form-ringkas { font-size: 12.5px; line-height: 1.6; color: var(--ink, #17212F); background: var(--cream, #F6F1E7); border-radius: 9px; padding: 8px 12px; margin: 0 0 10px; }
 .ks-kb-form-ringkas:empty { display: none; }
