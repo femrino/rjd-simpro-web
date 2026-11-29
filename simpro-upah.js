@@ -740,13 +740,22 @@ let UP_GJ = null, UP_GJ_URUT = 0, UP_GJ_STATUS = "", UP_GJ_PESAN = null, UP_GJ_S
    Tombolnya menyebut akunnya ("Bayar dari BANK1"), dan akun yang BEDA dari gajian lain periode itu diberi peringatan di tempat. */
 let UP_GJ_AKUN = null;
 const UP_GJ_AKUN_SIMPAN = "up-gj-akun";
+/* v454 (gs >= @486) -- CARA BAYAR dari Keterangan HCM. Kelompok bayar = tanggal + cara: "bank" (transfer; akun dipilih di sini) atau
+   "tunai" (Keterangan persis Tunai/Cash; keluar dari akun kas tunai `by.akunTunai`, tidak bisa dipilih). Server menolak kelompok
+   transfer dari akun berjenis Tunai, jadi akun tunai TIDAK ditawarkan di <select> (dan tidak pernah jadi bawaan dari gajian tunai
+   sebelumnya). gs lama tidak mengirim `jenis` -> semua akun ditawarkan, persis v453. */
+function upGjAkunBank_(by) {
+  const a = (by && by.akun) || [];
+  return a.some(function (x) { return x.jenis !== undefined; }) ? a.filter(function (x) { return x.jenis !== "Tunai"; }) : a;
+}
 function upGjAkunGajianLain_(by) {
-  const g = ((by && by.gajian) || []).filter(function (x) { return x.status === "Dibayar" && x.akun; })
+  const bank = upGjAkunBank_(by).map(function (a) { return a.kode; });
+  const g = ((by && by.gajian) || []).filter(function (x) { return x.status === "Dibayar" && x.akun && bank.indexOf(x.akun) !== -1; })
     .sort(function (a, b) { return String(a.tanggal) < String(b.tanggal) ? -1 : String(a.tanggal) > String(b.tanggal) ? 1 : 0; });
   return g.length ? g[g.length - 1] : null;
 }
 function upGjAkunAwal_(by) {
-  const ada = function (k) { return ((by && by.akun) || []).some(function (a) { return a.kode === k; }); };
+  const ada = function (k) { return upGjAkunBank_(by).some(function (a) { return a.kode === k; }); };
   if (UP_GJ_AKUN && UP_GJ && UP_GJ_AKUN.periode === UP_GJ.periode && (UP_GJ_AKUN.kode === "" || ada(UP_GJ_AKUN.kode))) return UP_GJ_AKUN.kode;
   const g = upGjAkunGajianLain_(by); if (g && ada(g.akun)) return g.akun;
   try { const s = localStorage.getItem(UP_GJ_AKUN_SIMPAN); if (s && ada(s)) return s; } catch (e) { /* penyimpanan diblokir */ }
@@ -803,7 +812,8 @@ function upGjAksi_(action, payload, sesudah, kunci) {
   upSlipKirim_(action, payload)
     .then(function (d) {
       upKunciLepas_(kunci);   // v443
-      UP_GJ_SIBUK = false; UP_GJ_PESAN = { teks: sesudah(d), galat: false };
+      const ps = sesudah(d);
+      UP_GJ_SIBUK = false; UP_GJ_PESAN = (ps && typeof ps === "object") ? { teks: String(ps.teks || ""), galat: !!ps.galat } : { teks: ps, galat: false };
       upGjMuat(UP_GJ && UP_GJ.periode);
       // v451: tab Slip tidak terlihat dari sini -- daftar slipnya DIBUANG (bukan dimuat ulang diam-diam) dan dimuat lagi
       // saat tabnya dibuka; keadaan sebelum tulisan tidak boleh tampil sesudah tulisan.
@@ -825,12 +835,14 @@ function upGjImpor() {
   }, "up-gj-impor");
 }
 function upGjAkun_() { return (document.getElementById("up-gj-akun") || {}).value || ""; }
-function upGjBayar(tanggal) {
+function upGjBayar(tanggal, cara) {
   if (!UP_GJ) return;
-  const akun = upGjAkun_();
-  if (!akun) { upGjPesan_("Pilih akun kas dulu.", true); return; }
+  const tunai = cara === "tunai", akun = upGjAkun_(), akunTunai = String(((UP_GJ.bayar || {}).akunTunai) || "");
+  if (tunai && !akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas).", true); return; }
+  if (!tunai && !akun) { upGjPesan_("Pilih akun kas dulu.", true); return; }
   const kotak = Array.prototype.filter.call(document.querySelectorAll("#up-gajian input.up-gj-konfirmasi"), function (c) { return c.dataset.tanggal === tanggal; })[0];
   const isian = { periode: UP_GJ.periode, tanggal: tanggal, akun: akun };
+  if (tunai) { isian.cara = "tunai"; isian.akunTunai = akunTunai; }
   if (kotak && kotak.checked) isian.konfirmasiBarisGajiLain = true;
   // v443 KEPUTUSAN: periode + tanggal + akun yang sama sesudah BERHASIL bisa berarti gajian BARU: slip yang "belum ikut" (tertinggal)
   // lalu diimpor/dibetulkan dan siap bertanggal sama. Dengan kunci ditahan, bayarGajian_ menemukan slip Dibayar ber-idPermintaan itu
@@ -840,11 +852,56 @@ function upGjBayar(tanggal) {
   upGjAksi_("bayarGajian", isian, function (d) {
     if (d.sudahTercatat) return "Gajian " + d.idGajian + " sudah tercatat sebelumnya (" + d.jumlahSlip + " slip) -- tidak dibayar dua kali.";
     if (d.dipulihkan) return d.jumlahSlip + " slip ditambal (kas gajiannya sudah tertulis sebelumnya, tidak ditulis lagi).";
-    try { localStorage.setItem(UP_GJ_AKUN_SIMPAN, String(d.akun || akun)); } catch (e) { /* penyimpanan diblokir: akun tidak diingat */ }
-    return "Gajian " + d.idGajian + " dibayar " + d.tanggal + " dari " + d.akun + ": " + d.jumlahSlip + " slip, keluar dari bank " + upRp_(d.titipan ? d.bank : d.release) +
+    if (!tunai) { try { localStorage.setItem(UP_GJ_AKUN_SIMPAN, String(d.akun || akun)); } catch (e) { /* penyimpanan diblokir: akun tidak diingat */ } }
+    return "Gajian " + d.idGajian + " dibayar " + (tunai ? "TUNAI " : "") + d.tanggal + " dari " + d.akun + ": " + d.jumlahSlip + " slip, keluar dari " + (tunai ? "kas tunai " : "bank ") + upRp_(d.titipan ? d.bank : d.release) +
       (d.titipan ? " (Release " + upRp_(d.release) + "; " + upRp_(d.titipan) + " DITABUNG, tidak keluar -- masuk titipan gaji)" : "") +
       " (potongan kasbon " + upRp_(d.potongan) + "), " + (d.kas || []).length + " baris kas" + ((d.tertinggal || []).length ? "; " + d.tertinggal.length + " slip belum ikut" : "") + ".";
   }, "up-gj-bayar");
+}
+/** v454 (gs >= @486): yang akan dibayar "Bayar semua" -- kelompok siap, akun tiap kelompok, total per akun. Dipakai tombol & konfirmasinya. */
+function upGjRingkasSemua_(by, akun) {
+  const g = (by && by.grup) || [], akunTunai = String((by && by.akunTunai) || "");
+  const o = { kelompok: g, bank: 0, tunai: 0, titipan: 0, slip: 0, adaBank: false, adaTunai: false, akun: akun, akunTunai: akunTunai };
+  g.forEach(function (x) {
+    const keluar = (Number(x.release) || 0) - (Number(x.titipan) || 0);
+    o.slip += Number(x.jumlah) || 0; o.titipan += Number(x.titipan) || 0;
+    if (x.cara === "tunai") { o.adaTunai = true; o.tunai += keluar; } else { o.adaBank = true; o.bank += keluar; }
+  });
+  return o;
+}
+/** Bayar SEMUA kelompok siap dalam satu permintaan (server: tiap kelompok tetap gajian sendiri; semua diperiksa dulu). */
+function upGjBayarSemua() {
+  if (!UP_GJ || UP_GJ_SIBUK) return;
+  const by = UP_GJ.bayar || {}, akun = upGjAkun_(), r = upGjRingkasSemua_(by, akun);
+  if (!r.kelompok.length) return;
+  if (r.adaBank && !akun) { upGjPesan_("Pilih akun kas dulu.", true); return; }
+  if (r.adaTunai && !r.akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas).", true); return; }
+  // tanggal yang sudah punya kas gaji tanpa slip: SEMUA kotak konfirmasinya harus dicentang -- kalau tidak, layar menolak di sini
+  const kotak = Array.prototype.slice.call(document.querySelectorAll("#up-gajian input.up-gj-konfirmasi"));
+  const belum = kotak.filter(function (c) { return !c.checked; }).map(function (c) { return c.dataset.tanggal; });
+  if (belum.length) { upGjPesan_("Tanggal " + belum.join(", ") + " sudah punya baris kas gaji tanpa slip -- centang konfirmasinya dulu (atau batalkan baris itu di Buku Kas), baru Bayar semua.", true); return; }
+  const baris = r.kelompok.map(function (x) {
+    const t = x.cara === "tunai";
+    return "- " + x.tanggal + (t ? " TUNAI" : "") + ": " + x.jumlah + " slip, " + upRp_((Number(x.release) || 0) - (Number(x.titipan) || 0)) + " dari " + (t ? r.akunTunai : akun) + (x.titipan ? " (ditabung " + upRp_(x.titipan) + ")" : "");
+  });
+  const tanya = "Bayar SEMUA gajian periode " + UP_GJ.periode + " (" + r.kelompok.length + " kelompok, " + r.slip + " slip)?\n\n" + baris.join("\n") + "\n\n" +
+    (r.adaBank ? "Dari " + akun + ": " + upRp_(r.bank) + "\n" : "") + (r.adaTunai ? "Dari kas tunai " + r.akunTunai + ": " + upRp_(r.tunai) + "\n" : "") + (r.titipan ? "Ditabung (tidak keluar): " + upRp_(r.titipan) + "\n" : "");
+  if (!window.confirm(tanya)) return;
+  const isian = { periode: UP_GJ.periode, semua: true, akun: akun };
+  if (r.adaTunai) isian.akunTunai = r.akunTunai;
+  if (kotak.length) isian.konfirmasiBarisGajiLain = true;
+  isian.idPermintaan = upGjKunci_("up-gj-semua", isian);
+  upGjAksi_("bayarGajian", isian, function (d) {
+    if (d.sudahTercatat) return "Semua gajian periode ini sudah tercatat sebelumnya (" + d.jumlahSlip + " slip) -- tidak dibayar dua kali.";
+    if (d.dipulihkan) return d.jumlahSlip + " slip ditambal (kas gajiannya sudah tertulis sebelumnya, tidak ditulis lagi). Tekan Bayar semua lagi untuk sisanya.";
+    if (akun) { try { localStorage.setItem(UP_GJ_AKUN_SIMPAN, String(akun)); } catch (e) { /* penyimpanan diblokir: akun tidak diingat */ } }
+    const gj = d.gajian || [];
+    const teks = gj.length + " gajian dibayar (" + d.jumlahSlip + " slip): " + gj.map(function (x) { return x.tanggal + (x.cara === "tunai" ? " tunai" : "") + " " + upRp_(x.bank) + " dari " + x.akun; }).join("; ") + ". " +
+      "Keluar dari bank " + upRp_(d.bank) + (d.tunai ? "; dari kas tunai " + upRp_(d.tunai) : "") + (d.titipan ? "; " + upRp_(d.titipan) + " DITABUNG (tidak keluar -- masuk titipan gaji)" : "") + ".";
+    if (d.gagal) return { galat: true, teks: teks + " BERHENTI di " + d.gagal.tanggal + (d.gagal.cara === "tunai" ? " (tunai)" : "") + ": " + d.gagal.error + " -- BELUM terbayar: " + (d.gagal.belum || []).join(", ") +
+      ". Yang sudah terbayar di atas TIDAK perlu diulang; tekan Bayar semua lagi sesudah sebabnya dibereskan." };
+    return teks;
+  }, "up-gj-semua");
 }
 /** Slip Draf yang SUDAH punya kas gajian (pembayaran sebelumnya terputus sebelum slipnya ditandai): server menambal, kas tidak ditulis lagi. */
 function upGjPulihkan() {
@@ -924,7 +981,7 @@ function upGjRender_() {
   const akunBeda = !!(akunPilih && gajianLain && gajianLain.akun !== akunPilih);
   const pilihAkun = '<label>Akun kas (uangnya keluar dari)<select id="up-gj-akun" onchange="upGjPilihAkun(this.value)"' + kunci + (akunPilih ? '' : ' class="up-gj-akun-kosong"') + '>' +
     (akunPilih ? '' : '<option value="" selected>-- pilih akun --</option>') +
-    (by.akun || []).map(function (a) { return '<option value="' + upEsc_(a.kode) + '"' + (a.kode === akunPilih ? ' selected' : '') + '>' + upEsc_(a.kode + " - " + a.nama) + '</option>'; }).join("") + '</select></label>' +
+    upGjAkunBank_(by).map(function (a) { return '<option value="' + upEsc_(a.kode) + '"' + (a.kode === akunPilih ? ' selected' : '') + '>' + upEsc_(a.kode + " - " + a.nama) + '</option>'; }).join("") + '</select></label>' +
     (akunBeda ? '<div class="up-waspada up-gj-akun-awas" id="up-gj-akun-beda"><b>Akun terpilih ' + upEsc_(akunPilih) + ', padahal gajian ' + upEsc_(upTglPendek_(gajianLain.tanggal)) + ' periode ini dibayar dari ' + upEsc_(gajianLain.akun) + '.</b> Lanjutkan hanya kalau memang dari akun berbeda.</div>'
       : (gajianLain ? '<div class="up-info up-gj-akun-ket" id="up-gj-akun-ket">Mengikuti gajian ' + upEsc_(upTglPendek_(gajianLain.tanggal)) + ' periode ini (' + upEsc_(gajianLain.akun) + ').</div>'
         : (akunPilih ? '' : '<div class="up-info up-gj-akun-ket" id="up-gj-akun-ket">Belum ada gajian periode ini -- pilih akun yang benar-benar membayar.</div>')));
@@ -933,12 +990,22 @@ function upGjRender_() {
   const awasTahan = B.ditahan ? '<div class="up-waspada" id="up-gj-tahan-awas"><b>' + B.ditahan + ' slip menunggu tambal</b> -- kas gajiannya sudah tertulis tapi slipnya belum ditandai (pembayaran sebelumnya terputus). ' +
     '<button id="up-gj-pulihkan" class="up-btn up-btn-kecil" type="button" onclick="upGjPulihkan()"' + kunci + '>Tambal sekarang</button></div>' : '';
   const lain = by.kasGajiLain || {};
+  const akunTunai = String(by.akunTunai || ""), tglDigambar = {};
   const barisGrup = (by.grup || []).map(function (g) {
-    const tgl = String(g.tanggal || ""), dobel = lain[tgl] || [], tJs = upGjJs_(tgl);
+    const tgl = String(g.tanggal || ""), tunai = g.cara === "tunai", tJs = upGjJs_(tgl);
+    // peringatan "kas gaji tanpa slip" milik TANGGAL: digambar sekali, di baris pertama tanggal itu (kelompok bank & tunai berbagi tanggal)
+    const dobel = tglDigambar[tgl] ? [] : (lain[tgl] || []); tglDigambar[tgl] = true;
     const kat = Object.keys(g.perKategori || {}).sort().map(function (k) { return upEsc_(k) + ' ' + rp(g.perKategori[k]); }).join("<br>");
     const peringatan = dobel.length ? '<div class="up-gj-dobel"><b>Tanggal ini sudah punya ' + dobel.length + ' baris kas gaji TANPA slip</b>: ' + dobel.map(function (t) { return upEsc_(t.id) + ' ' + upEsc_(t.kategori) + ' ' + rp(t.jumlah) + (t.keterangan ? ' (' + upEsc_(t.keterangan) + ')' : ''); }).join("; ") +
       '. Kalau itu gajian yang sama (dicatat global), batalkan barisnya di Buku Kas dulu.<label class="up-gj-konfirmasi-label"><input type="checkbox" class="up-gj-konfirmasi" data-tanggal="' + upEsc_(tgl) + '"> Sudah kuperiksa: itu BUKAN gajian ini, tetap bayar</label></div>' : '';
-    return '<tr data-tanggal="' + upEsc_(tgl) + '"><td><b>' + upEsc_(tgl) + '</b>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td>' +
+    if (tunai) {   // kelompok TUNAI: akunnya bukan pilihan -- kas tunai. Tombolnya tidak bergantung pada <select> akun bank.
+      return '<tr data-tanggal="' + upEsc_(tgl) + '" data-cara="tunai" class="up-gj-baris-tunai"><td><b>' + upEsc_(tgl) + '</b> <span class="up-tag up-tag-tunai">tunai</span>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td>' +
+        '<td class="num up-gj-bank"><b>' + rp(g.release) + '</b><div class="up-sub up-gj-tabung">dari kas tunai' + (akunTunai ? ' ' + upEsc_(akunTunai) : '') + ', bukan bank</div></td>' +
+        '<td class="num">' + rp(g.selisih) + '</td>' +
+        '<td class="up-slip-aksi"><button class="up-btn up-btn-kecil up-gj-bayar up-gj-bayar-tunai" type="button" onclick="upGjBayar(\'' + tJs + '\', \'tunai\')"' + (UP_GJ_SIBUK || !akunTunai ? ' disabled' : '') + '>' +
+          (UP_GJ_SIBUK ? 'Mengirim...' : (akunTunai ? '<span>Bayar tunai</span> <span class="up-gj-bayar-akun">dari ' + upEsc_(akunTunai) + '</span>' : 'Akun tunai?')) + '</button></td></tr>';
+    }
+    return '<tr data-tanggal="' + upEsc_(tgl) + '" data-cara="bank"><td><b>' + upEsc_(tgl) + '</b>' + peringatan + '</td><td class="num">' + g.jumlah + '</td><td class="num">' + kat + '</td><td class="num">' + rp(g.potongan) + '</td>' +
       // v452 (gs >= @485): Release yang DITABUNG tidak keluar dari bank -- angka tebalnya yang benar-benar keluar (g.bank), rinciannya di bawah
       '<td class="num up-gj-bank"><b>' + rp(g.titipan ? g.bank : g.release) + '</b>' + (g.titipan ? '<div class="up-sub up-gj-tabung">Release ' + rp(g.release) + ' &#8722; ditabung ' + rp(g.titipan) + ' (' + (g.orangTitipan || 0) + ' orang)</div>' : '') + '</td>' +
       '<td class="num">' + rp(g.selisih) + '</td>' +
@@ -946,7 +1013,7 @@ function upGjRender_() {
         (UP_GJ_SIBUK ? 'Mengirim...' : (akunPilih ? '<span>Bayar</span> <span class="up-gj-bayar-akun">dari ' + upEsc_(akunPilih) + '</span>' : 'Pilih akun dulu')) + '</button></td></tr>';
   }).join("");
   const tabelGrup = (by.grup || []).length
-    ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-bayar"><thead><tr><th>Tanggal bayar HCM</th><th class="num">Slip</th><th class="num">Keluar per kategori</th><th class="num">Potongan kasbon</th><th class="num">Keluar dari bank (Release)</th><th class="num">Pembulatan</th><th></th></tr></thead><tbody>' + barisGrup + '</tbody></table></div>'
+    ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-bayar"><thead><tr><th>Tanggal bayar HCM</th><th class="num">Slip</th><th class="num">Keluar per kategori</th><th class="num">Potongan kasbon</th><th class="num">Keluar (Release)</th><th class="num">Pembulatan</th><th></th></tr></thead><tbody>' + barisGrup + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-bayar-kosong">Tidak ada slip yang siap dibayar untuk periode ini' + (B.draf ? ' -- lihat sebabnya di bawah.' : (R.baru ? ' -- impor dulu.' : '.')) + '</p>';
   const tertinggal = (by.slip || []).filter(function (o) { return o.status !== "siap"; });
   // v451: slip yang DITOLAK bisa dibatalkan di baris ini juga (tombolBatalSlip) -- "belum" (HCM belum lengkap) tidak:
@@ -963,7 +1030,21 @@ function upGjRender_() {
   const mirip = by.titipanMirip || [];
   const awasMirip = mirip.length ? '<div class="up-waspada" id="up-gj-mirip-awas"><b>' + mirip.length + ' baris HCM berketerangan MIRIP "Ditabung" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
     mirip.map(function (m) { return upEsc_(m.nama) + ' (' + upEsc_(m.idGaji) + ') "' + upEsc_(m.keterangan) + '"'; }).join("; ") + '. Kalau maksudnya ditabung, tulis Keterangan persis <b>Ditabung</b> di HCM lalu Muat ulang.</div>' : '';
-  const blokBayar = '<div class="up-gj-blok" id="up-gj-blok-bayar"><div class="up-gj-subjudul">2. Bayar per tanggal bayar HCM</div>' + ringBayar + awasTahan + awasMirip + infoTabung + '<div class="up-slip-bilah">' + pilihAkun + '</div>' + tabelGrup + tabelTinggal + '</div>';
+  // v454 (gs >= @486): slip TUNAI (Keterangan HCM persis Tunai/Cash) & keterangan yang hanya mirip
+  const slipTunai = (by.slip || []).filter(function (o) { return o.status === "siap" && o.cara === "tunai"; });
+  const infoTunai = slipTunai.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tunai-info"><b>' + slipTunai.length + ' slip TUNAI</b> (Keterangan HCM "Tunai" / "Cash") -- keluar dari kas tunai' + (akunTunai ? ' <b>' + upEsc_(akunTunai) + '</b>' : '') + ', bukan dari bank: ' +
+    slipTunai.map(function (o) { return upEsc_(o.nama) + ' ' + rp(o.release); }).join("; ") + '.' +
+    (akunTunai ? '' : ' <b>Akun kas tunai belum bisa ditentukan</b> (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas) -- kelompok tunai belum bisa dibayar.') + '</div>' : '';
+  const miripTunai = by.tunaiMirip || [];
+  const awasMiripTunai = miripTunai.length ? '<div class="up-waspada" id="up-gj-mirip-tunai"><b>' + miripTunai.length + ' baris HCM berketerangan MIRIP "Tunai" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
+    miripTunai.map(function (m) { return upEsc_(m.nama) + ' (' + upEsc_(m.idGaji) + ') "' + upEsc_(m.keterangan) + '"'; }).join("; ") + '. Kalau maksudnya tunai, tulis Keterangan persis <b>Tunai</b> di HCM lalu Muat ulang.</div>' : '';
+  // Bayar semua: hanya kalau server mengenalnya (mengirim akunTunai) dan ada lebih dari satu kelompok
+  const rs = upGjRingkasSemua_(by, akunPilih), bisaSemua = by.akunTunai !== undefined && rs.kelompok.length > 1;
+  const semuaMati = UP_GJ_SIBUK || (rs.adaBank && !akunPilih) || (rs.adaTunai && !akunTunai);
+  const tombolSemua = !bisaSemua ? '' : '<button id="up-gj-semua" class="up-btn up-gj-semua" type="button" onclick="upGjBayarSemua()"' + (semuaMati ? ' disabled' : '') + '>' +
+    (UP_GJ_SIBUK ? 'Mengirim...' : 'Bayar semua (' + rs.kelompok.length + ' kelompok, ' + rs.slip + ' slip)') + '</button>' +
+    '<span class="up-sub up-gj-semua-ket" id="up-gj-semua-ket">' + (rs.adaBank ? 'bank ' + rp(rs.bank) : '') + (rs.adaBank && rs.adaTunai ? ' &#183; ' : '') + (rs.adaTunai ? 'tunai ' + rp(rs.tunai) : '') + (rs.titipan ? ' &#183; ditabung ' + rp(rs.titipan) : '') + '</span>';
+  const blokBayar = '<div class="up-gj-blok" id="up-gj-blok-bayar"><div class="up-gj-subjudul">2. Bayar per tanggal bayar HCM</div>' + ringBayar + awasTahan + awasMirip + awasMiripTunai + infoTabung + infoTunai + '<div class="up-slip-bilah up-gj-bilah-bayar">' + pilihAkun + tombolSemua + '</div>' + tabelGrup + tabelTinggal + '</div>';
   // ---- 3. Gajian periode ini
   const gajian = by.gajian || [];
   const blokGajian = '<div class="up-gj-blok" id="up-gj-blok-gajian"><div class="up-gj-subjudul">3. Gajian periode ini</div>' + (gajian.length

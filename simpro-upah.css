@@ -317,6 +317,13 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
    IDENTIK dengan tabel tanpa rincian (jalan167 U1). Lantai lebar tidak perlu -- kolomnya sudah selebar judulnya. */
 .up-gj-tabung { white-space: normal; font-weight: 400; }
 .up-tag-tabung { background: #E8F1FA; color: #1F4E79; }
+/* v454: kelompok TUNAI (Keterangan HCM Tunai/Cash) & tombol Bayar semua. Tanda tunai berwarna LAIN dari "ditabung": dua arti berbeda
+   (uang keluar dari kas tunai vs tidak keluar sama sekali). Tombol tunai berwarna lain dari tombol bank supaya tidak tertukar. */
+.up-tag-tunai { background: #FBEFD9; color: #7A4B12; }
+.up-btn.up-gj-bayar-tunai { background: #7A4B12; }
+.up-gj-bilah-bayar { align-items: flex-end; }
+.up-gj-semua { align-self: flex-end; }
+.up-gj-semua-ket { align-self: flex-end; padding-bottom: 9px; }
 .up-gj-subket { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); margin: 14px 0 6px; }
 .up-gj-sebab { min-width: 220px; }
 
