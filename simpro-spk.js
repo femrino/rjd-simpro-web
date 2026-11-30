@@ -12999,6 +12999,56 @@ function spKmsRentang_(plastik) {
   });
   return hasil;
 }
+/* ---- PACKING SUSULAN (SPEC-PACKING D23, 30 Nov 2026; butuh gs >= @487) ----
+ * Packing yang dibuat UNTUK surat jalan yang sudah ada (dibuat langsung dari halaman Pengiriman). Barangnya sudah terkirim, jadi batas
+ * isinya ISI SURAT JALAN itu -- bukan "siap packing" PO. getDetailPacking membawa `susulan` (isi SJ vs yang sudah dipacking) HANYA untuk
+ * packing susulan; spKmsSiap_ adalah SATU pintu batas isi untuk semua form (per item, per set, pratinjau, pemeriksaan sebelum kirim):
+ * packing biasa = o.siap apa adanya, jadi PO tanpa packing susulan berperilaku & ber-HTML identik dengan sebelumnya.
+ * Tutup packing susulan = TAUTKAN ke surat jalannya (server menolak kalau isinya belum sama persis); nomor SJ & invoice tidak berubah.
+ */
+function spKmsSusulan_() { const dt = SP_KMS.detail; return dt && dt.susulan ? dt.susulan : null; }
+function spKmsSiap_(o) {
+  if (!o) return 0;
+  const S = spKmsSusulan_(); if (!S) return o.siap;
+  const r = (S.item || []).filter(function (x) { return x.idDetailOrder === o.idDetailOrder; })[0];
+  return r ? r.sisa : 0;
+}
+/** Kotak "packing susulan untuk SJ ...": isi surat jalan vs yang sudah dipacking, per item. Kosong untuk packing biasa. */
+function spKmsSusulanHtml_(dt) {
+  const S = dt && dt.susulan; if (!S) return "";
+  const esc = rjdEscapeHtml_, pk = dt.packing;
+  const kepala = '<b>Packing susulan untuk surat jalan ' + esc(S.idPengiriman) + '</b>' + (S.tanggal ? ' (' + esc(rjdLpTgl_(S.tanggal)) + ')' : '') + '. ';
+  if (!S.ada || S.batal) return '<div class="sp-kms-awas sp-kms-susulan" id="sp-kms-susulan">' + kepala + (S.ada ? 'Surat jalan itu sudah DIBATALKAN' : 'Surat jalan itu tidak ditemukan lagi') +
+    ' &#8212; packing ini tidak bisa diisi atau ditautkan. Batalkan packing ini.</div>';
+  const tertaut = pk.status !== "Draft" && pk.idPengiriman === S.idPengiriman;
+  const ket = tertaut ? 'Sudah ditautkan: nomor surat jalan dan invoicenya tidak berubah.'
+    : 'Barangnya sudah terkirim, jadi batas isinya <b>isi surat jalan itu</b>, bukan stok siap packing. Sesudah isinya sama persis, pemilik/admin menekan <b>Tutup &amp; tautkan</b>; nomor surat jalan dan invoice tidak berubah.';
+  const baris = (S.item || []).map(function (x) {
+    return '<tr><td>' + esc(spKmsLabel_(x)) + '</td><td class="num">' + x.sj + '</td><td class="num">' + x.dipacking + '</td><td class="num' + (x.sisa ? ' sp-kms-minus' : '') + '">' +
+      (x.sisa > 0 ? 'kurang ' + x.sisa : (x.sisa < 0 ? 'lebih ' + (-x.sisa) : 'pas')) + '</td></tr>';
+  }).join("");
+  const luar = (S.diLuar || []).length ? '<p class="sp-pesan sp-galat">' + (S.diLuar.length) + ' barang di surat jalan / packing ini tidak ada di Detail PO: ' + esc(S.beda.filter(function (t) { return /tidak ada di Detail PO/.test(t); }).join("; ")) + '</p>' : '';
+  return '<div class="sp-kms-awas sp-kms-susulan" id="sp-kms-susulan">' + kepala + ket + '</div>' + luar +
+    '<div class="sp-tabelwrap"><table class="sp-tabel sp-kms-ring sp-kms-susulan-tabel"><thead><tr><th>Item · warna · size</th><th class="num">Di surat jalan</th><th class="num">Dipacking</th><th class="num">Selisih</th></tr></thead><tbody>' +
+    baris + '</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>' + S.total + '</b></td><td class="num"><b>' + S.dipacking + '</b></td><td class="num"><b>' +
+    (S.cocok ? 'sama' : (S.total - S.dipacking > 0 ? 'kurang ' + (S.total - S.dipacking) : (S.total - S.dipacking < 0 ? 'lebih ' + (S.dipacking - S.total) : 'belum sama'))) + '</b></td></tr></tfoot></table></div>';
+}
+/** Daftar surat jalan aktif PO ini yang dibuat LANGSUNG (tanpa packing) + tombol Buat packing susulan. Kosong kalau tidak ada. */
+function spKmsSjTanpaHtml_(d, draft, bolehIsi) {
+  const sj = Array.isArray(d.sjTanpaPacking) ? d.sjTanpaPacking : [];
+  if (!sj.length && !d.sjTanpaPackingGalat) return "";
+  const esc = rjdEscapeHtml_;
+  if (!sj.length) return '<p class="sp-pesan sp-galat">' + esc(d.sjTanpaPackingGalat) + '</p>';
+  return '<details class="sp-kms-sjtanpa" id="sp-kms-sjtanpa"><summary>Surat jalan tanpa packing (' + sj.length + ')</summary>' +
+    '<p class="sp-info">Surat jalan ini dibuat langsung dari halaman Pengiriman, jadi isi karung &amp; plastiknya belum tercatat. <b>Packing susulan</b> mencatatnya tanpa mengubah nomor surat jalan maupun invoice. ' +
+    'Kiriman kecil yang memang tidak dikarungkan boleh dibiarkan.</p>' +
+    sj.map(function (s) {
+      const alasan = s.susulan ? 'Sedang dibuatkan ' + s.susulan : (draft ? 'Selesaikan packing Draft ' + draft.idPacking + ' dulu' : (bolehIsi ? '' : 'Bukan bagian gudang/packing'));
+      return '<div class="sp-kms-sjbaris"><span><b>' + esc(s.idPengiriman) + '</b> ' + (s.tanggal ? esc(rjdLpTgl_(s.tanggal)) + ' &#183; ' : '') + (s.pcs || 0) + ' pcs' +
+        (s.susulan ? ' <span class="sp-kms-sub">packing susulan ' + esc(s.susulan) + '</span>' : '') + '</span>' +
+        '<button class="sp-btn-kecil" type="button" data-kms-aksi="buat-susulan" data-id="' + esc(s.idPengiriman) + '"' + (alasan ? ' disabled title="' + esc(alasan) + '"' : '') + '>Buat packing susulan</button></div>';
+    }).join("") + '</details>';
+}
 function spKmsPratinjau_() {
   const el = document.getElementById("sp-kms-pratinjau"); if (!el) return;
   const t = parseInt(String((document.getElementById("sp-kms-total") || {}).value || "").trim(), 10), isi = parseInt(String((document.getElementById("sp-kms-isiplastik") || {}).value || "").trim(), 10);
@@ -13007,8 +13057,9 @@ function spKmsPratinjau_() {
   const penuh = Math.floor(t / isi), sisa = t % isi;
   let teks = penuh + " plastik × " + isi + (sisa ? " + 1 plastik isi " + sisa + " (sisa)" : "") + " = " + (penuh + (sisa ? 1 : 0)) + " plastik.";
   let awas = false;
-  if (item && t > item.siap) { teks += " MELEBIHI siap packing " + item.siap + " pcs."; awas = true; }
-  else if (item && item.order > 0 && item.terkirim + item.terpacking + t > item.order) teks += " Total kirim jadi melebihi order " + item.order + " (boleh, dicatat).";
+  const susulan = !!spKmsSusulan_();
+  if (item && t > spKmsSiap_(item)) { teks += (susulan ? " MELEBIHI isi surat jalan: sisa " : " MELEBIHI siap packing ") + spKmsSiap_(item) + " pcs."; awas = true; }
+  else if (!susulan && item && item.order > 0 && item.terkirim + item.terpacking + t > item.order) teks += " Total kirim jadi melebihi order " + item.order + " (boleh, dicatat).";
   el.textContent = teks; el.className = "sp-info" + (awas ? " sp-galat" : "");
 }
 function spRenderKemas_() {
@@ -13054,9 +13105,11 @@ function spKmsKartuDaftarHtml_() {
     (semuaPk.length ? (tampil.length ? '<div class="sp-kms-daftar">' + tampil.map(function (x) {
       return '<button type="button" class="sp-kms-pk sp-kms-baca' + (x.idPacking === SP_KMS.pilih ? ' aktif' : '') + '" data-kms-aksi="pilih" data-id="' + esc(x.idPacking) + '"><b>T' + x.kirimanKe + '</b> ' + esc(x.idPacking) +
         ' <span class="sp-kms-st sp-kms-st-' + esc(String(x.status).toLowerCase()) + '">' + esc(x.status) + '</span><span class="sp-kms-sub">' + x.plastik + ' plastik &#183; ' + x.karung + ' karung &#183; ' + x.pcs + ' pcs' +
-        (x.idPengiriman ? ' &#183; ' + esc(x.idPengiriman) : '') + '</span></button>';   // 3C: SJ yang terbit dari packing ini
+        (x.idPengiriman ? ' &#183; ' + esc(x.idPengiriman) : '') +   // 3C: SJ yang terbit dari packing ini
+        (x.susulanUntukSJ && !x.idPengiriman ? ' &#183; susulan ' + esc(x.susulanUntukSJ) : '') + '</span></button>';   // D23
     }).join("") + '</div>' : '<p class="sp-info">Semua packing PO ini dibatalkan.</p>') + togel
-      : '<p class="sp-info">Belum ada packing untuk PO ini. Nomor kiriman (T1, T2, ...) ditentukan server -- surat jalan lama ikut dihitung.</p>') + tombolBuat + '</div>';
+      : '<p class="sp-info">Belum ada packing untuk PO ini. Nomor kiriman (T1, T2, ...) ditentukan server -- surat jalan lama ikut dihitung.</p>') + tombolBuat +
+    spKmsSjTanpaHtml_(d, draft, bolehIsi) + '</div>';   // D23: kosong kalau PO tidak punya surat jalan langsung
 }
 /* ---- ISI & TUTUP BANYAK KARUNG (13 Nov 2026, keputusan Femri "form banyak karung"; rute isiKarungMassal, butuh gs >= @463) ----
  * Terukur sebelum ini (lihatWaktuPacking, MCONX A33): satu tombol karung ±11-14 dtk (rute tulis + muat ulang getPackingSiap 5,1 dtk +
@@ -13182,17 +13235,19 @@ function spKmsDetailHtml_() {
     // 4C (butuh gs >= @454): penerimaan -- tanggal & nama penerima dari Tanda Terima
     (pk.status === "Diterima" ? ' &#183; <span class="sp-kms-diterima">diterima ' + rjdLpTgl_(pk.tanggalDiterima) + (pk.diterimaOleh ? ' oleh ' + esc(pk.diterimaOleh) : '') + '</span>' : '') + '</p>' +
     (((dt.set || {}).peringatan || []).length ? '<div class="sp-kms-awas"><b>Karung tertutup tidak seimbang</b> (peringatan, bukan pemblokir): ' +
-      dt.set.peringatan.map(function (x) { return esc(x); }).join("; ") + '</div>' : '');   // 1E
-  const pilihan = (d.item || []).filter(function (o) { return o.siap > 0 && o.idDetailOrder; });
+      dt.set.peringatan.map(function (x) { return esc(x); }).join("; ") + '</div>' : '') +   // 1E
+    spKmsSusulanHtml_(dt);   // D23: kosong untuk packing biasa
+  const susulan = spKmsSusulan_(), kataSiap = susulan ? "sisa" : "siap";
+  const pilihan = (d.item || []).filter(function (o) { return spKmsSiap_(o) > 0 && o.idDetailOrder; });
   const form = draft ? '<div class="sp-kms-blok"><h4>Tambah plastik</h4><div class="sp-kms-form">' +
-    '<label class="sp-kms-f sp-kms-f-item">Item<select id="sp-kms-item">' + (pilihan.length ? pilihan.map(function (o) { return '<option value="' + esc(o.idDetailOrder) + '">' + esc(spKmsLabel_(o)) + ' (siap ' + o.siap + ')</option>'; }).join("") : '<option value="">(tidak ada yang siap)</option>') + '</select></label>' +
+    '<label class="sp-kms-f sp-kms-f-item">Item<select id="sp-kms-item">' + (pilihan.length ? pilihan.map(function (o) { return '<option value="' + esc(o.idDetailOrder) + '">' + esc(spKmsLabel_(o)) + ' (' + kataSiap + ' ' + spKmsSiap_(o) + ')</option>'; }).join("") : '<option value="">' + (susulan ? '(isi surat jalan sudah terpacking semua)' : '(tidak ada yang siap)') + '</option>') + '</select></label>' +
     '<label class="sp-kms-f">Status barang<select id="sp-kms-status">' + ((d.konstanta || {}).statusBarang || ["Normal", "Noda", "Tanpa Label"]).map(function (s) { return '<option>' + esc(s) + '</option>'; }).join("") + '</select></label>' +
     '<label class="sp-kms-f sp-kms-f-angka">Total pcs<input id="sp-kms-total" type="text" inputmode="numeric"/></label>' +
     '<label class="sp-kms-f sp-kms-f-angka">Isi per plastik<input id="sp-kms-isiplastik" type="text" inputmode="numeric" value="' + pk.isiStandar + '"/></label>' +
     '<label class="sp-kms-f">Packer<input id="sp-kms-packer" type="text" maxlength="60"/></label>' +
     '<label class="sp-kms-f">Pemeriksa<input id="sp-kms-pemeriksa" type="text" maxlength="60"/></label></div>' +
     '<p class="sp-info" id="sp-kms-pratinjau"></p>' +
-    '<button class="sp-simpan-btn" type="button" data-kms-aksi="plastik"' + mati(bolehIsi && pilihan.length, pilihan.length ? "Bukan bagian gudang/packing" : "Tidak ada barang siap") + '>Simpan plastik</button></div>' : '';
+    '<button class="sp-simpan-btn" type="button" data-kms-aksi="plastik"' + mati(bolehIsi && pilihan.length, pilihan.length ? "Bukan bagian gudang/packing" : (susulan ? "Isi surat jalan sudah terpacking semua" : "Tidak ada barang siap")) + '>Simpan plastik</button></div>' : '';
   const karung = '<div class="sp-kms-blok"><h4>Karung <span class="sp-kms-sub">saran ' + (dt.saranPlastikKarung || 8) + ' plastik per karung</span></h4>' +
     (dt.karung.length ? dt.karung.map(function (k) {
       const no = "K" + String(k.no).padStart(2, "0"), id = esc(k.idKarung);
@@ -13240,12 +13295,16 @@ function spKmsDetailHtml_() {
     '<button class="sp-simpan-btn" type="button" data-kms-aksi="terbit-sj"' + mati(putus, alasanPutus) + '>Terbitkan surat jalan</button></div>';
   const isiPutus = draft
     ? '<label class="sp-kms-f">Diperiksa oleh<input id="sp-kms-diperiksa" type="text" maxlength="60"/></label>' +
-      '<button class="sp-simpan-btn" type="button" data-kms-aksi="tutup-packing"' + mati(putus, alasanPutus) + '>Tutup packing</button> ' +
+      '<button class="sp-simpan-btn" type="button" data-kms-aksi="tutup-packing"' + mati(putus, alasanPutus) + '>' + (susulan ? 'Tutup &amp; tautkan ke ' + esc(susulan.idPengiriman) : 'Tutup packing') + '</button> ' +
       '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>'
     : (pk.status === "Ditutup" ? '<button class="sp-btn-kecil" type="button" data-kms-aksi="buka-packing"' + mati(putus, alasanPutus) + '>Buka kembali</button> ' +
       '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>' + formTerbit
-    : (pk.status === "Terbit" && pk.idPengiriman ? '<p class="sp-info">Surat jalan <b>' + esc(pk.idPengiriman) + '</b> sudah terbit. Batalkan hanya kalau surat jalannya salah dan BELUM ditagih: ' +
-      'packing kembali Ditutup, nomornya tidak dipakai ulang.</p><button class="sp-btn-kecil" type="button" data-kms-aksi="batal-sj" data-id="' + esc(pk.idPengiriman) + '"' + mati(putus, alasanPutus) + '>Batalkan surat jalan</button>' +
+    : (pk.status === "Terbit" && pk.idPengiriman ? (susulan
+      // D23: packing susulan yang sudah ditautkan -- isinya salah? Buka kembali melepas tautannya; surat jalan & invoicenya tidak tersentuh
+      ? '<p class="sp-info">Packing susulan ini sudah <b>ditautkan</b> ke surat jalan <b>' + esc(pk.idPengiriman) + '</b>. Isi packing-nya salah? Buka kembali: tautannya dilepas, packing kembali Draft, ' +
+        'surat jalan dan invoicenya tidak berubah.</p><button class="sp-btn-kecil" type="button" data-kms-aksi="buka-packing"' + mati(putus, alasanPutus) + '>Buka kembali (lepas tautan)</button> '
+      : '<p class="sp-info">Surat jalan <b>' + esc(pk.idPengiriman) + '</b> sudah terbit. Batalkan hanya kalau surat jalannya salah dan BELUM ditagih: ' +
+      'packing kembali Ditutup, nomornya tidak dipakai ulang.</p>') + '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-sj" data-id="' + esc(pk.idPengiriman) + '"' + mati(putus, alasanPutus) + '>Batalkan surat jalan</button>' +
       spKmsFormTerimaHtml_(dt, hariIni, mati(putus, alasanPutus))
     : (pk.status === "Diterima" ? '<p class="sp-info">Diterima <b>' + rjdLpTgl_(pk.tanggalDiterima) + '</b>' + (pk.diterimaOleh ? ' oleh <b>' + esc(pk.diterimaOleh) + '</b>' : '') +
       (pk.penerimaanDicatatOleh ? ' (dicatat ' + esc(pk.penerimaanDicatatOleh) + ')' : '') + (pk.karungBukanBaik ? ' &#183; <span class="sp-kms-minus">' + pk.karungBukanBaik + ' karung bukan Baik</span>' : '') +
@@ -13349,19 +13408,19 @@ function spKmsSetKombinasi_(s) {
   return urut.filter(function (k) { return s.anggota.every(function (a, i) { return per[k][i]; }); }).map(function (k) {
     const it = per[k];
     return { kunci: k, label: satu ? "Size " + it[0].size : it[0].warna + " · " + it[0].size, item: it,
-      siapSet: Math.min.apply(null, it.map(function (o) { return o.siap; })) };
+      siapSet: Math.min.apply(null, it.map(function (o) { return spKmsSiap_(o); })) };   // D23: packing susulan -> sisa isi surat jalan
   });
 }
 function spKmsSetAnggotaHtml_(s) {
   const esc = rjdEscapeHtml_, komb = spKmsSetKombinasi_(s);
   const k0 = komb.filter(function (k) { return k.siapSet > 0; })[0] || komb[0] || null;
   return '<label class="sp-kms-f sp-kms-f-item">Warna · size<select id="sp-kms-setsel">' + (komb.length ? komb.map(function (k) {
-      return '<option value="' + esc(k.kunci) + '"' + (k0 && k.kunci === k0.kunci ? ' selected="selected"' : '') + '>' + esc(k.label) + ' (siap ' + k.siapSet + ' set)</option>';
+      return '<option value="' + esc(k.kunci) + '"' + (k0 && k.kunci === k0.kunci ? ' selected="selected"' : '') + '>' + esc(k.label) + ' (' + (spKmsSusulan_() ? 'sisa ' : 'siap ') + k.siapSet + ' set)</option>';
     }).join("") : '<option value="">(tidak ada warna/size yang dimiliki semua anggota)</option>') + '</select></label>' +
     s.anggota.map(function (a, i) {
       const pilih = k0 ? k0.item[i].idDetailOrder : "";
       return '<label class="sp-kms-f sp-kms-f-item">' + esc(a.style) + '<select data-kms-anggota="' + i + '">' + (a.item || []).map(function (o) {
-        return '<option value="' + esc(o.idDetailOrder) + '"' + (o.idDetailOrder === pilih ? ' selected="selected"' : '') + '>' + esc([o.warna, o.size].filter(Boolean).join(" · ")) + ' (siap ' + o.siap + ')</option>';
+        return '<option value="' + esc(o.idDetailOrder) + '"' + (o.idDetailOrder === pilih ? ' selected="selected"' : '') + '>' + esc([o.warna, o.size].filter(Boolean).join(" · ")) + ' (' + (spKmsSusulan_() ? 'sisa ' : 'siap ') + spKmsSiap_(o) + ')</option>';
       }).join("") + '</select></label>';
     }).join("");
 }
@@ -13412,26 +13471,27 @@ function spKmsSetPratinjau_() {
   if (!(n > 0) || !(isi > 0)) { el.textContent = "Isi jumlah set dan isi per plastik."; el.className = "sp-info"; return; }
   let no = 0; ((SP_KMS.detail || {}).plastik || []).forEach(function (x) { no = Math.max(no, x.no || 0); });
   const item = spKmsSetItemTerpilih_(s), penuh = Math.floor(n / isi), sisa = n % isi, nPl = penuh + (sisa ? 1 : 0);
+  const kataBatas = spKmsSusulan_() ? "sisa" : "siap", kataLebih = spKmsSusulan_() ? " MELEBIHI isi surat jalan: " : " MELEBIHI siap packing: ";   // D23
   if (spKmsSetBungkus_() === "gabung") {   // 1G: semua anggota SATU plastik -- satu rentang nomor untuk seluruh set, isi dihitung SET
-    const kurangG = s.anggota.map(function (a, i) { const o = item[i]; return o && n > o.siap ? a.style + " siap " + o.siap : ""; }).filter(Boolean);
+    const kurangG = s.anggota.map(function (a, i) { const o = item[i]; return o && n > spKmsSiap_(o) ? a.style + " " + kataBatas + " " + spKmsSiap_(o) : ""; }).filter(Boolean);
     const bedaG = item.some(function (o) { return o && item[0] && (o.size !== item[0].size || (!spKmsSetSatuWarna_(s) && o.warna !== item[0].warna)); });
     el.textContent = n + " set → " + nPl + " plastik gabung " + spKmsNo_(no + 1) + (nPl > 1 ? "–" + spKmsNo_(no + nPl) : "") + " (" +
       [penuh ? penuh + " × " + isi + " set" : "", sisa ? "1 isi " + sisa + " set" : ""].filter(Boolean).join(" + ") + "), tiap plastik " +
       s.anggota.map(function (a) { return a.style; }).join(" + ") + ". Nomor perkiraan." +
-      (kurangG.length ? " MELEBIHI siap packing: " + kurangG.join(", ") + "." : "") + (bedaG ? " Anggota beda warna/size -- pastikan memang pasangannya." : "");
+      (kurangG.length ? kataLebih + kurangG.join(", ") + "." : "") + (bedaG ? " Anggota beda warna/size -- pastikan memang pasangannya." : "");
     el.className = "sp-info" + (kurangG.length ? " sp-galat" : "");
     return;
   }
   const kurang = [];
   const bagian = s.anggota.map(function (a, i) {
     const o = item[i], awal = no + 1; no += nPl;
-    if (o && n > o.siap) kurang.push(a.style + " siap " + o.siap);
+    if (o && n > spKmsSiap_(o)) kurang.push(a.style + " " + kataBatas + " " + spKmsSiap_(o));
     return a.style + (o ? " · " + [o.warna, o.size].filter(Boolean).join(" · ") : "") + ": " + (penuh ? penuh + " × " + isi : "") + (penuh && sisa ? " + " : "") +
       (sisa ? "1 isi " + sisa : "") + " = " + nPl + " plastik, " + spKmsNo_(awal) + (nPl > 1 ? "–" + spKmsNo_(no) : "");
   });
   const beda = item.some(function (o) { return o && item[0] && (o.size !== item[0].size || (!spKmsSetSatuWarna_(s) && o.warna !== item[0].warna)); });
   el.textContent = n + " set → " + bagian.join("; ") + ". Nomor perkiraan, berblok per anggota." +
-    (kurang.length ? " MELEBIHI siap packing: " + kurang.join(", ") + "." : "") + (beda ? " Anggota beda warna/size -- pastikan memang pasangannya." : "");
+    (kurang.length ? kataLebih + kurang.join(", ") + "." : "") + (beda ? " Anggota beda warna/size -- pastikan memang pasangannya." : "");
   el.className = "sp-info" + (kurang.length ? " sp-galat" : "");
 }
 /** Satu kelompok set (karung / ringkasan) dari server: "Set X · M: 72 set (144 pcs)", tidak seimbang menyebut qty tiap anggota. */
@@ -13513,6 +13573,16 @@ function spKmsKlik_(e) {
   if (SP_KMS.mengirim) return;
   if (aksi === "mk-simpan") { spKmsMkKirim_(t, false); return; }
   if (aksi === "buat") { spKmsJalan_(t, "buatPacking", { idPurchaseOrder: window.SP_PO_AKTIF }, "kms-buat:" + window.SP_PO_AKTIF, function (d) { SP_KMS.pilih = d.idPacking; return d.sudahTercatat ? "Packing " + d.idPacking + " sudah dibuat sebelumnya (kiriman yang sama)." : "Packing " + d.idPacking + " (kiriman ke-" + d.kirimanKe + ") dibuat."; }); return; }
+  // D23 (butuh gs >= @487): packing susulan untuk surat jalan yang dibuat langsung. Server menolak SJ batal / yang sudah berpacking / yang
+  // isinya tidak ada di Detail PO, dan PO yang masih punya packing Draft.
+  if (aksi === "buat-susulan") {
+    if (!window.confirm("Buat packing susulan untuk surat jalan " + id + "?\n\nIsi karung & plastiknya dicatat di sini, lalu ditautkan ke surat jalan itu. Nomor surat jalan dan invoice tidak berubah.")) return;
+    spKmsJalan_(t, "buatPacking", { idPurchaseOrder: window.SP_PO_AKTIF, susulanUntukSJ: id }, "kms-susulan:" + id, function (d) {
+      SP_KMS.pilih = d.idPacking;
+      return d.sudahTercatat ? "Packing " + d.idPacking + " sudah dibuat sebelumnya (kiriman yang sama)." : "Packing susulan " + d.idPacking + " (kiriman ke-" + d.kirimanKe + ") dibuat untuk surat jalan " + id + ".";
+    });
+    return;
+  }
   if (aksi === "plastik") {
     const total = spKmsNilai_("sp-kms-total"), isi = spKmsNilai_("sp-kms-isiplastik"), packer = spKmsNilai_("sp-kms-packer"), ido = spKmsNilai_("sp-kms-item");
     const item = ((SP_KMS.data || {}).item || []).filter(function (o) { return o.idDetailOrder === ido; })[0];
@@ -13521,7 +13591,7 @@ function spKmsKlik_(e) {
     if (!(String(nIsi) === isi && nIsi > 0)) { spKmsPesan_("Isi per plastik harus bilangan bulat lebih dari 0.", false); return; }
     if (dt.packing.isiStandar && nIsi > dt.packing.isiStandar) { spKmsPesan_("Isi per plastik paling banyak " + dt.packing.isiStandar + " (isi standar packing ini).", false); return; }
     if (!packer) { spKmsPesan_("Nama packer wajib diisi.", false); return; }
-    if (item && n > item.siap) { spKmsPesan_("Melebihi siap packing " + spKmsLabel_(item) + ": siap " + item.siap + " pcs.", false); return; }
+    if (item && n > spKmsSiap_(item)) { spKmsPesan_(spKmsSusulan_() ? "Melebihi isi surat jalan " + spKmsLabel_(item) + ": sisa " + spKmsSiap_(item) + " pcs." : "Melebihi siap packing " + spKmsLabel_(item) + ": siap " + item.siap + " pcs.", false); return; }
     spKmsJalan_(t, "buatPlastikBatch", { idPacking: pk, idDetailOrder: ido, statusBarang: spKmsNilai_("sp-kms-status"), totalPcs: total, isi: isi, packer: packer, pemeriksa: spKmsNilai_("sp-kms-pemeriksa") },
       "kms-plastik:" + pk, function (d) { return d.jumlahPlastik + " plastik tersimpan" + (d.sudahTercatat ? " (sudah tercatat sebelumnya)" : "") + (d.sisa ? " -- plastik terakhir isi " + d.sisa : "") + "." + (d.info ? " " + d.info : ""); });
     return;
@@ -13538,8 +13608,9 @@ function spKmsKlik_(e) {
     if (dt.packing.isiStandar && nIsi > dt.packing.isiStandar) { spKmsPesan_(kataIsi + " paling banyak " + dt.packing.isiStandar + " (isi standar packing ini).", false); return; }
     if (!packer) { spKmsPesan_("Nama packer wajib diisi.", false); return; }
     if (item.some(function (o) { return !o; })) { spKmsPesan_("Pilih warna/size untuk tiap anggota set.", false); return; }
-    const kurang = s.anggota.map(function (a, i) { return n > item[i].siap ? a.style + " " + [item[i].warna, item[i].size].filter(Boolean).join(" ") + " siap " + item[i].siap : ""; }).filter(Boolean);
-    if (kurang.length) { spKmsPesan_("Melebihi siap packing untuk " + n + " set: " + kurang.join("; ") + ". Tidak ada plastik yang dibuat.", false); return; }
+    const sus = !!spKmsSusulan_();   // D23: batasnya sisa isi surat jalan
+    const kurang = s.anggota.map(function (a, i) { return n > spKmsSiap_(item[i]) ? a.style + " " + [item[i].warna, item[i].size].filter(Boolean).join(" ") + (sus ? " sisa " : " siap ") + spKmsSiap_(item[i]) : ""; }).filter(Boolean);
+    if (kurang.length) { spKmsPesan_((sus ? "Melebihi isi surat jalan untuk " : "Melebihi siap packing untuk ") + n + " set: " + kurang.join("; ") + ". Tidak ada plastik yang dibuat.", false); return; }
     // 1G: bungkus dikirim HANYA untuk gabung -- payload terpisah identik dengan sebelum 1G (server menganggap kosong = terpisah)
     spKmsJalan_(t, "buatPlastikSet", Object.assign({ idPacking: pk, idSetPO: s.id, jumlahSet: jml, isi: isi, statusBarang: spKmsNilai_("sp-kms-setstatus"), packer: packer,
       pemeriksa: spKmsNilai_("sp-kms-setpemeriksa"), anggota: item.map(function (o) { return { idDetailOrder: o.idDetailOrder }; }) }, gabung ? { bungkus: "gabung" } : {}), "kms-plastikset:" + pk, function (d) {
@@ -13577,8 +13648,18 @@ function spKmsKlik_(e) {
     } else spKmsJalan_(t, "keluarkanPlastikDariKarung", { idPacking: pk, idPlastik: ids }, null, function (d) { return d.dikeluarkan + " plastik dikeluarkan dari karung."; });
     return;
   }
-  if (aksi === "tutup-packing") { spKmsJalan_(t, "tutupPacking", { idPacking: pk, diperiksaOleh: spKmsNilai_("sp-kms-diperiksa") }, null, function (d) { return "Packing ditutup: " + d.plastik + " plastik, " + d.karung + " karung, " + d.pcs + " pcs, " + spKmsKg_(d.beratKg) + " kg." + (d.peringatan ? " " + d.peringatan : ""); }); return; }
-  if (aksi === "buka-packing") { spKmsJalan_(t, "bukaPacking", { idPacking: pk }, null, "Packing dibuka kembali (Draft)."); return; }
+  if (aksi === "tutup-packing") {
+    const sus = spKmsSusulan_();   // D23: Tutup packing susulan = tautkan ke surat jalannya (server menolak kalau isinya belum sama persis)
+    if (sus && !window.confirm("Tutup packing " + pk + " dan tautkan ke surat jalan " + sus.idPengiriman + "?\n\nIsi packing harus sama persis dengan isi surat jalan itu (" + sus.total + " pcs). Nomor surat jalan dan invoice tidak berubah.")) return;
+    spKmsJalan_(t, "tutupPacking", { idPacking: pk, diperiksaOleh: spKmsNilai_("sp-kms-diperiksa") }, null, function (d) {
+      const isi = d.sudahDitutup ? "" : ": " + d.plastik + " plastik, " + d.karung + " karung, " + d.pcs + " pcs, " + spKmsKg_(d.beratKg) + " kg";
+      if (d.ditautkan) return "Packing ditutup dan DITAUTKAN ke surat jalan " + d.idPengiriman + isi + ". Nomor surat jalan dan invoice tidak berubah." + (d.peringatan ? " " + d.peringatan : "");
+      if (sus) return "PERHATIAN: server belum mengenal packing susulan -- packing hanya ditutup, BELUM ditautkan ke surat jalan " + sus.idPengiriman + ". Hubungi admin.";
+      return "Packing ditutup" + isi + "." + (d.peringatan ? " " + d.peringatan : "");
+    });
+    return;
+  }
+  if (aksi === "buka-packing") { spKmsJalan_(t, "bukaPacking", { idPacking: pk }, null, function (d) { return d && d.susulanDilepas ? "Tautan ke surat jalan " + d.idPengiriman + " dilepas; packing kembali Draft. Surat jalan dan invoicenya tidak berubah." : "Packing dibuka kembali (Draft)."; }); return; }
   if (aksi === "batal-packing") {
     const alasan = window.prompt("Alasan membatalkan packing " + pk + " (minimal 5 huruf):", "");
     if (alasan === null) return;

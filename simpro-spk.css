@@ -2379,6 +2379,10 @@ button.sp-cetak-btn { border: 0; font-family: inherit; cursor: pointer; line-hei
 .sp-kms-sub { display: block; font-size: 11.5px; color: var(--ink-soft); font-weight: 400; margin-top: 2px; }
 h4 .sp-kms-sub { display: inline; margin-left: 6px; }
 .sp-kms-minus { color: var(--thread); font-weight: 700; }
+/* v455: pratinjau form plastik yang MELEBIHI batas (siap packing / isi surat jalan). JS memasang kelas sp-galat sejak 1C, tetapi
+   satu-satunya aturan sp-galat adalah .sp-pesan.sp-galat -- pratinjaunya .sp-info, jadi peringatannya tampil abu-abu persis seperti
+   pratinjau biasa (terukur jalan170 D: warna identik). Dibatasi ke dua pratinjau packing; .sp-info lain tidak tersentuh. */
+#sp-kms-pratinjau.sp-galat, #sp-kms-setpratinjau.sp-galat { color: var(--thread); font-weight: 700; }
 .sp-pesan.sp-kms-ok { background: #EAF4EC; border: 1px solid #9FCBA9; color: #2C6B3F; }
 .sp-tabel tr.sp-kms-luar td { background: #FCF6E8; }
 .sp-kms-siap td:first-child { min-width: 150px; }
@@ -2399,7 +2403,8 @@ h4 .sp-kms-sub { display: inline; margin-left: 6px; }
 .sp-kms-form .sp-kms-f { flex: 1 1 160px; }
 .sp-kms-form .sp-kms-f-item { flex: 2 1 260px; }
 .sp-kms-form .sp-kms-f-angka { flex: 0 1 120px; }
-.sp-kms-kr { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; justify-content: space-between;
+/* v455: .sp-kms-sjbaris = baris daftar 'Surat jalan tanpa packing' -- rupa yang sama, kelas SENDIRI (bukan karung: pembaca .sp-kms-kr menghitung karung) */
+.sp-kms-kr, .sp-kms-sjbaris { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; justify-content: space-between;
   padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
 .sp-kms-kr-aksi { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .sp-kms-kr-aksi .sp-kms-f-angka { width: 92px; }

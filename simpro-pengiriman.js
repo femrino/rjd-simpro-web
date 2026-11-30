@@ -464,6 +464,8 @@ function krPilihPO(idPO, izinkanLebih) {
 
   // Diingat supaya centang "izinkan lebih" bertahan saat rincian dimuat ulang.
   window.KR_IZIN_LEBIH = !!izinkanLebih;
+  // D23: alasan "tanpa packing" milik SATU PO -- berganti PO mengosongkannya (muat ulang PO yang sama mempertahankannya)
+  if (!window.KR_BUAT || window.KR_BUAT.idPurchaseOrder !== idPO) window.KR_ALASAN_PACKING = "";
 
   fetch(KR_API_URL, {
     method: "POST",
@@ -592,8 +594,11 @@ function krRenderFormKirim() {
           'placeholder="Alasan (wajib kalau melebihi PO) &#8212; mis. klien minta kelebihan ikut dikirim" ' +
           'value="' + rjdEscapeHtml_(window.KR_ALASAN_LEBIH || "") + '"/>'
         : '') +
-    '</div>';
+    '</div>' +
+    krPackingPanelHtml_(d);   // D23 (butuh gs >= @487): PO yang sudah dipacking -- kosong untuk PO tanpa packing
   document.getElementById("kr-buat-ringkas").classList.remove("hidden");
+  const alasanPk = document.getElementById("kr-buat-alasan-packing");
+  if (alasanPk) alasanPk.addEventListener("input", function () { window.KR_ALASAN_PACKING = alasanPk.value; });
 
   // Mencentang = muat ulang rincian dengan plafon dimatikan, supaya kolom Sisa
   // langsung menunjukkan batas yang sebenarnya. Kalau cuma mengubah validasi
@@ -664,6 +669,25 @@ function krRenderFormKirim() {
   krHitungTotalKirim();
 }
 
+/* ---- PO YANG SUDAH DIPACKING (SPEC-PACKING D23, 30 Nov 2026; butuh gs >= @487) ----
+ * 261029/MCONX A34: kiriman kedua dibuat dari form ini, barangnya seketika "terkirim", dan bagian packing tidak bisa lagi mencatat karung &
+ * plastiknya. Sekarang server menolak surat jalan langsung untuk PO yang punya packing (bukan Batal), kecuali pemilik/admin dengan alasan
+ * yang ikut tertulis di Catatan surat jalan. Form mengatakannya SEBELUM orang mengetik qty: yang tidak boleh melewati melihat tombol
+ * Simpan mati beserta sebabnya; yang boleh mendapat kotak alasan. Payload gs lama (tanpa `packing`) = panel tidak ada, form persis v454.
+ */
+function krPackingAda_(d) { return !!(d && d.packing && Array.isArray(d.packing.daftar) && d.packing.daftar.length); }
+function krPackingPanelHtml_(d) {
+  if (!krPackingAda_(d)) return "";
+  const sebut = d.packing.daftar.map(function (x) { return rjdEscapeHtml_(x.idPacking) + ' (T' + (x.kirimanKe || "?") + ', ' + rjdEscapeHtml_(x.status) + ')'; }).join(", ");
+  return '<div class="kr-buat-bypass kr-buat-packing" id="kr-buat-packing"><label>PO ini dikirim lewat packing</label>' +
+    '<div class="kr-buat-bypass-ket">' + sebut + '. Surat jalannya diterbitkan dari <b>Produksi &#8594; Packing &amp; Kirim &#8594; Packing</b>, supaya isi karung &amp; plastiknya tercatat. ' +
+    (d.packing.bolehLewati
+      ? 'Sebagai pemilik/admin Anda boleh membuat surat jalan langsung dari sini, dengan alasan yang ikut tertulis di catatan surat jalan.</div>' +
+        '<input type="text" id="kr-buat-alasan-packing" class="kr-buat-alasan" maxlength="200" placeholder="Alasan surat jalan tanpa packing (wajib) &#8212; mis. barang susulan 3 pcs, tidak dikarungkan" ' +
+        'value="' + rjdEscapeHtml_(window.KR_ALASAN_PACKING || "") + '"/>'
+      : 'Surat jalan langsung untuk PO ini hanya bisa dibuat pemilik atau admin.</div>') + '</div>';
+}
+
 /** v407: baris yang total kirimnya (terkirim + ketikan) melewati qty PO -> ["Butter S +5", ...]. Sama dengan hitungan server. */
 function krLebihPO_() {
   const d = window.KR_BUAT, hasil = [];
@@ -693,7 +717,14 @@ function krHitungTotalKirim() {
   const el = document.getElementById("kr-buat-total");
   if (el) el.textContent = total;
   const btn = document.getElementById("kr-buat-simpan-btn");
-  if (btn) btn.disabled = (total <= 0);
+  // D23: PO berpacking & bukan pemilik/admin -> Simpan mati dengan sebabnya (server juga menolak)
+  const terkunciPacking = krPackingAda_(window.KR_BUAT) && !window.KR_BUAT.packing.bolehLewati;
+  const judulKunci = "PO ini dikirim lewat packing -- surat jalannya diterbitkan dari tab Packing";
+  if (btn) {
+    btn.disabled = (total <= 0) || terkunciPacking;
+    // atribut title hanya disentuh untuk PO berpacking -- tombol PO lain tetap tanpa atribut itu (identik v454)
+    if (terkunciPacking) btn.title = judulKunci; else if (btn.getAttribute("title") === judulKunci) btn.removeAttribute("title");
+  }
   krSetPOCek_();   // 30 Okt 2026 (set PO): peringatan set tidak lengkap, mengikuti tiap ketikan
 }
 
@@ -731,6 +762,14 @@ function krSimpanPengiriman() {
     }
   }
 
+  // D23: PO berpacking -- alasan wajib (pemilik/admin); yang lain sudah dihentikan tombol mati, tapi diperiksa lagi di sini
+  let alasanPacking = "";
+  if (krPackingAda_(d)) {
+    if (!d.packing.bolehLewati) { alert("PO ini dikirim lewat packing. Surat jalannya diterbitkan dari Produksi > Packing & Kirim > Packing.\n\nSurat jalan langsung hanya bisa dibuat pemilik atau admin."); return; }
+    alasanPacking = ((document.getElementById("kr-buat-alasan-packing") || {}).value || "").trim();
+    if (alasanPacking.length < 5) { alert("PO ini dikirim lewat packing. Surat jalan langsung (tanpa packing) wajib disertai alasan (minimal 5 huruf).\n\nContoh: barang susulan 3 pcs, tidak dikarungkan"); return; }
+  }
+
   const btn = document.getElementById("kr-buat-simpan-btn");
   btn.disabled = true;
   btn.textContent = "Menyimpan...";
@@ -750,6 +789,7 @@ function krSimpanPengiriman() {
         alasanLebihDariOrder: (document.getElementById("kr-buat-alasan-lebih") || {}).value || "",
         baris: baris
       };
+  if (alasanPacking) payloadSJ.alasanTanpaPacking = alasanPacking;   // D23: hanya dikirim untuk PO berpacking -- payload PO lain identik v454
   // @P18-A (v373, butuh gs >= @397): kunci kiriman terikat isian. Dulu jawaban yang hilang + Simpan lagi =
   // SURAT JALAN KEDUA: stok siap kirim berkurang dua kali, detailnya dasar invoice ganda.
   payloadSJ.idPermintaan = rjdKunciIsian_("suratjalan", payloadSJ);
@@ -784,6 +824,7 @@ function krSimpanPengiriman() {
     document.getElementById("kr-buat-sukses").classList.remove("hidden");
     // Daftar & rincian dua-duanya berubah -- dikosongkan supaya tidak
     // menampilkan sisa kirim yang sudah basi.
+    window.KR_ALASAN_PACKING = "";   // D23: alasan milik surat jalan yang baru tersimpan, bukan yang berikutnya
     window.KR_DAFTAR = null;
     krPilihPO(d.idPurchaseOrder);
   })
