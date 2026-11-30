@@ -233,7 +233,7 @@
 /* ============================================================
  * v451 (Femri 29 Nov 2026) -- TAB HALAMAN UPAH + tabel slip ringkas + penjaga akun gajian.
  * Bahasa visual tab = halaman Kas v448 (.ks-tab*): pil putih bertepi, yang aktif pil tinta; bilah melekat di bawah .db-header
- * (tinggi dikunci 68 px di simpro-global.css). <= 640 px: tiga tab jadi kisi tiga kolom dan bilah TIDAK melekat.
+ * (tinggi dikunci 68 px di simpro-global.css). <= 640 px: tab jadi kisi (tiga kolom sampai v455; DUA kolom sejak v456, empat tab) dan bilah TIDAK melekat.
  * ============================================================ */
 .up-tab-luar { display: none !important; }
 .up-tabbilah {
@@ -317,6 +317,30 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
    IDENTIK dengan tabel tanpa rincian (jalan167 U1). Lantai lebar tidak perlu -- kolomnya sudah selebar judulnya. */
 .up-gj-tabung { white-space: normal; font-weight: 400; }
 .up-tag-tabung { background: #E8F1FA; color: #1F4E79; }
+/* v456: tab Komponen gaji. Tabelnya 8 kolom berisi rincian per komponen: kata utuh melawan bundel Blogger (PF-19) + lantai lebar di dalam
+   .up-tabelwrap yang menggulir (PF-21). Sel .num ber-nowrap untuk ANGKA; baris rincian di bawahnya (.up-sub) HARUS membungkus -- ikut
+   nowrap ia melebarkan kolom Tambahan sepanjang "premi ... · hadir penuh ... · skill ... · masa kerja ... · tim ..." (pelajaran v452). */
+.up-kg-tabel { min-width: 900px; }
+.up-kg-tabel td, .up-kg-tabel th { word-break: normal; overflow-wrap: normal; vertical-align: top; }
+.up-kg-tabel td.num, .up-kg-tabel th.num { white-space: nowrap; }
+.up-kg-tabel td .up-sub { white-space: normal; font-weight: 400; }
+.up-kg-tabel td.up-kg-t { min-width: 210px; }
+.up-kg-tabel td:first-child { min-width: 180px; }   /* nama + ID + divisi: tanpa lantai kolom ini terperas jadi lima baris di HP */
+.up-kg-status { padding: 9px 13px; margin: 0 0 12px; border-radius: 8px; background: #F2F5F8; border-left: 3px solid #9FB2C6; font-size: 13px; line-height: 1.5; }
+.up-kg-status.up-kg-tetap { background: #E9F5EC; border-left-color: #5FA777; }
+.up-kg-rinci { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }
+.up-kg-rinci b { color: var(--ink, #17212F); }
+/* penanda baris: yang TURUN dan yang BEDA di HCM dibedakan dari baris biasa DAN satu sama lain (dua arti, dua warna) */
+.up-kg-tabel tr.up-kg-turun > td.up-kg-p { color: #A33A2B; font-weight: 700; }
+.up-kg-tabel tr.up-kg-baris-beda > td { background: #FFF8EC; }
+.up-tag.up-kg-cocok { background: #E3F3E8; color: #1D6B3A; }
+.up-kg-khusus { color: #1F4E79; font-weight: 600; }
+.up-kg-sekarang { color: #8A5D1F; }
+details.up-kg-param { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line, #E5E0D6); font-size: 13px; }
+details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
+.up-kg-param-isi { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0; }
+#up-kg-sebab, #up-kg-galat { margin-top: 4px; }
+#up-kg-sebab li, #up-kg-galat li { display: block; }
 /* v454: kelompok TUNAI (Keterangan HCM Tunai/Cash) & tombol Bayar semua. Tanda tunai berwarna LAIN dari "ditabung": dua arti berbeda
    (uang keluar dari kas tunai vs tidak keluar sama sekali). Tombol tunai berwarna lain dari tombol bank supaya tidak tertukar. */
 .up-tag-tunai { background: #FBEFD9; color: #7A4B12; }
@@ -329,7 +353,9 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 
 @media (max-width: 640px) {
   .up-tabbilah { position: static; margin: 0 0 12px; padding: 4px 0 8px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .up-tabs { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* v456: EMPAT tab (+ Komponen gaji) -> kisi 2x2, pola halaman Kas (v448): tiga kolom memeras 'Komponen gaji' & 'Upah borongan' sampai terpotong,
+     deret geser menyembunyikan tab keempat di luar layar. Dua baris utuh (~86 px). */
+  .up-tabs { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .up-tab { padding: 8px 4px; font-size: 12.5px; text-align: center; }
   .up-saring-cari { max-width: none; flex-basis: 100%; font-size: 16px; }   /* 16 px: iOS tidak nge-zoom saat kotaknya diketuk */
   /* Slip jadi KARTU dua kolom (nama + netto; bagian + status; potongan + aksi) kalau tabelnya tanpa kolom tambahan -- tabel 7 kolom

@@ -345,7 +345,8 @@ window.addEventListener("load", function () {
  * persis halaman lama. Lingkup diketahui dari peran tersimpan satpam (rjdPeranBaca_) sebelum server menjawab; server tetap penegaknya.
  * Isi tab dimuat MALAS saat pertama dibuka: hitungan upah tidak lagi jalan tiap halaman dibuka.
  * ========================================================================== */
-const UP_TAB_DAFTAR = [["gajian", "Gajian HCM"], ["slip", "Slip gaji"], ["upah", "Upah borongan"]];
+/* v456: + tab Komponen gaji (komponen-gaji.js) -- pekerjaan SEBELUM gajian dibayar, jadi ditaruh di sebelah Gajian HCM. */
+const UP_TAB_DAFTAR = [["gajian", "Gajian HCM"], ["komponen", "Komponen gaji"], ["slip", "Slip gaji"], ["upah", "Upah borongan"]];
 const UP_TAB_SIMPAN = "up-tab";
 let UP_TAB = null, UP_UPAH_DIMINTA = false, UP_GJ_BASI = false;
 
@@ -383,7 +384,7 @@ function upJudul_(bertab) {
   if (!h || !p) return;
   if (!h.dataset.asli) { h.dataset.asli = h.innerHTML; p.dataset.asli = p.innerHTML; }
   h.innerHTML = bertab ? "Upah <em>&amp; Gaji</em>." : h.dataset.asli;
-  p.innerHTML = bertab ? "Gajian dari HCM, slip gaji, dan hitungan upah borongan." : p.dataset.asli;
+  p.innerHTML = bertab ? "Gajian dari HCM, komponen gaji, slip gaji, dan hitungan upah borongan." : p.dataset.asli;
 }
 function upTerapkanTab_() {
   const bilah = upTabPasang_(); if (!bilah) return;
@@ -400,6 +401,7 @@ function upTerapkanTab_() {
   bilah.classList.toggle("hidden", boleh.length < 2);
   const penuh = boleh.length > 1;
   const peta = { gajian: [penuh ? upGjWadah_() : document.getElementById("up-gajian")], slip: [penuh ? upSlipWadah_() : document.getElementById("up-slip")],
+    komponen: [penuh ? upKgWadah_() : document.getElementById("up-komponen")],
     upah: [document.querySelector("#up-isi > .up-alat"), document.getElementById("up-hasil")] };
   Object.keys(peta).forEach(function (t) { peta[t].forEach(function (el) { if (el) el.classList.toggle("up-tab-luar", t !== UP_TAB); }); });
   upJudul_(penuh);
@@ -408,6 +410,7 @@ function upTerapkanTab_() {
 function upTabIsi_(t) {
   if (t === "upah") { if (!UP_UPAH_DIMINTA) upMuat(); }
   else if (t === "slip") { if (!UP_SLIP && !UP_SLIP_STATUS) upSlipMuat(); else upSlipRender_(); }
+  else if (t === "komponen") { if (!UP_KG && !UP_KG_STATUS) upKgMuat(); else upKgRender_(); }
   else if (t === "gajian") {
     if (!UP_GJ && !UP_GJ_STATUS) upGjMuat();
     else if (UP_GJ && UP_GJ_BASI && UP_GJ_STATUS !== "memuat") { UP_GJ_BASI = false; upGjMuat(UP_GJ.periode); }   // slip berubah lewat tab Slip sejak terakhir dimuat
@@ -433,8 +436,8 @@ function upPilihTab(t, opsi) {
 /** Sesudah getUpahBorongan menjawab: lingkup pasti. Bukan lingkup penuh -> kartu slip & gajian dikosongkan (perilaku lama). */
 function upTabSesudahUpah_(d) {
   if (d && d.lingkup && d.lingkup.penuh === false) {
-    ["up-slip", "up-gajian"].forEach(function (id) { const el = document.getElementById(id); if (el) el.innerHTML = ""; });
-    UP_SLIP = null; UP_SLIP_STATUS = ""; UP_GJ = null; UP_GJ_STATUS = "";
+    ["up-slip", "up-gajian", "up-komponen"].forEach(function (id) { const el = document.getElementById(id); if (el) el.innerHTML = ""; });
+    UP_SLIP = null; UP_SLIP_STATUS = ""; UP_GJ = null; UP_GJ_STATUS = ""; UP_KG = null; UP_KG_STATUS = "";
   }
   upTerapkanTab_();
 }
@@ -1059,4 +1062,222 @@ function upGjRender_() {
   el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjMuat(\'' + upGjJs_(UP_GJ.periode) + '\')"' + kunci + '>Muat ulang</button>' +
     (nSlip ? '<button id="up-gj-lihat-slip" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjLihatSlip()">Lihat ' + nSlip + ' slip periode ini</button>' : '') + '</div>' +
     pesan + blokImpor + blokBayar + blokGajian + '</div>';
+}
+
+
+/* ============================================================================
+ * v456 (butuh gs >= @488) -- TAB KOMPONEN GAJI (komponen-gaji.js). Femri 30 Nov 2026: produktivitas, kehadiran, kedisiplinan,
+ * skill, kontribusi masuk hitungan gaji; angka usulan disimulasikan lalu "ok, lanjutkan".
+ * Gaji tetap DIHITUNG di HCM. Tab ini menghitung DUA angka per baris HCM dari absensi, laporan harian, hasil potong dan surat
+ * jalan -- Penyesuaian (koreksi hari setengah, <= 0) dan Tambahan (premi tepat waktu + hadir penuh + skill + masa kerja + bonus tim)
+ * -- lalu MENETAPKANNYA (beku, berjejak). Memasukkannya ke HCM dikerjakan orang; kolom "Di HCM" memperlihatkan baris mana yang
+ * sudah cocok. Tidak ada yang berubah di gajian sampai angka itu ada di HCM.
+ *   Muat     -- getKomponenGaji (nol tulis, +-45 detik: membaca arsip absensi & laporan harian). Dimuat saat tab PERTAMA dibuka.
+ *   Tetapkan -- tetapkanKomponenGaji { periode, sidik }: server menolak kalau hitungannya sudah beda dari yang tampil (sidik), kalau
+ *               ada galat data, periode belum selesai, atau ada hari kerja SEPI yang belum dinyatakan Libur / Kerja di SD Kalender
+ *               Kerja. Sebabnya ditampilkan di bawah tombol, tombolnya mati -- tombol yang pasti ditolak tidak ditawarkan.
+ *   Batal    -- batalkanKomponenGaji (alasan wajib); ditolak server kalau gajian periode itu sudah dibayar.
+ * Sesudah ditetapkan angka yang tampil adalah yang DITETAPKAN; hitungan sekarang yang berbeda disebut di barisnya, tidak menggantinya.
+ * Hanya lingkup PENUH (server: gjBoleh_). Jawaban yang disusul dibuang (UP_KG_URUT); periode yang DIMINTA diingat supaya "Coba lagi"
+ * tidak memuat periode lama. Teks lewat upEsc_, nilai di handler lewat rjdAttrJs_ (upGjJs_).
+ * ========================================================================== */
+let UP_KG = null, UP_KG_URUT = 0, UP_KG_STATUS = "", UP_KG_PESAN = null, UP_KG_SIBUK = false, UP_KG_SARING = "semua", UP_KG_DIMINTA = "";
+const UP_KG_SARINGAN = [["semua", "Semua"], ["turun", "Turun"], ["belum", "Belum di HCM"], ["beda", "Beda di HCM"], ["khusus", "Ketentuan khusus"]];
+
+function upKgWadah_() {
+  let el = document.getElementById("up-komponen");
+  if (el) return el;
+  const j = document.getElementById("up-gajian") || document.getElementById("up-slip") || document.getElementById("up-hasil"); if (!j || !j.parentNode) return null;
+  el = document.createElement("div"); el.id = "up-komponen";
+  j.parentNode.insertBefore(el, j.nextSibling);
+  return el;
+}
+function upKgPesanGagal_(e) {
+  const m = String(e && e.message || e);
+  return /Failed to fetch|NetworkError|jaringan/i.test(m) ? "Komponen gaji tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : m;
+}
+function upKgMuat(periode) {
+  const urut = ++UP_KG_URUT;
+  UP_KG_DIMINTA = String(periode || ""); UP_KG_STATUS = "memuat"; upKgRender_();
+  upSlipKirim_("getKomponenGaji", periode ? { periode: periode } : {})
+    .then(function (d) { if (urut !== UP_KG_URUT) return; UP_KG = d; UP_KG_STATUS = ""; upKgRender_(); })
+    .catch(function (e) { if (urut !== UP_KG_URUT) return; UP_KG_STATUS = upKgPesanGagal_(e); upKgRender_(); });
+}
+function upKgPesan_(teks, galat) {
+  UP_KG_PESAN = teks ? { teks: teks, galat: !!galat } : null;
+  const el = document.getElementById("up-kg-pesan");
+  if (el) { el.textContent = teks || ""; el.className = "up-slip-pesan" + (galat ? " up-galat" : (teks ? " up-slip-ok" : "")); }
+}
+/** Satu jalur untuk aksi tulis tab ini: dikunci selama sibuk; sukses -> pesan + MUAT ULANG (keadaan sebelum tulisan tidak boleh tampil). */
+function upKgAksi_(action, payload, sesudah, kunci) {
+  if (UP_KG_SIBUK) return;
+  UP_KG_SIBUK = true; upKgPesan_("Mengirim...", false); upKgRender_();
+  upSlipKirim_(action, payload)
+    .then(function (d) { upKunciLepas_(kunci); UP_KG_SIBUK = false; UP_KG_PESAN = { teks: sesudah(d), galat: false }; upKgMuat(UP_KG && UP_KG.periode); })
+    .catch(function (e) { upKunciLepas_(kunci, e); UP_KG_SIBUK = false; upKgPesan_(upKgPesanGagal_(e), true); upKgRender_(); });
+}
+function upKgTetapkan() {
+  if (!UP_KG || !UP_KG.bisaDitetapkan || UP_KG_SIBUK) return;
+  const q = UP_KG.ringkas || {};
+  if (!window.confirm("Tetapkan komponen gaji periode " + UP_KG.periode + "?\n\n" + (q.orang || 0) + " orang -- Penyesuaian " + upRp_(q.penyesuaian) + ", Tambahan " + upRp_(q.tambahan) +
+    ".\n\nSesudah ditetapkan angkanya beku: perubahan absensi sesudah ini tidak mengubahnya. Yang ditetapkan adalah angka yang sedang tampil.")) return;
+  const isian = { periode: UP_KG.periode, sidik: UP_KG.sidik };
+  isian.idPermintaan = upGjKunci_("up-kg-tetapkan", isian);
+  upKgAksi_("tetapkanKomponenGaji", isian, function (d) {
+    return d.sudahTercatat ? "Penetapan " + d.idPenetapan + " periode " + d.periode + " sudah tercatat." :
+      "Ditetapkan " + d.idPenetapan + ": " + d.jumlah + " orang, Penyesuaian " + upRp_(d.totalPenyesuaian) + ", Tambahan " + upRp_(d.totalTambahan) + ". Masukkan angkanya ke HCM, lalu Muat ulang.";
+  }, "up-kg-tetapkan");
+}
+function upKgBatal() {
+  const pn = UP_KG && UP_KG.penetapan; if (!pn || UP_KG_SIBUK) return;
+  const alasan = String(window.prompt("Alasan membatalkan penetapan " + pn.id + " (min. 5 huruf):") || "").trim();
+  if (!alasan) return;
+  if (alasan.replace(/[^A-Za-z]/g, "").length < 5) { upKgPesan_("Alasan pembatalan minimal 5 huruf.", true); return; }
+  upKgAksi_("batalkanKomponenGaji", { idPenetapan: pn.id, alasan: alasan }, function (d) {
+    return d.sudahTercatat ? "Penetapan " + d.idPenetapan + " memang sudah dibatalkan." : "Penetapan " + d.idPenetapan + " dibatalkan. Yang tampil sekarang hitungan sementara -- tetapkan lagi bila sudah benar.";
+  });
+}
+/** Angka ACUAN satu baris: yang ditetapkan kalau periode itu sudah ditetapkan, kalau belum hitungan sekarang. null = baris ini tidak ikut ditetapkan. */
+function upKgAcuan_(x) {
+  if (!UP_KG || !UP_KG.penetapan) return { penyesuaian: Number(x.penyesuaian) || 0, tambahan: Number(x.tambahan) || 0 };
+  return x.ditetapkan ? { penyesuaian: Number(x.ditetapkan.penyesuaian) || 0, tambahan: Number(x.ditetapkan.tambahan) || 0 } : null;
+}
+/** Daftar untuk diketik / ditempel ke HCM: hanya baris yang angkanya bukan nol, dipisah TAB (tempel ke sheet = empat kolom). */
+function upKgTeksSalin_() {
+  const baris = ((UP_KG && UP_KG.baris) || []).map(function (x) { return { x: x, a: upKgAcuan_(x) }; }).filter(function (o) { return o.a && (o.a.penyesuaian || o.a.tambahan); });
+  return { jumlah: baris.length, teks: ["ID Gaji\tNama\tPenyesuaian\tTambahan"].concat(baris.map(function (o) { return [o.x.idGaji, o.x.nama, o.a.penyesuaian, o.a.tambahan].join("\t"); })).join("\n") };
+}
+function upKgSalin() {
+  if (!UP_KG || !UP_KG.penetapan) return;
+  const s = upKgTeksSalin_(), beres = function () { upKgPesan_("Disalin " + s.jumlah + " baris (ID Gaji, Nama, Penyesuaian, Tambahan) -- tempel ke sheet atau ketik ke HCM.", false); };
+  const gagal = function () { upKgPesan_("Tidak bisa menyalin otomatis di peramban ini -- blok tabel di bawah lalu salin.", true); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s.teks).then(beres, gagal);
+    else gagal();
+  } catch (e) { gagal(); }
+}
+function upKgSaring(k) { UP_KG_SARING = k; upKgRender_(); }
+/** `saring` WAJIB disebut pemanggil: fungsi ini tidak boleh dioper langsung ke Array.filter (argumen keduanya indeks baris). */
+function upKgSaringCocok_(x, saring) {
+  if (saring === "turun") { const a = upKgAcuan_(x); return !!a && a.penyesuaian + a.tambahan < 0; }
+  if (saring === "belum") return x.diHCM === "belum";
+  if (saring === "beda") return x.diHCM === "beda";
+  if (saring === "khusus") return !!x.ketentuan;
+  return true;
+}
+
+function upKgRender_() {
+  const el = upKgWadah_(); if (!el) return;
+  const judul = '<div class="up-slip-judul">Komponen gaji</div>';
+  if (UP_KG_STATUS) {
+    const memuat = UP_KG_STATUS === "memuat";
+    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-kg-status">' +
+      upEsc_(memuat ? "Menghitung komponen gaji dari absensi dan laporan harian -- bisa sampai satu menit..." : UP_KG_STATUS) + '</p>' +
+      (memuat ? '' : '<button class="up-btn up-btn-kecil" type="button" id="up-kg-coba" onclick="upKgMuat(' + (UP_KG_DIMINTA ? "'" + upGjJs_(UP_KG_DIMINTA) + "'" : '') + ')">Coba lagi</button>') + '</div>';
+    return;
+  }
+  if (!UP_KG) {
+    el.innerHTML = '<div class="up-kartu">' + judul + '<p class="up-info">Premi tepat waktu, hadir penuh, skill, masa kerja, bonus tim dan koreksi hari setengah -- dihitung per orang dari absensi, lalu ditetapkan untuk dimasukkan ke HCM.</p>' +
+      '<button id="up-kg-buka" class="up-btn" type="button" onclick="upKgMuat()">Hitung komponen gaji</button></div>';
+    return;
+  }
+  const D = UP_KG, q = D.ringkas || {}, pn = D.penetapan || null, kunci = UP_KG_SIBUK ? ' disabled' : '', baris = D.baris || [];
+  const rp = function (v) { return upRp_(Number(v) || 0); }, angka = function (v) { return (Number(v) || 0).toLocaleString("id-ID"); };
+  const pesan = '<div id="up-kg-pesan" class="up-slip-pesan' + (UP_KG_PESAN ? (UP_KG_PESAN.galat ? ' up-galat' : ' up-slip-ok') : '') + '">' + (UP_KG_PESAN ? upEsc_(UP_KG_PESAN.teks) : '') + '</div>';
+  const daftarPeriode = (D.periodeTersedia || []).indexOf(D.periode) === -1 ? [D.periode].concat(D.periodeTersedia || []) : D.periodeTersedia;
+  const pilihPeriode = '<label>Periode HCM<select id="up-kg-periode" onchange="upKgMuat(this.value)"' + kunci + '>' + daftarPeriode.map(function (p) {
+    return '<option value="' + upEsc_(p) + '"' + (p === D.periode ? ' selected' : '') + '>' + upEsc_(p) + '</option>'; }).join("") + '</select></label>';
+  const rentang = D.mulai && D.sampai ? '<span class="up-sub" id="up-kg-rentang">' + upEsc_(upTglPendek_(D.mulai)) + ' &#8211; ' + upEsc_(upTglPendek_(D.sampai)) + ' &#183; ' + (D.hariKerja || 0) + ' hari kerja</span>' : '';
+
+  // ---- keadaan penetapan
+  let status;
+  if (pn) {
+    status = '<div class="up-kg-status up-kg-tetap" id="up-kg-penetapan"><b>Ditetapkan</b> <span class="up-rek">' + upEsc_(pn.id) + '</span> oleh ' + upEsc_(pn.oleh) + (pn.waktu ? ', ' + upEsc_(pn.waktu) : '') +
+      ' -- angka di bawah adalah yang <b>ditetapkan</b>.</div>' +
+      (pn.jumlahBeda ? '<div class="up-waspada" id="up-kg-beda-hitung"><b>' + pn.jumlahBeda + ' baris hitungannya kini berbeda</b> dari yang ditetapkan (absensi, HCM atau parameter berubah sesudahnya). Angka yang ditetapkan TIDAK ikut berubah. ' +
+        'Kalau hitungan baru yang benar: batalkan penetapan, lalu tetapkan lagi.</div>' : '');
+  } else {
+    status = '<div class="up-kg-status" id="up-kg-penetapan"><b>Belum ditetapkan</b> -- angka di bawah hitungan sementara, masih bisa berubah mengikuti absensi.</div>';
+  }
+
+  // ---- peringatan: galat, hari sepi, libur ramai, catatan
+  let awas = "";
+  if ((D.galat || []).length) awas += '<div class="up-waspada" id="up-kg-galat"><b>' + D.galat.length + ' galat data</b> -- Tetapkan ditolak sampai ini dibetulkan:<ul>' + D.galat.map(function (g) { return '<li>' + upEsc_(g) + '</li>'; }).join("") + '</ul></div>';
+  if ((D.hariDiragukan || []).length) awas += '<div class="up-waspada" id="up-kg-diragukan"><b>' + D.hariDiragukan.length + ' hari kerja sepi</b> -- nyatakan tiap tanggal di sheet <b>SD Kalender Kerja</b> sebagai <b>Libur</b> (tidak dihitung absen) atau <b>Kerja</b> (yang tidak datang dihitung absen), lalu Muat ulang:<ul>' +
+    D.hariDiragukan.map(function (h) { return '<li data-tanggal="' + upEsc_(h.tanggal) + '"><b>' + upEsc_(h.tanggal) + '</b> <span>' + angka(h.hadir) + ' hadir, biasanya ' + angka(h.median) + '</span></li>'; }).join("") + '</ul></div>';
+  if ((D.hariLiburRamai || []).length) awas += '<div class="up-waspada up-waspada-lembut" id="up-kg-libur-ramai"><b>' + D.hariLiburRamai.length + ' hari libur yang ramai</b> (tidak menahan penetapan): ' +
+    D.hariLiburRamai.map(function (h) { return upEsc_(h.tanggal) + ' (' + angka(h.hadir) + ' hadir)'; }).join(", ") + '. Kalau itu hari kerja, nyatakan <b>Kerja</b> di SD Kalender Kerja.</div>';
+  (D.peringatan || []).forEach(function (t) { awas += '<div class="up-waspada up-waspada-lembut up-kg-peringatan">' + upEsc_(t) + '</div>'; });
+  const catatan = [];
+  if (D.tanpaAbsensi) catatan.push(D.tanpaAbsensi + ' baris tanpa absensi (hanya masa kerja & bonus tim yang bisa dihitung)');
+  if ((D.dikecualikan || []).length) catatan.push('dikecualikan (bukan karyawan): ' + D.dikecualikan.map(upEsc_).join(", "));
+  if (D.belumDihitung) catatan.push(D.belumDihitung + ' baris HCM periode ini masih kosong');
+  if (D.berketentuan) catatan.push(D.berketentuan + ' baris memakai ketentuan khusus (SD Ketentuan Gaji Karyawan)');
+  const infoCatatan = catatan.length ? '<p class="up-info" id="up-kg-catatan">' + catatan.join(' &#183; ') + '.</p>' : '';
+
+  // ---- ringkas
+  const acuanSemua = baris.map(upKgAcuan_).filter(Boolean);
+  const totP = acuanSemua.reduce(function (s, a) { return s + a.penyesuaian; }, 0), totT = acuanSemua.reduce(function (s, a) { return s + a.tambahan; }, 0);
+  const diHCM = {}; baris.forEach(function (x) { diHCM[x.diHCM] = (diHCM[x.diHCM] || 0) + 1; });
+  const ringkas = '<div class="up-slip-ringkas" id="up-kg-ringkas"><span>Orang<b>' + (q.orang || 0) + '</b></span><span>Upah dasar<b>' + rp(q.dasar) + '</b></span><span>Penyesuaian<b>' + rp(totP) + '</b></span><span>Tambahan<b>' + rp(totT) + '</b></span>' +
+    '<span>Selisih<b>' + rp(totP + totT) + (q.dasar ? ' (' + (Math.round((totP + totT) / q.dasar * 1000) / 10).toLocaleString("id-ID") + '%)' : '') + '</b></span><span>Naik<b>' + (q.naik || 0) + '</b></span><span>Turun<b>' + (q.turun || 0) + '</b></span><span>Tetap<b>' + (q.tetap || 0) + '</b></span></div>' +
+    '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-komponen"><span>Koreksi hari setengah<b>' + rp(q.koreksi) + '</b></span><span>Premi tepat waktu<b>' + rp(q.premi) + '</b></span><span>Hadir penuh<b>' + rp(q.hadirPenuh) + '</b></span><span>Skill<b>' + rp(q.skill) + '</b></span>' +
+    '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span></div>' +
+    ((D.tim || []).length ? '<p class="up-info" id="up-kg-tim">' + D.tim.map(function (t) { return 'Tim ' + upEsc_(t.nama) + ': ' + angka(t.pcs) + ' pcs &#215; ' + rp(t.tarif) + ' = ' + rp(t.pool) + ' untuk ' + (t.anggota || 0) + ' baris'; }).join(' &#183; ') + '.</p>' : '') +
+    '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-dihcm"><span>Di HCM: cocok<b>' + (diHCM.cocok || 0) + '</b></span><span>belum diisi<b>' + (diHCM.belum || 0) + '</b></span><span>beda<b>' + (diHCM.beda || 0) + '</b></span><span>tanpa angka<b>' + (diHCM.nol || 0) + '</b></span></div>';
+
+  // ---- tombol
+  let tombol;
+  if (pn) {
+    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-salin" class="up-btn up-btn-kecil" type="button" onclick="upKgSalin()"' + kunci + '>Salin angka untuk HCM</button>' +
+      '<button id="up-kg-batal" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upKgBatal()"' + kunci + '>' + (UP_KG_SIBUK ? 'Mengirim...' : 'Batalkan penetapan') + '</button></div>' +
+      '<p class="up-info" id="up-kg-langkah">Langkah berikutnya: masukkan <b>Penyesuaian</b> dan <b>Tambahan</b> tiap orang ke baris HCM-nya, biarkan HCM menghitung ulang Total, lalu Muat ulang. Sebelum gajian dibayar kolom <b>Di HCM</b> harus <b>cocok</b> semua.</p>';
+  } else {
+    const sebab = D.sebab || [];
+    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-tetapkan" class="up-btn" type="button" onclick="upKgTetapkan()"' + (UP_KG_SIBUK || !D.bisaDitetapkan ? ' disabled' : '') + '>' +
+      (UP_KG_SIBUK ? 'Mengirim...' : 'Tetapkan ' + (q.orang || 0) + ' orang') + '</button></div>' +
+      (sebab.length ? '<div class="up-waspada up-waspada-lembut" id="up-kg-sebab"><b>Belum bisa ditetapkan:</b><ul>' + sebab.map(function (s) { return '<li>' + upEsc_(s) + '</li>'; }).join("") + '</ul></div>' : '');
+  }
+
+  // ---- tabel per baris
+  const hitung = function (k) { return baris.filter(function (x) { return upKgSaringCocok_(x, k); }).length; };
+  const chip = '<div class="up-saring" id="up-kg-saring"><div class="up-chip-deret">' + UP_KG_SARINGAN.map(function (s) {
+    return '<button type="button" class="up-chip' + (UP_KG_SARING === s[0] ? ' active' : '') + '" data-saring="' + s[0] + '" aria-pressed="' + (UP_KG_SARING === s[0]) + '" onclick="upKgSaring(\'' + s[0] + '\')">' + s[1] + ' <b>' + hitung(s[0]) + '</b></button>'; }).join("") + '</div></div>';
+  const tampil = baris.filter(function (x) { return upKgSaringCocok_(x, UP_KG_SARING); });
+  const tagHCM = function (x) {
+    if (x.diHCM === "cocok") return '<span class="up-tag up-kg-cocok">cocok</span>';
+    if (x.diHCM === "beda") return '<span class="up-tag up-tag-warn up-kg-bedahcm">BEDA</span><div class="up-sub">di HCM ' + rp(x.hcmPenyesuaian) + ' / ' + rp(x.hcmTambahan) + '</div>';
+    if (x.diHCM === "belum") return '<span class="up-tag up-kg-belum">belum diisi</span>';
+    if (x.diHCM === "nol") return '<span class="up-sub">tanpa angka</span>';
+    return '<span class="up-tag up-tag-warn">' + upEsc_(x.diHCM) + '</span>';
+  };
+  const barisTabel = tampil.map(function (x) {
+    const a = upKgAcuan_(x), lain = pn && a && (a.penyesuaian !== x.penyesuaian || a.tambahan !== x.tambahan), turun = a && a.penyesuaian + a.tambahan < 0;
+    const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : ''].filter(String).join(' &#183; ');
+    return '<tr data-gaji="' + upEsc_(x.idGaji) + '" class="' + (turun ? 'up-kg-turun' : '') + (x.diHCM === "beda" ? ' up-kg-baris-beda' : '') + '">' +
+      '<td><b>' + upEsc_(x.nama) + '</b><div class="up-sub"><span class="up-rek">' + upEsc_(x.idGaji) + '</span> &#183; ' + upEsc_(x.divisi) + (x.lokasi ? ' &#183; ' + upEsc_(x.lokasi) : '') + (x.ketentuan ? ' &#183; <span class="up-kg-khusus">ketentuan khusus</span>' : '') + '</div></td>' +
+      '<td class="num">' + angka(x.hariHCM) + ' &#8594; <b>' + angka(x.hariSah) + '</b>' + (x.setengah || x.tanpaPulang ? '<div class="up-sub">' + [x.setengah ? x.setengah + ' setengah' : '', x.tanpaPulang ? x.tanpaPulang + ' tanpa pulang' : ''].filter(String).join(', ') + '</div>' : '') + '</td>' +
+      '<td class="num">' + (x.tanpaAbsensi ? '<span class="up-sub">tanpa absensi</span>' : angka(x.tepat) + '<div class="up-sub">absen ' + angka(x.absen) + ' / ' + angka(x.hariKerja) + '</div>') + '</td>' +
+      '<td>' + upEsc_(x.grade) + (x.grade !== "-" || x.nProses ? '<div class="up-sub">' + angka(x.nProses) + ' proses</div>' : '') + '</td>' +
+      '<td class="num">' + angka(x.bulan) + ' bln</td>' +
+      '<td class="num up-kg-p">' + (a ? rp(a.penyesuaian) : '<span class="up-sub">-</span>') + '</td>' +
+      '<td class="num up-kg-t"><b>' + (a ? rp(a.tambahan) : '-') + '</b>' +
+        // rincian per komponen milik HITUNGAN SEKARANG: kalau angka yang ditetapkan berbeda, rinciannya ditaruh di baris "hitungan sekarang" (bukan di bawah angka yang bukan jumlahnya)
+        (lain ? '<div class="up-sub up-kg-sekarang">hitungan sekarang ' + rp(x.penyesuaian) + ' / ' + rp(x.tambahan) + (rinci ? ': ' + rinci : '') + '</div>' : (rinci ? '<div class="up-sub">' + rinci + '</div>' : '')) +
+        (pn && !a ? '<div class="up-sub up-kg-sekarang">tidak ikut ditetapkan; hitungan sekarang ' + rp(x.penyesuaian) + ' / ' + rp(x.tambahan) + '</div>' : '') + '</td>' +
+      '<td>' + tagHCM(x) + '</td></tr>';
+  }).join("");
+  const tabel = baris.length ? chip + (tampil.length
+    ? '<div class="up-tabelwrap"><table class="up-tabel up-kg-tabel" id="up-kg-tabel"><thead><tr><th>Nama</th><th class="num">Hari HCM &#8594; sah</th><th class="num">Tepat waktu</th><th>Grade</th><th class="num">Masa kerja</th><th class="num">Penyesuaian</th><th class="num">Tambahan</th><th>Di HCM</th></tr></thead><tbody>' + barisTabel + '</tbody></table></div>'
+    : '<p class="up-info" id="up-kg-saring-kosong">Tidak ada baris pada saringan ini.</p>') : '';
+
+  // ---- parameter
+  const P = D.parameter || {}, S = D.sumberParameter || {};
+  const param = Object.keys(P).length ? '<details class="up-kg-param" id="up-kg-param"><summary>Angka yang dipakai (' + (D.parameterDariSheet ? D.parameterDariSheet + ' dari sheet SD Parameter Gaji' : 'semuanya bawaan') + ')</summary>' +
+    '<div class="up-kg-param-isi">' + Object.keys(P).map(function (k) { return '<span><span class="up-rek">' + upEsc_(k) + '</span> <b>' + upEsc_(typeof P[k] === "number" ? angka(P[k]) : P[k]) + '</b>' + (S[k] && S[k] !== "bawaan" ? ' <span class="up-sub">' + upEsc_(S[k]) + '</span>' : '') + '</span>'; }).join("") + '</div>' +
+    '<p class="up-info">Mengubah angka: tambah baris ber-Berlaku Sejak di sheet <b>SD Parameter Gaji</b>. Jadwal atau grade satu orang: <b>SD Ketentuan Gaji Karyawan</b>. Hari libur: <b>SD Kalender Kerja</b>. ' +
+    'Ketiga sheet dibuat sekali lewat <b>siapkanKomponenGaji()</b> (berkas komponen-gaji.js) dari editor Apps Script.</p></details>' : '';
+
+  el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-kg-muat-ulang" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Muat ulang</button>' + rentang + '</div>' +
+    pesan + status + awas + ringkas + infoCatatan + tombol + tabel + param + '</div>';
 }
