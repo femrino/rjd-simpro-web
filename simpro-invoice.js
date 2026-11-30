@@ -146,7 +146,7 @@ function ivPasangKotakRef_(){
  * jenis di luar daftar). Kalau halaman ini hidup LEBIH DULU dari gs-nya, server
  * akan menelan potongannya tanpa galat -- itu sebabnya urutan rilisnya gs dulu.
  */
-var IV_JENIS_POTONGAN = ["Biaya transfer bank", "Pembulatan", "Ongkir dipotong klien", "Kurang terima barang"];
+var IV_JENIS_POTONGAN = ["Biaya transfer bank", "Pembulatan", "Ongkir dipotong klien", "Kurang terima barang", "Denda/penalti klien"];
 var IV_POTONGAN_MAKS = 25000;
 /* 26 Nov 2026 (Femri, PT MAS / MANSL 288; butuh gs >= rilis ongkir): klien MEMOTONG ongkos kirim dari transfer -- beban
  * RJD (733 Biaya Ekspedisi), bukan biaya bank. Plafon 25.000 TIDAK berlaku untuk jenis ini; penggantinya (sama dengan server,
@@ -163,6 +163,13 @@ var IV_KURANG_TERIMA_PERSEN_MAKS = 10;
 var IV_JENIS_BESAR = {};
 IV_JENIS_BESAR[IV_JENIS_ONGKIR] = IV_ONGKIR_PERSEN_MAKS;
 IV_JENIS_BESAR[IV_JENIS_KURANG_TERIMA] = IV_KURANG_TERIMA_PERSEN_MAKS;
+/* 1 Des 2026 (Femri, INV-2611.129 58.386.000 dibayar 56.885.000: ongkir 1.277.000 + kurang terima 74.000 + DENDA 150.000 karena
+ * kiriman kurang 2 pcs; butuh gs >= @489): klien mengenakan denda/penalti dan memotongnya dari transfer. Server: akun BARU 792 Biaya
+ * Denda dan Penalti Klien -- beban, TIDAK mengurangi omset (barangnya terkirim & ditagih; yang kurang punya jenisnya sendiri).
+ * Pagarnya sama dengan dua jenis besar lain: invoice saja, <= IV_DENDA_PERSEN_MAKS % nilai invoice, <= sisa (server). */
+var IV_JENIS_DENDA = "Denda/penalti klien";
+var IV_DENDA_PERSEN_MAKS = 10;
+IV_JENIS_BESAR[IV_JENIS_DENDA] = IV_DENDA_PERSEN_MAKS;
 
 /* v438 (26 Nov 2026, laporan Femri, INV-2610.120): ringkasan potongan menyebut JUMLAH, jadi
  * mengubah jumlah harus menyegarkannya juga. Sebelumnya hanya kotak potongan, jenis, dan
@@ -197,7 +204,7 @@ function ivPasangKotakPotongan_(){
   div.id = "iv-bayar-potongan-blok"; div.className = "iv-pot-blok";
   div.innerHTML =
     '<div class="iv-pot-kepala"><span class="iv-pot-judul">Potongan dari klien</span>' +
-      '<span class="iv-pot-sub">opsional &middot; biaya transfer / ongkir / kurang terima barang</span></div>' +
+      '<span class="iv-pot-sub">opsional &middot; biaya transfer / ongkir / kurang terima barang / denda</span></div>' +
     '<div class="iv-pot-baris iv-pot-baris-utama">' +
       '<div class="iv-pot-sel"><label for="iv-bayar-potongan">Jumlah (Rp)</label>' +
         '<input id="iv-bayar-potongan" class="iv-pot-angka" type="number" min="0" step="1" value="0" oninput="ivPotonganUbah_()"/></div>' +
@@ -259,7 +266,8 @@ function ivPotonganUbah_(){
     (sisaKini === null ? "" : ' &#8594; sisa <b>' + formatRupiah(Math.max(0, sisaKini - menutup)) + '</b>') +
     (bagian.length > 1 ? '<br>Rincian potongan: ' + ivPotRincianTeks_(bagian) : '') +
     (ada(IV_JENIS_ONGKIR) ? '<br>Ongkir dibukukan sebagai beban ongkir (733), bukan biaya bank. Buku kas tetap mencatat jumlah dibayar saja.' : '') +
-    (ada(IV_JENIS_KURANG_TERIMA) ? '<br>Kurang terima barang dibukukan sebagai potongan penjualan (404): mengurangi omset, bukan beban. Invoice yang dipegang klien tidak berubah.' : '');
+    (ada(IV_JENIS_KURANG_TERIMA) ? '<br>Kurang terima barang dibukukan sebagai potongan penjualan (404): mengurangi omset, bukan beban. Invoice yang dipegang klien tidak berubah.' : '') +
+    (ada(IV_JENIS_DENDA) ? '<br>Denda/penalti klien dibukukan sebagai beban denda (792): tidak mengurangi omset. Buku kas tetap mencatat jumlah dibayar saja.' : '');
 }
 
 /** 26 Nov 2026: SATU pemeriksa potongan untuk mode tunggal, split, dan tombol Simpan -- pesan "" = boleh.
@@ -273,14 +281,15 @@ function ivPotonganSalah_(pot, jenis, mode, nilai){
       const batas = Math.floor(Number(nilai) * persen) / 100;
       const ongkir = jenis === IV_JENIS_ONGKIR;
       if(pot > batas) return "Potongan " + (ongkir ? "ongkir " : "'" + jenis + "' ") + formatRupiah(pot) + " melebihi " + persen +
-        "% nilai invoice (maks " + formatRupiah(batas) + "). Kalau memang sebesar itu, " + (ongkir ? "itu bukan ongkir lagi" : "itu bukan selisih kecil lagi") +
+        "% nilai invoice (maks " + formatRupiah(batas) + "). Kalau memang sebesar itu, " + (ongkir ? "itu bukan ongkir lagi" : jenis === IV_JENIS_DENDA ? "itu bukan denda kecil lagi" : "itu bukan selisih kecil lagi") +
         ": pakai koreksi invoice.";
     }
     return "";
   }
   if(pot > IV_POTONGAN_MAKS) return "Potongan di atas " + formatRupiah(IV_POTONGAN_MAKS) +
     " bukan biaya transfer. Pakai koreksi invoice / nota kredit, bukan potongan pembayaran. Kalau klien memotong ongkos kirim, pilih jenis '" +
-    IV_JENIS_ONGKIR + "'; kalau barang yang diterima klien kurang, pilih '" + IV_JENIS_KURANG_TERIMA + "'.";
+    IV_JENIS_ONGKIR + "'; kalau barang yang diterima klien kurang, pilih '" + IV_JENIS_KURANG_TERIMA +
+    "'; kalau klien mengenakan denda atau penalti, pilih '" + IV_JENIS_DENDA + "'.";
   return "";
 }
 
