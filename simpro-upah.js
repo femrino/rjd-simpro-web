@@ -826,7 +826,12 @@ function upGjAksi_(action, payload, sesudah, kunci) {
 }
 function upGjKunci_(nama, isian) { return typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_(nama, isian) : ""; }
 function upGjImpor() {
-  if (!UP_GJ) return;
+  if (!UP_GJ || UP_GJ_SIBUK) return;
+  // v458: baris yang AKAN diimpor tetapi komponen gajinya (sudah ditetapkan) belum ada di HCM -> ditanya dulu. Mengimpornya sekarang
+  // berarti slipnya ditolak Bayar gajian, lalu harus dibatalkan & diimpor ulang sesudah HCM diisi. Boleh, tapi harus sadar.
+  const km = (UP_GJ.impor || {}).komponen;
+  if (km && km.ditetapkan && km.kosongBaru > 0 && !window.confirm(km.kosongBaru + " baris yang akan diimpor BELUM memuat komponen gaji " + km.idPenetapan + " di HCM.\n\n" +
+    "Kalau diimpor sekarang, Bayar gajian menolak slipnya -- dan sesudah HCM diisi, slip itu harus dibatalkan lalu diimpor ulang.\n\nTetap impor sekarang?")) return;
   const isian = { periode: UP_GJ.periode };
   // v443 KEPUTUSAN: periode yang sama sesudah BERHASIL = IMPOR LAGI (baris HCM yang baru ditambah / sudah dibetulkan, dan jalur
   // resmi sesudah Batalkan gajian: "impor ulang lalu bayar") -- kunci dilepas begitu server menjawab. Penjaganya SERVER:
@@ -926,6 +931,46 @@ function upGjBatal(idGajian) {
   });
 }
 function upGjJs_(s) { return typeof rjdAttrJs_ === "function" ? rjdAttrJs_(s) : upEsc_(s); }
+/**
+ * v458 (butuh gs >= @490): KOMPONEN GAJI yang ditetapkan vs isi sheet HCM, di blok Impor (pola tanda Buku Kasbon v450: ditaruh
+ * SEBELUM tombol Impor, karena mengisi HCM sesudah impor mengubah hitungan slip -- slipnya harus dibatalkan lalu diimpor ulang).
+ *   server lama / belum pernah ada penetapan  -> tidak ada apa-apa (fitur belum dipakai: layar tidak berubah)
+ *   periode ditetapkan, ada kolom KOSONG      -> peringatan KUAT: Bayar gajian menolak slipnya (kgPeriksaBayarGajian_)
+ *   periode ditetapkan, hanya beda / lainnya  -> peringatan lembut: tidak ditolak, periksa
+ *   periode ditetapkan, semua cocok           -> satu baris keterangan (penjaganya terlihat AKTIF, bukan diam tanpa jejak)
+ *   periode BELUM ditetapkan padahal periode sebelumnya ditetapkan, dan masih ada yang akan diimpor / dibayar -> pengingat lembut
+ * Baris yang slipnya sudah Dibayar tidak didaftar server (riwayat, bukan pekerjaan): hanya jumlahnya.
+ */
+function upGjKomponenHtml_(km, R, B) {
+  if (!km) return "";   // server lama. "Belum pernah ada penetapan" tidak perlu cabang sendiri: ditetapkan=false & sebelumnya kosong -> kosong juga
+  const rp = function (v) { return upRp_(Number(v) || 0); };
+  const galat = (km.galat || []).length ? '<div class="up-gj-kb-baris up-gj-km-galat"><b>Data penetapan bermasalah</b>: ' + upEsc_(km.galat.join("; ")) + '</div>' : '';
+  if (!km.ditetapkan) {
+    const kerja = (Number((R || {}).baru) || 0) + (Number((B || {}).draf) || 0);
+    if (!km.sebelumnya || !kerja) return galat ? '<div class="up-waspada" id="up-gj-komponen-awas">' + galat + '</div>' : '';
+    return '<div class="up-waspada up-waspada-lembut" id="up-gj-komponen-belum"><b>Komponen gaji periode ini BELUM ditetapkan</b>, padahal periode ' + upEsc_(km.sebelumnya) + ' ditetapkan. ' +
+      'Kalau komponen (premi, hadir penuh, skill, masa kerja, bonus tim) berlaku untuk periode ini: tetapkan dulu di tab <b>Komponen gaji</b> dan masukkan angkanya ke HCM <b>sebelum</b> impor. ' +
+      'Tidak ditolak -- tanpa penetapan, gajian dibayar menurut HCM apa adanya.' + galat + '</div>';
+  }
+  const baris = km.baris || [], hilang = km.hilang || [], kepala = 'Komponen gaji ' + upEsc_(km.idPenetapan);
+  const sisi = (km.cocok || 0) + ' baris cocok' + (km.nol ? ', ' + km.nol + ' memang tanpa komponen' : '') + (km.dibayarBeda ? '; ' + km.dibayarBeda + ' slip yang sudah Dibayar tidak cocok dengan penetapan (tidak diubah)' : '');
+  if (!baris.length && !hilang.length && !galat) return '<div class="up-info up-gj-komponen-ok" id="up-gj-komponen-ok">' + kepala + ' ditetapkan untuk periode ini -- di HCM: ' + sisi + '.</div>';
+  const judul = [km.kosong ? km.kosong + ' baris BELUM memuat angkanya di HCM' : '', km.beda ? km.beda + ' baris berangka beda' : '', km.tanpaPenetapan ? km.tanpaPenetapan + ' baris tidak ada di penetapan' : '',
+    hilang.length ? hilang.length + ' baris penetapan tidak ada lagi di HCM' : ''].filter(String).join(', ');
+  const duaAngka = function (p, t) { return rp(p) + ' / ' + rp(t); };
+  return '<div class="up-waspada' + (km.kosong || galat ? '' : ' up-waspada-lembut') + '" id="up-gj-komponen-awas"><b>' + kepala + (judul ? ': ' + upEsc_(judul) : '') + '</b>' +
+    (km.kosong ? ' -- Bayar gajian akan MENOLAK slipnya. Isi kolom Penyesuaian / Tambahan di sheet HCM (angkanya di tab <b>Komponen gaji</b>, tombol Salin angka untuk HCM) <b>sebelum</b> impor; kalau slipnya sudah diimpor: batalkan slip itu, lalu impor ulang.'
+      : (judul ? ' -- tidak ditolak; periksa apakah memang disengaja.' : '')) +
+    '<div class="up-sub up-gj-km-sisi">Lainnya: ' + sisi + '. Angka di bawah: Penyesuaian / Tambahan.</div>' +
+    baris.map(function (x) {
+      return '<div class="up-gj-kb-baris up-gj-km-baris" data-gaji="' + upEsc_(x.idGaji) + '" data-keadaan="' + upEsc_((x.kosong || []).length ? "kosong" : x.keadaan) + '"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span>: di HCM ' +
+        duaAngka(x.hcmPenyesuaian, x.hcmTambahan) + ' &middot; ' + (x.penyesuaian === null || x.penyesuaian === undefined ? 'tidak ada di penetapan' : 'ditetapkan ' + duaAngka(x.penyesuaian, x.tambahan)) + ' -- ' + upEsc_(x.catatan || "") + '</div>';
+    }).join("") +
+    hilang.map(function (x) {
+      return '<div class="up-gj-kb-baris up-gj-km-baris" data-gaji="' + upEsc_(x.idGaji) + '" data-keadaan="hilang"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span>: ditetapkan ' + duaAngka(x.penyesuaian, x.tambahan) +
+        ' -- barisnya tidak ada lagi di HCM periode ini</div>';
+    }).join("") + galat + '</div>';
+}
 function upGjRender_() {
   const el = upGjWadah_(); if (!el) return;
   const judul = '<div class="up-slip-judul">Gajian HCM</div>';
@@ -968,6 +1013,7 @@ function upGjRender_() {
           ' &middot; sisa kasbon ' + rp(x.sisa) + ' &middot; usulan ' + rp(x.usulan) + ' -- ' + upEsc_((x.catatan || []).join("; ")) + '</div>';
       }).join("") + '</div>';
   }
+  awasImpor += upGjKomponenHtml_(im.komponen, R, B);   // v458: komponen gaji yang DITETAPKAN vs isi HCM
   const ringImpor = '<div class="up-slip-ringkas" id="up-gj-ringkas-impor"><span>Baris HCM<b>' + (R.baris || 0) + '</b></span><span>Baru<b>' + (R.baru || 0) + '</b></span><span>Sudah diimpor<b>' + (R.sudah || 0) + '</b></span>' +
     '<span>Berubah<b>' + (R.berubah || 0) + '</b></span><span>Ditolak<b>' + (R.ditolak || 0) + '</b></span><span>Dikecualikan<b>' + (R.dikecualikan || 0) + '</b></span><span>Nol<b>' + (R.nol || 0) + '</b></span>' +
     '<span>Bruto<b>' + rp(R.bruto) + '</b></span><span>Potongan kasbon<b>' + rp(R.potongan) + '</b></span><span>Netto<b>' + rp(R.netto) + '</b></span></div>';
@@ -1120,7 +1166,9 @@ function upKgTetapkan() {
   if (!UP_KG || !UP_KG.bisaDitetapkan || UP_KG_SIBUK) return;
   const q = UP_KG.ringkas || {};
   if (!window.confirm("Tetapkan komponen gaji periode " + UP_KG.periode + "?\n\n" + (q.orang || 0) + " orang -- Penyesuaian " + upRp_(q.penyesuaian) + ", Tambahan " + upRp_(q.tambahan) +
-    ".\n\nSesudah ditetapkan angkanya beku: perubahan absensi sesudah ini tidak mengubahnya. Yang ditetapkan adalah angka yang sedang tampil.")) return;
+    ".\n\nSesudah ditetapkan angkanya beku: perubahan absensi sesudah ini tidak mengubahnya. Yang ditetapkan adalah angka yang sedang tampil." +
+    "\n\nMenetapkan = MEMAKAI komponen ini untuk gajian periode " + UP_KG.periode + ": slip yang kolom Penyesuaian / Tambahan-nya di HCM masih kosong tidak bisa dibayar sampai angkanya dimasukkan. " +
+    "Kalau hanya ingin melihat angkanya, jangan tetapkan.")) return;
   const isian = { periode: UP_KG.periode, sidik: UP_KG.sidik };
   isian.idPermintaan = upGjKunci_("up-kg-tetapkan", isian);
   upKgAksi_("tetapkanKomponenGaji", isian, function (d) {
