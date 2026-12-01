@@ -1135,6 +1135,16 @@ function upGjDaftarOrangHtml_(daftar, medan, id) {
     '<div class="up-gj-daftar-jumlah">Jumlah ' + urut.length + ' slip <b>' + upRp_(Math.round(jumlah * 100) / 100) + '</b></div>';
 }
 
+/**
+ * Tautan ke halaman cetak slip gaji (Femri 1 Des 2026, butuh gs >= @493): satu gajian (idGajian) atau seluruh periode (idGajian kosong).
+ * Tab baru -- halaman cetak punya sesi & login sendiri, dan gajian yang sedang dikerjakan di tab ini tidak boleh hilang.
+ */
+function upGjTautSlip_(idGajian, label) {
+  const per = UP_GJ ? UP_GJ.periode : "";
+  return '<a class="up-btn up-btn-kecil up-btn-putih up-gj-cetak-slip" target="_blank" rel="noopener" data-gajian="' + upEsc_(idGajian || "") + '" href="/p/cetak.html?jenis=slipgaji&amp;periode=' +
+    encodeURIComponent(per) + (idGajian ? '&amp;gajian=' + encodeURIComponent(idGajian) : '') + '">' + upEsc_(label) + '</a>';
+}
+
 function upGjRender_() {
   const el = upGjWadah_(); if (!el) return;
   const judul = '<div class="up-slip-judul">Gajian HCM</div>';
@@ -1258,11 +1268,13 @@ function upGjRender_() {
   // ---- 3. Gajian periode ini
   const gajian = by.gajian || [];
   const blokGajian = '<div class="up-gj-blok" id="up-gj-blok-gajian"><div class="up-gj-subjudul">3. Gajian periode ini</div>' + (gajian.length
-    ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-gajian"><thead><tr><th>ID Gajian</th><th>Tanggal</th><th>Akun</th><th class="num">Slip</th><th class="num">Keluar dari bank</th><th class="num">Potongan kasbon</th><th>Status</th><th></th></tr></thead><tbody>' +
+    ? (gajian.some(function (x) { return x.status === "Dibayar"; }) ? '<div class="up-slip-bilah up-gj-bilah-slip" id="up-gj-bilah-slip">' + upGjTautSlip_("", "Cetak semua slip periode ini") +
+        '<span class="up-sub">Hanya slip yang sudah dibayar. Di halaman cetak, tiap slip bisa dicetak sendiri atau diunduh sebagai gambar.</span></div>' : '') +
+      '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-gj-tabel-gajian"><thead><tr><th>ID Gajian</th><th>Tanggal</th><th>Akun</th><th class="num">Slip</th><th class="num">Keluar dari bank</th><th class="num">Potongan kasbon</th><th>Status</th><th></th></tr></thead><tbody>' +
       gajian.map(function (x) {
         const batal = x.status !== "Dibayar";
         return '<tr data-gajian="' + upEsc_(x.idGajian) + '" class="' + (batal ? 'up-slip-batal' : 'up-slip-dibayar') + '"><td><span class="up-rek">' + upEsc_(x.idGajian) + '</span></td><td>' + upEsc_(x.tanggal) + '</td><td>' + upEsc_(x.akun) + '</td><td class="num">' + x.jumlah + '</td><td class="num up-gj-bank">' + rp(x.release - (x.titipan || 0)) + (x.titipan ? '<div class="up-sub up-gj-tabung">ditabung ' + rp(x.titipan) + '</div>' : '') + '</td><td class="num">' + rp(x.potongan) + '</td>' +
-          '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
+          '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : upGjTautSlip_(x.idGajian, "Cetak slip") + ' <button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
       }).join("") + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-gajian-kosong">Belum ada gajian yang dibayar untuk periode ini.</p>') + '</div>';
   const nSlip = (R.sudah || 0) + (R.berubah || 0);

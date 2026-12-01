@@ -134,19 +134,22 @@ function ckFetchData(){
     // v410: laporan produksi per PO (rantai potong -> line -> setor -> QC -> kirim -> tagih), butuh gs >= @437.
     "laporanproduksi",
     // v422 (SPEC-PACKING 2B, butuh gs >= @450): dokumen packing -- ?id= = ID Packing, ?dok= list|labelplastik|labelkarung|slip|terima.
-    "packing"];
+    "packing",
+    // slip gaji (butuh gs >= @493): identitasnya ?periode= (+ &gajian= / &slip=), bukan ?id= -- lihat blok SLIP GAJI di akhir berkas.
+    "slipgaji"];
   // "rekapline" identitasnya di ?line=, BUKAN ?id= -- dokumennya milik LINE,
   // bukan milik satu order. Jadi syarat CK_ID sengaja dilonggarkan khusus dia.
-  const punyaIdentitas = CK_JENIS === "rekapline" ? !!CK_LINE : !!CK_ID;
+  const punyaIdentitas = CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
   if(!CK_JENIS || !punyaIdentitas || jenisValid.indexOf(CK_JENIS) === -1){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak" };
+  const CK_ACTION_MAP = { invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   fetch(CK_API_URL, {
     method: "POST",
-    body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "" })
+    body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "",
+      payload: CK_JENIS === "slipgaji" ? { periode: CK_SG_PERIODE, idGajian: CK_SG_GAJIAN, idSlip: CK_SG_SLIP } : undefined })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
@@ -170,6 +173,7 @@ function ckFetchData(){
       else if(CK_JENIS === "laporancutting") ckRenderLaporanCutting(data.data);
       else if(CK_JENIS === "laporanproduksi") ckRenderLaporanProduksi(data.data);
       else if(CK_JENIS === "packing") ckRenderPacking(data.data);
+      else if(CK_JENIS === "slipgaji") ckRenderSlipGaji(data);   // rute ini menjawab medannya di tingkat atas, bukan di data.data
       else { CK_SPK_DATA = data.data; ckRenderSPK(); }
     }catch(errRender){
       console.error("Gagal menggambar dokumen:", errRender);
@@ -3026,4 +3030,214 @@ function ckRenderPacking(d){
   document.getElementById("ck-isi").innerHTML = ckPkPilihHtml_() + '<div class="ck-pk-isi" data-dok="' + CK_PK_DOK + '">' + isi(d) + '</div>';
   const nama = (CK_PK_DOKUMEN.filter(function(x){ return x[0] === CK_PK_DOK; })[0] || ["", "Packing"])[1];
   document.title = nama + " " + d.packing.idPacking + " -- RJD Apparel";
+}
+
+/* ============================================================
+ * SLIP GAJI -- ?jenis=slipgaji&periode=2026%2011 [&gajian=<ID Gajian>] [&slip=<ID Slip>]   (Femri 1 Des 2026, butuh gs >= @493)
+ * ============================================================
+ * Dua keluaran dari SATU model baris (ckSgModel_), supaya kertas dan gambar tidak pernah berbeda angka:
+ *   (A) slip rinci di halaman ini -- dicetak / disimpan sebagai PDF lewat dialog cetak peramban (dua slip per lembar A4);
+ *   (C) gambar PNG per orang (tombol di tiap slip) untuk dikirim ke HP -- digambar langsung di <canvas>, tanpa pustaka.
+ * Identitasnya ?periode=, BUKAN ?id= (pola rekapline). Server hanya mengirim slip berstatus Dibayar; yang belum dibayar disebut
+ * jumlahnya di bilah atas. Slip tanpa rincian (HCM diubah sesudah gajian) dicetak dengan totalnya saja dan sebabnya.
+ * "Gaji diterima" = Release (uang yang benar-benar dibayarkan); selisihnya dari netto (pembulatan transfer) disebut bila ada.
+ */
+const CK_SG_PERIODE = ckGetQueryParam("periode") || "";
+const CK_SG_GAJIAN = ckGetQueryParam("gajian") || "";
+const CK_SG_SLIP = ckGetQueryParam("slip") || "";
+let CK_SG_DATA = null;
+
+function ckSgRp_(v){ return (Number(v) || 0).toLocaleString("id-ID"); }
+function ckSgPeriodeTeks_(o){ return (o.mulai && o.sampai) ? ckTglIndo_(o.mulai) + " - " + ckTglIndo_(o.sampai) : String(o.periode || ""); }
+
+/**
+ * MODEL satu slip: semua teks & angka yang tampil, dipakai perender HTML dan perender gambar. Baris pendapatan bernilai nol tidak
+ * ditampilkan (HCM punya tujuh kolom, kebanyakan orang memakai tiga); Penyesuaian boleh negatif dan tetap tampil.
+ */
+function ckSgModel_(o){
+  const r = o.rinci, pendapatan = [];
+  if (r) {
+    [["Upah kehadiran", r.upahKehadiran], ["Upah produktivitas", r.upahProduktivitas], ["Upah harian", r.upahHarian], ["Tunjangan", r.upahTunjangan],
+     ["Penyesuaian", r.penyesuaian], ["Tambahan", r.tambahan], ["Fee leader", r.feeSubkon]].forEach(function(x){ if (Number(x[1])) pendapatan.push({ label: x[0], nilai: Number(x[1]) }); });
+    // Rincian Tambahan (butir penetapan komponen; server hanya mengirimnya kalau jumlahnya PERSIS angka Tambahan): satu baris keterangan
+    // di bawah "Tambahan", bukan baris angka sendiri -- supaya tidak terbaca sebagai pendapatan tambahan di luar jumlahnya.
+    const rt = o.rinciTambahan || [];
+    if (rt.length) pendapatan.forEach(function(x){ if (x.label === "Tambahan") x.sub = rt.map(function(y){ return String(y.label).charAt(0).toLowerCase() + String(y.label).slice(1) + " " + ckSgRp_(y.nilai); }).join(" - "); });
+  }
+  const diterima = Number(o.release) || 0, bulat = Math.round((diterima - (Number(o.netto) || 0)) * 100) / 100;
+  const tgl = ckTglIndo_(o.tanggalBayar);
+  let cara = "Transfer bank", judul = "Gaji diterima";
+  if (o.cara === "tunai") cara = "Tunai dari kas";
+  else if (o.cara === "ditabung") { cara = "Ditabung (titipan gaji), tidak ditransfer"; judul = "Gaji ditabung"; }
+  return {
+    idSlip: o.idSlip, idGaji: o.idGaji, idGajian: o.idGajian, nama: o.nama, bagian: o.bagian, periode: ckSgPeriodeTeks_(o),
+    hadir: o.hadir === null || o.hadir === undefined ? "-" : o.hadir + " hari", tanggalBayar: tgl,
+    pendapatan: pendapatan, tanpaRinci: r ? "" : (o.rinciSebab || "rincian tidak tersedia"), bruto: Number(o.bruto) || 0,
+    potongan: Number(o.potongan) || 0, kasbon: o.kasbon || null,
+    judulDiterima: judul, diterima: diterima, cara: cara + " - " + tgl, pembulatan: bulat,
+    titipanSaldo: o.titipanSaldo === null || o.titipanSaldo === undefined ? null : Number(o.titipanSaldo)
+  };
+}
+
+function ckSgSlipHtml_(o, i){
+  const m = ckSgModel_(o), e = rjdEscapeHtml_;
+  const brs = function(label, nilai, kelas){ return '<tr' + (kelas ? ' class="' + kelas + '"' : '') + '><td>' + label + '</td><td class="num">' + nilai + '</td></tr>'; };
+  const minus = function(n){ return n < 0 ? '&minus;' + ckSgRp_(-n) : ckSgRp_(n); };
+  const pendapatan = m.pendapatan.length
+    ? m.pendapatan.map(function(x){ return brs(e(x.label), minus(x.nilai)) + (x.sub ? '<tr class="sg-sub"><td colspan="2">' + e(x.sub) + '</td></tr>' : ''); }).join("")
+    : '<tr class="sg-tanpa-rinci"><td colspan="2">Rincian tidak dicetak: ' + e(m.tanpaRinci) + '.</td></tr>';
+  const kasbon = m.kasbon ? '<h4>Kasbon</h4><table class="sg-tabel" data-blok="kasbon">' + brs('Sisa sebelum gajian ini', ckSgRp_(m.kasbon.sebelum)) +
+    brs('Dipotong gajian ini', minus(-m.kasbon.dipotong)) + brs('Sisa kasbon', ckSgRp_(m.kasbon.sisa), 'sg-jumlah') + '</table>' : '';
+  return '<section class="sg-slip" data-slip="' + e(m.idSlip) + '" data-i="' + i + '">' +
+    '<div class="sg-aksi ck-no-print"><button type="button" class="sg-btn" data-aksi="cetak" onclick="ckSgCetakSatu(' + i + ')">Cetak slip ini</button>' +
+      '<button type="button" class="sg-btn" data-aksi="gambar" onclick="ckSgUnduhGambar(' + i + ')">Unduh gambar</button>' +
+      '<button type="button" class="sg-btn sg-btn-bagi" data-aksi="bagi" onclick="ckSgBagikan(' + i + ')">Bagikan</button><span class="sg-aksi-ket" id="sg-ket-' + i + '"></span></div>' +
+    '<div class="sg-kepala"><div><div class="ck-dok-brand">RJD <span>APPAREL</span></div><small>Slip gaji karyawan &mdash; rahasia, hanya untuk yang bersangkutan</small></div>' +
+      '<div class="sg-judul">SLIP GAJI<small>' + e(m.idSlip) + '</small></div></div>' +
+    '<div class="sg-identitas"><div><span>Nama</span><b class="sg-nama">' + e(m.nama) + '</b></div><div><span>Periode gaji</span><b>' + e(m.periode) + '</b></div>' +
+      '<div><span>ID gaji</span><b>' + e(m.idGaji) + '</b></div><div><span>Hari hadir</span><b>' + e(m.hadir) + '</b></div>' +
+      '<div><span>Bagian</span><b>' + e(m.bagian || "-") + '</b></div><div><span>Tanggal bayar</span><b>' + e(m.tanggalBayar) + '</b></div></div>' +
+    '<div class="sg-dua"><div><h4>Pendapatan</h4><table class="sg-tabel" data-blok="pendapatan">' + pendapatan + brs('Jumlah pendapatan', ckSgRp_(m.bruto), 'sg-jumlah') + '</table></div>' +
+      '<div><h4>Potongan</h4><table class="sg-tabel" data-blok="potongan">' + (m.potongan ? brs('Cicilan kasbon', ckSgRp_(m.potongan)) : '<tr class="sg-tanpa-rinci"><td colspan="2">Tidak ada potongan.</td></tr>') +
+        brs('Jumlah potongan', ckSgRp_(m.potongan), 'sg-jumlah') + '</table>' + kasbon + '</div></div>' +
+    '<div class="sg-terima" data-cara="' + e(o.cara) + '"><div><b>' + e(m.judulDiterima) + '</b><small>' + e(m.cara) +
+      (m.titipanSaldo !== null ? ' &middot; saldo titipan Rp ' + ckSgRp_(m.titipanSaldo) : '') + (m.pembulatan ? ' &middot; pembulatan Rp ' + minus(m.pembulatan) : '') + '</small></div>' +
+      '<div class="sg-angka">Rp ' + ckSgRp_(m.diterima) + '</div></div>' +
+    '<div class="sg-kaki"><div>Dicetak dari SIMPRO ' + e(ckTglIndo_((CK_SG_DATA && CK_SG_DATA.dicetak) || "")) + (m.idGajian ? ' &middot; ' + e(m.idGajian) : '') +
+      '<br>Kalau ada angka yang tidak sesuai, sampaikan ke bagian keuangan.</div><div class="sg-ttd"><i></i>Penerima</div></div></section>';
+}
+
+function ckRenderSlipGaji(d){
+  CK_SG_DATA = d;
+  const slip = d.slip || [], e = rjdEscapeHtml_;
+  const lingkup = d.idSlip ? 'satu slip' : (d.idGajian ? 'gajian ' + e(d.idGajian) : 'semua gajian');
+  const awas = (d.peringatan || []).map(function(x){ return '<div class="sg-awas">' + e(x) + '</div>'; }).join("");
+  const kepala = '<div class="sg-bilah ck-no-print" id="sg-bilah"><b>Slip gaji periode ' + e(d.periode) + '</b> &mdash; ' + slip.length + ' slip (' + lingkup + ').' +
+    (d.belumDibayar ? ' <span class="sg-belum">' + d.belumDibayar + ' slip periode ini BELUM dibayar dan tidak dicetak.</span>' : '') +
+    (slip.length ? ' Tombol Cetak di atas mencetak semuanya (dua slip per lembar A4); pilih "Simpan sebagai PDF" di dialog cetak untuk berkas PDF.' : '') + awas + '</div>';
+  document.getElementById("ck-isi").innerHTML = kepala + (slip.length
+    ? '<div class="sg-lembar" id="sg-lembar">' + slip.map(ckSgSlipHtml_).join("") + '</div>'
+    : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar.</div>');
+  // Bagikan hanya ditawarkan kalau peramban memang bisa membagikan BERKAS (HP); di komputer tombolnya disembunyikan, bukan dibiarkan gagal.
+  let bisaBagi = false;
+  try { bisaBagi = !!(navigator.canShare && typeof File === "function" && navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/png" })], "x.png", { type: "image/png" })] })); } catch (err) { bisaBagi = false; }
+  if (!bisaBagi) Array.prototype.forEach.call(document.querySelectorAll(".sg-btn-bagi"), function(b){ b.classList.add("hidden"); });
+  document.title = "Slip gaji " + d.periode + " -- RJD Apparel";
+}
+
+/** Cetak SATU slip: slip lain disembunyikan hanya selama dialog cetak (kelas di wadah, dilepas saat afterprint -- dan oleh pengaman waktu). */
+function ckSgCetakSatu(i){
+  const w = document.getElementById("sg-lembar"); if (!w) return;
+  const lepas = function(){ w.classList.remove("sg-satu"); Array.prototype.forEach.call(w.querySelectorAll(".sg-terpilih"), function(x){ x.classList.remove("sg-terpilih"); }); window.removeEventListener("afterprint", lepas); };
+  lepas();
+  const s = w.querySelector('.sg-slip[data-i="' + i + '"]'); if (!s) return;
+  w.classList.add("sg-satu"); s.classList.add("sg-terpilih");
+  window.addEventListener("afterprint", lepas);
+  try { window.print(); } catch (err) { lepas(); }
+}
+
+/**
+ * GAMBAR satu slip (540 x tinggi-menurut-isi, digambar 2x supaya tajam di HP). Digambar tangan di canvas dari ckSgModel_: tanpa pustaka,
+ * tanpa memotret DOM (foreignObject menodai canvas di sebagian peramban). Teks yang lebih lebar dari ruangnya DIKECILKAN hurufnya
+ * (sampai 9 px), dan baru dipangkas kalau di ukuran itu pun belum muat. Mengembalikan canvas; pemanggil yang memutuskan unduh atau bagikan.
+ */
+function ckSgGambar_(o){
+  const m = ckSgModel_(o), L = 540, S = 2, PX = 24, F = '"Public Sans", "Segoe UI", Arial, sans-serif';
+  const baris = [];
+  baris.push({ t: "judul", label: m.hadir === "-" ? "PENDAPATAN" : "PENDAPATAN - " + String(m.hadir).toUpperCase() + " HADIR" });
+  // pengukur teks SEBELUM canvas dibuat: rincian Tambahan dibungkus per kata, dan jumlah barisnya menentukan tinggi gambar
+  const ukur = document.createElement("canvas").getContext("2d");
+  const bungkus = function(teks, huruf, lebar){
+    ukur.font = huruf; const kata = String(teks).split(" "), hasil = []; let kini = "";
+    kata.forEach(function(k){ const coba = kini ? kini + " " + k : k; if (kini && ukur.measureText(coba).width > lebar) { hasil.push(kini); kini = k; } else kini = coba; });
+    if (kini) hasil.push(kini);
+    return hasil;
+  };
+  if (m.pendapatan.length) m.pendapatan.forEach(function(x){
+    baris.push({ t: "baris", label: x.label, nilai: (x.nilai < 0 ? "-" : "") + ckSgRp_(Math.abs(x.nilai)), garis: !x.sub });
+    if (x.sub) { const l = bungkus(x.sub, "400 12px " + F, L - 2 * PX - 14); l.forEach(function(t, n){ baris.push({ t: "sub", label: t, akhir: n === l.length - 1 }); }); }
+  });
+  else baris.push({ t: "catatan", label: "Rincian tidak dicetak: " + m.tanpaRinci + "." });
+  baris.push({ t: "jumlah", label: "Jumlah pendapatan", nilai: ckSgRp_(m.bruto) });
+  baris.push({ t: "judul", label: "POTONGAN" });
+  if (m.potongan) baris.push({ t: "baris", label: "Cicilan kasbon", nilai: ckSgRp_(m.potongan) }); else baris.push({ t: "catatan", label: "Tidak ada potongan." });
+  if (m.kasbon) { baris.push({ t: "judul", label: "KASBON" }); baris.push({ t: "baris", label: "Sisa sebelum gajian ini", nilai: ckSgRp_(m.kasbon.sebelum) });
+    baris.push({ t: "baris", label: "Dipotong gajian ini", nilai: "-" + ckSgRp_(m.kasbon.dipotong) }); baris.push({ t: "jumlah", label: "Sisa kasbon", nilai: ckSgRp_(m.kasbon.sisa) }); }
+  const T = { judul: 34, baris: 30, jumlah: 34, catatan: 30, sub: 19 };
+  const tinggiBaris = baris.reduce(function(t, b){ return t + T[b.t]; }, 0);
+  const H = 118 + 118 + tinggiBaris + 84;
+  const c = document.createElement("canvas"); c.width = L * S; c.height = H * S;
+  const x = c.getContext("2d"); x.scale(S, S); x.textBaseline = "alphabetic";
+  const muat = function(teks, berat, ukuran, lebar){ let u = ukuran; x.font = berat + " " + u + "px " + F; while (u > 9 && x.measureText(teks).width > lebar) { u -= 0.5; x.font = berat + " " + u + "px " + F; } return u; };
+  // Teks yang di ukuran terkecil pun masih lebih lebar dari ruangnya DIPANGKAS berakhiran "..." -- tidak pernah digambar melewati tepi.
+  const tulis = function(teks, px, py, berat, ukuran, warna, rata, lebar){
+    const ruang = lebar || (L - 2 * PX); let t = String(teks);
+    muat(t, berat, ukuran, ruang);
+    if (x.measureText(t).width > ruang) { while (t.length > 1 && x.measureText(t + "...").width > ruang) t = t.slice(0, -1); t = t.replace(/ +$/, "") + "..."; }
+    x.fillStyle = warna; x.textAlign = rata || "left"; x.fillText(t, px, py);
+  };
+  x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, L, H);
+  x.fillStyle = "#17212F"; x.fillRect(0, 0, L, 118);
+  tulis("RJD", PX, 34, "800", 15, "#FFFFFF"); tulis("APPAREL", PX + 36, 34, "800", 15, "#F0997B");
+  tulis("Slip gaji", PX, 68, "700", 22, "#FFFFFF");
+  tulis([m.nama, m.bagian, m.periode].filter(String).join(" - "), PX, 96, "400", 13.5, "#D5DAE2");
+  x.fillStyle = "#FBF8F2"; x.fillRect(PX, 136, L - 2 * PX, 86); x.strokeStyle = "#D9D4C9"; x.lineWidth = 1; x.strokeRect(PX + 0.5, 136.5, L - 2 * PX - 1, 85);
+  tulis(m.judulDiterima, L / 2, 158, "400", 12.5, "#5F6B7A", "center");
+  tulis("Rp " + ckSgRp_(m.diterima), L / 2, 192, "800", 30, "#17212F", "center", L - 2 * PX - 24);
+  tulis(m.cara + (m.titipanSaldo !== null ? " - saldo titipan Rp " + ckSgRp_(m.titipanSaldo) : ""), L / 2, 212, "400", 12, "#5F6B7A", "center", L - 2 * PX - 24);
+  let y = 236;
+  baris.forEach(function(b){
+    const bawah = y + T[b.t];
+    if (b.t === "judul") tulis(b.label, PX, bawah - 8, "700", 11.5, "#5F6B7A");
+    else if (b.t === "catatan") tulis(b.label, PX, bawah - 10, "400", 12.5, "#5F6B7A");
+    else if (b.t === "sub") { tulis(b.label, PX + 14, bawah - 7, "400", 12, "#5F6B7A", "left", L - 2 * PX - 14); if (b.akhir) { x.fillStyle = "#EFEBE2"; x.fillRect(PX, bawah - 1, L - 2 * PX, 1); } }
+    else {
+      const tebal = b.t === "jumlah" ? "700" : "400";
+      if (b.t === "jumlah") { x.fillStyle = "#17212F"; x.fillRect(PX, y + 2, L - 2 * PX, 1); } else if (b.garis !== false) { x.fillStyle = "#EFEBE2"; x.fillRect(PX, bawah - 1, L - 2 * PX, 1); }
+      tulis(b.nilai, L - PX, bawah - 10, tebal, 14, "#17212F", "right", 170);
+      tulis(b.label, PX, bawah - 10, tebal, 14, "#17212F", "left", L - 2 * PX - 180);
+    }
+    y = bawah;
+  });
+  tulis(m.idSlip + " - dicetak dari SIMPRO " + ckTglIndo_((CK_SG_DATA && CK_SG_DATA.dicetak) || ""), PX, y + 30, "400", 11.5, "#5F6B7A");
+  tulis("Kalau ada angka yang tidak sesuai, sampaikan ke bagian keuangan.", PX, y + 48, "400", 11.5, "#5F6B7A");
+  c.setAttribute("data-baris", String(baris.length)); c.setAttribute("data-tinggi", String(H));
+  return c;
+}
+function ckSgNamaBerkas_(o){
+  const aman = function(s){ return String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
+  return "slip-gaji-" + aman(o.periode) + "-" + (aman(o.nama) || "tanpa-nama") + "-" + aman(o.idGaji) + ".png";
+}
+function ckSgKet_(i, teks, galat){ const k = document.getElementById("sg-ket-" + i); if (k) { k.textContent = teks; k.className = "sg-aksi-ket" + (galat ? " sg-galat" : ""); } }
+function ckSgBlob_(i, lanjut){
+  const o = CK_SG_DATA && (CK_SG_DATA.slip || [])[i];
+  if (!o) return;
+  const jalan = function(){
+    let c;
+    try { c = ckSgGambar_(o); } catch (err) { ckSgKet_(i, "Gambar gagal dibuat: " + (err && err.message ? err.message : err), true); return; }
+    if (!c.toBlob) { ckSgKet_(i, "Peramban ini tidak bisa membuat gambar -- pakai Cetak slip ini.", true); return; }
+    c.toBlob(function(b){ if (!b) { ckSgKet_(i, "Gambar gagal dibuat -- pakai Cetak slip ini.", true); return; } lanjut(b, ckSgNamaBerkas_(o)); }, "image/png");
+  };
+  // huruf halaman dimuat dulu: canvas yang digambar sebelum hurufnya siap memakai huruf cadangan (lebar teksnya lain)
+  try { if (document.fonts && document.fonts.ready && document.fonts.ready.then) { document.fonts.ready.then(jalan, jalan); return; } } catch (err) {}
+  jalan();
+}
+function ckSgUnduhGambar(i){
+  ckSgKet_(i, "Membuat gambar...", false);
+  ckSgBlob_(i, function(b, nama){
+    const u = URL.createObjectURL(b), a = document.createElement("a");
+    a.href = u; a.download = nama; a.className = "hidden"; document.body.appendChild(a); a.click();
+    setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 1500);
+    ckSgKet_(i, "Gambar diunduh: " + nama, false);
+  });
+}
+function ckSgBagikan(i){
+  ckSgKet_(i, "Membuat gambar...", false);
+  ckSgBlob_(i, function(b, nama){
+    let berkas;
+    try { berkas = new File([b], nama, { type: "image/png" }); } catch (err) { ckSgKet_(i, "Peramban ini tidak bisa membagikan berkas -- pakai Unduh gambar.", true); return; }
+    if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [berkas] })) { ckSgKet_(i, "Peramban ini tidak bisa membagikan berkas -- pakai Unduh gambar.", true); return; }
+    navigator.share({ files: [berkas], title: "Slip gaji" }).then(function(){ ckSgKet_(i, "Dibagikan.", false); }, function(err){
+      ckSgKet_(i, err && err.name === "AbortError" ? "Batal dibagikan." : "Gagal membagikan -- pakai Unduh gambar.", !(err && err.name === "AbortError")); });
+  });
 }

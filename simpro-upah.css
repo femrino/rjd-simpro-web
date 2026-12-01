@@ -353,6 +353,9 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
    membungkus: terukur ikut nowrap = kolom 200 -> 329 px dan tabel 968 -> 1.096 px (di semua lebar). Dengan membungkus, lebar tabel
    IDENTIK dengan tabel tanpa rincian (jalan167 U1). Lantai lebar tidak perlu -- kolomnya sudah selebar judulnya. */
 .up-gj-tabung { white-space: normal; font-weight: 400; }
+/* tautan Cetak slip (Femri 1 Des 2026): <a> berbaju tombol -- tanpa garis bawah, sebaris dengan tombol di sebelahnya */
+.up-gj-cetak-slip { display: inline-block; text-decoration: none; white-space: nowrap; }
+.up-gj-bilah-slip { align-items: center; margin: 0 0 8px; }
 /* Daftar orang + rupiah di info slip TUNAI / DITABUNG (Femri 1 Des 2026): kolom CSS selebar >= 230 px -- 3-4 kolom di layar lebar,
    dua di tablet, satu di HP -- butir tidak terbelah antar kolom. Rupiah nowrap dan rata kanan lewat margin-left: auto (angka
    tabular) supaya satu kolom bisa dijumlah dengan mata. TANPA aturan word-break untuk nama: terukur (sabotase D12) butir yang
