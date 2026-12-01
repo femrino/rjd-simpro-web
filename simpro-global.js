@@ -1390,7 +1390,9 @@ async function ofKumpulkanItemsAsync(containerId){
         aksesoris: aksesorisItem,
         sizeChart: sizeChartItem,
         sizeQty: sizeQty,
-        detailAllSize: presetAngka ? angkaParts.join("; ") : "",
+        // 1 Des 2026: di mode HURUF, label lain milik baris ini (bukan milik preset mana pun -- lihat rjdIsiFormDariOrder_)
+        // dikirim kembali UTUH. Dulu selalu "" -> menyimpan ulang order ber-label bebas menghapus ukurannya.
+        detailAllSize: presetAngka ? angkaParts.join("; ") : (blok.dataset.detaillain || ""),
         catatanItem: catatanItemNilai,
         // harga cuma ada di Modal Proofing (staff). Dikirim apa adanya; backend
         // yang memutuskan menerimanya atau tidak berdasarkan status pengirim.
@@ -1501,7 +1503,11 @@ const OF_SIZE_PRESET = {
   "S-XL": ["S", "M", "L", "XL"],
   "S-3XL": ["S", "M", "L", "XL", "2XL", "3XL"],
   "XS-5XL": ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
-  "Anak 0-12": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+  "Anak 0-12": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+  // 1 Des 2026 (Femri): baju anak ber-size RENTANG umur. Akhiran " th" disengaja -- "5-6" / "7-8" / "9-10" / "11-12" polos mirip
+  // tanggal dan berisiko diubah Sheets saat ditulis ke kolom Size (kejadian serupa: "28:10" jadi jam, "2026 09" jadi tanggal).
+  // Jalurnya sama dengan Anak 0-12: Detail All Size "5-6 th:40; 7-8 th:50; ...", dipecah server jadi baris Detail PO per label.
+  "Anak 5-15+": ["5-6 th", "7-8 th", "9-10 th", "11-12 th", "13-14 th", "15+ th"]
 };
 // Ukuran huruf yang bisa dicentang satu-satu (punya kolom sendiri di sheet).
 // Satuan dibatasi pilihan supaya penjumlahan lintas order tetap bisa dipercaya.
@@ -1539,7 +1545,34 @@ function ofOpsiSatuan_(terpilih, daftar){
 
 const OF_SIZE_CENTANG = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "All Size"];
 // Preset yang size-nya ANGKA (nggak ada kolom di sheet -> lewat Detail All Size).
-const OF_PRESET_ANGKA = { "Anak 0-12": true };
+// 1 Des 2026: namanya tetap OF_PRESET_ANGKA, artinya kini "preset LABEL" -- ukurannya tidak punya kolom sendiri di sheet.
+const OF_PRESET_ANGKA = { "Anak 0-12": true, "Anak 5-15+": true };
+/** Kalimat mode label di bawah deret preset. "Anak 0-12" memakai kalimat lamanya PERSIS. */
+function ofTeksModeLabel_(nama){
+  return nama === "Anak 0-12" ? "Mode ukuran ANAK (0-12) aktif." : "Mode ukuran " + nama + " aktif.";
+}
+
+/**
+ * 1 Des 2026: urai "Detail All Size" ("label:qty; label:qty") jadi [{label, qty}] -- hanya qty bilangan > 0, label tidak kosong.
+ * lastIndexOf(":") seperti pembaca server (label boleh memuat ":"). Teks yang bukan string (sel yang sudah jadi tanggal) = [].
+ */
+function rjdDetailAllSizeUrai_(teks){
+  if(typeof teks !== "string" || !teks.trim()) return [];
+  const hasil = [];
+  teks.split(";").forEach(function(b){
+    b = b.trim();
+    const k = b.lastIndexOf(":");
+    if(k === -1) return;
+    const label = b.slice(0, k).trim(), qty = Number(b.slice(k + 1).trim());
+    if(!label || !(qty > 0)) return;
+    hasil.push({ label: label, qty: qty });
+  });
+  return hasil;
+}
+/** Kebalikan rjdDetailAllSizeUrai_: bentuk yang dikirim ke server. */
+function rjdDetailAllSizeTeks_(rinci){
+  return (rinci || []).map(function(e){ return e.label + ":" + e.qty; }).join("; ");
+}
 
 let OF_ITEM_COUNTER = 0;
 // ---------- Item (Brand+Artikel+Style) dinamis, dengan Warna bersarang ----------
@@ -1592,7 +1625,7 @@ function ofTambahItem(containerId, prefill, opsi){
           return '<label class="of-size-cek-item"><input class="of-f-sizecek" onchange="ofGantiPreset(\'' + id + '\')" type="checkbox" value="' + sz + '"/><span>' + sz + '</span></label>';
         }).join("") +
       '</div>' +
-      '<div class="of-size-mode-angka hidden">Mode ukuran ANAK (0-12) aktif. ' +
+      '<div class="of-size-mode-angka hidden"><span class="of-size-mode-nama">Mode ukuran ANAK (0-12) aktif.</span> ' +
         '<button class="of-size-kembali" onclick="ofPakaiPreset(\'' + id + '\', \'\')" type="button">kembali ke ukuran huruf</button></div>' +
       // Menyimpan MODE saja ("" = huruf, "Anak 0-12" = angka). Ukuran huruf yang
       // aktif dibaca dari centang, bukan dari sini.
@@ -1745,6 +1778,18 @@ function ofTambahWarna(itemId, prefill, opsi){
     // ngenalin baris LAMA (biar Harga & Foto-nya dibawa maju). Warna BARU
     // hasil "+ Tambah Warna" nggak punya ini -> dianggap baris baru.
     if(prefill.idBaris) blok.dataset.idbaris = prefill.idBaris;
+    // 1 Des 2026: ukuran berlabel yang BUKAN milik preset mana pun. Tidak bisa disunting di form ini (form hanya mengenal ukuran
+    // huruf dan preset label), jadi dibawa utuh di dataset -- dibaca pengumpul -- dan DISEBUT supaya tidak terasa hilang.
+    // Identitas datanya di dataset, bukan di teks yang tampil; labelnya dari data -> lewat rjdEscapeHtml_.
+    if(prefill.detailLain && prefill.detailLain.length){
+      blok.dataset.detaillain = rjdDetailAllSizeTeks_(prefill.detailLain);
+      const pcsLain = prefill.detailLain.reduce(function(t, e){ return t + e.qty; }, 0);
+      const trLain = document.createElement("tr");
+      trLain.className = "of-wr-lain";
+      trLain.innerHTML = '<td colspan="99"><div class="of-size-mode-angka of-size-lain">Ukuran lain di warna ini (tidak bisa diubah di form ini, tetap tersimpan): <b>' +
+        prefill.detailLain.map(function(e){ return rjdEscapeHtml_(e.label) + " " + e.qty; }).join(", ") + '</b> = ' + pcsLain + ' pcs</div></td>';
+      blok.appendChild(trLain);
+    }
     blok.querySelector(".of-f-warna").value = prefill.warna || "";
     // Kode kain diisi SETELAH kolom dibuat ofRenderSizeRowUntukItem_ di bawah,
     // karena kolomnya bergantung pada komposisi item.
@@ -2629,6 +2674,8 @@ function ofPakaiPreset(id, nama){
     modeEl.value = nama;
     if(wrapCek) wrapCek.classList.add("hidden");
     if(infoAngka) infoAngka.classList.remove("hidden");
+    const namaEl = infoAngka ? infoAngka.querySelector(".of-size-mode-nama") : null;
+    if(namaEl) namaEl.textContent = ofTeksModeLabel_(nama);   // 1 Des 2026: dua preset label -> kalimatnya menyebut yang aktif
   } else {
     modeEl.value = "";
     if(wrapCek) wrapCek.classList.remove("hidden");
@@ -2693,7 +2740,34 @@ function rjdIsiFormDariOrder_(containerId, items, opsi){
     // preset S-L / S-2XL (sudah dihapus) tetap terbaca apa adanya, dan tidak
     // ada kolom kosong ikut terbawa.
     const semuaAngka = dipakai.length > 0 && dipakai.every(function(sz){ return !isNaN(Number(sz)); });
-    const presetTerpilih = semuaAngka ? "Anak 0-12" : "";
+    // 1 Des 2026: ukuran berlabel hidup di detailAllSize, BUKAN di sizeQty (server mengirim keduanya terpisah) -- dulu tidak
+    // dibaca sama sekali di sini, jadi order ber-preset Anak dibuka tanpa satu pun ukuran dan menyimpannya mengirim Detail All
+    // Size kosong. Sekarang: semua label milik SATU preset label dan tidak ada ukuran huruf yang dipakai -> preset itu, qty
+    // diisi ke kotaknya. Selain itu (label bebas seperti "100/135/60", atau campuran huruf + label) form tetap mode huruf dan
+    // labelnya dibawa utuh per baris warna (detailLain -> ofTambahWarna).
+    const rinciWarna = grup.warnaList.map(function(w){ return rjdDetailAllSizeUrai_(w.detailAllSize); });
+    const labelDipakai = [];
+    rinciWarna.forEach(function(r){ r.forEach(function(e){ if(labelDipakai.indexOf(e.label) === -1) labelDipakai.push(e.label); }); });
+    let presetLabel = "";
+    if(labelDipakai.length && !dipakai.length){
+      Object.keys(OF_PRESET_ANGKA).some(function(p){
+        const daftarP = OF_SIZE_PRESET[p] || [];
+        if(labelDipakai.every(function(l){ return daftarP.indexOf(l) !== -1; })){ presetLabel = p; return true; }
+        return false;
+      });
+    }
+    const presetTerpilih = presetLabel || (semuaAngka ? "Anak 0-12" : "");
+    const warnaListForm = grup.warnaList.map(function(w, i){
+      if(!rinciWarna[i].length) return w;
+      const salin = Object.assign({}, w);   // salinan: objek dari server dipakai tampilan lain, jangan diubah
+      if(presetLabel){
+        salin.sizeQty = Object.assign({}, w.sizeQty || {});
+        rinciWarna[i].forEach(function(e){ salin.sizeQty[e.label] = e.qty; });
+      } else {
+        salin.detailLain = rinciWarna[i];
+      }
+      return salin;
+    });
     // Komposisi kain & aksesoris disimpan SAMA di tiap baris warna item ini
     // (lihat submitOrderRequest_), jadi baris pertama sudah mewakili. Tanpa
     // ini, membuka Edit Order menampilkan komposisi KOSONG padahal datanya ada
@@ -2701,7 +2775,7 @@ function rjdIsiFormDariOrder_(containerId, items, opsi){
     const w0 = (grup.warnaList && grup.warnaList[0]) ? grup.warnaList[0] : {};
     ofTambahItem(containerId, {
       brand: grup.brand, artikel: grup.artikel, style: grup.style,
-      preset: presetTerpilih, sizeDipakai: dipakai, warnaList: grup.warnaList,
+      preset: presetTerpilih, sizeDipakai: dipakai, warnaList: warnaListForm,
       komposisiKain: w0.komposisiKain || [],
       aksesoris: w0.aksesoris || [],
       sizeChart: w0.sizeChart || []
@@ -2757,7 +2831,13 @@ function rjdTotalQtyWarna_(it){
   let total = 0;
   const sq = it.sizeQty || {};
   Object.keys(sq).forEach(function(s){ total += Number(sq[s]) || 0; });
-  return total;
+  // 1 Des 2026: ukuran berlabel (Detail All Size) ikut dihitung -- dulu order ber-preset Anak tampil 0 pcs di daftar. Aturannya
+  // sama dengan pembaca server (qtyBarisRincianSO_): kolom "All Size" yang SUDAH memuat rinciannya (bentuk pivot) tidak dihitung
+  // dua kali. Label yang sebenarnya ukuran huruf tidak dihitung (sudah ada di kolomnya).
+  const baku = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","All Size"];
+  let rinci = 0;
+  rjdDetailAllSizeUrai_(it.detailAllSize).forEach(function(e){ if(baku.indexOf(e.label) === -1) rinci += e.qty; });
+  return total + rinci - Math.min(Number(sq["All Size"]) || 0, rinci);
 }
 
 // NISAN v243: rjdRingkasSize_ dihapus -- nol pemanggil di JS maupun template Blogger.
@@ -2776,9 +2856,7 @@ function renderOrderanList(daftar, filter){
   listEl.innerHTML = filtered.map(function(g){
     window.LP_ORDERAN_MAP[g.idOrderRequest] = g;
     const badgeClass = LP_ORDERAN_STATUS_BADGE_CLASS[g.status] || "lp-badge-dp";
-    const totalQty = g.items.reduce(function(sum, it){
-      return sum + Object.keys(it.sizeQty || {}).reduce(function(s, size){ return s + (it.sizeQty[size] || 0); }, 0);
-    }, 0);
+    const totalQty = g.items.reduce(function(sum, it){ return sum + rjdTotalQtyWarna_(it); }, 0);   // 1 Des 2026: ikut Detail All Size
 
     // Dikelompokkan jadi ITEM (Brand+Artikel+Style) -> Warna, sama persis
     // dengan struktur Form Order. Sebelumnya tiap Warna tampil sebagai kartu
@@ -3367,7 +3445,8 @@ const OM_STATUS_LABEL = {
   "Revisi Diminta": "Revisi Diminta"
 };
 
-const OM_SIZE_KOLOM = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","All Size"];
+// NISAN 1 Des 2026: OM_SIZE_KOLOM dihapus -- satu-satunya pemakainya (total pcs di omRenderList) kini lewat rjdTotalQtyWarna_,
+// yang juga menghitung ukuran berlabel (Detail All Size).
 
 /**
  * Kail sesudah render, DIPANGGIL DI KETIGA JALUR -- sukses, server menolak, dan
@@ -3452,9 +3531,7 @@ function omRenderList(daftar){
   }
   el.innerHTML = daftar.map(function(g, idx){
     const statusClass = OM_STATUS_CLASS[g.status] || "om-status-pending";
-    const totalQty = g.items.reduce(function(sum, it){
-      return sum + OM_SIZE_KOLOM.reduce(function(s, size){ return s + (it.sizeQty[size] || 0); }, 0);
-    }, 0);
+    const totalQty = g.items.reduce(function(sum, it){ return sum + rjdTotalQtyWarna_(it); }, 0);   // 1 Des 2026: ikut Detail All Size
     const grupItem = rjdGroupOrderItems_(g.items);
     const jumlahItem = grupItem.length;
     const labelIsi = jumlahItem + ' item &#183; ' + g.items.length + ' warna &#183; ' + totalQty + ' pcs';
