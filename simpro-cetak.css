@@ -963,6 +963,8 @@ body.ck-lcf-aktif .ck-scr-main { max-width: 1240px; }
  * identitasnya jadi satu kolom. */
 .sg-bilah { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.6; }
 .sg-belum { color: #8A2A12; font-weight: 700; }
+.sg-bilah-aksi { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 8px; }
+.sg-btn:disabled { opacity: .55; cursor: progress; }
 .sg-awas { margin-top: 6px; padding: 6px 10px; background: #FCF3E3; border-left: 3px solid #EBCFA0; font-size: 12.5px; }
 .sg-kosong { font-size: 14px; }
 .sg-lembar { display: grid; gap: 18px; }

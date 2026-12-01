@@ -3114,7 +3114,10 @@ function ckRenderSlipGaji(d){
   const awas = (d.peringatan || []).map(function(x){ return '<div class="sg-awas">' + e(x) + '</div>'; }).join("");
   const kepala = '<div class="sg-bilah ck-no-print" id="sg-bilah"><b>Slip gaji periode ' + e(d.periode) + '</b> &mdash; ' + slip.length + ' slip (' + lingkup + ').' +
     (d.belumDibayar ? ' <span class="sg-belum">' + d.belumDibayar + ' slip periode ini BELUM dibayar dan tidak dicetak.</span>' : '') +
-    (slip.length ? ' Tombol Cetak di atas mencetak semuanya (dua slip per lembar A4); pilih "Simpan sebagai PDF" di dialog cetak untuk berkas PDF.' : '') + awas + '</div>';
+    (slip.length ? ' Tombol Cetak di atas mencetak semuanya (dua slip per lembar A4); pilih "Simpan sebagai PDF" di dialog cetak untuk berkas PDF.' : '') +
+    // lebih dari satu slip: semua gambarnya sekaligus dalam satu ZIP (satu slip = tombol Unduh gambar di slipnya sudah cukup)
+    (slip.length > 1 ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="sg-zip-btn" onclick="ckSgUnduhSemua()">Unduh semua gambar (ZIP, ' + slip.length + ' slip)</button>' +
+      '<span class="sg-aksi-ket" id="sg-zip-ket"></span></div>' : '') + awas + '</div>';
   document.getElementById("ck-isi").innerHTML = kepala + (slip.length
     ? '<div class="sg-lembar" id="sg-lembar">' + slip.map(ckSgSlipHtml_).join("") + '</div>'
     : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar.</div>');
@@ -3240,4 +3243,105 @@ function ckSgBagikan(i){
     navigator.share({ files: [berkas], title: "Slip gaji" }).then(function(){ ckSgKet_(i, "Dibagikan.", false); }, function(err){
       ckSgKet_(i, err && err.name === "AbortError" ? "Batal dibagikan." : "Gagal membagikan -- pakai Unduh gambar.", !(err && err.name === "AbortError")); });
   });
+}
+
+/* ---- UNDUH SEMUA GAMBAR SLIP SEKALIGUS (Femri 2 Des 2026) ----
+ * Satu berkas ZIP berisi gambar PNG tiap slip yang sedang tampil (nama berkas di dalamnya = nama berkas "Unduh gambar" per orang).
+ * ZIP-nya ditulis tangan, TANPA pustaka dan TANPA kompresi (metode STORE): PNG sudah terkompresi, jadi memampatkannya lagi tidak
+ * mengecilkan apa pun. Gambar dibuat SATU per SATU (bukan serentak) supaya 80-an canvas tidak hidup bersamaan di memori HP.
+ * SEMUA atau TIDAK SAMA SEKALI: satu gambar gagal = ZIP tidak dibuat dan orangnya disebut -- ZIP yang diam-diam kurang satu orang
+ * lebih buruk daripada tidak ada ZIP. Selama berjalan tombolnya dikunci (CK_SG_ZIP_JALAN), dan penjaganya di FUNGSINYA, bukan cuma
+ * di atribut disabled.
+ */
+let CK_SG_ZIP_JALAN = false;
+let CK_SG_CRC_TABEL = null;
+
+/** CRC-32 (polinomial ZIP 0xEDB88320) atas Uint8Array. */
+function ckSgCrc32_(u8){
+  if (!CK_SG_CRC_TABEL) {
+    CK_SG_CRC_TABEL = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CK_SG_CRC_TABEL[n] = c >>> 0; }
+  }
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CK_SG_CRC_TABEL[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/** berkas = [{ nama, data: Uint8Array }] -> Blob ZIP (STORE). Nama dikodekan UTF-8 (bendera 0x0800). */
+function ckSgZip_(berkas, kini){
+  const w = kini || new Date();
+  const jam = ((w.getHours() << 11) | (w.getMinutes() << 5) | (w.getSeconds() >> 1)) & 0xFFFF;
+  const tgl = ((Math.max(0, w.getFullYear() - 1980) << 9) | ((w.getMonth() + 1) << 5) | w.getDate()) & 0xFFFF;
+  const enk = new TextEncoder(), bagian = [], pusat = [];
+  let letak = 0, ukuranPusat = 0;
+  berkas.forEach(function(f){
+    const nama = enk.encode(f.nama), crc = ckSgCrc32_(f.data), n = f.data.length;
+    const lokal = new DataView(new ArrayBuffer(30));
+    lokal.setUint32(0, 0x04034b50, true); lokal.setUint16(4, 20, true); lokal.setUint16(6, 0x0800, true); lokal.setUint16(8, 0, true);
+    lokal.setUint16(10, jam, true); lokal.setUint16(12, tgl, true); lokal.setUint32(14, crc, true); lokal.setUint32(18, n, true); lokal.setUint32(22, n, true);
+    lokal.setUint16(26, nama.length, true); lokal.setUint16(28, 0, true);
+    const p = new DataView(new ArrayBuffer(46));
+    p.setUint32(0, 0x02014b50, true); p.setUint16(4, 20, true); p.setUint16(6, 20, true); p.setUint16(8, 0x0800, true); p.setUint16(10, 0, true);
+    p.setUint16(12, jam, true); p.setUint16(14, tgl, true); p.setUint32(16, crc, true); p.setUint32(20, n, true); p.setUint32(24, n, true);
+    p.setUint16(28, nama.length, true); p.setUint32(42, letak, true);
+    bagian.push(lokal.buffer, nama, f.data);
+    pusat.push(p.buffer, nama);
+    letak += 30 + nama.length + n; ukuranPusat += 46 + nama.length;
+  });
+  const akhir = new DataView(new ArrayBuffer(22));
+  akhir.setUint32(0, 0x06054b50, true); akhir.setUint16(8, berkas.length, true); akhir.setUint16(10, berkas.length, true);
+  akhir.setUint32(12, ukuranPusat, true); akhir.setUint32(16, letak, true);
+  return new Blob(bagian.concat(pusat, [akhir.buffer]), { type: "application/zip" });
+}
+
+function ckSgNamaZip_(d){
+  const aman = function(s){ return String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
+  return "slip-gaji-" + aman(d.periode) + (d.idGajian ? "-" + aman(d.idGajian) : "") + ".zip";
+}
+function ckSgZipKet_(teks, galat){ const k = document.getElementById("sg-zip-ket"); if (k) { k.textContent = teks; k.className = "sg-aksi-ket" + (galat ? " sg-galat" : ""); } }
+function ckSgUkuranTeks_(n){ return n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+
+function ckSgUnduhSemua(){
+  if (CK_SG_ZIP_JALAN) return;
+  const d = CK_SG_DATA, slip = (d && d.slip) || [];
+  if (!slip.length) return;
+  CK_SG_ZIP_JALAN = true;
+  const btn = document.getElementById("sg-zip-btn"); if (btn) btn.disabled = true;
+  const selesai = function(teks, galat){ CK_SG_ZIP_JALAN = false; if (btn) btn.disabled = false; ckSgZipKet_(teks, galat); };
+  const berkas = [], terpakai = {};
+  const satu = function(i){
+    if (i >= slip.length) {
+      let zip;
+      try { zip = ckSgZip_(berkas); } catch (err) { selesai("ZIP gagal dibuat: " + (err && err.message ? err.message : err), true); return; }
+      const nama = ckSgNamaZip_(d), u = URL.createObjectURL(zip), a = document.createElement("a");
+      a.href = u; a.download = nama; a.className = "hidden"; document.body.appendChild(a); a.click();
+      setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 4000);
+      selesai(berkas.length + " gambar diunduh dalam satu berkas: " + nama + " (" + ckSgUkuranTeks_(zip.size) + ")", false);
+      return;
+    }
+    const o = slip[i], siapa = String(o.nama || o.idGaji || ("slip ke-" + (i + 1)));
+    const gagal = function(sebab){ selesai("Gambar slip " + siapa + " gagal dibuat" + (sebab ? " (" + sebab + ")" : "") + " -- ZIP TIDAK dibuat, tidak ada yang diunduh.", true); };
+    ckSgZipKet_("Membuat gambar " + (i + 1) + " dari " + slip.length + "...", false);
+    let c;
+    try { c = ckSgGambar_(o); } catch (err) { gagal(err && err.message ? err.message : String(err)); return; }
+    if (!c.toBlob) { gagal("peramban ini tidak bisa membuat gambar"); return; }
+    c.toBlob(function(b){
+      if (!b) { gagal(""); return; }
+      const fr = new FileReader();
+      fr.onerror = function(){ gagal("gambar tidak terbaca"); };
+      fr.onload = function(){
+        // dua slip yang kebetulan bernama berkas sama (nama & ID gaji sama) tidak boleh saling menimpa di dalam ZIP
+        let nama = ckSgNamaBerkas_(o);
+        if (terpakai[nama]) { terpakai[nama]++; nama = nama.replace(/\.png$/, "-" + terpakai[nama] + ".png"); } else terpakai[nama] = 1;
+        berkas.push({ nama: nama, data: new Uint8Array(fr.result) });
+        setTimeout(function(){ satu(i + 1); }, 0);   // beri peramban kesempatan menggambar keterangan kemajuan
+      };
+      fr.readAsArrayBuffer(b);
+    }, "image/png");
+  };
+  ckSgZipKet_("Menyiapkan " + slip.length + " gambar...", false);
+  const mulai = function(){ satu(0); };
+  // huruf halaman dimuat dulu (alasan yang sama dengan ckSgBlob_)
+  try { if (document.fonts && document.fonts.ready && document.fonts.ready.then) { document.fonts.ready.then(mulai, mulai); return; } } catch (err) {}
+  mulai();
 }
