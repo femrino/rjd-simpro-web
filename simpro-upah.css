@@ -105,6 +105,14 @@
 .up-gj-kbt th.num, .up-gj-kbt td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .up-gj-kbt-grup td { background: rgba(0, 0, 0, .04); font-weight: 700; }
 .up-gj-kbt-grup[data-grup="melebihi"] td { color: #8A2A12; }
+.up-gj-kbt-grup[data-grup="kosong"] td { color: #8A2A12; }
+/* Tabel tanda KOMPONEN GAJI (Femri 1 Des 2026) memakai kerangka .up-gj-kbt yang sama. Bedanya: empat kepala kolomnya dua kata
+   ("Penyesuaian ditetapkan") -- nowrap seperti tabel kasbon membuat tabelnya ~700 px dan menggulir di tablet, jadi kepala kolom di
+   sini BOLEH membungkus antar kata (dua baris); selektor th.num ikut disebut karena aturan nowrap sel angka (0,2,1) mengalahkan th polos. Sel "kosong" = yang membuat Bayar menolak: merah & tebal; sel beda: kuning tua. */
+.up-gj-kmt th, .up-gj-kmt th.num { white-space: normal; vertical-align: bottom; }
+.up-gj-kbt td.up-gj-kmt-kosong { color: #A3371F; font-weight: 700; }
+.up-gj-kbt td.up-gj-kmt-beda { color: #8A5A00; font-weight: 700; }
+.up-gj-kbt-bilah { margin: 8px 0 0; align-items: center; }
 .up-gj-kbt-tanpa, .up-gj-kbt-catatan { color: var(--ink-soft, #5F6B7A); font-size: 12px; }
 .up-gj-kbt-catatan { display: block; }
 .up-gj-kbt td.up-gj-kbt-min { color: #8A5A00; }

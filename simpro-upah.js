@@ -989,7 +989,100 @@ function upGjKasbonTabelHtml_(baris) {
     '<th class="num">Selisih</th><th class="num">Sisa kasbon</th></tr></thead><tbody>' + isi +
     '<tr class="up-gj-kbt-jumlah"><td data-label="Nama">Jumlah ' + n + ' orang</td><td class="num" data-label="Potongan HCM">' + angka(bulat(jPot)) + '</td>' +
     '<td class="num" data-label="Usulan">' + angka(bulat(jUsulan)) + '</td><td class="num' + kelasSelisih(dJ) + '" data-label="Selisih">' + selisihHtml(dJ) + '</td>' +
-    '<td class="num" data-label="Sisa kasbon">' + angka(bulat(jSisa)) + '</td></tr></tbody></table></div>';
+    '<td class="num" data-label="Sisa kasbon">' + angka(bulat(jSisa)) + '</td></tr></tbody></table></div>' + upGjKasbonSalinHtml_(baris);
+}
+
+/**
+ * "Salin usulan potongan untuk HCM" (Femri 1 Des 2026): tabel di atas hanya MEMPERLIHATKAN bedanya; membereskannya berarti mengetik
+ * usulan Buku Kasbon satu per satu ke kolom Potongan di sheet HCM. Tombol ini menyalin daftar itu (pola upKgSalin di tab Komponen
+ * gaji): ID Gaji, Nama, Potongan usulan -- dipisah TAB, tempel ke sheet = tiga kolom.
+ * Yang ikut: orang yang potongannya BEDA dari usulan dan punya tepat SATU baris gaji di HCM. Yang tidak ikut DISEBUT jumlahnya, bukan
+ * dilewati diam-diam: tanpa baris gaji (tidak ada tempat menaruh angkanya) dan yang ID Gaji-nya lebih dari satu (server menggabung
+ * potongan beberapa baris milik satu orang; usulan itu milik orangnya, bukan milik salah satu barisnya).
+ * Menyalin TIDAK mengubah apa pun di SIMPRO -- sesudah HCM dibetulkan, Muat ulang; kalau slipnya sudah diimpor: batalkan, impor ulang.
+ */
+function upGjKasbonTeksSalin_(baris) {
+  const ikut = [];
+  let lewat = 0;
+  (baris || []).forEach(function (x) {
+    const pot = Number(x.potongan) || 0, usulan = Number(x.usulan) || 0;
+    if (Math.round((pot - usulan) * 100) === 0) return;
+    const id = String(x.idGaji || "").trim();
+    if (!id || id.indexOf(",") !== -1) { lewat++; return; }
+    ikut.push([id, String(x.nama || "").replace(/\s+/g, " ").trim(), usulan].join("\t"));
+  });
+  return { jumlah: ikut.length, lewat: lewat, teks: ["ID Gaji\tNama\tPotongan kasbon (usulan)"].concat(ikut).join("\n") };
+}
+function upGjKasbonSalinHtml_(baris) {
+  const s = upGjKasbonTeksSalin_(baris);
+  if (!s.jumlah) return '';
+  return '<div class="up-slip-bilah up-gj-kbt-bilah"><button id="up-gj-kb-salin" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjKasbonSalin()">Salin usulan potongan untuk HCM</button>' +
+    '<span class="up-sub" id="up-gj-kb-salin-ket">' + s.jumlah + ' baris: ID Gaji, Nama, Potongan usulan.' +
+    (s.lewat ? ' ' + s.lewat + ' orang tidak ikut (tanpa baris gaji di HCM, atau barisnya lebih dari satu).' : '') + '</span></div>';
+}
+function upGjKasbonSalin() {
+  const kb = UP_GJ && UP_GJ.impor && UP_GJ.impor.kasbon;
+  if (!kb || !kb.aktif) return;
+  const s = upGjKasbonTeksSalin_(kb.baris), ket = document.getElementById("up-gj-kb-salin-ket");
+  if (!s.jumlah) return;
+  const tulis = function (teks, galat) { if (ket) { ket.textContent = teks; ket.className = "up-sub" + (galat ? " up-galat" : " up-slip-ok"); } };
+  const beres = function () { tulis("Disalin " + s.jumlah + " baris (ID Gaji, Nama, Potongan usulan) -- tempel ke sheet atau ketik ke kolom Potongan di HCM, lalu Muat ulang.", false); };
+  const gagal = function () { tulis("Tidak bisa menyalin otomatis di peramban ini -- blok tabel di atas lalu salin.", true); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s.teks).then(beres, gagal);
+    else gagal();
+  } catch (e) { gagal(); }
+}
+
+/**
+ * Tanda KOMPONEN GAJI sebagai tabel berkelompok (Femri 1 Des 2026) -- bentuk yang sama dengan tabel Buku Kasbon di atas. Sampai
+ * v461 tiap baris satu kalimat ("di HCM Rp 0 / Rp 168.750, ditetapkan Rp -15.000 / Rp 168.750 -- kolom Penyesuaian di HCM masih
+ * kosong ..."): dua pasang angka dipisah garis miring dan harus dicocokkan sendiri kolom mana yang kosong atau beda.
+ * Kelompok = keadaan yang SUDAH dikirim server per baris (kosong[] / keadaan), bukan diturunkan ulang; urutannya urutan bahaya
+ * (yang KOSONG = Bayar menolak, paling atas, judul merah). Sel HCM yang kosong ditulis "kosong", bukan 0 -- 0 terbaca seperti angka.
+ * Catatan server tidak lagi dicetak per baris; dua hal darinya tetap terlihat: slip yang SUDAH diimpor disebut di bawah namanya
+ * (jalan keluarnya lain: batalkan slip, impor ulang), dan catatan yang bukan salah satu dari tiga kalimat yang dikenal tetap dicetak.
+ */
+const UP_GJ_KM_GRUP = [
+  { kunci: "kosong", judul: "Kolom di HCM masih KOSONG -- Bayar gajian akan menolak slipnya; isi di HCM dulu, baru impor" },
+  { kunci: "beda", judul: "Angka di HCM beda dari yang ditetapkan -- tidak ditolak, periksa" },
+  { kunci: "tidak ditetapkan", judul: "Baris HCM tidak ada di penetapan -- tidak ditolak" },
+  { kunci: "hilang", judul: "Baris penetapan tidak ada lagi di HCM periode ini" },
+  { kunci: "lain", judul: "Catatan lain" }
+];
+const UP_GJ_KM_CATATAN_KENAL = /masih kosong|beda dari yang ditetapkan|tidak ada di penetapan/;
+
+function upGjKomponenTabelHtml_(baris, hilang) {
+  const angka = function (v) { return (Number(v) || 0).toLocaleString("id-ID"); };
+  const ada = function (v) { return v !== null && v !== undefined; };
+  const kenal = {}; UP_GJ_KM_GRUP.forEach(function (g) { kenal[g.kunci] = true; });
+  const perGrup = {};
+  const masuk = function (g, x) { (perGrup[g] = perGrup[g] || []).push(x); };
+  (baris || []).forEach(function (x) { const k = (x.kosong || []).length ? "kosong" : String(x.keadaan || ""); masuk(kenal[k] && k !== "hilang" ? k : "lain", x); });
+  (hilang || []).forEach(function (x) { masuk("hilang", x); });
+  const isi = UP_GJ_KM_GRUP.map(function (g) {
+    const daftar = perGrup[g.kunci] || [];
+    if (!daftar.length) return '';
+    return '<tr class="up-gj-kbt-grup" data-grup="' + upEsc_(g.kunci) + '"><td colspan="5">' + upEsc_(g.judul) + ' (' + daftar.length + ' baris)</td></tr>' +
+      daftar.map(function (x) {
+        const hilangIni = g.kunci === "hilang", kosong = x.kosong || [];
+        const selHCM = function (nama, nilai, acuan) {
+          if (hilangIni) return '<td class="num" data-label="' + nama + ' HCM">&ndash;</td>';
+          if (kosong.indexOf(nama) !== -1) return '<td class="num up-gj-kmt-kosong" data-label="' + nama + ' HCM">kosong</td>';
+          return '<td class="num' + (ada(acuan) && (Number(nilai) || 0) !== (Number(acuan) || 0) ? ' up-gj-kmt-beda' : '') + '" data-label="' + nama + ' HCM">' + angka(nilai) + '</td>';
+        };
+        const selTetap = function (nama, acuan) { return '<td class="num" data-label="' + nama + ' ditetapkan">' + (ada(acuan) ? angka(acuan) : '&ndash;') + '</td>'; };
+        const ket = [];
+        if (g.kunci === "kosong" && x.idSlip) ket.push("slip " + x.idSlip + " sudah diimpor: sesudah HCM diisi, batalkan slip itu lalu impor ulang");
+        if (x.catatan && (g.kunci === "lain" || !UP_GJ_KM_CATATAN_KENAL.test(String(x.catatan)))) ket.push(String(x.catatan));
+        return '<tr class="up-gj-km-baris" data-gaji="' + upEsc_(x.idGaji) + '" data-keadaan="' + upEsc_(hilangIni ? "hilang" : (kosong.length ? "kosong" : x.keadaan)) + '">' +
+          '<td data-label="Nama"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span>' + (ket.length ? '<span class="up-gj-kbt-catatan">' + upEsc_(ket.join("; ")) + '</span>' : '') + '</td>' +
+          selHCM("Penyesuaian", x.hcmPenyesuaian, x.penyesuaian) + selTetap("Penyesuaian", x.penyesuaian) + selHCM("Tambahan", x.hcmTambahan, x.tambahan) + selTetap("Tambahan", x.tambahan) + '</tr>';
+      }).join("");
+  }).join("");
+  if (!isi) return '';
+  return '<div class="up-tabelwrap up-gj-kbt-wrap"><table class="up-gj-kbt up-gj-kmt" id="up-gj-komponen-tabel"><thead><tr><th>Nama</th><th class="num">Penyesuaian HCM</th><th class="num">Penyesuaian ditetapkan</th>' +
+    '<th class="num">Tambahan HCM</th><th class="num">Tambahan ditetapkan</th></tr></thead><tbody>' + isi + '</tbody></table></div>';
 }
 
 /**
@@ -1004,7 +1097,6 @@ function upGjKasbonTabelHtml_(baris) {
  */
 function upGjKomponenHtml_(km, R, B) {
   if (!km) return "";   // server lama. "Belum pernah ada penetapan" tidak perlu cabang sendiri: ditetapkan=false & sebelumnya kosong -> kosong juga
-  const rp = function (v) { return upRp_(Number(v) || 0); };
   const galat = (km.galat || []).length ? '<div class="up-gj-kb-baris up-gj-km-galat"><b>Data penetapan bermasalah</b>: ' + upEsc_(km.galat.join("; ")) + '</div>' : '';
   if (!km.ditetapkan) {
     const kerja = (Number((R || {}).baru) || 0) + (Number((B || {}).draf) || 0);
@@ -1018,19 +1110,11 @@ function upGjKomponenHtml_(km, R, B) {
   if (!baris.length && !hilang.length && !galat) return '<div class="up-info up-gj-komponen-ok" id="up-gj-komponen-ok">' + kepala + ' ditetapkan untuk periode ini -- di HCM: ' + sisi + '.</div>';
   const judul = [km.kosong ? km.kosong + ' baris BELUM memuat angkanya di HCM' : '', km.beda ? km.beda + ' baris berangka beda' : '', km.tanpaPenetapan ? km.tanpaPenetapan + ' baris tidak ada di penetapan' : '',
     hilang.length ? hilang.length + ' baris penetapan tidak ada lagi di HCM' : ''].filter(String).join(', ');
-  const duaAngka = function (p, t) { return rp(p) + ' / ' + rp(t); };
   return '<div class="up-waspada' + (km.kosong || galat ? '' : ' up-waspada-lembut') + '" id="up-gj-komponen-awas"><b>' + kepala + (judul ? ': ' + upEsc_(judul) : '') + '</b>' +
     (km.kosong ? ' -- Bayar gajian akan MENOLAK slipnya. Isi kolom Penyesuaian / Tambahan di sheet HCM (angkanya di tab <b>Komponen gaji</b>, tombol Salin angka untuk HCM) <b>sebelum</b> impor; kalau slipnya sudah diimpor: batalkan slip itu, lalu impor ulang.'
       : (judul ? ' -- tidak ditolak; periksa apakah memang disengaja.' : '')) +
-    '<div class="up-sub up-gj-km-sisi">Lainnya: ' + sisi + '. Angka di bawah: Penyesuaian / Tambahan.</div>' +
-    baris.map(function (x) {
-      return '<div class="up-gj-kb-baris up-gj-km-baris" data-gaji="' + upEsc_(x.idGaji) + '" data-keadaan="' + upEsc_((x.kosong || []).length ? "kosong" : x.keadaan) + '"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span>: di HCM ' +
-        duaAngka(x.hcmPenyesuaian, x.hcmTambahan) + ' &middot; ' + (x.penyesuaian === null || x.penyesuaian === undefined ? 'tidak ada di penetapan' : 'ditetapkan ' + duaAngka(x.penyesuaian, x.tambahan)) + ' -- ' + upEsc_(x.catatan || "") + '</div>';
-    }).join("") +
-    hilang.map(function (x) {
-      return '<div class="up-gj-kb-baris up-gj-km-baris" data-gaji="' + upEsc_(x.idGaji) + '" data-keadaan="hilang"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span>: ditetapkan ' + duaAngka(x.penyesuaian, x.tambahan) +
-        ' -- barisnya tidak ada lagi di HCM periode ini</div>';
-    }).join("") + galat + '</div>';
+    '<div class="up-sub up-gj-km-sisi">Lainnya: ' + sisi + '. Angka dalam rupiah.</div>' +
+    upGjKomponenTabelHtml_(baris, hilang) + galat + '</div>';
 }
 function upGjRender_() {
   const el = upGjWadah_(); if (!el) return;
