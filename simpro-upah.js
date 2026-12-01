@@ -1116,6 +1116,25 @@ function upGjKomponenHtml_(km, R, B) {
     '<div class="up-sub up-gj-km-sisi">Lainnya: ' + sisi + '. Angka dalam rupiah.</div>' +
     upGjKomponenTabelHtml_(baris, hilang) + galat + '</div>';
 }
+/**
+ * Daftar orang + rupiah di dalam info blok Bayar (slip TUNAI, slip DITABUNG) -- Femri 1 Des 2026. Sampai v462 satu paragraf
+ * "Nama Rp x; Nama Rp y; ..." (36 slip tunai = tujuh baris teks bersambung): mencari satu nama berarti membaca semuanya, dan angkanya
+ * tidak bisa dicocokkan sekilas dengan daftar di tangan. Sekarang daftar BERKOLOM (CSS columns: dibaca ke bawah lalu ke kolom
+ * berikutnya), urut ABJAD supaya nama bisa dicari, rupiah rata kanan, dan baris jumlah -- jumlah tunai di sini sama dengan angka
+ * "tunai Rp ..." di samping tombol Bayar semua, jadi keduanya bisa saling dicocokkan.
+ * `medan` = nama medan rupiahnya di slip ("release" untuk tunai, "titipan" untuk ditabung). Daftar server TIDAK diubah (disalin dulu).
+ */
+function upGjDaftarOrangHtml_(daftar, medan, id) {
+  const urut = (daftar || []).slice().sort(function (a, b) { return String(a.nama || "").localeCompare(String(b.nama || ""), "id", { sensitivity: "base" }); });
+  let jumlah = 0;
+  const butir = urut.map(function (o) {
+    const v = Number(o[medan]) || 0; jumlah += v;
+    return '<div class="up-gj-daftar-butir"><span class="up-gj-daftar-nama">' + upEsc_(o.nama) + '</span><span class="up-gj-daftar-rp">' + upRp_(v) + '</span></div>';
+  }).join("");
+  return '<div class="up-gj-daftar" id="' + id + '">' + butir + '</div>' +
+    '<div class="up-gj-daftar-jumlah">Jumlah ' + urut.length + ' slip <b>' + upRp_(Math.round(jumlah * 100) / 100) + '</b></div>';
+}
+
 function upGjRender_() {
   const el = upGjWadah_(); if (!el) return;
   const judul = '<div class="up-slip-judul">Gajian HCM</div>';
@@ -1216,16 +1235,16 @@ function upGjRender_() {
   // v452 (gs >= @485): gaji yang DITABUNG (Keterangan HCM persis "Ditabung") -- siapa & berapa disebut sebelum tombol Bayar; keterangan
   // yang hanya MIRIP diperlakukan ditransfer dan diperingatkan (server tidak menebak).
   const ditabung = (by.slip || []).filter(function (o) { return o.status === "siap" && o.titipan > 0; });
-  const infoTabung = ditabung.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tabung-info"><b>' + ditabung.length + ' slip DITABUNG</b> (Keterangan HCM "Ditabung") -- tidak keluar dari bank, masuk titipan gaji: ' +
-    ditabung.map(function (o) { return upEsc_(o.nama) + ' ' + rp(o.titipan); }).join("; ") + '. Saldonya di <a href="/p/kas.html#kasbon">tab Kasbon halaman Kas</a>.</div>' : '';
+  const infoTabung = ditabung.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tabung-info"><b>' + ditabung.length + ' slip DITABUNG</b> (Keterangan HCM "Ditabung") -- tidak keluar dari bank, masuk titipan gaji. Saldonya di <a href="/p/kas.html#kasbon">tab Kasbon halaman Kas</a>.' +
+    upGjDaftarOrangHtml_(ditabung, "titipan", "up-gj-tabung-daftar") + '</div>' : '';
   const mirip = by.titipanMirip || [];
   const awasMirip = mirip.length ? '<div class="up-waspada" id="up-gj-mirip-awas"><b>' + mirip.length + ' baris HCM berketerangan MIRIP "Ditabung" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
     mirip.map(function (m) { return upEsc_(m.nama) + ' (' + upEsc_(m.idGaji) + ') "' + upEsc_(m.keterangan) + '"'; }).join("; ") + '. Kalau maksudnya ditabung, tulis Keterangan persis <b>Ditabung</b> di HCM lalu Muat ulang.</div>' : '';
   // v454 (gs >= @486): slip TUNAI (Keterangan HCM persis Tunai/Cash) & keterangan yang hanya mirip
   const slipTunai = (by.slip || []).filter(function (o) { return o.status === "siap" && o.cara === "tunai"; });
-  const infoTunai = slipTunai.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tunai-info"><b>' + slipTunai.length + ' slip TUNAI</b> (Keterangan HCM "Tunai" / "Cash") -- keluar dari kas tunai' + (akunTunai ? ' <b>' + upEsc_(akunTunai) + '</b>' : '') + ', bukan dari bank: ' +
-    slipTunai.map(function (o) { return upEsc_(o.nama) + ' ' + rp(o.release); }).join("; ") + '.' +
-    (akunTunai ? '' : ' <b>Akun kas tunai belum bisa ditentukan</b> (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas) -- kelompok tunai belum bisa dibayar.') + '</div>' : '';
+  const infoTunai = slipTunai.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tunai-info"><b>' + slipTunai.length + ' slip TUNAI</b> (Keterangan HCM "Tunai" / "Cash") -- keluar dari kas tunai' + (akunTunai ? ' <b>' + upEsc_(akunTunai) + '</b>' : '') + ', bukan dari bank.' +
+    (akunTunai ? '' : ' <b>Akun kas tunai belum bisa ditentukan</b> (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas) -- kelompok tunai belum bisa dibayar.') +
+    upGjDaftarOrangHtml_(slipTunai, "release", "up-gj-tunai-daftar") + '</div>' : '';
   const miripTunai = by.tunaiMirip || [];
   const awasMiripTunai = miripTunai.length ? '<div class="up-waspada" id="up-gj-mirip-tunai"><b>' + miripTunai.length + ' baris HCM berketerangan MIRIP "Tunai" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
     miripTunai.map(function (m) { return upEsc_(m.nama) + ' (' + upEsc_(m.idGaji) + ') "' + upEsc_(m.keterangan) + '"'; }).join("; ") + '. Kalau maksudnya tunai, tulis Keterangan persis <b>Tunai</b> di HCM lalu Muat ulang.</div>' : '';
