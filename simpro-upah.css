@@ -92,6 +92,35 @@
 /* v450: tanda Buku Kasbon di blok Impor gajian -- satu baris per orang, teks membungkus (bukan li flex + span nowrap di atas:
    catatannya kalimat panjang, dan di 390 px span nowrap akan meluber keluar kartu). */
 .up-gj-kb-baris { padding: 4px 0; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 12.5px; margin-top: 6px; }
+/* Tanda Buku Kasbon sebagai TABEL berkelompok (Femri 1 Des 2026; .up-gj-kb-baris di atas kini hanya dipakai tanda komponen gaji).
+   Sel teks: kata utuh melawan bundel Blogger (body word-break, PF-19) -- nama membungkus ANTAR kata; sel angka nowrap. Pembungkusnya
+   .up-tabelwrap (overflow-x: auto), jadi kalau lima kolom tidak muat yang menggulir pembungkusnya, bukan halamannya.
+   <= 620 px (ambang HP berkas ini): MODE KARTU -- nama satu baris, empat angkanya berlabel di bawahnya dan membungkus. Tabel lima
+   kolom di 300 px memaksa menggulir mendatar justru untuk kolom Selisih, yang paling perlu dibaca. */
+.up-gj-kbt-ket { margin-top: 6px; }
+.up-gj-kbt-wrap { margin-top: 6px; }
+.up-gj-kbt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.up-gj-kbt th, .up-gj-kbt td { padding: 5px 8px; border-top: 1px solid rgba(0, 0, 0, .06); text-align: left; vertical-align: top; word-break: normal; overflow-wrap: normal; }
+.up-gj-kbt th { border-top: 0; font-weight: 600; color: var(--ink-soft, #5F6B7A); white-space: nowrap; }
+.up-gj-kbt th.num, .up-gj-kbt td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up-gj-kbt-grup td { background: rgba(0, 0, 0, .04); font-weight: 700; }
+.up-gj-kbt-grup[data-grup="melebihi"] td { color: #8A2A12; }
+.up-gj-kbt-tanpa, .up-gj-kbt-catatan { color: var(--ink-soft, #5F6B7A); font-size: 12px; }
+.up-gj-kbt-catatan { display: block; }
+.up-gj-kbt td.up-gj-kbt-min { color: #8A5A00; }
+.up-gj-kbt td.up-gj-kbt-plus { color: #A3371F; }
+.up-gj-kbt-jumlah td { font-weight: 700; border-top: 1px solid rgba(0, 0, 0, .2); }
+@media (max-width: 620px) {
+  .up-gj-kbt, .up-gj-kbt tbody, .up-gj-kbt tr { display: block; }
+  .up-gj-kbt thead { display: none; }
+  .up-gj-kbt tr { padding: 6px 0; border-top: 1px solid rgba(0, 0, 0, .06); }
+  .up-gj-kbt td { display: block; border-top: 0; padding: 0; }
+  .up-gj-kbt td.num { display: inline-block; text-align: left; margin-right: 12px; }
+  .up-gj-kbt td.num::before { content: attr(data-label) " "; color: var(--ink-soft, #5F6B7A); }
+  .up-gj-kbt-grup td { padding: 4px 6px; }
+  .up-gj-kbt-jumlah { border-top: 1px solid rgba(0, 0, 0, .2); }
+  .up-gj-kbt-jumlah td { border-top: 0; }
+}
 
 /* ---------- tabel ---------- */
 .up-tabelwrap { overflow-x: auto; }

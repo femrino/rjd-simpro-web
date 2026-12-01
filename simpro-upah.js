@@ -932,6 +932,67 @@ function upGjBatal(idGajian) {
 }
 function upGjJs_(s) { return typeof rjdAttrJs_ === "function" ? rjdAttrJs_(s) : upEsc_(s); }
 /**
+ * Tanda Buku Kasbon di blok Impor sebagai TABEL BERKELOMPOK (Femri 1 Des 2026). Sampai v459 tiap orang satu kalimat ("potongan HCM
+ * Rp 0, sisa kasbon Rp 200.000, usulan Rp 100.000 -- ada usulan potongan ... tapi orangnya tidak ada ..."): sebabnya diulang di tiap
+ * baris, angkanya tidak sejajar, dan ARAH bedanya (kurang / lebih) harus dihitung sendiri. Sebelas orang = sebelas kalimat untuk tiga
+ * keadaan saja.
+ *
+ * Kelompok DITURUNKAN dari angka (server mengirim potongan, sisa, usulan per orang; tidak mengirim penanda kelompok) dengan aturan
+ * yang sama dengan kbTandaiImporGajian_: melebihi = potongan > sisa + 0,005. Urutan kelompok = urutan bahayanya: yang MELEBIHI
+ * (Bayar akan menolak slipnya) paling atas dan tidak tercampur dengan yang sekadar beda.
+ * Kalimat catatan server tidak lagi dicetak per baris -- judul kelompok dan kolom Selisih menggantikannya. TAPI catatan yang BUKAN
+ * salah satu dari tiga kalimat yang dikenal tetap dicetak di bawah nama: catatan jenis baru dari server tidak boleh hilang diam-diam
+ * hanya karena tabel ini tidak mengenalnya (kelompok "lain" mencetak semua catatannya).
+ */
+const UP_GJ_KB_GRUP = [
+  { kunci: "melebihi", judul: "Potongan MELEBIHI sisa kasbon -- Bayar gajian akan menolak slipnya" },
+  { kunci: "tanpa", judul: "Ada usulan, tidak dipotong di HCM" },
+  { kunci: "kurang", judul: "Dipotong lebih kecil dari usulan" },
+  { kunci: "lebih", judul: "Dipotong lebih besar dari usulan" },
+  { kunci: "lain", judul: "Catatan lain" }
+];
+const UP_GJ_KB_CATATAN_KENAL = /melebihi sisa kasbon|beda dari usulan|ada usulan potongan/;
+
+function upGjKasbonKelompok_(x) {
+  const pot = Number(x.potongan) || 0, sisa = Number(x.sisa) || 0, usulan = Number(x.usulan) || 0;
+  if (pot > sisa + 0.005) return "melebihi";
+  if (pot < usulan) return pot === 0 ? "tanpa" : "kurang";
+  return pot > usulan ? "lebih" : "lain";
+}
+
+function upGjKasbonTabelHtml_(baris) {
+  const angka = function (v) { return (Number(v) || 0).toLocaleString("id-ID"); };
+  const bulat = function (v) { return Math.round((Number(v) || 0) * 100) / 100; };
+  const selisihHtml = function (d) { return d < 0 ? '&minus;' + angka(-d) : (d > 0 ? '+' + angka(d) : '0'); };
+  const kelasSelisih = function (d) { return d < 0 ? ' up-gj-kbt-min' : (d > 0 ? ' up-gj-kbt-plus' : ''); };
+  const perGrup = {};
+  (baris || []).forEach(function (x) { const g = upGjKasbonKelompok_(x); (perGrup[g] = perGrup[g] || []).push(x); });
+  let jPot = 0, jUsulan = 0, jSisa = 0, n = 0;
+  const isi = UP_GJ_KB_GRUP.map(function (g) {
+    const daftar = perGrup[g.kunci] || [];
+    if (!daftar.length) return '';
+    return '<tr class="up-gj-kbt-grup" data-grup="' + g.kunci + '"><td colspan="5">' + upEsc_(g.judul) + ' (' + daftar.length + ' orang)</td></tr>' +
+      daftar.map(function (x) {
+        const pot = Number(x.potongan) || 0, usulan = Number(x.usulan) || 0, sisa = Number(x.sisa) || 0, d = bulat(pot - usulan);
+        jPot += pot; jUsulan += usulan; jSisa += sisa; n++;
+        const catatan = (x.catatan || []).filter(function (c) { return g.kunci === "lain" || !UP_GJ_KB_CATATAN_KENAL.test(String(c)); });
+        return '<tr class="up-gj-kbt-baris" data-grup="' + g.kunci + '" data-gaji="' + upEsc_(x.idGaji || "") + '"><td data-label="Nama"><b>' + upEsc_(x.nama) + '</b> ' +
+          (x.idGaji ? '<span class="up-rek">' + upEsc_(x.idGaji) + '</span>' : '<span class="up-gj-kbt-tanpa">tanpa baris gaji di HCM</span>') +
+          (catatan.length ? '<span class="up-gj-kbt-catatan">' + upEsc_(catatan.join("; ")) + '</span>' : '') + '</td>' +
+          '<td class="num" data-label="Potongan HCM">' + angka(pot) + '</td><td class="num" data-label="Usulan">' + angka(usulan) + '</td>' +
+          '<td class="num' + kelasSelisih(d) + '" data-label="Selisih">' + selisihHtml(d) + '</td><td class="num" data-label="Sisa kasbon">' + angka(sisa) + '</td></tr>';
+      }).join("");
+  }).join("");
+  const dJ = bulat(jPot - jUsulan);
+  return '<div class="up-sub up-gj-kbt-ket">Angka dalam rupiah. Selisih = potongan HCM dikurangi usulan Buku Kasbon.</div>' +
+    '<div class="up-tabelwrap up-gj-kbt-wrap"><table class="up-gj-kbt" id="up-gj-kasbon-tabel"><thead><tr><th>Nama</th><th class="num">Potongan HCM</th><th class="num">Usulan</th>' +
+    '<th class="num">Selisih</th><th class="num">Sisa kasbon</th></tr></thead><tbody>' + isi +
+    '<tr class="up-gj-kbt-jumlah"><td data-label="Nama">Jumlah ' + n + ' orang</td><td class="num" data-label="Potongan HCM">' + angka(bulat(jPot)) + '</td>' +
+    '<td class="num" data-label="Usulan">' + angka(bulat(jUsulan)) + '</td><td class="num' + kelasSelisih(dJ) + '" data-label="Selisih">' + selisihHtml(dJ) + '</td>' +
+    '<td class="num" data-label="Sisa kasbon">' + angka(bulat(jSisa)) + '</td></tr></tbody></table></div>';
+}
+
+/**
  * v458 (butuh gs >= @490): KOMPONEN GAJI yang ditetapkan vs isi sheet HCM, di blok Impor (pola tanda Buku Kasbon v450: ditaruh
  * SEBELUM tombol Impor, karena mengisi HCM sesudah impor mengubah hitungan slip -- slipnya harus dibatalkan lalu diimpor ulang).
  *   server lama / belum pernah ada penetapan  -> tidak ada apa-apa (fitur belum dipakai: layar tidak berubah)
@@ -1008,10 +1069,7 @@ function upGjRender_() {
     const judulKb = [kb.melebihi ? kb.melebihi + ' orang potongannya MELEBIHI sisa kasbon' : '', kb.bedaUsulan ? kb.bedaUsulan + ' orang beda dari usulan' : ''].filter(String).join(', ');
     awasImpor += '<div class="up-waspada' + (kb.melebihi ? '' : ' up-waspada-lembut') + '" id="up-gj-kasbon-awas"><b>Buku Kasbon: ' + upEsc_(judulKb) + '</b>' +
       (kb.melebihi ? ' -- Bayar gajian akan menolak slipnya. Betulkan Potongan di sheet HCM (kalau slipnya sudah diimpor: batalkan slip, lalu impor ulang).' : ' -- tidak ditolak; periksa apakah memang disengaja.') +
-      kb.baris.map(function (x) {
-        return '<div class="up-gj-kb-baris"><b>' + upEsc_(x.nama) + '</b>' + (x.idGaji ? ' <span class="up-rek">' + upEsc_(x.idGaji) + '</span>' : '') + ': potongan HCM ' + rp(x.potongan) +
-          ' &middot; sisa kasbon ' + rp(x.sisa) + ' &middot; usulan ' + rp(x.usulan) + ' -- ' + upEsc_((x.catatan || []).join("; ")) + '</div>';
-      }).join("") + '</div>';
+      upGjKasbonTabelHtml_(kb.baris) + '</div>';
   }
   awasImpor += upGjKomponenHtml_(im.komponen, R, B);   // v458: komponen gaji yang DITETAPKAN vs isi HCM
   const ringImpor = '<div class="up-slip-ringkas" id="up-gj-ringkas-impor"><span>Baris HCM<b>' + (R.baris || 0) + '</b></span><span>Baru<b>' + (R.baru || 0) + '</b></span><span>Sudah diimpor<b>' + (R.sudah || 0) + '</b></span>' +
