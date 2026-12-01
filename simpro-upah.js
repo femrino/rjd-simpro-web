@@ -1128,6 +1128,9 @@ function upGjRender_() {
  * tidak memuat periode lama. Teks lewat upEsc_, nilai di handler lewat rjdAttrJs_ (upGjJs_).
  * ========================================================================== */
 let UP_KG = null, UP_KG_URUT = 0, UP_KG_STATUS = "", UP_KG_PESAN = null, UP_KG_SIBUK = false, UP_KG_SARING = "semua", UP_KG_DIMINTA = "";
+// v459 (gs >= @491) nominasi kontribusi. UP_KG_BASI = nominasi sudah berubah di server tetapi angka Tambahan di layar BELUM dihitung ulang
+// (hitungan 45 detik tidak dijalankan tiap nominasi): selama basi, Tetapkan dikunci. UP_KG_NOM = isian form (bertahan lintas render).
+let UP_KG_BASI = false, UP_KG_NOM = { idGaji: "", jumlah: "", alasan: "" };
 const UP_KG_SARINGAN = [["semua", "Semua"], ["turun", "Turun"], ["belum", "Belum di HCM"], ["beda", "Beda di HCM"], ["khusus", "Ketentuan khusus"]];
 
 function upKgWadah_() {
@@ -1144,7 +1147,7 @@ function upKgPesanGagal_(e) {
 }
 function upKgMuat(periode) {
   const urut = ++UP_KG_URUT;
-  UP_KG_DIMINTA = String(periode || ""); UP_KG_STATUS = "memuat"; upKgRender_();
+  UP_KG_DIMINTA = String(periode || ""); UP_KG_STATUS = "memuat"; UP_KG_BASI = false; UP_KG_NOM = { idGaji: "", jumlah: "", alasan: "" }; upKgRender_();
   upSlipKirim_("getKomponenGaji", periode ? { periode: periode } : {})
     .then(function (d) { if (urut !== UP_KG_URUT) return; UP_KG = d; UP_KG_STATUS = ""; upKgRender_(); })
     .catch(function (e) { if (urut !== UP_KG_URUT) return; UP_KG_STATUS = upKgPesanGagal_(e); upKgRender_(); });
@@ -1163,9 +1166,10 @@ function upKgAksi_(action, payload, sesudah, kunci) {
     .catch(function (e) { upKunciLepas_(kunci, e); UP_KG_SIBUK = false; upKgPesan_(upKgPesanGagal_(e), true); upKgRender_(); });
 }
 function upKgTetapkan() {
-  if (!UP_KG || !UP_KG.bisaDitetapkan || UP_KG_SIBUK) return;
-  const q = UP_KG.ringkas || {};
+  if (!UP_KG || !UP_KG.bisaDitetapkan || UP_KG_SIBUK || UP_KG_BASI) return;
+  const q = UP_KG.ringkas || {}, nmT = UP_KG.nominasi || {};
   if (!window.confirm("Tetapkan komponen gaji periode " + UP_KG.periode + "?\n\n" + (q.orang || 0) + " orang -- Penyesuaian " + upRp_(q.penyesuaian) + ", Tambahan " + upRp_(q.tambahan) +
+    ((nmT.daftar || []).length ? " (termasuk nominasi kontribusi " + upRp_(nmT.terpakai) + " untuk " + nmT.daftar.length + " orang)" : "") +
     ".\n\nSesudah ditetapkan angkanya beku: perubahan absensi sesudah ini tidak mengubahnya. Yang ditetapkan adalah angka yang sedang tampil." +
     "\n\nMenetapkan = MEMAKAI komponen ini untuk gajian periode " + UP_KG.periode + ": slip yang kolom Penyesuaian / Tambahan-nya di HCM masih kosong tidak bisa dibayar sampai angkanya dimasukkan. " +
     "Kalau hanya ingin melihat angkanya, jangan tetapkan.")) return;
@@ -1184,6 +1188,74 @@ function upKgBatal() {
   upKgAksi_("batalkanKomponenGaji", { idPenetapan: pn.id, alasan: alasan }, function (d) {
     return d.sudahTercatat ? "Penetapan " + d.idPenetapan + " memang sudah dibatalkan." : "Penetapan " + d.idPenetapan + " dibatalkan. Yang tampil sekarang hitungan sementara -- tetapkan lagi bila sudah benar.";
   });
+}
+/* ---- v459: NOMINASI KONTRIBUSI (butuh gs >= @491; server lama = bloknya tidak digambar) ----
+ * Tambahan beralasan untuk satu orang pada satu periode, berplafon (server: persen x upah dasar periode). Dicatat SEBELUM Tetapkan dan
+ * ikut dibekukan olehnya. Mencatat / membatalkan TIDAK menghitung ulang komponen (45 detik): server menjawab blok nominasi terbaru,
+ * daftarnya langsung diperbarui, angka di tabel ditandai BASI dan Tetapkan dikunci sampai "Hitung ulang" ditekan. */
+function upKgNomIsi(el) { if (el && el.dataset && el.dataset.medan) UP_KG_NOM[el.dataset.medan] = String(el.value || ""); }
+function upKgNomAngka_(v) { const t = String(v === null || v === undefined ? "" : v).replace(/[^0-9]/g, ""); return t === "" ? 0 : Number(t); }
+function upKgNomAksi_(action, payload, sesudah, kunci) {
+  if (UP_KG_SIBUK) return;
+  UP_KG_SIBUK = true; upKgPesan_("Mengirim...", false); upKgRender_();
+  upSlipKirim_(action, payload)
+    .then(function (d) {
+      upKunciLepas_(kunci); UP_KG_SIBUK = false; UP_KG_PESAN = { teks: sesudah(d), galat: false };
+      // tanpa blok terbaru (kiriman ulang yang sudah tercatat / server tidak bisa menyusunnya): muat ulang penuh -- keadaan lama tidak boleh tampil
+      if (!d || !d.nominasi || !UP_KG) { upKgMuat(UP_KG && UP_KG.periode); return; }
+      UP_KG.nominasi = d.nominasi; UP_KG_BASI = true; upKgRender_();
+    })
+    .catch(function (e) { upKunciLepas_(kunci, e); UP_KG_SIBUK = false; upKgPesan_(upKgPesanGagal_(e), true); upKgRender_(); });
+}
+function upKgNomCatat() {
+  if (!UP_KG || !UP_KG.nominasi || UP_KG.penetapan || UP_KG_SIBUK) return;
+  const nm = UP_KG.nominasi, idGaji = String(UP_KG_NOM.idGaji || ""), jumlah = upKgNomAngka_(UP_KG_NOM.jumlah), alasan = String(UP_KG_NOM.alasan || "").trim();
+  if (!idGaji) { upKgPesan_("Pilih orangnya dulu.", true); return; }
+  if (!(jumlah > 0)) { upKgPesan_("Isi jumlah nominasi (rupiah utuh, lebih dari nol).", true); return; }
+  if (alasan.replace(/[^A-Za-z]/g, "").length < 5) { upKgPesan_("Alasan nominasi wajib diisi (minimal 5 huruf).", true); return; }
+  if (jumlah > (Number(nm.sisa) || 0)) { upKgPesan_("Melebihi sisa plafon nominasi periode ini (" + upRp_(Math.max(0, Number(nm.sisa) || 0)) + ").", true); return; }
+  const isian = { periode: UP_KG.periode, idGaji: idGaji, jumlah: jumlah, alasan: alasan };
+  isian.idPermintaan = upGjKunci_("up-kg-nom", isian);
+  upKgNomAksi_("catatNominasiGaji", isian, function (d) {
+    UP_KG_NOM = { idGaji: "", jumlah: "", alasan: "" };
+    return d.sudahTercatat ? "Nominasi " + d.idNominasi + " sudah tercatat sebelumnya." : "Nominasi " + d.idNominasi + " dicatat: " + (d.nama || d.idGaji) + " " + upRp_(d.jumlah) + ". Tekan Hitung ulang supaya masuk ke angka Tambahan.";
+  }, "up-kg-nom");
+}
+function upKgNomBatal(id) {
+  if (!UP_KG || UP_KG.penetapan || UP_KG_SIBUK) return;
+  const alasan = String(window.prompt("Alasan membatalkan nominasi " + id + " (min. 5 huruf):") || "").trim();
+  if (!alasan) return;
+  if (alasan.replace(/[^A-Za-z]/g, "").length < 5) { upKgPesan_("Alasan pembatalan minimal 5 huruf.", true); return; }
+  upKgNomAksi_("batalkanNominasiGaji", { idNominasi: id, alasan: alasan }, function (d) {
+    return d.sudahTercatat ? "Nominasi " + d.idNominasi + " memang sudah dibatalkan." : "Nominasi " + d.idNominasi + " dibatalkan. Tekan Hitung ulang supaya angka Tambahan ikut berubah.";
+  });
+}
+/** Blok nominasi di tab Komponen. "" bila server belum mengirim nominasi (gs < @491). */
+function upKgNomHtml_(D, kunci) {
+  const nm = D.nominasi; if (!nm) return "";
+  const rp = function (v) { return upRp_(Number(v) || 0); }, pn = D.penetapan || null, daftar = nm.daftar || [], sudah = {}; daftar.forEach(function (x) { sudah[x.idGaji] = true; });
+  const plafon = '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-nom-plafon"><span>Plafon (' + (Number(nm.persen) || 0).toLocaleString("id-ID") + '% &#215; upah dasar ' + rp(nm.dasar) + ')<b>' + rp(nm.plafon) + '</b></span><span>Terpakai<b>' + rp(nm.terpakai) + '</b></span>' +
+    '<span class="' + (Number(nm.sisa) < 0 ? 'up-kg-nom-lebih' : '') + '">Sisa<b>' + rp(nm.sisa) + '</b></span></div>';
+  const isi = daftar.length ? '<div id="up-kg-nom-daftar">' + daftar.map(function (x) {
+    return '<div class="up-kg-nom-baris" data-nominasi="' + upEsc_(x.id) + '" data-gaji="' + upEsc_(x.idGaji) + '"><div class="up-kg-nom-isi"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span> <b class="up-kg-nom-jumlah">' + rp(x.jumlah) + '</b>' +
+      '<div class="up-sub">' + upEsc_(x.alasan) + ' &#183; ' + upEsc_(x.oleh || "") + (x.waktu ? ', ' + upEsc_(x.waktu) : '') + ' &#183; <span class="up-rek">' + upEsc_(x.id) + '</span></div></div>' +
+      (pn ? '' : '<button class="up-btn up-btn-kecil up-btn-putih up-kg-nom-batal" type="button" onclick="upKgNomBatal(\'' + upGjJs_(x.id) + '\')"' + kunci + '>Batalkan</button>') + '</div>';
+  }).join("") + '</div>' : '<p class="up-info" id="up-kg-nom-kosong">Belum ada nominasi untuk periode ini.</p>';
+  let bawah;
+  if (pn) bawah = '<p class="up-info" id="up-kg-nom-beku">Periode ini sudah ditetapkan: nominasinya <b>beku</b> dan sudah ada di dalam angka Tambahan. Mengubahnya = batalkan penetapan dulu.</p>';
+  else if (!(Number(nm.plafon) > 0)) bawah = '<p class="up-info" id="up-kg-nom-mati">Plafon nominasi periode ini Rp 0 -- nominasi tidak bisa dicatat (parameter <span class="up-rek">nominasiPersenMaks</span> di SD Parameter Gaji).</p>';
+  else {
+    const pilihan = (D.baris || []).filter(function (x) { return !sudah[x.idGaji]; });
+    bawah = '<div class="up-slip-bilah up-kg-nom-form" id="up-kg-nom-form"><label>Orang<select id="up-kg-nom-orang" data-medan="idGaji" onchange="upKgNomIsi(this)"' + kunci + '><option value="">-- pilih --</option>' +
+      pilihan.map(function (x) { return '<option value="' + upEsc_(x.idGaji) + '"' + (x.idGaji === UP_KG_NOM.idGaji ? ' selected' : '') + '>' + upEsc_(x.nama + " -- " + x.divisi + " (" + x.idGaji + ")") + '</option>'; }).join("") + '</select></label>' +
+      '<label>Jumlah (Rp)<input id="up-kg-nom-jumlah" type="text" inputmode="numeric" autocomplete="off" data-medan="jumlah" value="' + upEsc_(UP_KG_NOM.jumlah) + '" oninput="upKgNomIsi(this)"' + kunci + '></label>' +
+      '<label class="up-kg-nom-alasan">Alasan (wajib)<input id="up-kg-nom-alasan" type="text" autocomplete="off" maxlength="200" data-medan="alasan" value="' + upEsc_(UP_KG_NOM.alasan) + '" oninput="upKgNomIsi(this)"' + kunci + '></label>' +
+      '<button id="up-kg-nom-catat" class="up-btn up-btn-kecil" type="button" onclick="upKgNomCatat()"' + kunci + '>' + (UP_KG_SIBUK ? 'Mengirim...' : 'Catat nominasi') + '</button></div>';
+  }
+  const basi = UP_KG_BASI ? '<div class="up-waspada" id="up-kg-basi"><b>Nominasi berubah -- angka Tambahan di tabel BELUM memuatnya.</b> Tetapkan dikunci sampai dihitung ulang (bisa sampai satu menit; catat dulu semua nominasinya, baru hitung ulang sekali). ' +
+    '<button id="up-kg-hitung-ulang" class="up-btn up-btn-kecil" type="button" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Hitung ulang</button></div>' : '';
+  return '<div class="up-kg-nom" id="up-kg-nominasi"><div class="up-gj-subjudul">Nominasi kontribusi</div>' +
+    '<p class="up-info up-kg-nom-ket">Tambahan beralasan untuk orang tertentu pada periode ini. Masuk ke kolom Tambahan dan ikut ditetapkan; sesudah ditetapkan tidak bisa diubah.</p>' + plafon + isi + bawah + basi + '</div>';
 }
 /** Angka ACUAN satu baris: yang ditetapkan kalau periode itu sudah ditetapkan, kalau belum hitungan sekarang. null = baris ini tidak ikut ditetapkan. */
 function upKgAcuan_(x) {
@@ -1270,7 +1342,7 @@ function upKgRender_() {
   const ringkas = '<div class="up-slip-ringkas" id="up-kg-ringkas"><span>Orang<b>' + (q.orang || 0) + '</b></span><span>Upah dasar<b>' + rp(q.dasar) + '</b></span><span>Penyesuaian<b>' + rp(totP) + '</b></span><span>Tambahan<b>' + rp(totT) + '</b></span>' +
     '<span>Selisih<b>' + rp(totP + totT) + (q.dasar ? ' (' + (Math.round((totP + totT) / q.dasar * 1000) / 10).toLocaleString("id-ID") + '%)' : '') + '</b></span><span>Naik<b>' + (q.naik || 0) + '</b></span><span>Turun<b>' + (q.turun || 0) + '</b></span><span>Tetap<b>' + (q.tetap || 0) + '</b></span></div>' +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-komponen"><span>Koreksi hari setengah<b>' + rp(q.koreksi) + '</b></span><span>Premi tepat waktu<b>' + rp(q.premi) + '</b></span><span>Hadir penuh<b>' + rp(q.hadirPenuh) + '</b></span><span>Skill<b>' + rp(q.skill) + '</b></span>' +
-    '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span></div>' +
+    '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span>' + (q.nominasi !== undefined ? '<span>Nominasi<b>' + rp(q.nominasi) + '</b></span>' : '') + '</div>' +
     ((D.tim || []).length ? '<p class="up-info" id="up-kg-tim">' + D.tim.map(function (t) { return 'Tim ' + upEsc_(t.nama) + ': ' + angka(t.pcs) + ' pcs &#215; ' + rp(t.tarif) + ' = ' + rp(t.pool) + ' untuk ' + (t.anggota || 0) + ' baris'; }).join(' &#183; ') + '.</p>' : '') +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-dihcm"><span>Di HCM: cocok<b>' + (diHCM.cocok || 0) + '</b></span><span>belum diisi<b>' + (diHCM.belum || 0) + '</b></span><span>beda<b>' + (diHCM.beda || 0) + '</b></span><span>tanpa angka<b>' + (diHCM.nol || 0) + '</b></span></div>';
 
@@ -1282,7 +1354,7 @@ function upKgRender_() {
       '<p class="up-info" id="up-kg-langkah">Langkah berikutnya: masukkan <b>Penyesuaian</b> dan <b>Tambahan</b> tiap orang ke baris HCM-nya, biarkan HCM menghitung ulang Total, lalu Muat ulang. Sebelum gajian dibayar kolom <b>Di HCM</b> harus <b>cocok</b> semua.</p>';
   } else {
     const sebab = D.sebab || [];
-    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-tetapkan" class="up-btn" type="button" onclick="upKgTetapkan()"' + (UP_KG_SIBUK || !D.bisaDitetapkan ? ' disabled' : '') + '>' +
+    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-tetapkan" class="up-btn" type="button" onclick="upKgTetapkan()"' + (UP_KG_SIBUK || !D.bisaDitetapkan || UP_KG_BASI ? ' disabled' : '') + '>' +
       (UP_KG_SIBUK ? 'Mengirim...' : 'Tetapkan ' + (q.orang || 0) + ' orang') + '</button></div>' +
       (sebab.length ? '<div class="up-waspada up-waspada-lembut" id="up-kg-sebab"><b>Belum bisa ditetapkan:</b><ul>' + sebab.map(function (s) { return '<li>' + upEsc_(s) + '</li>'; }).join("") + '</ul></div>' : '');
   }
@@ -1301,7 +1373,7 @@ function upKgRender_() {
   };
   const barisTabel = tampil.map(function (x) {
     const a = upKgAcuan_(x), lain = pn && a && (a.penyesuaian !== x.penyesuaian || a.tambahan !== x.tambahan), turun = a && a.penyesuaian + a.tambahan < 0;
-    const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : ''].filter(String).join(' &#183; ');
+    const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : '', x.nominasi ? 'nominasi ' + rp(x.nominasi) : ''].filter(String).join(' &#183; ');
     return '<tr data-gaji="' + upEsc_(x.idGaji) + '" class="' + (turun ? 'up-kg-turun' : '') + (x.diHCM === "beda" ? ' up-kg-baris-beda' : '') + '">' +
       '<td><b>' + upEsc_(x.nama) + '</b><div class="up-sub"><span class="up-rek">' + upEsc_(x.idGaji) + '</span> &#183; ' + upEsc_(x.divisi) + (x.lokasi ? ' &#183; ' + upEsc_(x.lokasi) : '') + (x.ketentuan ? ' &#183; <span class="up-kg-khusus">ketentuan khusus</span>' : '') + '</div></td>' +
       '<td class="num">' + angka(x.hariHCM) + ' &#8594; <b>' + angka(x.hariSah) + '</b>' + (x.setengah || x.tanpaPulang ? '<div class="up-sub">' + [x.setengah ? x.setengah + ' setengah' : '', x.tanpaPulang ? x.tanpaPulang + ' tanpa pulang' : ''].filter(String).join(', ') + '</div>' : '') + '</td>' +
@@ -1327,5 +1399,5 @@ function upKgRender_() {
     'Ketiga sheet dibuat sekali lewat <b>siapkanKomponenGaji()</b> (berkas komponen-gaji.js) dari editor Apps Script.</p></details>' : '';
 
   el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-kg-muat-ulang" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Muat ulang</button>' + rentang + '</div>' +
-    pesan + status + awas + ringkas + infoCatatan + tombol + tabel + param + '</div>';
+    pesan + status + awas + ringkas + infoCatatan + upKgNomHtml_(D, kunci) + tombol + tabel + param + '</div>';
 }

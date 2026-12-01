@@ -328,6 +328,21 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 .up-kg-tabel td:first-child { min-width: 180px; }   /* nama + ID + divisi: tanpa lantai kolom ini terperas jadi lima baris di HP */
 .up-kg-status { padding: 9px 13px; margin: 0 0 12px; border-radius: 8px; background: #F2F5F8; border-left: 3px solid #9FB2C6; font-size: 13px; line-height: 1.5; }
 .up-kg-status.up-kg-tetap { background: #E9F5EC; border-left-color: #5FA777; }
+/* v459: nominasi kontribusi (tab Komponen gaji). Baris nominasi = isi di kiri, tombol Batalkan di kanan; di layar sempit tombolnya turun. */
+.up-kg-nom { margin: 4px 0 14px; padding: 12px 0 2px; border-top: 1px solid var(--line, #E5E0D6); border-bottom: 1px solid var(--line, #E5E0D6); }
+.up-kg-nom .up-kg-nom-ket { margin: 0 0 8px; }
+.up-kg-nom-baris { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 13px; }
+.up-kg-nom-isi { flex: 1 1 260px; min-width: 0; }
+.up-kg-nom-jumlah { margin-left: 6px; }
+.up-kg-nom-form label.up-kg-nom-alasan { flex: 1 1 240px; }
+.up-kg-nom-form label.up-kg-nom-alasan input { width: 100%; box-sizing: border-box; }
+.up-kg-nom-form #up-kg-nom-jumlah { width: 130px; }
+/* label ikut dibatasi: tanpa itu label selebar ISI select-nya (nama terpanjang), dan max-width select terhadap label tidak membatasi apa pun
+   -- terukur 325 px di dalam blok 320 px pada layar 390 px */
+.up-kg-nom-form label { max-width: 100%; min-width: 0; }
+.up-kg-nom-form select { max-width: 100%; min-width: 0; }
+/* (0,2,1): harus menang atas .up-kg-rinci b (0,1,1) yang letaknya DI BAWAH aturan ini -- versi satu kelas kalah urutan dan sisa negatif tampil sewarna */
+.up-kg-rinci .up-kg-nom-lebih b { color: #A33A2B; }
 .up-kg-rinci { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }
 .up-kg-rinci b { color: var(--ink, #17212F); }
 /* penanda baris: yang TURUN dan yang BEDA di HCM dibedakan dari baris biasa DAN satu sama lain (dua arti, dua warna) */
