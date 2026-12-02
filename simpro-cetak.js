@@ -1186,35 +1186,49 @@ function ckLcfSet_(d, g, ord, PR){
 }
 /** Kunci style lembar (dari server) untuk mengurutkan & menghitung kain per style; '' = tanpa daftar style (data lama). */
 function ckLcfKunciStyle_(g){ return (g.style || []).map(function(s){ return ckNorm_([s.artikel, s.style].filter(Boolean).join(" / ")); }).join("; "); }
-/** Baris pemakaian: satu per (roll, pemakaian) + End cut, dikelompokkan per rasio (kode marker). */
-function ckLcfRasio_(g){
-  const urut = function(a, b){ return String(a.kode || '').localeCompare(String(b.kode || ''), 'id', { numeric: true }); };
-  const grup = [], peta = {};
-  const ambil = function(kode){ const k = kode || ''; if (!peta[k]) { peta[k] = { kode: k, baris: [] }; grup.push(peta[k]); } return peta[k]; };
+/** Baris pemakaian: satu per (roll, pemakaian) + End cut, URUT TANGGAL lalu NOMOR ROLL -- urutan kerja di halaman cutting per roll.
+ *  3 Des 2026 (Femri, cetak MCONX A31): "diurutkan seperti urutan input data di halaman cutting per roll ... roll yang digelar belum selesai
+ *  dan sisa rollnya tidak perlu dikelompokkan tapi barisnya sesuai waktu input/tanggal". Dulu (sampai v468) baris DIKELOMPOKKAN per rasio urut
+ *  abjad kode marker (Celana Rasio 1, 2, 3, 4, Tunik Rasio 1, ...): tanggal melompat mundur di tengah lembar (25/11, 26/11, 30/11, 21/11,
+ *  20/11) dan roll yang dipakai dua rasio terpisah jauh. Nama marker sudah tertulis di SETIAP baris (v467), jadi kelompoknya tidak membawa apa-apa.
+ *  Urutan: (1) tanggal pemakaian; (2) dalam satu tanggal, baris roll dulu lalu End cut (End cut memakai kumpulan sisa roll); (3) nomor roll
+ *  secara angka (9 sebelum 10) -- urutan Neraca per roll di halaman cutting; (4) urutan pemakaian dari server (penutup terakhir). Jam input
+ *  SENGAJA tidak dipakai: payload tidak membawanya, dan koreksi gelaran menulis gelaran BARU (jamnya pindah ke saat koreksi, tanggalnya tetap).
+ *  Roll belum dipakai (tanpa pemakaian) paling akhir, urut nomor roll; baris tanpa tanggal (payload gs lama) sesudah yang bertanggal.
+ *  ANGKA MILIK ROLL pada roll yang digelar lebih dari sekali (Femri, roll 59 A31: "gelaran tanggal 25 data kainnya 127 dan sisa kosong, tanggal
+ *  26 data kainnya kosong dan sisa kainnya 6,01"): panjang KIRIM di baris PERTAMA roll itu (urutan tampil), SISA & SELISIH di baris PENUTUP
+ *  (pemakaian terakhir dari server). Jadi sisa kosong = roll belum habis di gelaran itu; kirim kosong tapi sisa terisi = gelaran penutup.
+ *  Dulu kirim ikut di baris penutup, sehingga gelaran pertama tampak tanpa kain. Jumlah kolom kirim / sisa / selisih lembar tidak berubah. */
+function ckLcfBaris_(g){
+  const baris = [];
   (g.rasio || []).forEach(function(R){
     (R.roll || []).forEach(function(x){
       const pk = (x.pakai || []).length ? x.pakai : [null];
       pk.forEach(function(p, i){
         const akhir = i === pk.length - 1;
-        // Roll beberapa rasio: tiap pemakaian ke RASIONYA sendiri; kirim, sisa & selisih milik roll -> di pemakaian PENUTUP (terakhir,
-        // server sudah mengurutkannya) = rasio tempat server menghitung roll itu, jadi subtotal kirim/sisa/selisih per rasio sama dengan server.
-        ambil(p ? p.kode : R.kode).baris.push({ jenis: 'roll', tanggal: p && p.tanggal, noRoll: x.noRoll, kirim: akhir ? x.kirim : null, kirimLanjutan: !akhir,
+        baris.push({ jenis: 'roll', kode: p ? p.kode : R.kode, tanggal: p && p.tanggal, noRoll: x.noRoll, roll: x, belumDipakai: !p, penutup: akhir, kirim: null,
           lapis: p ? p.lapis : null, pcs: p ? p.pcs : null, aktual: p ? (pk.length > 1 ? p.aktual : x.aktual) : null, perSize: p ? (pk.length > 1 ? p.perSize : x.perSize) : {},
           sisa: akhir ? x.sisa : null, selisih: akhir ? x.selisih : null, status: x.status, sisaUkur: x.sisaUkur, satuanUkur: x.satuanUkur });
       });
     });
   });
   ((g.endCut || {}).gelaran || []).forEach(function(e){
-    ambil(e.kode).baris.push({ jenis: 'endcut', tanggal: e.tanggal, noRoll: 'END CUT', kirim: null, lapis: e.lapis, pcs: e.pcs, aktual: e.aktual, perSize: e.perSize || {}, sisa: null, selisih: null });
+    baris.push({ jenis: 'endcut', kode: e.kode, tanggal: e.tanggal, noRoll: 'END CUT', penutup: true, kirim: null, lapis: e.lapis, pcs: e.pcs, aktual: e.aktual, perSize: e.perSize || {}, sisa: null, selisih: null });
   });
-  // Rasio ber-marker urut kode (Rasio 1, 2, ...), lalu roll belum dipakai (tanpa kode) paling akhir; End cut di akhir rasionya.
-  grup.sort(function(a, b){ if (!a.kode !== !b.kode) return a.kode ? -1 : 1; return urut(a, b); });
-  grup.forEach(function(G){
-    G.baris.sort(function(a, b){ return (a.jenis === 'endcut' ? 1 : 0) - (b.jenis === 'endcut' ? 1 : 0); });
-    // Nisan 19 Nov 2026: G.subtotal (jumlah per rasio) dibuang -- pemakai terakhirnya, jumlah layer di baris TOTAL, dicabut atas permintaan
-    // Femri (Jumlah layer / Total quantity / Sisa bahan tidak dijumlah); baris subtotal sudah dihapus 18 Nov 2026.
+  baris.forEach(function(b, i){ b.asal = i; });   // urutan server = penentu terakhir (sort stabil yang tidak bergantung pada mesin JS)
+  const angka = function(v){ return v ? 1 : 0; };
+  baris.sort(function(a, b){
+    return (angka(a.belumDipakai) - angka(b.belumDipakai)) || (angka(!a.tanggal) - angka(!b.tanggal)) ||
+      (a.tanggal && a.tanggal !== b.tanggal ? (a.tanggal < b.tanggal ? -1 : 1) : 0) ||
+      (angka(a.jenis === 'endcut') - angka(b.jenis === 'endcut')) ||
+      String(a.noRoll || '').localeCompare(String(b.noRoll || ''), 'id', { numeric: true }) || (a.asal - b.asal);
   });
-  return grup;
+  // Kirim di baris PERTAMA tiap roll menurut urutan TAMPIL (bukan urutan server): yang dibaca orang adalah urutan di kertas.
+  const sudah = [];
+  baris.forEach(function(b){ if (b.jenis !== 'roll' || sudah.indexOf(b.roll) !== -1) return; sudah.push(b.roll); b.kirim = b.roll.kirim; });
+  // Nisan 19 Nov 2026: subtotal per rasio dibuang (baris subtotal dihapus 18 Nov 2026, jumlah layer di baris TOTAL dicabut 19 Nov 2026).
+  // Nisan 3 Des 2026: ckLcfRasio_ (kelompok per rasio urut kode, End cut di akhir rasionya) diganti daftar rata ini.
+  return baris;
 }
 function ckLcfLembar_(d, g, nomorLembar, tampilKain, PR){
   const u = ckSatuanTeks_(g.satuan), s = g.ringkasan || {}, ord = ckLcfOrder_(d, g), set = ckLcfSet_(d, g, ord, PR);
@@ -1244,39 +1258,40 @@ function ckLcfLembar_(d, g, nomorLembar, tampilKain, PR){
     '<tr><th>Quantity cutting</th>' + szK.map(function(z){ return '<td class="num">' + ckAngka_(A.potong(z), 0) + '</td>'; }).join('') + '<td class="num"><b>' + ckAngka_(A.totalPotong, 0) + '</b></td></tr>' +
     '<tr><th>Balance</th>' + szK.map(selBal).join('') + '<td class="num' + (balance < 0 ? ' ck-lc-merah' : '') + '"><b>' + ckTanda_(balance) + '</b></td></tr></tbody></table>';
 
-  const grup = ckLcfRasio_(g);
+  const baris = ckLcfBaris_(g);
   const nUtama = 10 + szK.length + 1 + 2;   // kolom sebelum KET
   // Lebar kolom Rasio menurut nama TERPANJANG lembar ini (2 Des 2026, nama di setiap baris): nama yang membungkus membuat SEMUA barisnya dua
   // tingkat. Terukur 4,6-5,4 px per huruf untuk nama hidup pada 10,5 px tebal (5,6 = cadangan), 1% kertas = 10,62 px. Paling kecil 9%
   // ('Tunik Rasio 1' 63 px -- sisanya untuk kolom angka), paling besar 22% (nama hidup terpanjang 35 huruf = 175 px). Kolom persen mendapat
   // ruang LEBIH DULU daripada kolom otomatis; kertas yang sesak (7 size) menyempitkannya sampai min-width 72 px, lalu namanya membungkus.
-  const hurufNama = grup.reduce(function(m, G){ return Math.max(m, String(G.kode || '').length); }, 0);
+  const hurufNama = baris.reduce(function(m, b){ return Math.max(m, String(b.kode || '').length); }, 0);
   const persenRasio = Math.min(22, Math.max(9, Math.ceil((hurufNama * 5.6 + 7) / 10.62)));
   const selSz = function(ps, pcs){ return szK.map(function(z){ return '<td class="num ck-lcf-sz">' + (ps && ps[z] ? ckAngka_(ps[z], 0) : '') + '</td>'; }).join('') +
     '<td class="num ck-lcf-sztot">' + (pcs === null || pcs === undefined ? '' : '<b>' + ckAngka_(pcs, 0) + '</b>') + '</td>'; };
   const barisHtml = [];
-  grup.forEach(function(G){
+  baris.forEach(function(b){
     // 2 Des 2026 (Femri, MCONX A31): kolom Rasio = NAMA marker (Kode Marker SD Marker, mis. 'Tunik Rasio 1'). Dulu nomor urut grup -- urut
     // abjad kode, jadi '5' = Tunik Rasio 1 dan tidak bisa dicocokkan dengan marker mana pun. Roll belum dipakai (tanpa marker) = tanda pisah.
     // Sore harinya (Femri, cetak A31): nama di SETIAP baris, bukan hanya baris pertama rasionya -- tiap baris terbaca sendiri seperti lembar
     // klien. Lebar kolomnya diatur simpro-cetak.css supaya nama hidup yang wajar tetap satu baris (baris tabel tidak jadi dua tingkat).
-    const label = G.kode ? '<b class="ck-lcf-rasio-nama">' + rjdEscapeHtml_(G.kode) + '</b>' : '<b>&#8212;</b>';
-    G.baris.forEach(function(b){
-      const pj = b.lapis ? b.aktual / b.lapis : null, ql = b.lapis ? b.pcs / b.lapis : null, perPc = pj && ql ? pj / ql : null;
-      // Sisa bahan: angka satuan kelompok SAJA (Femri 18 Nov 2026: 'tampilkan angka dalam yard saja') -- ukur asli '(1,52 m)' hanya di
-      // versi Internal & Untuk klien.
-      const sisa = b.jenis === 'endcut' ? '&#8212;' : ckLcfDes_(b.sisa);
-      const sel = b.jenis === 'endcut' ? '&#8212;' : (b.selisih === null || b.selisih === undefined ? (b.kirim !== null && b.status && b.status !== 'Selesai' ? '<span class="ck-lc-kecil">' + rjdEscapeHtml_(String(b.status).toLowerCase()) + '</span>' : '') : ckLcfDesTanda_(b.selisih));
-      barisHtml.push('<tr class="' + (b.jenis === 'endcut' ? 'ck-lcf-ec' : '') + (b.kirimLanjutan ? ' ck-lcf-lanjut' : '') + '">' +
-        '<td class="ck-lcf-tgl">' + ckLcfTgl_(b.tanggal) + '</td>' +
-        '<td class="ck-lcf-rasio">' + label + '</td>' +
-        '<td class="ck-lcf-roll">' + rjdEscapeHtml_(b.noRoll || '-') + (b.kirimLanjutan ? '<div class="ck-lc-kecil">sebagian</div>' : '') + '</td><td class="num">' + ckLcfSel_(b.kirim) + '</td>' +
-        '<td class="num">' + ckLcfDes_(pj) + '</td><td class="num">' + ckLcfDes_(perPc) + '</td>' +
-        '<td class="num">' + ckLcfSel_(ql === null ? null : Math.round(ql * 100) / 100) + '</td>' +
-        '<td class="num">' + ckLcfSel_(b.lapis, 0) + '</td><td class="num">' + ckLcfSel_(b.pcs, 0) + '</td><td class="num">' + sisa + '</td>' +
-        selSz(b.perSize, b.pcs) +
-        '<td class="num">' + ckLcfDes_(b.aktual) + '</td><td class="num' + (b.selisih < 0 ? ' ck-lc-merah' : '') + '">' + sel + '</td></tr>');
-    });
+    const label = b.kode ? '<b class="ck-lcf-rasio-nama">' + rjdEscapeHtml_(b.kode) + '</b>' : '<b>&#8212;</b>';
+    const pj = b.lapis ? b.aktual / b.lapis : null, ql = b.lapis ? b.pcs / b.lapis : null, perPc = pj && ql ? pj / ql : null;
+    // Sisa bahan: angka satuan kelompok SAJA (Femri 18 Nov 2026: 'tampilkan angka dalam yard saja') -- ukur asli '(1,52 m)' hanya di
+    // versi Internal & Untuk klien.
+    const sisa = b.jenis === 'endcut' ? '&#8212;' : ckLcfDes_(b.sisa);
+    // Roll belum selesai: statusnya ('dipakai', 'belum dipakai') di baris PENUTUP -- tempat selisihnya akan tertulis (3 Des 2026; dulu di baris
+    // ber-kirim, yang waktu itu baris yang sama).
+    const sel = b.jenis === 'endcut' ? '&#8212;' : (b.selisih === null || b.selisih === undefined ? (b.penutup && b.status && b.status !== 'Selesai' ? '<span class="ck-lc-kecil">' + rjdEscapeHtml_(String(b.status).toLowerCase()) + '</span>' : '') : ckLcfDesTanda_(b.selisih));
+    // 'sebagian' = gelaran yang BELUM menghabiskan rollnya (bukan baris penutup): kirim terisi di baris pertamanya, sisa kosong.
+    barisHtml.push('<tr class="' + (b.jenis === 'endcut' ? 'ck-lcf-ec' : '') + (b.penutup ? '' : ' ck-lcf-lanjut') + '">' +
+      '<td class="ck-lcf-tgl">' + ckLcfTgl_(b.tanggal) + '</td>' +
+      '<td class="ck-lcf-rasio">' + label + '</td>' +
+      '<td class="ck-lcf-roll">' + rjdEscapeHtml_(b.noRoll || '-') + (b.penutup ? '' : '<div class="ck-lc-kecil">sebagian</div>') + '</td><td class="num">' + ckLcfSel_(b.kirim) + '</td>' +
+      '<td class="num">' + ckLcfDes_(pj) + '</td><td class="num">' + ckLcfDes_(perPc) + '</td>' +
+      '<td class="num">' + ckLcfSel_(ql === null ? null : Math.round(ql * 100) / 100) + '</td>' +
+      '<td class="num">' + ckLcfSel_(b.lapis, 0) + '</td><td class="num">' + ckLcfSel_(b.pcs, 0) + '</td><td class="num">' + sisa + '</td>' +
+      selSz(b.perSize, b.pcs) +
+      '<td class="num">' + ckLcfDes_(b.aktual) + '</td><td class="num' + (b.selisih < 0 ? ' ck-lc-merah' : '') + '">' + sel + '</td></tr>');
     // Nisan 18 Nov 2026: baris 'Subtotal <kode marker>' per rasio DIHAPUS atas permintaan Femri (revisi sesudah cetak pertama). Akibatnya
     // kode marker tidak lagi tercetak -- kolom Rasio hanya nomornya. Sejak 2 Des 2026 kode itu kembali, sebagai NAMA di kolom Rasio (di atas).
   });
