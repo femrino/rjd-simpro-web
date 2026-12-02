@@ -944,6 +944,11 @@ body.ck-lcf-aktif .ck-scr-main { max-width: 1240px; }
   /* Kasus terlebar (7 size S-4XL, angka 4 digit, jalan154 F12b) meluap 44 px di A4 mendatar dengan padding 5 px: 21 kolom x 2 sisi.
      Sel dirapatkan HANYA di kertas -- layar punya penggulir. */
   .ck-lcf-tabel th, .ck-lcf-tabel td { padding: 3px 3px; font-size: 10.5px; }
+  /* Nama marker di kolom Rasio (2 Des 2026): membungkus antar-kata; kata TANPA spasi yang lebih lebar dari 72 px dipatah di kolomnya,
+     bukan melebarkan tabel keluar kertas. Kasus terlebar di atas tinggal +-44 px: terukur batas 80 px = meluap 5 px, 72 px = muat. Nama
+     marker hidup selalu berspasi (kata terpanjang +-9 huruf, 'Kombinasi'), jadi batas ini hanya mengenai kode yang tidak wajar. Layar:
+     tanpa batas (penggulir). */
+  .ck-lcf-tabel td.ck-lcf-rasio b.ck-lcf-rasio-nama { display: inline-block; max-width: 72px; overflow-wrap: break-word; }
   .ck-lcf-lembar.ck-lcf-lembar-baru { break-before: page; }
   .ck-lcf .ck-lc-wrap { overflow: visible; }
   .ck-lcf-tabel thead { display: table-header-group; }

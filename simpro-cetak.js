@@ -1092,7 +1092,9 @@ function ckRenderLaporanCuttingKlien_(d, PR){
  * SEMUA angka dari server (laporan-cutting.js susunLaporanCuttingPerRoll_) -- di sini hanya disusun ulang; tidak ada hitungan baru selain
  * (a) jumlah baris per rasio (supaya kertas menjumlah lurus) dan (b) panjang gelaran & qty per layer per pemakaian = aktual / layer dan
  * pcs / layer (identik dengan panjang marker + allowance x layer di server, dan tetap ada untuk End cut yang tidak membawa data marker).
- * Pemakaian bahan per pc = panjang gelaran / qty per layer (konsumsi marker), BUKAN konsumsi rata-rata kelompok. */
+ * Pemakaian bahan per pc = panjang gelaran / qty per layer (konsumsi marker), BUKAN konsumsi rata-rata kelompok.
+ * 2 Des 2026 (Femri, MCONX A31): lembar yang memotong SATU SET utuh (Tunic + Celana dari satu kain) menulis kotak kepala & tabel Rasio size
+ * dalam SET dari d.setPO (ckLcfSet_), bukan pcs kedua style dijumlah; kolom Rasio berisi NAMA marker, bukan nomor urut. */
 /* Sel KET merentang paling banyak sekian baris (18 Nov 2026, cetak Femri: halaman 1 hanya kotak kepala, tabel lompat ke halaman 2).
  * Dulu KET merentang SELURUH badan; rentang rowspan yang barisnya break-inside: avoid tidak dipotong Chrome, jadi seluruh badan jadi
  * satu blok yang didorong ke halaman berikutnya (terukur uji/ukur-lcf-halaman.py, 6 rasio x 8 roll). Isi KET +-196 px = 9 baris cetak
@@ -1123,14 +1125,40 @@ function ckLcfOrder_(d, g){
   const cocok = function(h){ return pilih.some(function(s){ return s.st === ckNorm_(h.style) && (!s.ar || !h.artikel || s.ar === ckNorm_(h.artikel)); }); };
   const warnaIni = (d.hasilPotong || []).filter(function(h){ return ckNorm_(h.warna) === w && !h.tidakDiOrder; });
   const perStyle = pilih.length ? warnaIni.filter(cocok) : [];
+  const baris = perStyle.length ? perStyle : warnaIni;
   let total = 0;
-  (perStyle.length ? perStyle : warnaIni).forEach(function(h){
+  baris.forEach(function(h){
     const st = [h.artikel, h.style].filter(Boolean).join(" / ");
     if (st && style.indexOf(st) === -1) style.push(st);
     (h.perSize || []).forEach(function(x){ if (x.order) perSize[x.size] = (perSize[x.size] || 0) + x.order; });
     total += Number(h.totalOrder) || 0;
   });
-  return { perSize: perSize, total: total, style: style, perStyle: perStyle.length > 0 };
+  return { perSize: perSize, total: total, style: style, perStyle: perStyle.length > 0, baris: baris };
+}
+/** SET yang dipotong di lembar ini, atau null (2 Des 2026, Femri pada MCONX A31: "rasio order vs cutting per size terhitung dua kali padahal
+ *  set tunik dan celana"). Tunic & Celana dipotong dari SATU kain + warna, jadi lembarnya menjumlah order kedua style (2.640 + 2.640 = 5.280)
+ *  dan hasil kelompok (5.280 pcs), padahal klien memesan 2.640 SET. Angka set diambil dari d.setPO (server setLengkapLaporan_, gs >= @445:
+ *  order set & set lengkap = angka TERKECIL antaranggota per size) -- tidak bisa dihitung di sini karena hasil per roll tidak membawa style.
+ *  Dipakai HANYA kalau tidak ambigu, selain itu null = pcs seperti dulu:
+ *  (1) baris order lembar = TEPAT anggota satu set (tanpa style lepas di sampingnya);
+ *  (2) set itu punya warna lembar dengan semua anggotanya, dan order antaranggota sama (orderBeda = dipakai yang terkecil -- di sini tidak);
+ *  (3) tidak ada lembar LAIN berwarna sama yang (mungkin) memotong anggotanya: set lengkap server dihitung atas SEMUA kain, jadi ia hanya
+ *      sama dengan hasil lembar ini kalau seluruh set dipotong dari kain lembar ini. Lembar lain tanpa daftar style (data lama) = mungkin. */
+function ckLcfSet_(d, g, ord, PR){
+  const w = ckNorm_(g.warna), kunci = function(daftar){ return daftar.slice().sort().join("||"); };
+  const st = (ord.baris || []).map(function(h){ return ckNorm_(h.style); });
+  if (!st.length || st.some(function(x){ return !x; })) return null;
+  const S = (d.setPO || []).filter(function(s){ return kunci((s.anggota || []).map(ckNorm_)) === kunci(st); })[0];
+  if (!S) return null;
+  const W = (S.warna || []).filter(function(x){ return ckNorm_(x.warna) === w; })[0];
+  if (!W || W.orderBeda || (W.anggotaKurang || []).length) return null;
+  const lain = ((PR || {}).kelompok || []).some(function(g2){
+    if (g2 === g || ckNorm_(g2.warna) !== w) return false;
+    return !(g2.style || []).length || g2.style.some(function(x){ return st.indexOf(ckNorm_(x.style)) !== -1; });
+  });
+  if (lain) return null;
+  const per = {}; (W.perSize || []).forEach(function(p){ per[p.size] = p; });
+  return { S: S, W: W, per: per };
 }
 /** Kunci style lembar (dari server) untuk mengurutkan & menghitung kain per style; '' = tanpa daftar style (data lama). */
 function ckLcfKunciStyle_(g){ return (g.style || []).map(function(s){ return ckNorm_([s.artikel, s.style].filter(Boolean).join(" / ")); }).join("; "); }
@@ -1164,34 +1192,44 @@ function ckLcfRasio_(g){
   });
   return grup;
 }
-function ckLcfLembar_(d, g, nomorLembar, tampilKain){
-  const u = ckSatuanTeks_(g.satuan), s = g.ringkasan || {}, ord = ckLcfOrder_(d, g);
-  // Kolom size = size yang ada di order ATAU hasil kelompok ini, urut kolom size PO.
+function ckLcfLembar_(d, g, nomorLembar, tampilKain, PR){
+  const u = ckSatuanTeks_(g.satuan), s = g.ringkasan || {}, ord = ckLcfOrder_(d, g), set = ckLcfSet_(d, g, ord, PR);
+  // Kolom size = size yang ada di order ATAU hasil kelompok ini (ATAU di set lembar ini), urut kolom size PO.
   const gabung = {}; Object.keys(ord.perSize).forEach(function(z){ gabung[z] = 1; }); Object.keys(s.perSize || {}).forEach(function(z){ if (s.perSize[z]) gabung[z] = 1; });
+  if (set) Object.keys(set.per).forEach(function(z){ if (set.per[z].order || set.per[z].potong) gabung[z] = 1; });
   const szK = ckSizeAda_(gabung, d.sizeKolom || []);
-  const cutTotal = Number(s.pcs) || 0, balance = cutTotal - ord.total;
+  const cutTotal = Number(s.pcs) || 0;
+  // Kotak kepala & tabel Rasio size: dalam SET kalau lembar memotong satu set utuh (ckLcfSet_), selain itu pcs seperti dulu. Badan per roll
+  // dan baris TOTAL tetap pcs -- tiap roll digelar dengan marker satu style.
+  const A = set ? { order: function(z){ return (set.per[z] || {}).order || 0; }, potong: function(z){ return (set.per[z] || {}).potong || 0; },
+                    totalOrder: Number(set.W.totalOrder) || 0, totalPotong: Number(set.W.totalPotong) || 0, satuan: ' <small>set</small>' }
+                : { order: function(z){ return ord.perSize[z] || 0; }, potong: function(z){ return (s.perSize || {})[z] || 0; },
+                    totalOrder: ord.total, totalPotong: cutTotal, satuan: '' };
+  const balance = A.totalPotong - A.totalOrder;
   const kotak = function(lbl, nilai, kelas){ return '<tr><th>' + lbl + '</th><td class="' + (kelas || '') + '">' + nilai + '</td></tr>'; };
   const kiri = '<table class="ck-lcf-kotak"><tbody>' +
     kotak('Style', rjdEscapeHtml_(ord.style.join('; ') || d.artikel || '-')) +
     kotak('Color', rjdEscapeHtml_(g.warna || '-')) +
     (tampilKain ? kotak('Kain', rjdEscapeHtml_(g.jenisKain || '-')) : '') +
-    kotak('Qty order', ckAngka_(ord.total, 0), 'num') +   // 19 Nov 2026 (Femri): 'Qty order', bukan Q'ty
-    kotak('Actual cutting', ckAngka_(cutTotal, 0), 'num') +
-    kotak('Balance', ckTanda_(balance), 'num' + (balance < 0 ? ' ck-lc-merah' : '')) + '</tbody></table>';
-  const selBal = function(z){ const b = (Number((s.perSize || {})[z]) || 0) - (ord.perSize[z] || 0); return '<td class="num' + (b < 0 ? ' ck-lc-merah' : '') + '">' + ckTanda_(b) + '</td>'; };
-  const kanan = '<table class="ck-lcf-rasiosize"><thead><tr><th>Rasio size</th>' + szK.map(function(z){ return '<th class="num">' + rjdEscapeHtml_(z) + '</th>'; }).join('') + '<th class="num">Total</th></tr></thead><tbody>' +
-    '<tr><th>Quantity order</th>' + szK.map(function(z){ return '<td class="num">' + ckAngka_(ord.perSize[z] || 0, 0) + '</td>'; }).join('') + '<td class="num"><b>' + ckAngka_(ord.total, 0) + '</b></td></tr>' +
-    '<tr><th>Quantity cutting</th>' + szK.map(function(z){ return '<td class="num">' + ckAngka_((s.perSize || {})[z] || 0, 0) + '</td>'; }).join('') + '<td class="num"><b>' + ckAngka_(cutTotal, 0) + '</b></td></tr>' +
+    kotak('Qty order', ckAngka_(A.totalOrder, 0) + A.satuan, 'num') +   // 19 Nov 2026 (Femri): 'Qty order', bukan Q'ty
+    kotak('Actual cutting', ckAngka_(A.totalPotong, 0) + A.satuan, 'num') +
+    kotak('Balance', ckTanda_(balance) + A.satuan, 'num' + (balance < 0 ? ' ck-lc-merah' : '')) + '</tbody></table>';
+  const selBal = function(z){ const b = (Number(A.potong(z)) || 0) - A.order(z); return '<td class="num' + (b < 0 ? ' ck-lc-merah' : '') + '">' + ckTanda_(b) + '</td>'; };
+  const kanan = '<table class="ck-lcf-rasiosize"><thead><tr><th>Rasio size' + (set ? ' (set)' : '') + '</th>' + szK.map(function(z){ return '<th class="num">' + rjdEscapeHtml_(z) + '</th>'; }).join('') + '<th class="num">Total</th></tr></thead><tbody>' +
+    '<tr><th>Quantity order</th>' + szK.map(function(z){ return '<td class="num">' + ckAngka_(A.order(z), 0) + '</td>'; }).join('') + '<td class="num"><b>' + ckAngka_(A.totalOrder, 0) + '</b></td></tr>' +
+    '<tr><th>Quantity cutting</th>' + szK.map(function(z){ return '<td class="num">' + ckAngka_(A.potong(z), 0) + '</td>'; }).join('') + '<td class="num"><b>' + ckAngka_(A.totalPotong, 0) + '</b></td></tr>' +
     '<tr><th>Balance</th>' + szK.map(selBal).join('') + '<td class="num' + (balance < 0 ? ' ck-lc-merah' : '') + '"><b>' + ckTanda_(balance) + '</b></td></tr></tbody></table>';
 
   const grup = ckLcfRasio_(g);
   const nUtama = 10 + szK.length + 1 + 2;   // kolom sebelum KET
-  let nomor = 0;
   const selSz = function(ps, pcs){ return szK.map(function(z){ return '<td class="num ck-lcf-sz">' + (ps && ps[z] ? ckAngka_(ps[z], 0) : '') + '</td>'; }).join('') +
     '<td class="num ck-lcf-sztot">' + (pcs === null || pcs === undefined ? '' : '<b>' + ckAngka_(pcs, 0) + '</b>') + '</td>'; };
   const barisHtml = [];
   grup.forEach(function(G){
-    const label = G.kode ? String(++nomor) : '';
+    // 2 Des 2026 (Femri, MCONX A31): kolom Rasio = NAMA marker (Kode Marker SD Marker, mis. 'Tunik Rasio 1'), di baris pertama rasionya.
+    // Dulu nomor urut grup -- urut abjad kode, jadi '5' = Tunik Rasio 1 dan tidak bisa dicocokkan dengan marker mana pun. Roll belum dipakai
+    // (tanpa marker) tetap tanda pisah.
+    const label = G.kode ? '<b class="ck-lcf-rasio-nama">' + rjdEscapeHtml_(G.kode) + '</b>' : '<b>&#8212;</b>';
     G.baris.forEach(function(b, i){
       const pj = b.lapis ? b.aktual / b.lapis : null, ql = b.lapis ? b.pcs / b.lapis : null, perPc = pj && ql ? pj / ql : null;
       // Sisa bahan: angka satuan kelompok SAJA (Femri 18 Nov 2026: 'tampilkan angka dalam yard saja') -- ukur asli '(1,52 m)' hanya di
@@ -1200,7 +1238,7 @@ function ckLcfLembar_(d, g, nomorLembar, tampilKain){
       const sel = b.jenis === 'endcut' ? '&#8212;' : (b.selisih === null || b.selisih === undefined ? (b.kirim !== null && b.status && b.status !== 'Selesai' ? '<span class="ck-lc-kecil">' + rjdEscapeHtml_(String(b.status).toLowerCase()) + '</span>' : '') : ckTanda_(b.selisih));
       barisHtml.push('<tr class="' + (b.jenis === 'endcut' ? 'ck-lcf-ec' : '') + (b.kirimLanjutan ? ' ck-lcf-lanjut' : '') + '">' +
         '<td class="ck-lcf-tgl">' + (b.tanggal ? ckTglIndo_(b.tanggal) : '') + '</td>' +
-        '<td class="ck-lcf-rasio">' + (i === 0 ? '<b>' + (label || '&#8212;') + '</b>' : '') + '</td>' +
+        '<td class="ck-lcf-rasio">' + (i === 0 ? label : '') + '</td>' +
         '<td class="ck-lcf-roll">' + rjdEscapeHtml_(b.noRoll || '-') + (b.kirimLanjutan ? '<div class="ck-lc-kecil">sebagian</div>' : '') + '</td><td class="num">' + ckLcfSel_(b.kirim) + '</td>' +
         '<td class="num">' + ckLcfSel_(pj === null ? null : Math.round(pj * 100) / 100) + '</td><td class="num">' + ckLcfSel_(perPc === null ? null : Math.round(perPc * 1000) / 1000, 3) + '</td>' +
         '<td class="num">' + ckLcfSel_(ql === null ? null : Math.round(ql * 100) / 100) + '</td>' +
@@ -1209,7 +1247,7 @@ function ckLcfLembar_(d, g, nomorLembar, tampilKain){
         '<td class="num">' + ckLcfSel_(b.aktual) + '</td><td class="num' + (b.selisih < 0 ? ' ck-lc-merah' : '') + '">' + sel + '</td></tr>');
     });
     // Nisan 18 Nov 2026: baris 'Subtotal <kode marker>' per rasio DIHAPUS atas permintaan Femri (revisi sesudah cetak pertama). Akibatnya
-    // kode marker tidak lagi tercetak -- kolom Rasio hanya nomornya.
+    // kode marker tidak lagi tercetak -- kolom Rasio hanya nomornya. Sejak 2 Des 2026 kode itu kembali, sebagai NAMA di kolom Rasio (di atas).
   });
   // KET = neraca kain kelompok (BAHAN = ACT + SHORT + SISA + MASIH DI ROLL), satu sel di sisi kanan sepanjang badan tabel.
   const m = ckLcMasihAda_(s) ? s.masihDiRoll : null, NB = CK_NBSP;
@@ -1236,8 +1274,8 @@ function ckLcfLembar_(d, g, nomorLembar, tampilKain){
     return i >= nKet ? h.replace(/<\/tr>$/, '<td class="ck-lcf-ket-lanjut"></td></tr>') : h;
   }).join('');
   // 19 Nov 2026 (Femri): label 'TOTAL QTY HASIL CUTTING'; Jumlah layer, Total quantity dan Sisa bahan TIDAK dijumlah (sel kosong) --
-  // total pcs tetap di kolom Total hasil cutting per size.
-  const kaki = '<tr class="ck-lcf-kaki"><td colspan="3">TOTAL QTY HASIL CUTTING</td><td class="num">' + ckAngka_(s.material) + '</td><td></td><td></td><td></td>' +
+  // total pcs tetap di kolom Total hasil cutting per size. Lembar SET (2 Des 2026): '(PCS)' -- kotak & Rasio size di atasnya dalam set.
+  const kaki = '<tr class="ck-lcf-kaki"><td colspan="3">TOTAL QTY HASIL CUTTING' + (set ? ' (PCS)' : '') + '</td><td class="num">' + ckAngka_(s.material) + '</td><td></td><td></td><td></td>' +
     '<td></td><td></td><td></td>' +
     selSz(s.perSize, cutTotal) + '<td class="num">' + ckAngka_(s.konsumsi) + '</td><td class="num' + ((s.short || 0) > 0 ? ' ck-lc-merah' : '') + '">' + ckTanda_(-(Number(s.short) || 0)) + '</td><td></td></tr>';
   const kepala = '<thead><tr><th rowspan="2">Date</th><th rowspan="2">Rasio</th><th colspan="2" class="ck-lcf-grup">Bahan kirim per-roll</th><th colspan="3" class="ck-lcf-grup">Marker</th>' +
@@ -1265,7 +1303,7 @@ function ckRenderLaporanCuttingFormatKlien_(d, PR){
   const perKunci = {}; PR.kelompok.forEach(function(g){ perKunci[kunci(g)] = (perKunci[kunci(g)] || 0) + 1; });
   const urut = PR.kelompok.slice().sort(function(a, b){ const x = ckLcfKunciStyle_(a), y = ckLcfKunciStyle_(b); return x < y ? -1 : (x > y ? 1 : 0); });
   const html = ckLcPilihVersiHtml_() + '<div class="ck-dok ck-lc ck-lcf">' +
-    urut.map(function(g, i){ return ckLcfLembar_(d, g, i, perKunci[kunci(g)] > 1); }).join('') + '</div>';
+    urut.map(function(g, i){ return ckLcfLembar_(d, g, i, perKunci[kunci(g)] > 1, PR); }).join('') + '</div>';
   document.getElementById("ck-isi").innerHTML = html;
   document.body.classList.add("ck-lcf-aktif");   // wadah layar dilebarkan (lc-format-klien.css); versi lain melepasnya di ckRenderLaporanCutting
   ckLcfHalaman_(true);   // kertas A4 mendatar; dilepas ckRenderLaporanCutting saat versi lain digambar
