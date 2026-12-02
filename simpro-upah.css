@@ -378,6 +378,12 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 .up-kg-tabel td:first-child { min-width: 180px; }   /* nama + ID + divisi: tanpa lantai kolom ini terperas jadi lima baris di HP */
 .up-kg-status { padding: 9px 13px; margin: 0 0 12px; border-radius: 8px; background: #F2F5F8; border-left: 3px solid #9FB2C6; font-size: 13px; line-height: 1.5; }
 .up-kg-status.up-kg-tetap { background: #E9F5EC; border-left-color: #5FA777; }
+/* rentang periode per orang: daftar rentang (di bawah keadaan penetapan) + penanda di baris yang rentangnya bukan yang terbanyak.
+   Penandanya BERWARNA LAIN dari sub-baris biasa -- yang dicari mata di antara puluhan baris adalah "siapa yang lain". */
+.up-kg-rentang-daftar ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.up-kg-rentang-daftar li b, .up-kg-rentang-daftar li span { white-space: nowrap; }   /* tanggal dan keterangannya masing-masing utuh; di layar 320 px keterangannya turun baris, tidak terbelah */
+.up-kg-rentang-daftar li span { color: var(--ink-soft, #5F6B7A); }
+.up-kg-tabel td .up-sub.up-kg-rentang-baris { color: #8A4B00; font-weight: 600; }
 /* v459: nominasi kontribusi (tab Komponen gaji). Baris nominasi = isi di kiri, tombol Batalkan di kanan; di layar sempit tombolnya turun. */
 .up-kg-nom { margin: 4px 0 14px; padding: 12px 0 2px; border-top: 1px solid var(--line, #E5E0D6); border-bottom: 1px solid var(--line, #E5E0D6); }
 .up-kg-nom .up-kg-nom-ket { margin: 0 0 8px; }

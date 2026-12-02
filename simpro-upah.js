@@ -1480,7 +1480,14 @@ function upKgRender_() {
   const daftarPeriode = (D.periodeTersedia || []).indexOf(D.periode) === -1 ? [D.periode].concat(D.periodeTersedia || []) : D.periodeTersedia;
   const pilihPeriode = '<label>Periode HCM<select id="up-kg-periode" onchange="upKgMuat(this.value)"' + kunci + '>' + daftarPeriode.map(function (p) {
     return '<option value="' + upEsc_(p) + '"' + (p === D.periode ? ' selected' : '') + '>' + upEsc_(p) + '</option>'; }).join("") + '</select></label>';
-  const rentang = D.mulai && D.sampai ? '<span class="up-sub" id="up-kg-rentang">' + upEsc_(upTglPendek_(D.mulai)) + ' &#8211; ' + upEsc_(upTglPendek_(D.sampai)) + ' &#183; ' + (D.hariKerja || 0) + ' hari kerja</span>' : '';
+  // RENTANG PERIODE PER ORANG (Femri 2 Des 2026): Start / End Date baris HCM boleh berbeda antarorang. Server mengirim D.rentang
+  // (daftar rentang, terbanyak dulu), mulai / sampai per baris dan per tim. SATU rentang (atau gs lama tanpa D.rentang) = tampilan lama.
+  const banyakRentang = (D.rentang || []).length > 1, rentangUtama = banyakRentang ? D.rentang[0] : null;
+  const tglRentang = function (a, b) { return upEsc_(upTglPendek_(a)) + ' &#8211; ' + upEsc_(upTglPendek_(b)); };
+  const rentang = D.mulai && D.sampai ? '<span class="up-sub" id="up-kg-rentang">' + tglRentang(D.mulai, D.sampai) + ' &#183; ' + (banyakRentang ? D.rentang.length + ' rentang periode' : (D.hariKerja || 0) + ' hari kerja') + '</span>' : '';
+  const daftarRentang = banyakRentang ? '<div class="up-kg-status up-kg-rentang-daftar" id="up-kg-rentang-daftar"><b>' + D.rentang.length + ' rentang periode</b> di periode ini -- absensi, hari kerja dan skill tiap orang dihitung dari rentangnya sendiri; ' +
+    'baris yang rentangnya bukan yang terbanyak ditandai di bawah namanya.<ul>' + D.rentang.map(function (x) {
+      return '<li data-rentang="' + upEsc_(x.mulai + '|' + x.sampai) + '"><b>' + tglRentang(x.mulai, x.sampai) + '</b> <span>' + angka(x.baris) + ' baris &#183; ' + angka(x.hariKerja) + ' hari kerja</span></li>'; }).join("") + '</ul></div>' : '';
 
   // ---- keadaan penetapan
   let status;
@@ -1516,7 +1523,7 @@ function upKgRender_() {
     '<span>Selisih<b>' + rp(totP + totT) + (q.dasar ? ' (' + (Math.round((totP + totT) / q.dasar * 1000) / 10).toLocaleString("id-ID") + '%)' : '') + '</b></span><span>Naik<b>' + (q.naik || 0) + '</b></span><span>Turun<b>' + (q.turun || 0) + '</b></span><span>Tetap<b>' + (q.tetap || 0) + '</b></span></div>' +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-komponen"><span>Koreksi hari setengah<b>' + rp(q.koreksi) + '</b></span><span>Premi tepat waktu<b>' + rp(q.premi) + '</b></span><span>Hadir penuh<b>' + rp(q.hadirPenuh) + '</b></span><span>Skill<b>' + rp(q.skill) + '</b></span>' +
     '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span>' + (q.nominasi !== undefined ? '<span>Nominasi<b>' + rp(q.nominasi) + '</b></span>' : '') + '</div>' +
-    ((D.tim || []).length ? '<p class="up-info" id="up-kg-tim">' + D.tim.map(function (t) { return 'Tim ' + upEsc_(t.nama) + ': ' + angka(t.pcs) + ' pcs &#215; ' + rp(t.tarif) + ' = ' + rp(t.pool) + ' untuk ' + (t.anggota || 0) + ' baris'; }).join(' &#183; ') + '.</p>' : '') +
+    ((D.tim || []).length ? '<p class="up-info" id="up-kg-tim">' + D.tim.map(function (t) { return 'Tim ' + upEsc_(t.nama) + (banyakRentang && t.mulai && t.sampai ? ' (' + tglRentang(t.mulai, t.sampai) + ')' : '') + ': ' + angka(t.pcs) + ' pcs &#215; ' + rp(t.tarif) + ' = ' + rp(t.pool) + ' untuk ' + (t.anggota || 0) + ' baris'; }).join(' &#183; ') + '.</p>' : '') +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-dihcm"><span>Di HCM: cocok<b>' + (diHCM.cocok || 0) + '</b></span><span>belum diisi<b>' + (diHCM.belum || 0) + '</b></span><span>beda<b>' + (diHCM.beda || 0) + '</b></span><span>tanpa angka<b>' + (diHCM.nol || 0) + '</b></span></div>';
 
   // ---- tombol
@@ -1548,7 +1555,8 @@ function upKgRender_() {
     const a = upKgAcuan_(x), lain = pn && a && (a.penyesuaian !== x.penyesuaian || a.tambahan !== x.tambahan), turun = a && a.penyesuaian + a.tambahan < 0;
     const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : '', x.nominasi ? 'nominasi ' + rp(x.nominasi) : ''].filter(String).join(' &#183; ');
     return '<tr data-gaji="' + upEsc_(x.idGaji) + '" class="' + (turun ? 'up-kg-turun' : '') + (x.diHCM === "beda" ? ' up-kg-baris-beda' : '') + '">' +
-      '<td><b>' + upEsc_(x.nama) + '</b><div class="up-sub"><span class="up-rek">' + upEsc_(x.idGaji) + '</span> &#183; ' + upEsc_(x.divisi) + (x.lokasi ? ' &#183; ' + upEsc_(x.lokasi) : '') + (x.ketentuan ? ' &#183; <span class="up-kg-khusus">ketentuan khusus</span>' : '') + '</div></td>' +
+      '<td><b>' + upEsc_(x.nama) + '</b><div class="up-sub"><span class="up-rek">' + upEsc_(x.idGaji) + '</span> &#183; ' + upEsc_(x.divisi) + (x.lokasi ? ' &#183; ' + upEsc_(x.lokasi) : '') + (x.ketentuan ? ' &#183; <span class="up-kg-khusus">ketentuan khusus</span>' : '') + '</div>' +
+        (rentangUtama && x.mulai && x.sampai && (x.mulai !== rentangUtama.mulai || x.sampai !== rentangUtama.sampai) ? '<div class="up-sub up-kg-rentang-baris">rentang ' + tglRentang(x.mulai, x.sampai) + '</div>' : '') + '</td>' +
       '<td class="num">' + angka(x.hariHCM) + ' &#8594; <b>' + angka(x.hariSah) + '</b>' + (x.setengah || x.tanpaPulang ? '<div class="up-sub">' + [x.setengah ? x.setengah + ' setengah' : '', x.tanpaPulang ? x.tanpaPulang + ' tanpa pulang' : ''].filter(String).join(', ') + '</div>' : '') + '</td>' +
       '<td class="num">' + (x.tanpaAbsensi ? '<span class="up-sub">tanpa absensi</span>' : angka(x.tepat) + '<div class="up-sub">absen ' + angka(x.absen) + ' / ' + angka(x.hariKerja) + '</div>') + '</td>' +
       '<td>' + upEsc_(x.grade) + (x.grade !== "-" || x.nProses ? '<div class="up-sub">' + angka(x.nProses) + ' proses</div>' : '') + '</td>' +
@@ -1572,5 +1580,5 @@ function upKgRender_() {
     'Ketiga sheet dibuat sekali lewat <b>siapkanKomponenGaji()</b> (berkas komponen-gaji.js) dari editor Apps Script.</p></details>' : '';
 
   el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-kg-muat-ulang" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Muat ulang</button>' + rentang + '</div>' +
-    pesan + status + awas + ringkas + infoCatatan + upKgNomHtml_(D, kunci) + tombol + tabel + param + '</div>';
+    pesan + status + daftarRentang + awas + ringkas + infoCatatan + upKgNomHtml_(D, kunci) + tombol + tabel + param + '</div>';
 }
