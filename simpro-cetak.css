@@ -911,10 +911,20 @@ body:has(nav) { padding-top: 0; }
 /* word-break: normal -- bundel CSS Blogger (body{word-break:break-word}) memecah kata kepala kolom di huruf mana pun ('Panjan/g', 'Ras/io'),
    terukur jalan154 F12 bahkan di kertas 1062 px; keluarga PF-19/PF-23. Kata utuh membungkus antar-kata; tabel layar tetap di penggulir. */
 .ck-lcf-kotak, .ck-lcf-rasiosize, .ck-lcf-tabel { border-collapse: collapse; font-size: 11px; word-break: normal; overflow-wrap: normal; }
-/* Halaman cetak membungkus dokumen di .ck-scr-main 900 px; lembar ini butuh +-1.000 px (layar) -- dilebarkan HANYA selama versi ini tampil
-   (kelas body dipasang/dilepas perender). Kertas tidak terpengaruh: A4 mendatar memberi +-1.060 px. */
-body.ck-lcf-aktif .ck-scr-main { max-width: 1240px; }
+/* LEMBAR DI LAYAR = KERTAS A4 MENDATAR (2 Des 2026, Femri: 'perbaiki lebar halaman cetak ini agar tabelnya tidak terpotong ... tidak perlu
+   gulir kanan-kiri'). Dulu .ck-scr-main dilebarkan ke 1.240 px, tetapi kartu .ck-lc tetap dibatasi 1.000 px berpadding 44 px, jadi tabel
+   hanya mendapat 910 px padahal di kertas 1.062 px -- A31 terukur 1.029 px = meluap 119 px di layar 1.280/1.400. Kini kartu selebar kertas
+   (297 mm, padding = margin @page 8 mm -> isi 281 mm = isi kertas) dan sel tabel memakai aturan yang SAMA dengan kertas (di bawah), jadi
+   yang muat di kertas muat di layar, dengan pembungkusan baris yang sama (satu pengecualian: kode marker TANPA spasi yang lebih lebar
+   dari kolom Rasio dipatah hanya di kertas -- lihat @media print). Layar < +-1.190 px: kartu menyempit; tabel yang tidak muat lagi
+   menggulir di pembungkusnya seperti dulu (terukur: A31 masih muat sampai +-1.000 px, 7 size angka 4 digit sampai +-1.180 px). Hanya @media screen -- di kertas .ck-dok tanpa padding dan selebar halaman. Kelas body dipasang/dilepas
+   perender, jadi dokumen lain di cetak.html tidak tersentuh. */
+body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
+@media screen { .ck-dok.ck-lc.ck-lcf { max-width: 100%; width: calc(297mm + 2px); padding: 8mm; } }
 .ck-lcf-kotak th, .ck-lcf-kotak td, .ck-lcf-rasiosize th, .ck-lcf-rasiosize td, .ck-lcf-tabel th, .ck-lcf-tabel td { border: 1px solid var(--line); padding: 4px 5px; vertical-align: top; }
+/* Sel tabel utama dirapatkan di KEDUA media (dulu hanya di kertas; layar punya penggulir): kasus terlebar (7 size S-4XL, angka 4 digit,
+   jalan154 F12b) meluap 44 px di A4 mendatar dengan padding 5 px -- 21 kolom x 2 sisi. Sama di layar = layar sama dengan kertas. */
+.ck-lcf-tabel th, .ck-lcf-tabel td { padding: 3px; font-size: 10.5px; }
 .ck-lcf-kotak th, .ck-lcf-rasiosize th, .ck-lcf-tabel thead th { background: var(--paper-2); font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; text-align: left; }
 .ck-lcf-kotak th { min-width: 112px; }
 .ck-lcf-kotak td { min-width: 150px; font-weight: 700; }
@@ -924,12 +934,22 @@ body.ck-lcf-aktif .ck-scr-main { max-width: 1240px; }
 .ck-lcf-tabel thead th.ck-lcf-grup { background: var(--cream); color: var(--ink); }
 .ck-lcf-kotak .num, .ck-lcf-rasiosize .num, .ck-lcf-tabel td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ck-lcf-tabel td.ck-lcf-tgl { white-space: nowrap; }
-.ck-lcf-tabel td.ck-lcf-rasio { text-align: center; }
+/* Kolom Rasio (2 Des 2026): nama marker di SETIAP baris, jadi nama yang membungkus membuat SEMUA baris dua tingkat (tabel A31 77 baris).
+   Lebarnya kolom PERSEN (--ck-lcf-rasio, dihitung perender dari nama terpanjang lembar, 9-22%): di tabel otomatis kolom persen mendapat
+   ruang LEBIH DULU daripada kolom angka, jadi nama hidup tetap satu baris selama kertas masih lega. min-width 72 px (+ anywhere di
+   @media print, di bawah) menggantikan batas max-width 72 px yang dulu khusus kertas. Rata kiri: kolom teks yang terisi tiap baris. */
+.ck-lcf-tabel td.ck-lcf-rasio { text-align: left; width: var(--ck-lcf-rasio, 13%); min-width: 72px; }
 .ck-lcf-tabel td.ck-lcf-roll { white-space: nowrap; font-weight: 600; }
 .ck-lcf-tabel td.ck-lcf-sztot { background: var(--paper-2); }
 .ck-lcf-tabel tr.ck-lcf-ec td { background: #fbf6ec; }
 /* Nisan 18 Nov 2026: aturan baris subtotal (tr.ck-lcf-sub) dibuang bersama barisnya. */
 .ck-lcf-tabel tfoot tr.ck-lcf-kaki td { font-weight: 800; background: var(--cream); border-top: 2px solid var(--ink); }
+/* KET min-width 96 px (aturan v466, DIPERTAHANKAN). Nisan 2 Des 2026: v467 sempat memakunya 'width: 120px' dengan alasan lebar max-content
+   KET (+-400 px, kalimat catatannya) menyedot sisa ruang tabel sehingga kolom lain membungkus. Terukur sesudah kepala diringkas & kolom Rasio
+   berlebar persen (kertas 1062 + layar 1400; DATA, besar, 7 size, A31): KET memang melebar ke 147-190 px dengan mengambil 1-7 px dari tiap
+   kolom lain, tetapi tinggi kepala, tinggi baris dan luber TIDAK berubah. Di tabel sesak (7 size, 4 digit) 'width' cuma usulan: Chrome
+   menyempitkannya ke 71 px, catatan KET jadi lebih tinggi dari rentangnya dan barisnya melar ke 29-30 px (min-width 96 px: 26 px). Lebar
+   TETAP juga jebakan: di 100 px catatan Terbuang (End cut) setinggi 311 px untuk rentang 12 baris x 24 px = 288 px (jalan154 F19e). */
 .ck-lcf-tabel td.ck-lcf-ket { min-width: 96px; background: var(--white); vertical-align: top; }
 /* KET merentang paling banyak CK_LCF_KET_BARIS baris; sel lanjutan di bawahnya tanpa garis mendatar supaya kolom tetap tampak satu sel. */
 .ck-lcf-tabel td.ck-lcf-ket.ck-lcf-ket-sambung { border-bottom: 0; }
@@ -941,14 +961,14 @@ body.ck-lcf-aktif .ck-scr-main { max-width: 1240px; }
 .ck-lcf-ket-garis { border-top: 1px solid var(--ink); margin: 4px 0; }
 .ck-lcf-ket-jumlah b { font-size: 12px; }
 @media print {
-  /* Kasus terlebar (7 size S-4XL, angka 4 digit, jalan154 F12b) meluap 44 px di A4 mendatar dengan padding 5 px: 21 kolom x 2 sisi.
-     Sel dirapatkan HANYA di kertas -- layar punya penggulir. */
-  .ck-lcf-tabel th, .ck-lcf-tabel td { padding: 3px 3px; font-size: 10.5px; }
-  /* Nama marker di kolom Rasio (2 Des 2026): membungkus antar-kata; kata TANPA spasi yang lebih lebar dari 72 px dipatah di kolomnya,
-     bukan melebarkan tabel keluar kertas. Kasus terlebar di atas tinggal +-44 px: terukur batas 80 px = meluap 5 px, 72 px = muat. Nama
-     marker hidup selalu berspasi (kata terpanjang +-9 huruf, 'Kombinasi'), jadi batas ini hanya mengenai kode yang tidak wajar. Layar:
-     tanpa batas (penggulir). */
-  .ck-lcf-tabel td.ck-lcf-rasio b.ck-lcf-rasio-nama { display: inline-block; max-width: 72px; overflow-wrap: break-word; }
+  /* Nisan 2 Des 2026: dua aturan khusus kertas pindah ke atas, berlaku di kedua media -- sel rapat (padding 3 px, 10,5 px) dan batas kolom
+     Rasio (dulu max-width 72 px pada nama, kini min-width 72 px pada kolomnya). Batas max-width itu juga memaksa nama WAJAR membungkus
+     walau kertas masih lega; begitu nama ditulis di setiap baris, semua baris jadi dua tingkat. */
+  /* Kata TANPA spasi yang lebih lebar dari kolom Rasio (kode tak wajar) dipatah di kolomnya alih-alih melebarkan tabel keluar kertas --
+     HANYA di kertas. anywhere menurunkan lebar minimum sel (break-word tidak), jadi di layar yang lebih sempit dari A4 (HP, tablet) ia
+     memotong kode di huruf mana pun sementara tabelnya sendiri masih bisa digulir: terukur 'PANELDEPA/NBELAKANGXL' di 360/760 px. Nama
+     hidup selalu berspasi (kata terpanjang 'Kombinasi', 'S.M.L.XL'), jadi di kertas aturan ini tidak mengenai apa pun selain kode itu. */
+  .ck-lcf-tabel td.ck-lcf-rasio b.ck-lcf-rasio-nama { overflow-wrap: anywhere; }
   .ck-lcf-lembar.ck-lcf-lembar-baru { break-before: page; }
   .ck-lcf .ck-lc-wrap { overflow: visible; }
   .ck-lcf-tabel thead { display: table-header-group; }
