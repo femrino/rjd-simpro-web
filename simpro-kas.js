@@ -2679,8 +2679,22 @@ function ksKbFormPasang_() {
 }
 function ksKbIsian_() {
   const v = function (id) { const e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
+  // KASBON DIBAYAR TUNAI (Femri 3 Des 2026): dikembalikan karyawan sendiri, TIDAK lewat potong gaji -- cicilan per gaji dan periode
+  // mulai dipotong tidak berlaku (server pun menulisnya 0 dan kosong). Kotaknya disembunyikan ksKbFormCara_; penjaganya DI SINI, di
+  // pengumpul: kotak yang tersembunyi masih punya nilai (yang diketik sebelum cara bayar diganti), dan nilai itu tidak boleh ikut
+  // dikirim maupun divalidasi. Isinya sengaja TIDAK dibuang: kembali ke Potong gaji = angka yang sudah diketik muncul lagi.
+  const tunai = v("ks-kb-cara") === "Tunai";
   return { nama: v("ks-kb-nama"), tanggal: v("ks-kb-tanggal"), jumlah: ksParseRp_(v("ks-kb-jumlah")), akun: v("ks-kb-akun"), caraBayar: v("ks-kb-cara"),
-    cicilan: v("ks-kb-cicilan") ? ksParseRp_(v("ks-kb-cicilan")) : 0, mulaiPotong: v("ks-kb-mulai"), keperluan: v("ks-kb-keperluan") };
+    cicilan: tunai ? 0 : (v("ks-kb-cicilan") ? ksParseRp_(v("ks-kb-cicilan")) : 0), mulaiPotong: tunai ? "" : v("ks-kb-mulai"), keperluan: v("ks-kb-keperluan") };
+}
+/** Menyembunyikan / menampilkan kotak yang hanya berlaku untuk Potong gaji. Yang disembunyikan PEMBUNGKUSnya (label ikut), lewat kelas
+ *  .hidden (display:none !important di simpro-global.css). Dipanggil ksKbFormRingkas_, yang berjalan saat form dipasang dan tiap isian berubah. */
+function ksKbFormCara_() {
+  const cara = document.getElementById("ks-kb-cara"), tunai = !!cara && cara.value === "Tunai";
+  ["ks-kb-cicilan", "ks-kb-mulai"].forEach(function (id) {
+    const e = document.getElementById(id), f = e ? e.closest(".rjd-beli-field") : null;
+    if (f) f.classList.toggle("hidden", tunai);
+  });
 }
 function ksKbFormSalah_(x) {
   if (!x.nama) return "Pilih nama karyawan dari daftar.";
@@ -2695,6 +2709,7 @@ function ksKbFormSalah_(x) {
 }
 /** Ringkasan HIDUP di atas tombol Simpan: apa yang akan ditulis dan kapan lunasnya -- dihitung dari isian form, bukan dari buku. */
 function ksKbFormRingkas_() {
+  ksKbFormCara_();
   const el = document.getElementById("ks-kb-form-ringkas"); if (!el) return;
   const x = ksKbIsian_(), salah = ksKbFormSalah_(x);
   if (salah) { el.innerHTML = x.nama || x.jumlah ? '<span class="rjd-beli-galat">' + ksEsc_(salah) + '</span>' : ''; return; }
@@ -2703,7 +2718,7 @@ function ksKbFormRingkas_() {
   if (x.caraBayar === "Potong gaji") {
     const n = Math.ceil(x.jumlah / x.cicilan), m = /^(\d{4}) (\d{1,2})$/.exec(x.mulaiPotong);
     if (m) { const akhir = new Date(Number(m[1]), Number(m[2]) - 1 + n - 1, 1); lunas = " &#183; dipotong <b>" + n + "x</b>, lunas " + ksEsc_(ksKbPeriode_(akhir.getFullYear() + " " + (akhir.getMonth() + 1))); }
-  }
+  } else if (x.caraBayar === "Tunai") lunas = " &#183; <b>dibayar tunai</b> oleh karyawan, tidak dipotong dari gaji";
   el.innerHTML = 'Akan dicatat: kasbon <b>' + ksEsc_(x.nama) + ' Rp ' + ksRp(x.jumlah) + '</b> (nomor KSB dibuat server) &#183; buku kas: <b>Keluar "Kasbon karyawan"</b> dari ' +
     ksEsc_(akun) + ' tanggal ' + ksEsc_(ksKbTgl_(x.tanggal)) + lunas + '.';
 }
