@@ -940,10 +940,25 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
    @media print, di bawah) menggantikan batas max-width 72 px yang dulu khusus kertas. Rata kiri: kolom teks yang terisi tiap baris. */
 .ck-lcf-tabel td.ck-lcf-rasio { text-align: left; width: var(--ck-lcf-rasio, 13%); min-width: 72px; }
 .ck-lcf-tabel td.ck-lcf-roll { white-space: nowrap; font-weight: 600; }
+/* Rata TENGAH (3 Des 2026, Femri): Roll, kirim, Panjang gelaran, Bahan per-pc, Qty per layer, Jumlah layer, Total qty, size, Total. Sisa bahan,
+   Bahan actual, Selisih tetap rata kanan (td.num) -- angka berdesimal yang dibandingkan antarbaris. Kepala kolom sudah rata tengah. */
+.ck-lcf-tabel td.ck-lcf-roll, .ck-lcf-tabel td.num.ck-lcf-c, .ck-lcf-tabel td.num.ck-lcf-sz, .ck-lcf-tabel td.num.ck-lcf-sztot { text-align: center; }
+/* Kolom size SAMA LEBAR (3 Des 2026): --ck-lcf-sz dihitung perender dari teks terpanjang kolom size lembar itu. min-width SAMA dengan width:
+   di tabel sesak (7 size, angka 4 digit) 'width' cuma usulan dan tiap kolom menyusut menurut isinya sendiri -- terukur 34-40 px (jalan154 F24e).
+   Lebarnya dari teks terpanjang, jadi lantai ini tidak melebihi kolom size terlebar sebelumnya (kasus terlebar F12b tetap muat di kertas). */
+.ck-lcf-tabel th.ck-lcf-sz, .ck-lcf-tabel td.ck-lcf-sz { width: var(--ck-lcf-sz, auto); min-width: var(--ck-lcf-sz, 0); }
+/* WARNA (3 Des 2026, Femri): kolom size berlatar TERANG #fbf6ec, kolom Total & kepala tabel paper-2 (lebih gelap) -- hasil cutting per size
+   terbaca sebagai satu blok di samping kolom bahan. Nisan: sampai v469 warna terang itu milik BARIS End cut (tr.ck-lcf-ec); Femri: 'baris END
+   CUT tidak perlu dibedakan warnanya' -- End cut sudah bernama di kolom Roll. Warnanya dipindah, bukan warna baru. */
 .ck-lcf-tabel td.ck-lcf-sztot { background: var(--paper-2); }
-.ck-lcf-tabel tr.ck-lcf-ec td { background: #fbf6ec; }
+.ck-lcf-tabel td.ck-lcf-sz { background: #fbf6ec; }
+/* Kepala kelompok per style (lembar yang memotong lebih dari satu style dari satu kain, ckLcfPerStyle_). */
+.ck-lcf-tabel td.ck-lcf-style-judul { background: var(--paper-2); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; border-top: 2px solid var(--ink); }
 /* Nisan 18 Nov 2026: aturan baris subtotal (tr.ck-lcf-sub) dibuang bersama barisnya. */
-.ck-lcf-tabel tfoot tr.ck-lcf-kaki td { font-weight: 800; background: var(--cream); border-top: 2px solid var(--ink); }
+/* Baris TOTAL hasil cutting: di tfoot (lembar satu daftar) atau di ujung tiap kelompok style di BADAN tabel (3 Des 2026). Sel KET yang
+   menumpang di baris badan (rentang KET / ck-lcf-ket-lanjut) tidak ikut digaya; sel size & Total memegang warnanya sendiri. */
+.ck-lcf-tabel tr.ck-lcf-kaki td:not(.ck-lcf-ket):not(.ck-lcf-ket-lanjut) { font-weight: 800; border-top: 2px solid var(--ink); }
+.ck-lcf-tabel tr.ck-lcf-kaki td:not(.ck-lcf-ket):not(.ck-lcf-ket-lanjut):not(.ck-lcf-sz):not(.ck-lcf-sztot) { background: var(--cream); }
 /* KET min-width 96 px (aturan v466, DIPERTAHANKAN). Nisan 2 Des 2026: v467 sempat memakunya 'width: 120px' dengan alasan lebar max-content
    KET (+-400 px, kalimat catatannya) menyedot sisa ruang tabel sehingga kolom lain membungkus. Terukur sesudah kepala diringkas & kolom Rasio
    berlebar persen (kertas 1062 + layar 1400; DATA, besar, 7 size, A31): KET memang melebar ke 147-190 px dengan mengambil 1-7 px dari tiap
@@ -954,6 +969,8 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
 /* KET merentang paling banyak CK_LCF_KET_BARIS baris; sel lanjutan di bawahnya tanpa garis mendatar supaya kolom tetap tampak satu sel. */
 .ck-lcf-tabel td.ck-lcf-ket.ck-lcf-ket-sambung { border-bottom: 0; }
 .ck-lcf-tabel td.ck-lcf-ket-lanjut { background: var(--white); border-top: 0; border-bottom: 0; }
+/* Lembar per style tanpa tfoot (3 Des 2026): sel lanjutan KET di baris TERAKHIR badan menutup kolomnya. */
+.ck-lcf-tabel tbody tr:last-child td.ck-lcf-ket-lanjut { border-bottom: 1px solid var(--line); }
 /* KET: label di atas angka (bukan sebaris) -- sebaris butuh +-150 px dan menekan kolom size. */
 .ck-lcf-ket-baris { display: flex; flex-direction: column; padding: 2px 0 3px; }
 .ck-lcf-ket-baris span { text-transform: uppercase; font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--ink-soft); }
@@ -969,6 +986,10 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
      memotong kode di huruf mana pun sementara tabelnya sendiri masih bisa digulir: terukur 'PANELDEPA/NBELAKANGXL' di 360/760 px. Nama
      hidup selalu berspasi (kata terpanjang 'Kombinasi', 'S.M.L.XL'), jadi di kertas aturan ini tidak mengenai apa pun selain kode itu. */
   .ck-lcf-tabel td.ck-lcf-rasio b.ck-lcf-rasio-nama { overflow-wrap: anywhere; }
+  /* Warna latar lembar ikut TERCETAK (3 Des 2026, Femri): tanpa ini Chrome membuang semua latar kecuali 'Grafik latar belakang' dicentang
+     -- v469 terukur nol isian berwarna di PDF dialog cetak bawaan. Nisan 'KENAPA TANPA WARNA LATAR' (di atas) tetap benar: warna di sini
+     PEMBANTU baca, bukan satu-satunya pembeda -- tiap kolom tetap berkepala, jadi printer yang mengabaikannya tetap mencetak lembar terbaca. */
+  .ck-lcf, .ck-lcf * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ck-lcf-lembar.ck-lcf-lembar-baru { break-before: page; }
   .ck-lcf .ck-lc-wrap { overflow: visible; }
   .ck-lcf-tabel thead { display: table-header-group; }
@@ -976,6 +997,8 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
      ikut menampilkan TOTAL seluruh lembar. */
   .ck-lcf-tabel tfoot { display: table-row-group; }
   .ck-lcf-tabel tr { break-inside: avoid; }
+  .ck-lcf-tabel tr.ck-lcf-style { break-after: avoid; }
+  .ck-lcf-tabel tr.ck-lcf-kaki { break-before: avoid; }
 }
 /* Format klien: tabel Sisa akhir terukur di bawah tabel utama (19 Nov 2026). Tidak dipotong antarhalaman -- tabelnya pendek (wujud + Total). */
 .ck-lcf-us { margin-top: 14px; break-inside: avoid; }
