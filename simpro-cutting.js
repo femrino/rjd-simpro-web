@@ -38,6 +38,9 @@
  * digelar (rute produksi simpanRollKain, yds; lihat kepala bagian roll utuh), dan tombol CETAK LAPORAN CUTTING di judul neraca (tab
  * baru, dokumen yang sama dengan tombol di Produksi > Rekap Kain). Tanpa rilis gs.
  *
+ * v474 (opsi A Femri 3 Des 2026): tombol BUAT / UBAH MARKER membuka Produksi di tab baru, langsung di tab Marker untuk PO yang sama;
+ * kembali ke tab ini = daftar marker dimuat ulang tanpa membuang isian (lihat kepala bagian marker dari Produksi). Tanpa rilis gs.
+ *
  * Kunci kiriman (idPermintaan) TERIKAT ISIAN (rjdKunciIsian_, pola P18-A): jawaban yang hilang di jalan -> simpan
  * ulang isian yang sama -> server menjawab dengan catatan yang sudah ada atau MELANJUTKAN langkah yang belum, tidak
  * menggandakan. Kunci dilepas saat server menjawab (berhasil atau menolak), dipertahankan saat jawaban tidak sampai.
@@ -47,7 +50,8 @@ const CR_API_URL = "https://script.google.com/macros/s/AKfycbwIe9qIookHaaYNEyQ0O
 const CR_YD = 0.9144;
 const CR_KUNCI = "cutting-roll";
 let CR_ID_TOKEN = null;
-const CR = { daftarPO: [], po: "", konteks: null, lap: null, kw: "", urut: 0, menyimpan: false, pesan: null, baris: [], uid: 0, tempel: null, satuanPilih: {}, ujiForm: null };
+const CR = { daftarPO: [], po: "", konteks: null, lap: null, kw: "", urut: 0, menyimpan: false, pesan: null, baris: [], uid: 0, tempel: null, satuanPilih: {}, ujiForm: null,
+  markerTunggu: "", markerMemuat: "", markerPesan: "" };
 const CR_BERAT_AWAS_KG = 40, CR_BERAT_MAKS_KG = 100;   // sama dengan BATAS_BERAT_ROLL_KG server; > 40 kg biasanya plastik/kertas ikut tertimbang
 
 // ---------- util ----------
@@ -103,6 +107,13 @@ function crPasangKerangka_() {
   crEl_("cr-menu-logout").addEventListener("click", crLogout);
   crPoPasang_();
   crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); crRenderLaporan_(); });
+  // v474: tombol marker (tab baru) + muat ulang marker saat tab ini aktif lagi. auxclick = klik tengah, contextmenu = klik kanan /
+  // tekan lama di HP ("Buka di tab baru") -- ketiganya membuka Produksi tanpa event click.
+  crEl_("cr-form").addEventListener("click", crMarkerKlik_);
+  crEl_("cr-form").addEventListener("auxclick", crMarkerKlik_);
+  crEl_("cr-form").addEventListener("contextmenu", crMarkerKlik_);
+  document.addEventListener("visibilitychange", crMarkerSaatKembali_);
+  window.addEventListener("focus", crMarkerSaatKembali_);
 }
 // Isian tabel milik SATU PO + kain . warna: berganti = tabelnya dibuang, jadi ditanya dulu kalau ada yang belum disimpan.
 function crBuangIsian_() { return !crAdaIsian_() || window.confirm("Isian tabel yang BELUM disimpan akan dibuang. Lanjut?"); }
@@ -257,6 +268,8 @@ function crMuatDaftarPO_() {
 
 function crPilihPO_(po) {
   CR.po = po || ""; CR.konteks = null; CR.lap = null; CR.kw = ""; CR.pesan = null; CR.baris = []; CR.ukurSisa = null; CR.ujiForm = null; CR.satuanPilih = {}; CR.utuh = null;
+  // v474: CR.markerTunggu SENGAJA tidak dikosongkan -- ia menyebut PO-nya sendiri, jadi PO lain tidak terpengaruh; kembali ke PO
+  // yang tombolnya pernah dipakai = tab Produksi untuk PO itu mungkin masih terbuka, dan markernya tetap dimuat ulang saat kembali.
   try { if (CR.po) localStorage.setItem("cr_po", CR.po); } catch (e) { /* private mode */ }
   const kw = crEl_("cr-kw");
   kw.disabled = true; kw.innerHTML = '<option value="">' + (CR.po ? "Memuat..." : "Pilih PO dulu") + '</option>';
@@ -634,9 +647,12 @@ function crBarisKosong_(b) { return !String(b.noRoll).trim() && !String(b.panjan
 function crAdaIsian_() { return (CR.baris || []).some(function (b) { return b.status !== "ok" && !crBarisKosong_(b); }) || crUtuhAdaIsian_(); }
 function crTambahBaris_(n) {
   const marker = crMarkerCocok_();
+  // v474: marker baris di atas diwarisi HANYA kalau masih siap pakai -- daftar marker kini bisa berubah sementara tabel terisi
+  // (dimuat ulang saat kembali dari Produksi), dan id yang sudah dibatalkan akan melahirkan baris baru yang langsung salah.
+  const siap = function (id) { return !!id && marker.some(function (m) { return m.idMarker === id; }); };
   for (let i = 0; i < n; i++) {
     const atas = CR.baris[CR.baris.length - 1];
-    CR.baris.push(crBarisBaru_({ idMarker: (atas && atas.idMarker) || (marker[0] ? marker[0].idMarker : "") }));
+    CR.baris.push(crBarisBaru_({ idMarker: (atas && siap(atas.idMarker) ? atas.idMarker : "") || (marker[0] ? marker[0].idMarker : "") }));
   }
 }
 function crEndCut_(teks) { return /^(end ?cut|ec)$/i.test(String(teks || "").trim()); }
@@ -659,7 +675,10 @@ function crResolusi_() {
     const no = String(b.noRoll).trim();
     r.endCut = crEndCut_(no);
     r.m = marker.filter(function (m) { return m.idMarker === b.idMarker; })[0] || null;
-    if (!r.m) r.galat.push("Pilih marker.");
+    // v474: marker yang tadinya dipilih bisa hilang dari daftar sesudah dimuat ulang (dibatalkan / digantikan di Produksi) --
+    // kotak pilihnya kembali ke "-- marker --", jadi sebabnya disebut, bukan cuma "Pilih marker." Tanda pisah "—" (bukan "--"):
+    // pada huruf 12 px "--" tampil rapat dengan kata sesudahnya (pratinjau v472 & v473).
+    if (!r.m) r.galat.push(b.idMarker ? "Marker yang dipilih tidak siap pakai lagi (dibatalkan / digantikan di Produksi) — pilih marker lain." : "Pilih marker.");
     const lapisT = String(b.lapis).trim();
     if (!/^\d+$/.test(lapisT) || Number(lapisT) <= 0) r.galat.push("Lapis harus bilangan bulat > 0.");
     else r.lapis = Number(lapisT);
@@ -748,7 +767,9 @@ function crRenderForm_() {
   if (!kw) { el.innerHTML = CR.po && CR.konteks ? '<p class="cr-info">Pilih kain &#183; warna untuk mulai mencatat.</p>' : ""; return; }
   const marker = crMarkerCocok_();
   if (!marker.length) {
-    el.innerHTML = '<div class="cr-kartu"><p class="cr-info">Belum ada marker siap pakai untuk ' + crEsc_(kw.kain) + '. Minta tim pola mengisinya di halaman Produksi &gt; Marker.</p></div>';
+    el.innerHTML = '<div class="cr-kartu cr-marker-kosong"><p class="cr-info">Belum ada marker siap pakai untuk ' + crEsc_(kw.kain) +
+      '. Buat marker-nya di halaman Produksi (terbuka di tab baru); begitu kembali ke tab ini, daftar marker dimuat ulang sendiri.</p>' +
+      crTombolMarker_("Buat marker di Produksi") + '</div>';
     return;
   }
   if (!el.dataset.ujiPasang) { el.addEventListener("click", crFormKlik_); el.addEventListener("input", crFormKetik_); el.dataset.ujiPasang = "1"; }   // v445
@@ -758,13 +779,13 @@ function crRenderForm_() {
     : '<span>Satuan roll:</span>' + [["yd", "Yard"], ["kg", "Kg"]].map(function (x) { return '<button type="button" class="cr-btn cr-satuan-btn' + (crSatuanKw_() === x[0] ? ' cr-satuan-aktif' : '') + '" data-satuan="' + x[0] + '" aria-pressed="' + (crSatuanKw_() === x[0]) + '">' + x[1] + '</button>'; }).join("") +
       '<small>' + (kg ? "kain timbangan: berat roll &amp; sisa dalam kg" : "panjang roll dari label (yd), sisa diukur meteran") + '</small>') + '</div>';
   if (kg && !aktifUji.length) {
-    el.innerHTML = '<div class="cr-kartu cr-form"><h2 class="cr-judul">Catat gelaran &#8212; ' + crEsc_(kw.kain + " · " + kw.warna) + '</h2>' + pilihSatuan + crUjiKartu_() + '</div>';
+    el.innerHTML = '<div class="cr-kartu cr-form">' + crJudulForm_(kw) + pilihSatuan + crUjiKartu_() + '</div>';
     if (CR.pesan) crTampilPesan_(CR.pesan.teks, CR.pesan.ok);
     return;
   }
   if (!CR.baris.length) crTambahBaris_(5);
   const tglLama = crEl_("cr-tanggal") ? crEl_("cr-tanggal").value : "", kodeLama = crEl_("cr-kode") ? crEl_("cr-kode").value : "";
-  el.innerHTML = '<div class="cr-kartu cr-form"><h2 class="cr-judul">Catat gelaran &#8212; ' + crEsc_(kw.kain + " · " + kw.warna) + '</h2>' + pilihSatuan + (kg ? crUjiKartu_() : '') +
+  el.innerHTML = '<div class="cr-kartu cr-form">' + crJudulForm_(kw) + pilihSatuan + (kg ? crUjiKartu_() : '') +
     '<div class="cr-baris"><label class="cr-f cr-f-tgl">Tanggal potong<input id="cr-tanggal" type="date"/></label>' +
     '<label class="cr-f cr-f-kode">Kode kain (semua baris)<input id="cr-kode" type="text" autocomplete="off" placeholder="opsional"/></label></div>' +
     (kg ? '<p class="cr-info cr-petunjuk">Satu baris = satu marker &#215; lapis dari satu roll. No roll yang sama di beberapa baris = satu roll: <b>berat netto (kg)</b> cukup di baris pertamanya ' +
@@ -1739,6 +1760,86 @@ async function crUtuhSimpan_() {
  *  (cetak.html?jenis=laporancutting; pilihan Internal / Untuk klien / Format klien ada di halaman itu), dibuka di TAB BARU. */
 function crTombolCetak_(po) {
   return '<a class="cr-btn cr-cetak" href="/p/cetak.html?jenis=laporancutting&amp;id=' + encodeURIComponent(po || CR.po) + '" target="_blank" rel="noopener">&#128438; Cetak laporan cutting</a>';
+}
+
+// ---------- marker dari Produksi (v474, opsi A Femri 3 Des 2026) ----------
+/* Halaman ini TIDAK membuat marker: form marker hidup di Produksi > Pola & Marker > Marker (berkas layout, susunan size, status,
+ * pengganti), dan menyalinnya ke sini = dua form yang harus dijaga sama. Tombol "Buat / ubah marker" membuka Produksi di TAB BARU,
+ * langsung di tab Marker untuk PO yang sama (?po=&tab=marker, dibaca spBukaTautan_ di simpro-spk.js; siapa yang boleh MENGISI tetap
+ * aturan Produksi -- bagian pola). Saat tab ini aktif lagi, daftar marker dimuat ulang (getMarkerPO saja, bukan neraca), HANYA kalau
+ * tombol itu pernah dipakai untuk PO ini (klik, klik tengah, klik kanan / tekan lama "Buka di tab baru") ATAU kain . warna terpilih
+ * belum punya marker: tiap ganti aplikasi di HP memicu event yang sama, dan tanpa syarat itu tiap kali menembak server.
+ * Isian tidak dibuang: tabel, roll utuh, tanggal & kode hidup di state dan dibawa crRenderForm_. Layar digambar ulang HANYA kalau
+ * marker yang dipakai form BERUBAH (crSidikMarker_ -- dipakaiGelaran sengaja tidak ikut: gelaran operator lain bukan alasan
+ * mengganggu yang sedang mengetik), tidak selama kiriman berjalan, dan tidak selama panel Tempel dari Excel terbuka (isinya hanya
+ * di DOM) -- dua yang terakhir menunda, bukan membuang: kembali ke tab ini lagi mengulangnya. Fokus & kursor dipulihkan. */
+function crTautanMarker_(po) { return "/p/produksi.html?po=" + encodeURIComponent(po || CR.po) + "&tab=marker"; }
+function crTombolMarker_(teks) {
+  return '<a class="cr-btn cr-marker-btn" href="' + crEsc_(crTautanMarker_()) + '" target="_blank" rel="noopener" title="Buka Produksi &gt; Marker untuk PO ini di tab baru">' +
+    crEsc_(teks) + ' &#8599;</a>';
+}
+/** Judul tabel gelaran + tombol marker satu baris (flex-wrap: di HP tombolnya turun ke baris sendiri, pola kepala neraca). */
+function crJudulForm_(kw) {
+  return '<div class="cr-form-kepala"><h2 class="cr-judul">Catat gelaran &#8212; ' + crEsc_(kw.kain + " · " + kw.warna) + '</h2>' + crTombolMarker_("Buat / ubah marker") + '</div>';
+}
+function crMarkerKlik_(ev) {
+  const t = ev.target && ev.target.closest ? ev.target.closest(".cr-marker-btn") : null;
+  if (t && CR.po) CR.markerTunggu = CR.po;
+}
+function crMarkerSaatKembali_() {
+  if (document.visibilityState === "hidden" || !CR.po || !CR.konteks) return;
+  const kosong = !!crKwAktif_() && !crMarkerCocok_().length;
+  if (CR.markerTunggu === CR.po || kosong) crMuatUlangMarker_();
+}
+/** Yang dipakai form & pilihan kain . warna dari jawaban getMarkerPO -- bukan seluruh jawaban (dipakaiGelaran, URL berkas). */
+function crSidikMarker_(k) {
+  if (!k) return "";
+  return JSON.stringify([(k.marker || []).map(function (m) {
+    return [m.idMarker, m.kodeMarker, m.status, m.pcsPerLapis, m.jenisKain, m.panjangMarker, m.allowancePerLapis, m.satuanPanjang, m.brand, m.artikel, m.style];
+  }), k.daftarItem || [], k.jenisKain || [], k.warna || []]);
+}
+function crTempelTerbuka_() { const t = crEl_("cr-tempel"); return !!(t && !t.classList.contains("hidden")); }
+/** Fokus & kursor sebelum digambar ulang -- marker dimuat ulang tepat saat orang kembali ke tab, yaitu saat ia mulai mengetik. */
+function crFokusSimpan_() {
+  const a = document.activeElement; if (!a || !a.closest || !a.closest("#cr-form, #cr-utuh")) return null;
+  const baris = a.closest("[data-uid]");
+  let s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { /* jenis isian tanpa seleksi */ }
+  return { id: a.id || "", f: a.getAttribute("data-f") || "", u: a.getAttribute("data-u") || "", uid: baris ? baris.getAttribute("data-uid") : "", s: s, e: e,
+    marker: a.classList.contains("cr-marker-btn") };   // fokus tertinggal di tombol marker sesudah diklik -- tombol barunya yang difokus
+}
+function crFokusPulih_(k) {
+  if (!k) return;
+  let el = k.id ? crEl_(k.id) : null;
+  if (!el && k.marker) el = document.querySelector("#cr-form .cr-marker-btn");
+  if (!el && k.uid && (k.f || k.u)) el = document.querySelector('[data-uid="' + k.uid + '"] ' + (k.f ? '[data-f="' + k.f + '"]' : '[data-u="' + k.u + '"]'));
+  if (!el || el.disabled || !el.focus) return;
+  el.focus();
+  if (k.s !== null && k.s !== undefined && el.setSelectionRange) { try { el.setSelectionRange(k.s, k.e); } catch (x) { /* date / select */ } }
+}
+/** getMarkerPO untuk PO terpilih; jawaban untuk PO yang sudah ditinggalkan, atau yang didahului muat ulang PO penuh, dibuang. */
+function crMuatUlangMarker_() {
+  const po = CR.po, urut = CR.urut;
+  if (!po || !CR.konteks || CR.markerMemuat === po || crSibuk_()) return null;
+  CR.markerMemuat = po;
+  return crKirim_("getMarkerPO", { idPurchaseOrder: po }).then(function (d) {
+    if (CR.markerMemuat === po) CR.markerMemuat = "";
+    if (po !== CR.po || urut !== CR.urut || !CR.konteks) return;
+    // Pesan galat milik muat ulang SEBELUMNYA dihapus hanya kalau masih pesan itu yang tampil (bukan galat muat PO).
+    const pm = crEl_("cr-pesan-muat");
+    if (CR.markerPesan && pm && pm.textContent === CR.markerPesan) crPesanMuat_("");
+    CR.markerPesan = "";
+    if (crSidikMarker_(d) === crSidikMarker_(CR.konteks)) return;
+    if (crSibuk_() || crTempelTerbuka_()) return;
+    const fokus = crFokusSimpan_();
+    CR.konteks = d;
+    crRenderPilihKw_(); crRenderForm_();
+    crFokusPulih_(fokus);
+  }, function (e) {
+    if (CR.markerMemuat === po) CR.markerMemuat = "";
+    if (po !== CR.po || urut !== CR.urut) return;
+    CR.markerPesan = "Marker terbaru gagal dimuat: " + e.message + " Daftar marker yang tampil mungkin belum yang terbaru — kembali ke tab ini lagi untuk mencoba.";
+    crPesanMuat_(CR.markerPesan);
+  });
 }
 
 // ---------- mulai ----------

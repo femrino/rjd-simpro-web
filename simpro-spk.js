@@ -144,6 +144,7 @@ function spMulaiIsi_() {
     // simpro-global.js gagal dimuat. Tanpa ini halaman menunggu selamanya
     // dan tabnya tidak pernah muncul sama sekali.
     document.body.classList.add("sp-siap");
+    spBukaTautan_();   // v474: pendaratan di spTerapkanBagian_ tidak akan terjadi -- tautan tetap dibuka
   }
   if (typeof rjdAmbilPeran_ === "function") {
     rjdAmbilPeran_(SP_API_URL, SP_ID_TOKEN)
@@ -153,6 +154,7 @@ function spMulaiIsi_() {
         // dan halaman yang tabnya tidak pernah muncul jauh lebih buruk
         // daripada tab yang sesekali kelebihan.
         document.body.classList.add("sp-siap");
+        spBukaTautan_();   // v474: sama; sekali saja (SP_TAUTAN_DIPAKAI) kalau pendaratan sempat jalan sebelum galatnya
       });
   }
 }
@@ -630,6 +632,9 @@ function spMuatDaftarPO() {
   // menunggu sebentar. Menyuruh orang memuat ulang padahal sistemnya sedang
   // bekerja adalah cara tercepat membuat orang tidak percaya pada layar.
   window.SP_PO_STATUS = "memuat";
+  // v474: "permintaan daftar segar sudah berakhir" (berhasil ATAU gagal) -- SP_PO_STATUS tidak bisa menjawabnya: snapshot yang
+  // gagal diperbarui tetap berstatus "snapshot". Dibaca spTautanPO_ untuk memutuskan menunggu atau memberi tahu.
+  window.SP_PO_SEGAR_SELESAI = false;
   // v226: snapshot lokal (maks 3 hari) digambar lebih dulu supaya kotak Pilih
   // PO & tab Orderan langsung bisa dipakai; status "snapshot" membedakannya
   // dari data segar. Jawaban server menggantikannya diam-diam.
@@ -639,6 +644,7 @@ function spMuatDaftarPO() {
     window.SP_PO_STATUS = "snapshot";
     window.SP_PO_SNAPSHOT_JAM = rjdJamPendek_(snapPO.waktu);
     spPesan_("sp-po-pesan", "Daftar tersimpan pukul " + window.SP_PO_SNAPSHOT_JAM + " \u00b7 memperbarui dari server\u2026", false);
+    spTautanPO_();   // v474: PO tautan yang menunggu daftar
   }
   if (window.SP_TAB === "orderan" && typeof spRenderOrderan_ === "function") {
     spRenderOrderan_();
@@ -655,6 +661,7 @@ function spMuatDaftarPO() {
       window.SP_PO_STATUS = "galat";
       window.SP_PO_GALAT = (d && d.error) || "Gagal memuat daftar PO.";
       spPesan_("sp-po-pesan", window.SP_PO_GALAT, true);
+      window.SP_PO_SEGAR_SELESAI = true; spTautanPO_();   // v474
       if (window.SP_TAB === "orderan" && typeof spRenderOrderan_ === "function") {
         spRenderOrderan_();
       }
@@ -692,17 +699,20 @@ function spMuatDaftarPO() {
     if (window.SP_TAB === "orderan" && typeof spRenderOrderan_ === "function") {
       spRenderOrderan_();
     }
+    window.SP_PO_SEGAR_SELESAI = true; spTautanPO_();   // v474
   })
   .catch(function (e) {
     if (spMuatBasi_("spMuatDaftarPO", urutMuat)) return;   // v343 (PF-3): jawaban basi
     // v226: kalau snapshot sudah tampil, biarkan -- jangan ganti dengan pesan galat.
     if (window.SP_PO_STATUS === "snapshot") {
       spPesan_("sp-po-pesan", "Tidak bisa memperbarui dari server. Menampilkan daftar tersimpan pukul " + window.SP_PO_SNAPSHOT_JAM + ".", true);
+      window.SP_PO_SEGAR_SELESAI = true; spTautanPO_();   // v474
       return;
     }
     window.SP_PO_STATUS = "galat";
     window.SP_PO_GALAT = spPesanGalat_(e, "Muat daftar PO");
     spPesan_("sp-po-pesan", window.SP_PO_GALAT, true);
+    window.SP_PO_SEGAR_SELESAI = true; spTautanPO_();   // v474
     if (window.SP_TAB === "orderan" && typeof spRenderOrderan_ === "function") {
       spRenderOrderan_();
     }
@@ -789,7 +799,10 @@ function spTabAktif_() {
   return (btn && btn.dataset && btn.dataset.tab) || "gelar";
 }
 
-function spPilihPO(idPO) {
+function spPilihPO(idPO, tab) {
+  // v474: PO dari tautan yang masih menunggu daftar DIBUANG -- pilihan orang menang (spTautanPO_ membuangnya sendiri sebelum
+  // memanggil fungsi ini). `tab` hanya dari spBukaTautan_: pemanggil lain (onclick, baris Orderan) mengirim satu argumen.
+  window.SP_TAUTAN_PO = "";
   // PO baru dipilih -> saringan konfirmasi menyala lagi (v117).
   window.SP_KONF_SEMUA = false;
   document.getElementById("sp-po-dropdown").classList.add("hidden");
@@ -804,7 +817,55 @@ function spPilihPO(idPO) {
   // dan itu jenis salah baca yang berakhir dengan memotong warna yang keliru.
   window.SP_DETAIL = null;
   window.SP_DETAIL_PO = null;
-  spSwitchTab(spTabAktif_());
+  spSwitchTab(tab || spTabAktif_());
+}
+
+/* ---------- TAUTAN MASUK (v474, opsi A Femri 3 Des 2026) ----------
+ * /p/produksi.html?po=<PO>&tab=marker -- dibuka tombol "Buat / ubah marker" halaman cutting di TAB BARU. Dibaca SEKALI, saat
+ * pendaratan (spTerapkanBagian_; jalur peran gagal & global.js tak termuat ikut, lihat spMulaiIsi_), dan MENGGANTIKAN pendaratan
+ * di Orderan. Hanya tab di daftar putih SP_TAUTAN_TAB. Boleh-mengisi tetap aturan halaman ini (spTabEditBoleh_ marker = bagian
+ * pola): tautan membuka pintu, bukan memberi hak.
+ * PO dari URL TIDAK PERNAH dipakai apa adanya: dicocokkan PERSIS dengan daftar PO (berjalan / selesai / batal) dan yang dipilih
+ * adalah ID dari DAFTAR -- nilai URL hanya keluar lewat textContent (spPesan_), jadi tautan karangan tidak bisa menyelipkan
+ * markup ke render tab mana pun. Daftar belum ada -> ditunggu: spTautanPO_ dipanggil lagi sesudah snapshot, data segar, dan
+ * galat (spMuatDaftarPO); snapshot tanpa PO itu menunggu data segar. Pilihan orang menang (spPilihPO membuang yang menunggu).
+ * URL TIDAK dibersihkan sesudah dipakai: muat ulang = membuka tautan yang sama (pola tautan dalam), bukan mendarat di Orderan. */
+const SP_TAUTAN_TAB = { marker: true };
+function spTautanAwal_() {
+  let q = null;
+  try { q = new URLSearchParams(window.location.search || ""); } catch (e) { return null; }
+  const tab = String(q.get("tab") || "").trim(), po = String(q.get("po") || "").trim();
+  return SP_TAUTAN_TAB[tab] === true ? { tab: tab, po: po } : null;   // === true: "constructor" dkk. bukan tab
+}
+function spTautanCari_(po) {
+  return [].concat(window.SP_DAFTAR_PO || [], window.SP_DAFTAR_PO_SELESAI || [], window.SP_DAFTAR_PO_BATAL || [])
+    .filter(function (p) { return String(p.idPurchaseOrder || "") === po; })[0] || null;
+}
+/** Pendaratan lewat tautan. true = tautan dipakai (pendaratan biasa dilewati). */
+function spBukaTautan_() {
+  if (window.SP_TAUTAN_DIPAKAI) return false;
+  const t = spTautanAwal_(); if (!t) return false;
+  window.SP_TAUTAN_DIPAKAI = true;
+  const p = t.po ? spTautanCari_(t.po) : null;
+  if (p) { spPilihPO(p.idPurchaseOrder, t.tab); return true; }   // satu kali muat tab, langsung dengan PO-nya
+  spSwitchTab(t.tab);
+  if (t.po) { window.SP_TAUTAN_PO = t.po; spTautanPO_(); }
+  return true;
+}
+/** PO tautan yang belum terpilih: dipilih begitu ada di daftar; daftar segar selesai tanpa PO itu = diberi tahu, tidak ditebak. */
+function spTautanPO_() {
+  const po = window.SP_TAUTAN_PO; if (!po) return;
+  const p = spTautanCari_(po);
+  if (p) { window.SP_TAUTAN_PO = ""; spPilihPO(p.idPurchaseOrder); return; }
+  if (!window.SP_PO_SEGAR_SELESAI) return;   // masih memuat / baru snapshot: tunggu data segar
+  window.SP_TAUTAN_PO = "";
+  // Gagal: SEBAB dari server tetap disebut (pesan ini menimpa kotak tempat sebab itu baru saja ditulis spMuatDaftarPO).
+  // Tanda pisah "—" (bukan "--"): pada huruf kecil "--" tampil rapat dengan kata sesudahnya (pratinjau v472 & v473).
+  const sebab = window.SP_PO_STATUS === "galat" ? String(window.SP_PO_GALAT || "Daftar PO gagal dimuat.")
+    : "Daftar PO terbaru gagal dimuat — yang tampil daftar tersimpan pukul " + (window.SP_PO_SNAPSHOT_JAM || "?") + ".";
+  spPesan_("sp-po-pesan", window.SP_PO_STATUS === "siap"
+    ? "PO " + po + " dari tautan tidak ada di daftar PO — periksa nomornya, atau pilih PO di kotak Pilih PO."
+    : sebab + " PO " + po + " dari tautan belum bisa dibuka — muat ulang halaman untuk mencoba lagi.", true);
 }
 
 /** Muat data tab "Loading" (perilaku lama spPilihPO). */
@@ -1812,7 +1873,8 @@ function spTerapkanBagian_(d) {
     if (ingat && ingat === window.SP_TAB_AWAL_OTOMATIS) {
       delete window.SP_SUBTAB_TERAKHIR["orderan"];
     }
-    spPilihFase_("orderan");
+    // v474: tautan masuk (?po=&tab=marker dari halaman cutting) MENGGANTIKAN pendaratan di Orderan -- lihat kepala TAUTAN MASUK.
+    if (!spBukaTautan_()) spPilihFase_("orderan");
   }
 
   if (semua) { spRenderFase_(); spRenderSub_(); return; }

@@ -277,3 +277,12 @@
    Satu-satunya keadaan yang membedakannya: tinggi alami .cr-btn (line-height + padding + border) turun di bawah min-height 44 --
    button memusatkan teksnya sendiri, a tidak. Kalau padding atau line-height .cr-btn diturunkan, pasang inline-flex + align-items
    center untuk a.cr-btn BERSAMA asersi pusat teks di jalan178 L1. */
+
+/* ---------- v474 tombol marker (opsi A Femri 3 Des 2026) ----------
+   Judul tabel gelaran + "Buat / ubah marker" satu baris, pola kepala neraca (flex-wrap: di HP tombolnya turun ke baris sendiri, bukan
+   memeras judul). <a class="cr-btn"> HARUS item flex di KEDUA tempatnya -- nisan a.cr-btn di atas bersandar pada itu: <a> inline tidak
+   memakai min-height dan padding vertikalnya tidak menambah tinggi baris. Karena itu kartu "belum ada marker" ikut flex (pola .cr-us-belum). */
+.cr-form-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; }
+.cr-form-kepala .cr-judul { margin: 0; flex: 1 1 auto; }
+.cr-marker-kosong { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.cr-marker-kosong .cr-info { flex: 1 1 320px; margin: 0; }
