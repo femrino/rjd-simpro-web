@@ -222,6 +222,29 @@
 /* HP: nama wujud selebar baris, lalu Potong + Panjang berdampingan, Tujuan di baris sendiri (terukur 390 px di pratinjau: tanpa ini nama
    berbagi baris dengan Potong dan Panjang jatuh sendirian ke baris kedua). */
 @media (max-width: 560px) { .cr-us-nama { flex-basis: 100%; } .cr-us-f-angka { flex: 1 1 130px; } }
+/* ---- ukur sisa dari DAFTAR POTONGAN (3 Des 2026): pilih satuan, kotak tempel, pesan pembacaan, hasil pilah per wujud ----
+   Tombol satuan TANPA bawaan; yang terpilih berlatar navy (diuji warnanya), yang terakhir dipakai di perangkat ini hanya bertepi putus-putus.
+   Kotak tempel 16 px (lantai zoom iOS) dan monospace supaya kolom angka tempelan terbaca lurus. */
+.cr-usd-satuan { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 8px 0 10px; }
+.cr-usd-lbl { flex: 0 0 100%; font-size: 12.5px; font-weight: 600; color: var(--ink-soft, #6B7280); }
+.cr-usd-sat.cr-usd-aktif { background: var(--navy, #172134); color: #fff; border-color: var(--navy, #172134); }
+.cr-usd-sat.cr-usd-akhir { border-style: dashed; border-color: var(--sky, #3B7BBF); }
+.cr-usd-sat small { font-weight: 400; font-size: 11.5px; margin-left: 4px; }
+.cr-usd-ket { flex: 1 1 220px; color: var(--ink-soft, #6B7280); font-size: 12.5px; }
+.cr-usd-f-daftar { margin: 0 0 8px; }
+.cr-usd-f-daftar small { font-weight: 400; }
+.cr-usd-f-daftar textarea { width: 100%; box-sizing: border-box; font-size: 16px; font-weight: 400; font-family: ui-monospace, Consolas, monospace; color: var(--ink, #172134);
+  border: 1px solid var(--line, #E5E0D6); border-radius: 10px; padding: 9px 10px; min-height: 104px; resize: vertical; background: #fff; }
+.cr-usd-f-daftar textarea:focus { outline: 2px solid var(--sky, #3B7BBF); outline-offset: 0; border-color: transparent; }
+.cr-usd-pesan { background: var(--cream, #F9F7F2); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 0 0 8px; }
+.cr-usd-pesan.cr-usd-awas { background: #FBEDEB; color: #9A2B1E; }
+.cr-usd-pesan.cr-usd-tanya { background: #FFF8EC; }
+.cr-usd-pesan code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.cr-usd-putus { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cr-usd-putus .cr-btn { font-size: 13.5px; padding: 8px 14px; }
+.cr-usd-hasil { flex: 1 1 200px; align-self: center; font-size: 14px; color: var(--ink, #172134); }
+.cr-usd-hasil b { white-space: nowrap; }   /* angka tidak berpisah dari satuannya ("28,78" / "yd" di 900 px) */
+.cr-us-banding.cr-usd-wajar { background: #EAF5EF; color: #1F6B48; }
 
 /* ---------- v472 roll utuh & cetak laporan (permintaan Femri 3 Des 2026) ----------
    Daftar roll utuh = GRID, bukan tabel: dua isian + tombol hapus selalu muat selebar kartu tanpa penggeser, dan sebab merah

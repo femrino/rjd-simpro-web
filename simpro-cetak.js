@@ -914,6 +914,23 @@ function ckLcTerbuangEc_(g){
   const t = Math.round(((Number((g.ringkasan || {}).sisaAkhir) || 0) - j.panjang) * 100) / 100;
   return t < -0.005 ? null : { terukur: j.panjang, terbuang: t };
 }
+/** K2 (Femri 3 Des 2026): panjang terukur LEBIH dari sisa potongan hitungan sampai ringkasan.toleransiLebihUkurPersen = selisih UKUR, bukan
+ *  kesalahan -- kalimatnya "sesuai hitungan", bukan "periksa". null = tidak lebih, di luar toleransi, atau server lama (medan absen = 0 =
+ *  kalimat lama). NERACA TIDAK DIUBAH: ckLcTerbuangEc_ tetap null untuk terukur > hitungan, jadi baris neraca tetap satu "Sisa kain" =
+ *  hitungan dan jumlahnya tetap = kain diterima; yang berubah hanya kalimatnya. */
+function ckLcLebihWajar_(g){
+  const su = g && g.ukurSisa, s = (g && g.ringkasan) || {}, tol = Number(s.toleransiLebihUkurPersen) || 0; if (!su || !(tol > 0)) return null;
+  const j = ckLcUkurSisaJumlah_(su.baris), h = Number(s.sisaAkhir) || 0; if (!j.adaPj || !(h > 0)) return null;
+  const lebih = Math.round((j.panjang - h) * 100) / 100;
+  return lebih > 0.005 && lebih <= h * tol / 100 + 0.005 ? { lebih: lebih, persen: Math.round(lebih / h * 1000) / 10, terukur: j.panjang, tol: tol } : null;
+}
+/** K1 (3 Des 2026): potongan kecil yang DIUKUR panjangnya sudah terhitung di panjang terukur -- yang boleh disebut "termasuk ... yang
+ *  ditimbang" di dalam selisih hanya berat yang TIDAK berpanjang. Data lama (potongan kecil berat saja) = angka yang sama dengan j.berat. */
+function ckLcBeratTanpaPanjang_(baris){
+  let kg = 0, ada = false;
+  (baris || []).forEach(function(b){ if (ckLcUkurAda_(b.berat) && !ckLcUkurAda_(b.panjang)) { kg += Number(b.berat); ada = true; } });
+  return ada ? Math.round(kg * 100) / 100 : null;
+}
 /** opsi.tanpaBanding (Format klien): tanpa kalimat pembanding -- angkanya sudah di KET lembar itu (Terbuang End cut / Sisa terukur). */
 function ckLcUkurSisa_(g, u, opsi){
   const su = g.ukurSisa; if (!su) return '';
@@ -924,17 +941,21 @@ function ckLcUkurSisa_(g, u, opsi){
   const tot = '<tr class="ck-lc-total"><td>Total</td><td class="num">' + [j.adaPj ? ckAngka_(j.panjang) + NB + u : '', j.adaKg ? ckAngka_(j.berat) + NB + 'kg' : ''].filter(Boolean).join(' + ') +
     '</td><td></td></tr>';
   const sisa = Math.round(((Number(s.sisaAkhir) || 0) - j.panjang) * 100) / 100;
-  const banding = sisa < -0.005
+  const W = ckLcLebihWajar_(g), kgTp = ckLcBeratTanpaPanjang_(su.baris);
+  const banding = W
+    ? 'Panjang terukur ' + ckAngka_(j.panjang) + NB + u + ' <b>sesuai</b> sisa potongan hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ' &#8212; lebih ' + ckAngka_(W.lebih) + NB + u +
+      ' (' + ckAngka_(W.persen) + '%), dalam batas selisih ukur ' + ckAngka_(W.tol) + '%.'
+    : sisa < -0.005
     ? 'Panjang terukur ' + ckAngka_(j.panjang) + NB + u + ' <b>lebih</b> dari sisa potongan hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ' &#8212; periksa sisa per roll atau gelaran End cut.'
     : (j.adaPj
       ? 'Sisa potongan hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ' &#8722; panjang terukur ' + ckAngka_(j.panjang) + NB + u + ' = <b>' + ckAngka_(sisa) + NB + u + '</b> terbuang saat End cut ' +
-        '(potongan sisa dipotong per panel' + (j.adaKg ? ', termasuk potongan kecil &amp; perca yang ditimbang ' + ckAngka_(j.berat) + NB + 'kg' : '') + ').'
+        '(potongan sisa dipotong per panel' + (kgTp !== null ? ', termasuk potongan kecil &amp; perca yang ditimbang ' + ckAngka_(kgTp) + NB + 'kg' : '') + ').'
       : 'Sisa potongan hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ' &#8722; panjang terukur ' + ckAngka_(j.panjang) + NB + u + ' = <b>' + ckAngka_(sisa) + NB + u + '</b> tidak diukur panjangnya' +
         (j.adaKg ? '; wujudnya potongan kecil &amp; perca yang ditimbang ' + ckAngka_(j.berat) + NB + 'kg.' : '.'));
   return '<div class="ck-lc-us"><div class="ck-lc-us-judul"><b>Sisa akhir terukur</b> &#183; diukur ' + ckTglIndo_(su.tanggal) + ' oleh ' + rjdEscapeHtml_(su.oleh || '-') + '</div>' +
     '<div class="ck-lc-wrap"><table class="ck-dok-tabel ck-lc-tabel ck-lc-us-tabel"><thead><tr><th>Wujud</th><th class="num">Hasil ukur</th><th>Tujuan</th></tr></thead>' +
     '<tbody>' + isi + tot + '</tbody></table></div>' +
-    (opsi && opsi.tanpaBanding ? (su.catatan ? '<p class="ck-lc-catatan">Catatan: ' + rjdEscapeHtml_(su.catatan) + '.</p>' : '')
+    (opsi && opsi.tanpaBanding && !W ? (su.catatan ? '<p class="ck-lc-catatan">Catatan: ' + rjdEscapeHtml_(su.catatan) + '.</p>' : '')
       : '<p class="ck-lc-catatan">' + banding + (su.catatan ? ' Catatan: ' + rjdEscapeHtml_(su.catatan) + '.' : '') + '</p>') + '</div>';
 }
 
@@ -1037,17 +1058,22 @@ function ckLckSisa_(g, klien){
   const T = ckLcTerbuangEc_(g);
   const ket = T ? '<p class="ck-lc-catatan">Diukur ' + ckTglIndo_(su.tanggal) + ' sesudah cutting: ' + ckAngka_(T.terukur) + NB + u + ' potongan' + (j.potong ? ' (' + ckAngka_(j.potong, 0) + ' potong)' : '') +
       '. Dari sisa hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ', ' + ckAngka_(T.terbuang) + NB + u + ' terbuang saat End cut karena potongan sisa dipotong per panel' +
-      (j.adaKg ? ' (termasuk potongan kecil &amp; perca yang ditimbang ' + ckAngka_(j.berat) + NB + 'kg)' : '') + '.' + (su.catatan ? ' Catatan: ' + rjdEscapeHtml_(su.catatan) + '.' : '') + '</p>'
+      (ckLcBeratTanpaPanjang_(su.baris) !== null ? ' (termasuk potongan kecil &amp; perca yang ditimbang ' + ckAngka_(ckLcBeratTanpaPanjang_(su.baris)) + NB + 'kg)' : '') + '.' + (su.catatan ? ' Catatan: ' + rjdEscapeHtml_(su.catatan) + '.' : '') + '</p>'
     : '<p class="ck-lc-catatan">Diukur ' + ckTglIndo_(su.tanggal) + ' sesudah cutting. Sisa kain ' + ckAngka_(s.sisaAkhir) + NB + u + ' di bagian 2 adalah hitungan; ' +
     (j.adaPj ? ckAngka_(j.panjang) + NB + u + ' di antaranya terukur sebagai potongan' + (j.potong ? ' (' + ckAngka_(j.potong, 0) + ' potong)' : '') : 'panjangnya tidak diukur') +
     (j.adaKg ? ', sisanya potongan kecil &amp; perca seberat ' + ckAngka_(j.berat) + NB + 'kg' : '') + '.' + (su.catatan ? ' Catatan: ' + rjdEscapeHtml_(su.catatan) + '.' : '') + '</p>';
+  // 3 Des 2026 (K2): terukur lebih dari hitungan dalam batas selisih ukur -> "sesuai", menggantikan kalimat "di antaranya terukur".
+  const W = ckLcLebihWajar_(g);
+  const ketW = W ? '<p class="ck-lc-catatan">Diukur ' + ckTglIndo_(su.tanggal) + ' sesudah cutting: ' + ckAngka_(W.terukur) + NB + u + ' potongan' + (j.potong ? ' (' + ckAngka_(j.potong, 0) + ' potong)' : '') +
+      ' &#8212; sesuai sisa kain hitungan ' + ckAngka_(s.sisaAkhir) + NB + u + ' di bagian 2 (selisih ukur ' + ckAngka_(W.lebih) + NB + u + ', ' + ckAngka_(W.persen) + '%).' +
+      (j.adaKg ? ' Potongan kecil &amp; perca ditimbang ' + ckAngka_(j.berat) + NB + 'kg.' : '') + (su.catatan ? ' Catatan: ' + rjdEscapeHtml_(su.catatan) + '.' : '') + '</p>' : '';
   const terima = pulang.length ? '<div class="ck-lck-terima"><div class="ck-lck-terima-judul"><b>Tanda terima sisa kain</b></div>' +
     '<p>Sisa kain berikut diserahkan kepada ' + rjdEscapeHtml_(klien) + ':</p><ul>' +
     pulang.map(function(x){ return '<li>' + rjdEscapeHtml_(x.wujud) + ' &#8212; ' + ckLcUkurTeks_(x, u) + '</li>'; }).join('') + '</ul>' +
     '<div class="ck-lck-isian"><span>Tanggal serah terima</span><span class="ck-lck-titik"></span></div>' +
     '<div class="ck-dok-ttd ck-lck-ttd"><div class="kolom">Diserahkan,<div class="garis"></div><div class="nama-ttd">RJD Apparel</div></div>' +
     '<div class="kolom">Diterima,<div class="garis"></div><div class="nama-ttd">' + rjdEscapeHtml_(klien) + '</div></div></div></div>' : '';
-  return '<div class="ck-lc-kel">' + judul + tabel + ket + terima + '</div>';
+  return '<div class="ck-lc-kel">' + judul + tabel + (ketW || ket) + terima + '</div>';
 }
 function ckLckSatuan_(PR){ const u = (PR.kelompok || []).map(function(g){ return ckSatuanTeks_(g.satuan); }); return u.every(function(x){ return x === u[0]; }) ? u[0] : null; }
 function ckRenderLaporanCuttingKlien_(d, PR){

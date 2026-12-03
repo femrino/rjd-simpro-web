@@ -1142,20 +1142,20 @@ function crUkurSisaIsian_(g, st) {
 function crUkurSisaBlok_(g) {
   const s = g.ringkasan || {}, k = crKunciKw_(g.jenisKain, g.warna);
   if (!(s.rollSelesai > 0)) return "";
-  if (CR.ukurSisa && CR.ukurSisa.k === k) return crUkurSisaIsian_(g, CR.ukurSisa);
+  if (CR.ukurSisa && CR.ukurSisa.k === k) return crUsdBaru_(g) ? crUsdIsian_(g, CR.ukurSisa) : crUkurSisaIsian_(g, CR.ukurSisa);
   const kgU = g.satuan === "kg", hitung = Number(kgU ? s.sisaAkhirKg : s.sisaAkhirYd) || 0, u = g.ukurSisa;
   const belum = s.rollBelumSelesai ? ' <span class="cr-us-ket">' + s.rollBelumSelesai + ' roll belum selesai digelar &#8212; ukur sesudah semuanya selesai.</span>' : "";
   if (!u) return '<div class="cr-us cr-us-belum"><p><b>Sisa akhir belum diukur.</b> Sisa potongan ' + crAngka_(hitung) + (kgU ? ' kg' : ' yd') + ' di atas adalah hitungan. ' +
     'Sesudah End cut selesai, ukur yang benar-benar tersisa supaya laporan memakai angka ukur.' + belum + '</p>' +
     '<button class="cr-btn" type="button" data-ukur-sisa="' + crEsc_(k) + '">Ukur sisa akhir</button></div>';
-  const j = crUkurSisaJumlah_(u.baris), b = crUkurSisaBanding_(hitung, j, kgU);
+  const j = crUkurSisaJumlah_(u.baris), b = crUsdBaru_(g) ? crUsdBanding_(hitung, j, crUsdTol_(g)) : crUkurSisaBanding_(hitung, j, kgU);
   return '<div class="cr-us cr-us-sudah"><div class="cr-us-kepala"><b>Sisa akhir terukur</b> <span>' + crEsc_(crTglTeks_(u.tanggal)) + ' &#183; ' + crEsc_(u.oleh || "-") + '</span></div>' +
     '<ul class="cr-us-daftar">' + (u.baris || []).map(function (x) {
       const ukur = [crUkurSisaAda_(x.potong) ? crAngka_(x.potong) + ' potong' : '', crUkurSisaAda_(x.panjang) ? crAngka_(x.panjang) + ' yd' : '',
         crUkurSisaAda_(x.berat) ? crAngka_(x.berat) + ' kg' : ''].filter(Boolean).join(', ');
       return '<li><b>' + crEsc_(x.wujud) + '</b>: ' + ukur + ' <span class="cr-us-tujuan">&#8594; ' + crEsc_(x.tujuan) + '</span></li>';
     }).join("") + '</ul>' +
-    (u.catatan ? '<p class="cr-us-ket">Catatan: ' + crEsc_(u.catatan) + '</p>' : '') +
+    crUsdAsalHtml_(u) + (u.catatan ? '<p class="cr-us-ket">Catatan: ' + crEsc_(u.catatan) + '</p>' : '') +
     '<p class="cr-us-banding ' + b.kelas + '">' + crEsc_(b.teks) + '</p>' +
     '<div class="cr-aksi"><button class="cr-btn" type="button" data-ukur-sisa="' + crEsc_(k) + '">Ukur ulang</button></div></div>';
 }
@@ -1186,7 +1186,7 @@ function crUkurSisaPeriksa_(v, kg) {
 async function crUkurSisaSimpan_(tombol) {
   const st = CR.ukurSisa; if (!st || st.mengirim) return;
   const g = crUkurSisaGrup_(st.k); if (!g) return;
-  const kgS = g.satuan === "kg", v = st.nilai, galat = crUkurSisaPeriksa_(v, kgS);
+  const kgS = g.satuan === "kg", v = st.nilai, baruS = crUsdBaru_(g), galat = baruS ? crUsdPeriksa_(v) : crUkurSisaPeriksa_(v, kgS);
   if (galat) { crUkurSisaPesan_(galat, false); return; }
   // Teks ketikan dikirim APA ADANYA ("5,5"): server membacanya dengan pembaca desimal yang sama untuk semua form (desimalWajib_).
   const p = { idPurchaseOrder: CR.po, jenisKain: g.jenisKain, warna: g.warna, tanggal: v.tanggal || crHariIni_(), catatan: String(v.catatan || "").trim(),
@@ -1195,6 +1195,7 @@ async function crUkurSisaSimpan_(tombol) {
       return w.ukur === "panjang" ? { wujud: w.wujud, potong: t("potong"), panjang: t("panjang"), tujuan: v["tujuan" + i] || CR_UKUR_TUJUAN[0] }
         : { wujud: w.wujud, berat: t("berat"), tujuan: v["tujuan" + i] || CR_UKUR_TUJUAN[0] };
     }) };
+  if (baruS) crUsdPayload_(p, v);   // 3 Des 2026: daftar + satuan (server memilah & menghitung) atau potong + panjang per wujud
   const nama = "ukur-sisa:" + CR.po + ":" + st.k;
   p.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_(nama, p) : String(Date.now()) + "-us";
   st.mengirim = true; tombol.disabled = true; tombol.textContent = "Menyimpan...";
@@ -1214,6 +1215,7 @@ async function crUkurSisaSimpan_(tombol) {
   }
 }
 function crUkurSisaKlik_(e) {
+  if (crUsdKlik_(e)) return;   // 3 Des 2026: tombol satuan ukur & putusan "total atau potongan"
   const t = e.target && e.target.closest ? e.target.closest("[data-ukur-sisa],[data-ukur-batal],[data-ukur-simpan]") : null; if (!t) return;
   if (t.hasAttribute("data-ukur-simpan")) { crUkurSisaSimpan_(t); return; }
   if (CR.ukurSisa && CR.ukurSisa.mengirim) return;
@@ -1224,9 +1226,271 @@ function crUkurSisaKlik_(e) {
 function crUkurSisaKetik_(e) {
   const f = e.target && e.target.getAttribute ? e.target.getAttribute("data-us") : null; if (!f || !CR.ukurSisa) return;
   CR.ukurSisa.nilai[f + (e.target.getAttribute("data-i") || "")] = e.target.value;
+  if (crUsdKetik_(e)) return;   // 3 Des 2026: bentuk baru (daftar potongan) punya banding & gambar ulang sendiri
   const g = crUkurSisaGrup_(CR.ukurSisa.k), wadah = e.target.closest(".cr-us-isian"), p = wadah && wadah.querySelector("[data-us-banding]"); if (!g || !p) return;
   const kgK = g.satuan === "kg", b = crUkurSisaBanding_(Number((g.ringkasan || {})[kgK ? "sisaAkhirKg" : "sisaAkhirYd"]) || 0, crUkurSisaJumlah_(crUkurSisaBaca_(CR.ukurSisa.nilai, kgK)), kgK);
   p.textContent = b.teks; p.className = "cr-us-banding " + b.kelas;
+}
+
+/* ---------- UKUR SISA dari DAFTAR POTONGAN (Femri 3 Des 2026, keputusan K1-K4) ----------
+ * Asal: tabel ukur PO 261120 / MCONX A31 = 135 panjang potongan dalam METER (total 230 m). Form lama hanya menerima "berapa potong + total
+ * yard" untuk potongan >= 1 yd dan BERAT saja untuk potongan kecil -- orangnya harus memilah, menjumlah dan membagi 0,9144 dengan tangan,
+ * dan panjang potongan kecil tidak punya tempat (laporan klien lalu menyebut kain yang ADA sebagai terbuang saat End cut).
+ * Bentuk baru: satuan ukur DIPILIH orangnya (tanpa bawaan -- salah satuan = salah 9% tanpa tanda), daftar ditempel apa adanya, layar
+ * memperlihatkan hasil pilah, dan SERVER yang memilah & menghitung ulang (simpanUkurSisaCutting_: p.daftar + p.satuan). Layar hanya pratinjau.
+ * HANYA dipakai bila server sudah membawa ringkasan.toleransiLebihUkurPersen (server lama mengabaikan p.satuan dan akan membaca meter sebagai
+ * yard) dan kelompoknya bukan kg (kelompok kg: semua ditimbang, form lama). Selain itu form LAMA di atas dipakai tanpa perubahan.
+ * Keadaan di CR.ukurSisa.nilai: satuan ("m" / "yd" / kosong), daftar (teks kotak tempel), putus ({ kunci: "total" | "potong" }), dan
+ * potong0 / panjang0 / potong1 / panjang1 / berat1 / tujuan0 / tujuan1 untuk yang diketik tangan. */
+const CR_USD_YD = 0.9144;   // 1 yd dalam meter = METER_PER_YARD di server; batas pilah K4 tetap 1 yd
+const CR_USD_SATUAN = [{ kode: "m", nama: "meter" }, { kode: "yd", nama: "yard" }];
+const CR_USD_KUNCI_SATUAN = "rjd-usd-satuan";
+function crUsdTol_(g) { return Number(((g && g.ringkasan) || {}).toleransiLebihUkurPersen) || 0; }
+function crUsdBaru_(g) { const t = ((g && g.ringkasan) || {}).toleransiLebihUkurPersen; return !!g && g.satuan !== "kg" && t !== undefined && t !== null; }
+/** Satuan terakhir dipakai di perangkat ini -- hanya SOROTAN di tombolnya, tidak pernah jadi isian. */
+function crUsdTerakhir_() { try { const t = window.localStorage.getItem(CR_USD_KUNCI_SATUAN); return t === "m" || t === "yd" ? t : ""; } catch (e) { return ""; } }
+function crUsdIngat_(t) { try { window.localStorage.setItem(CR_USD_KUNCI_SATUAN, t); } catch (e) { /* penyimpanan ditolak: sorotan saja yang hilang */ } }
+/** Pecah satu baris tempelan di tab / spasi / titik koma (sel spreadsheet tersalin berpemisah tab). */
+function crUsdKata_(baris) {
+  const k = []; let t = "";
+  for (let i = 0; i <= baris.length; i++) {
+    const c = i < baris.length ? baris.charCodeAt(i) : 32;
+    if (c <= 32 || c === 59 || c === 160) { if (t) k.push(t); t = ""; } else t += baris.charAt(i);
+  }
+  return k;
+}
+/** Satu angka = satu potongan. Teks tanpa digit = label (dilewati, disebut). Teks berdigit yang bukan angka bersih = GAGAL (menahan Simpan).
+ *  Angka yang persis = jumlah angka lain di barisnya, atau = jumlah SELURUH angka lain, DIDUGA total: ditanyakan, tidak dibuang sendiri. */
+function crUsdBaca_(teks) {
+  const nilai = [], gagal = [], label = []; let nol = 0, no = 0;
+  String(teks || "").split(String.fromCharCode(10)).forEach(function (l, bi) {
+    const a = [];
+    crUsdKata_(l).forEach(function (t) {
+      if (!/[0-9]/.test(t)) { label.push(t); return; }
+      if (!/^[0-9]+([.,][0-9]+)?$/.test(t)) { gagal.push({ baris: bi + 1, teks: t }); return; }
+      const x = Number(t.replace(",", "."));
+      if (!(x > 0)) { nol++; return; }
+      a.push({ x: x, baris: bi + 1, teks: t, kunci: (no++) + ":" + t, duga: "" });
+    });
+    if (a.length >= 3) {
+      const akhir = a[a.length - 1], jml = a.slice(0, -1).reduce(function (s, v) { return s + v.x; }, 0);
+      if (Math.abs(jml - akhir.x) < 0.006) akhir.duga = "jumlah baris " + akhir.baris;
+    }
+    a.forEach(function (v) { nilai.push(v); });
+  });
+  const polos = nilai.filter(function (v) { return !v.duga; }), S = polos.reduce(function (s, v) { return s + v.x; }, 0);
+  if (polos.length >= 3) polos.forEach(function (v) { if (Math.abs(S - 2 * v.x) < 0.006) v.duga = "jumlah seluruh daftar"; });
+  return { nilai: nilai, gagal: gagal, label: label, nol: nol };
+}
+/** Pilah untuk LAYAR (server memilah ulang dari daftar yang sama): pakai = yang dihitung, gantung = diduga total & belum diputuskan.
+ *  Yard tiap wujud = jumlah satuan asli dibagi 0,9144 lalu dibulatkan SEKALI -- urutan yang sama dengan server, supaya angkanya sama. */
+function crUsdHitung_(v) {
+  const h = crUsdBaca_(v.daftar), putus = v.putus || {}, sat = v.satuan || "";
+  const duga = h.nilai.filter(function (x) { return x.duga; });
+  const pakai = h.nilai.filter(function (x) { return !x.duga || putus[x.kunci] === "potong"; });
+  const batas = sat === "m" ? CR_USD_YD : 1, keYd = function (x) { return sat === "m" ? x / CR_USD_YD : x; };
+  const jml = function (a) { return a.reduce(function (s, x) { return s + x.x; }, 0); };
+  const besar = pakai.filter(function (x) { return x.x >= batas - 1e-9; }), kecil = pakai.filter(function (x) { return x.x < batas - 1e-9; });
+  return { h: h, pakai: pakai, gantung: duga.filter(function (x) { return !putus[x.kunci]; }), dibuang: duga.filter(function (x) { return putus[x.kunci] === "total"; }),
+    besar: besar, kecil: kecil, sBesar: jml(besar), sKecil: jml(kecil), ydBesar: crR2_(keYd(jml(besar))), ydKecil: crR2_(keYd(jml(kecil))) };
+}
+function crUsdAdaDaftar_(v) { return String((v || {}).daftar || "").trim() !== ""; }
+/** Jumlah terukur (yard & kg) dari isian bentuk baru -- bentuk yang sama dengan crUkurSisaJumlah_, untuk kalimat banding di layar. */
+function crUsdJumlah_(v) {
+  const sat = v.satuan || "", j = { panjang: 0, berat: 0, potong: 0, adaPj: false, adaKg: false };
+  const angka = function (t) { return String(t || "").trim() === "" ? null : crParse_(t); };
+  if (crUsdAdaDaftar_(v)) {
+    const r = crUsdHitung_(v);
+    if (sat && r.pakai.length) { j.panjang = r.ydBesar + r.ydKecil; j.potong = r.pakai.length; j.adaPj = true; }
+  } else [0, 1].forEach(function (i) {
+    const pj = angka(v["panjang" + i]), pt = angka(v["potong" + i]);
+    if (sat && pj !== null && pj >= 0) { j.panjang += crR2_(sat === "m" ? pj / CR_USD_YD : pj); j.adaPj = true; }
+    if (pt !== null && pt >= 0) j.potong += pt;
+  });
+  const kgIsi = angka(v.berat1);
+  if (kgIsi !== null && kgIsi >= 0) { j.berat = kgIsi; j.adaKg = true; }
+  j.panjang = crR2_(j.panjang); j.berat = crR2_(j.berat);
+  return j;
+}
+/** Kalimat banding bentuk baru (K2): terukur LEBIH dari hitungan sampai tol% = selisih ukur, dilaporkan sesuai hitungan; di atasnya peringatan.
+ *  Arah KURANG tidak berubah artinya (keputusan 19 Nov 2026): selisihnya dilaporkan terbuang saat End cut -- kalimatnya kini berkata begitu,
+ *  sama dengan laporan cetak. */
+function crUsdBanding_(hitung, j, tol) {
+  const H = crAngka_(hitung) + " yd";
+  if (!j.adaPj && !j.adaKg) return { kelas: "", teks: "Isi hasil ukur. Sisa potongan hitungan: " + H + "." };
+  if (!j.adaPj) return { kelas: "", teks: "Panjang tidak diukur — potongan kecil & perca ditimbang " + crAngka_(j.berat) + " kg. Laporan memakai sisa potongan hitungan " + H + "." };
+  const sel = crR2_(hitung - j.panjang), P = crAngka_(j.panjang) + " yd";
+  if (sel >= -0.005) return { kelas: "", teks: "Terukur " + P + " dari hitungan " + H + " — selisih " + crAngka_(sel) + " yd dilaporkan terbuang saat End cut." };
+  const lebih = -sel, persen = hitung > 0 ? " (" + crAngka_(Math.round(lebih / hitung * 1000) / 10) + "%)" : "";
+  if (hitung > 0 && tol > 0 && lebih <= hitung * tol / 100 + 0.005) return { kelas: "cr-usd-wajar", teks: "Terukur " + P + ", lebih " + crAngka_(lebih) + " yd" + persen +
+    " dari hitungan " + H + " — dalam batas selisih ukur " + crAngka_(tol) + "%, dilaporkan sesuai hitungan." };
+  return { kelas: "cr-us-awas", teks: "Terukur " + P + " LEBIH " + crAngka_(lebih) + " yd" + persen + " dari hitungan " + H + (tol > 0 ? " — di luar batas selisih ukur " + crAngka_(tol) + "%" : "") +
+    ". Periksa sisa per roll, gelaran End cut, atau satuan ukurnya sebelum menyimpan." };
+}
+/** Pembanding di FORM. Selagi daftar masih memuat angka yang belum diputuskan (diduga total) atau tak terbaca, jumlah di layar SEMENTARA --
+ *  kalimat "sesuai hitungan" / "lebih" atas angka sementara menyesatkan, jadi pembanding menunggu dan berkata begitu. */
+function crUsdBandingForm_(g, v) {
+  const r = crUsdAdaDaftar_(v) ? crUsdHitung_(v) : null, tunda = r ? r.gantung.length + r.h.gagal.length : 0;
+  if (tunda) return { kelas: "", teks: "Pembanding menunggu — " + tunda + " angka di daftar belum diputuskan atau tidak terbaca. Jumlah di atas masih sementara." };
+  return crUsdBanding_(Number((g.ringkasan || {}).sisaAkhirYd) || 0, crUsdJumlah_(v), crUsdTol_(g));
+}
+function crUsdSatuanHtml_(v) {
+  const sat = v.satuan || "", akhir = sat ? "" : crUsdTerakhir_();
+  return '<span class="cr-usd-lbl">Satuan ukur</span>' + CR_USD_SATUAN.map(function (x) {
+    return '<button class="cr-btn cr-usd-sat' + (sat === x.kode ? ' cr-usd-aktif' : '') + (akhir === x.kode ? ' cr-usd-akhir' : '') + '" type="button" data-us-satuan="' + x.kode +
+      '" aria-pressed="' + (sat === x.kode ? 'true' : 'false') + '">' + x.nama + (akhir === x.kode ? ' <small>terakhir dipakai</small>' : '') + '</button>';
+  }).join("") + '<small class="cr-usd-ket">' + (sat === "m" ? 'Panjang dibaca dalam meter, disimpan dalam yard (1 yd = 0,9144 m).' : (sat === "yd" ? 'Panjang dibaca dalam yard.'
+    : 'Pilih sesuai meteran yang dipakai &#8212; sistem tidak menebak.')) + '</small>';
+}
+function crUsdSebut_(a, n, f) { return a.slice(0, n).map(f).join(", ") + (a.length > n ? " dan " + (a.length - n) + " lagi" : ""); }
+/** Pesan pembacaan daftar: yang tidak terbaca, yang diduga total (ditanyakan), yang dilewati, lalu pemeriksaan silang jumlah & rentang. */
+function crUsdPilahHtml_(v) {
+  if (!crUsdAdaDaftar_(v)) return "";
+  const r = crUsdHitung_(v), h = r.h, sat = v.satuan || "", out = [];
+  if (h.gagal.length) out.push('<p class="cr-usd-pesan cr-usd-awas" data-us-gagal="' + h.gagal.length + '"><b>' + h.gagal.length + ' isian tidak terbaca sebagai angka</b> &#8212; betulkan dulu: ' +
+    crUsdSebut_(h.gagal, 8, function (x) { return '<code>' + crEsc_(x.teks) + '</code> (baris ' + x.baris + ')'; }) + '.</p>');
+  if (r.gantung.length > 1) out.push('<div class="cr-usd-pesan cr-usd-tanya"><b>' + r.gantung.length + ' angka diduga total</b>, bukan potongan. Putuskan satu per satu di bawah, atau sekaligus:' +
+    '<span class="cr-usd-putus"><button class="cr-btn" type="button" data-us-putus="total" data-k="*">Semuanya total &#8212; jangan dihitung</button></span></div>');
+  r.gantung.slice(0, 6).forEach(function (x) {
+    out.push('<div class="cr-usd-pesan cr-usd-tanya">Angka <b>' + crEsc_(x.teks) + '</b> di baris ' + x.baris + ' persis sama dengan <b>' + x.duga + '</b>. Itu total, atau memang satu potongan?' +
+      '<span class="cr-usd-putus"><button class="cr-btn" type="button" data-us-putus="total" data-k="' + crEsc_(x.kunci) + '">Itu total &#8212; jangan dihitung</button>' +
+      '<button class="cr-btn" type="button" data-us-putus="potong" data-k="' + crEsc_(x.kunci) + '">Itu potongan &#8212; hitung</button></span></div>');
+  });
+  if (r.gantung.length > 6) out.push('<p class="cr-usd-pesan cr-usd-tanya">' + (r.gantung.length - 6) + ' angka diduga total lainnya muncul sesudah yang di atas diputuskan.</p>');
+  if (r.dibuang.length) out.push('<p class="cr-usd-pesan" data-us-dibuang="' + r.dibuang.length + '">' + r.dibuang.length + ' angka total tidak dihitung: ' + crUsdSebut_(r.dibuang, 8, function (x) { return crEsc_(x.teks); }) + '.</p>');
+  if (h.label.length) out.push('<p class="cr-usd-pesan">Teks dilewati (bukan angka): ' + crUsdSebut_(h.label, 6, crEsc_) + '.</p>');
+  if (h.nol) out.push('<p class="cr-usd-pesan">' + h.nol + ' angka nol dilewati.</p>');
+  if (!r.pakai.length) { if (!h.gagal.length && !r.gantung.length) out.push('<p class="cr-usd-pesan cr-usd-tanya">Daftar belum memuat panjang potongan.</p>'); }
+  else if (!sat) out.push('<p class="cr-usd-pesan cr-usd-tanya" data-us-terbaca="' + r.pakai.length + '">Terbaca <b>' + r.pakai.length + ' angka</b>. Pilih dulu satuan ukurnya (meter atau yard) &#8212; sistem tidak menebak.</p>');
+  else {
+    const xs = r.pakai.map(function (x) { return x.x; });
+    out.push('<p class="cr-usd-pesan" data-us-terbaca="' + r.pakai.length + '">Terbaca <b>' + r.pakai.length + ' potongan</b>, jumlah <b>' + crAngka_(crR2_(r.sBesar + r.sKecil)) + ' ' + sat +
+      '</b> &#8212; cocokkan dengan total di catatan ukur Anda. Terpanjang ' + crAngka_(Math.max.apply(null, xs)) + ' ' + sat + ', terpendek ' + crAngka_(Math.min.apply(null, xs)) + ' ' + sat + '.' +
+      (sat === "m" ? ' Batas pilah 1 yd = 0,9144 m.' : '') + '</p>');
+  }
+  return out.join("");
+}
+/** Baris per wujud. Ada daftar: hasil pilah (potong, jumlah satuan asli, yard) + berat potongan kecil. Tanpa daftar: potong + panjang total
+ *  diketik untuk KEDUA wujud (K1: potongan kecil yang diukur boleh berpanjang) + berat potongan kecil. Tujuan selalu dipilih orangnya. */
+function crUsdWujudHtml_(v) {
+  const sat = v.satuan || "", r = crUsdAdaDaftar_(v) ? crUsdHitung_(v) : null;
+  const tujuan = function (i) { return '<select data-us="tujuan" data-i="' + i + '">' + CR_UKUR_TUJUAN.map(function (t) {
+    return '<option' + ((v["tujuan" + i] || CR_UKUR_TUJUAN[0]) === t ? ' selected' : '') + '>' + crEsc_(t) + '</option>'; }).join("") + '</select>'; };
+  const kotak = function (f, i, lbl, mode, kelas) { return '<label class="cr-f ' + kelas + '">' + lbl + '<input type="text" inputmode="' + mode + '" data-us="' + f + '" data-i="' + i +
+    '" value="' + crEsc_(v[f + i] || "") + '"/></label>'; };
+  return CR_UKUR_WUJUD.map(function (w, i) {
+    const kecil = i === 1; let isi, ket;
+    if (r) {
+      const a = kecil ? r.kecil : r.besar, sm = kecil ? r.sKecil : r.sBesar, yd = kecil ? r.ydKecil : r.ydBesar;
+      ket = kecil ? "dari daftar: di bawah 1 yd — beratnya boleh diisi juga" : "dari daftar: 1 yd ke atas";
+      isi = '<div class="cr-usd-hasil" data-us-hasil="' + i + '">' + (!r.pakai.length ? '&#8212;' : (!sat ? 'pilih satuan dulu' : (a.length
+        ? '<b>' + a.length + ' potong</b> &#183; ' + (sat === "m" ? crAngka_(crR2_(sm)) + ' m = ' : '') + '<b>' + crAngka_(yd) + ' yd</b>' : 'tidak ada di daftar'))) + '</div>';
+    } else {
+      ket = kecil ? "diukur (potong + panjang) dan/atau ditimbang" : "hitung jumlahnya, ukur panjang totalnya";
+      isi = kotak("potong", i, "Potong", "numeric", "cr-us-f-potong") + kotak("panjang", i, "Panjang total (" + (sat || "pilih satuan") + ")", "decimal", "cr-us-f-angka");
+    }
+    return '<div class="cr-us-wujud"><div class="cr-us-nama"><b>' + crEsc_(w.wujud) + '</b><small>' + crEsc_(ket) + '</small></div>' + isi +
+      (kecil ? kotak("berat", i, "Berat (kg)", "decimal", "cr-us-f-angka") : "") + '<label class="cr-f cr-us-f-tujuan">Tujuan' + tujuan(i) + '</label></div>';
+  }).join("");
+}
+function crUsdIsian_(g, st) {
+  const s = g.ringkasan || {}, v = st.nilai || {};
+  const b = crUsdBandingForm_(g, v);
+  const belum = s.rollBelumSelesai ? '<p class="cr-us-ket">' + s.rollBelumSelesai + ' roll belum selesai digelar &#8212; sisanya belum termasuk.</p>' : "";
+  return '<div class="cr-us cr-us-isian cr-usd" data-kw="' + crEsc_(st.k) + '"><div class="cr-us-kepala"><b>Ukur sisa akhir</b> <span>semua yang tersisa sesudah End cut</span></div>' + belum +
+    '<label class="cr-f cr-us-f-tgl">Tanggal ukur<input type="date" data-us="tanggal" max="' + crHariIni_() + '" value="' + crEsc_(v.tanggal || crHariIni_()) + '"/></label>' +
+    '<div class="cr-usd-satuan" role="group" aria-label="Satuan ukur" data-us-satuanblok="1">' + crUsdSatuanHtml_(v) + '</div>' +
+    '<label class="cr-f cr-usd-f-daftar">Daftar panjang potongan <small>tempel dari spreadsheet atau ketik &#8212; satu angka = satu potongan. Kosongkan kalau hanya punya jumlah potong &amp; totalnya.</small>' +
+    '<textarea data-us="daftar" rows="5" spellcheck="false" placeholder="mis. 0,98  1,9  1,3  0,75">' + crEsc_(v.daftar || "") + '</textarea></label>' +
+    '<div class="cr-usd-pilah" data-us-pilah="1">' + crUsdPilahHtml_(v) + '</div>' +
+    '<div data-us-wujud="1">' + crUsdWujudHtml_(v) + '</div>' +
+    '<p class="cr-us-banding ' + b.kelas + '" data-us-banding="1">' + crEsc_(b.teks) + '</p>' +
+    '<label class="cr-f cr-us-f-catatan">Catatan<input type="text" maxlength="200" data-us="catatan" placeholder="mis. perca dibuang atas persetujuan klien" value="' + crEsc_(v.catatan || "") + '"/></label>' +
+    '<p class="cr-pesan hidden" data-us-pesan="1" role="status"></p>' +
+    '<div class="cr-aksi"><button class="cr-btn" type="button" data-ukur-batal="1">Batal</button><button class="cr-btn cr-btn-utama" type="button" data-ukur-simpan="1">Simpan ukur sisa</button></div></div>';
+}
+/** Pemeriksaan layar bentuk baru SEBELUM kirim (server memeriksa ulang semuanya). Yang menahan Simpan: isian tak terbaca, angka diduga total
+ *  yang belum diputuskan, panjang tanpa satuan. */
+function crUsdPeriksa_(v) {
+  const sat = v.satuan || "", salah = [], tk = function (f) { return String(v[f] || "").trim(); }, W = CR_UKUR_WUJUD;
+  if (tk("berat1") && !(crParse_(tk("berat1")) >= 0)) salah.push(W[1].wujud + ": berat '" + tk("berat1") + "' bukan angka");
+  let adaPj = false;
+  if (crUsdAdaDaftar_(v)) {
+    const r = crUsdHitung_(v);
+    if (r.h.gagal.length) return "Daftar potongan: " + r.h.gagal.length + " isian tidak terbaca sebagai angka (" + crUsdSebut_(r.h.gagal, 4, function (x) { return "'" + x.teks + "' baris " + x.baris; }) +
+      "). Betulkan dulu -- tidak ada yang disimpan.";
+    if (r.gantung.length) return r.gantung.length + " angka di daftar diduga total dan belum diputuskan -- jawab dulu: total atau potongan.";
+    adaPj = r.pakai.length > 0;
+    if (adaPj && !sat) return "Pilih satuan ukur daftar -- meter atau yard. Sistem tidak menebak.";
+  } else {
+    W.forEach(function (w, i) {
+      ["potong", "panjang"].forEach(function (f) { const t = tk(f + i); if (t && !(crParse_(t) >= 0)) salah.push(w.wujud + ": '" + t + "' bukan angka"); });
+      const pt = tk("potong" + i), pj = tk("panjang" + i);
+      if (pt && crParse_(pt) >= 0 && Math.floor(crParse_(pt)) !== crParse_(pt)) salah.push("jumlah potong harus bilangan bulat");
+      if (pt && !pj) salah.push("panjang total " + w.wujud + " belum diisi");
+      if (pj) adaPj = true;
+    });
+    if (!salah.length && adaPj && !sat) return "Pilih satuan ukur panjangnya -- meter atau yard. Sistem tidak menebak.";
+  }
+  if (salah.length) return "Periksa isian: " + salah.join("; ") + ".";
+  if (!adaPj && !tk("berat1")) return "Isi hasil ukur dulu -- tempel daftar potongan, isi potong + panjang, atau berat perca (0 kalau memang tidak ada).";
+  return (v.tanggal || crHariIni_()) > crHariIni_() ? "Tanggal ukur belum terjadi." : "";   // "" = lolos
+}
+/** Payload bentuk baru. Ada daftar: daftar = teks angka APA ADANYA (yang dihitung saja) + satuan; baris hanya membawa tujuan (+ berat potongan
+ *  kecil) -- potong & panjang dihitung SERVER dari daftar itu. Tanpa daftar: potong + panjang ketikan per wujud, satuan ikut bila ada panjang. */
+function crUsdPayload_(p, v) {
+  const tk = function (f) { return String(v[f] || "").trim(); }, tj = function (i) { return v["tujuan" + i] || CR_UKUR_TUJUAN[0]; }, W = CR_UKUR_WUJUD;
+  const r = crUsdAdaDaftar_(v) ? crUsdHitung_(v) : null;
+  delete p.satuan; delete p.daftar;
+  if (r) {
+    p.baris = [];
+    if (r.pakai.length) { p.satuan = v.satuan || ""; p.daftar = r.pakai.map(function (x) { return x.teks; }); }
+    if (r.besar.length) p.baris.push({ wujud: W[0].wujud, tujuan: tj(0) });
+    if (r.kecil.length || tk("berat1")) p.baris.push({ wujud: W[1].wujud, berat: tk("berat1"), tujuan: tj(1) });
+    return p;
+  }
+  p.baris = W.map(function (w, i) { return { wujud: w.wujud, potong: tk("potong" + i), panjang: tk("panjang" + i), berat: i === 1 ? tk("berat1") : "", tujuan: tj(i) }; });
+  if (tk("panjang0") || tk("panjang1")) p.satuan = v.satuan || "";
+  return p;
+}
+/** Bagian yang bergantung pada daftar / satuan / putusan digambar ulang DI TEMPAT -- kotak tempel sendiri tidak pernah dibongkar. */
+function crUsdSegarkan_(wadah, st, g) {
+  const v = st.nilai, sb = wadah.querySelector("[data-us-satuanblok]"), a = wadah.querySelector("[data-us-pilah]"), w = wadah.querySelector("[data-us-wujud]");
+  if (sb) sb.innerHTML = crUsdSatuanHtml_(v);
+  if (a) a.innerHTML = crUsdPilahHtml_(v);
+  if (w) w.innerHTML = crUsdWujudHtml_(v);
+  crUsdBandingTulis_(wadah, st, g);
+}
+function crUsdBandingTulis_(wadah, st, g) {
+  const p = wadah.querySelector("[data-us-banding]"); if (!p) return;
+  const b = crUsdBandingForm_(g, st.nilai || {});
+  p.className = "cr-us-banding " + b.kelas; p.textContent = b.teks;   // urutan SENGAJA beda dari ujung crUkurSisaKetik_ (jangkar sabotase lama)
+}
+/** Ketikan bentuk baru. Kotak tempel: pilah & baris wujud digambar ulang, putusan total dibuang -- HANYA kalau isinya memang berubah
+ *  (event change datang lagi saat kotak ditinggalkan; menggambar ulang di situ membongkar tombol putusan yang sedang diklik). */
+function crUsdKetik_(e) {
+  const st = CR.ukurSisa, g = st ? crUkurSisaGrup_(st.k) : null; if (!g || !crUsdBaru_(g)) return false;
+  const wadah = e.target.closest ? e.target.closest(".cr-us-isian") : null; if (!wadah) return true;
+  if (e.target.getAttribute("data-us") !== "daftar") crUsdBandingTulis_(wadah, st, g);
+  else if (st.daftarTerakhir !== e.target.value) { st.daftarTerakhir = e.target.value; st.nilai.putus = {}; crUsdSegarkan_(wadah, st, g); }
+  return true;   // sudah ditangani: crUkurSisaKetik_ berhenti
+}
+/** Klik tombol satuan / putusan total. true = sudah ditangani (crUkurSisaKlik_ berhenti). */
+function crUsdKlik_(e) {
+  const t = e.target && e.target.closest ? e.target.closest("[data-us-satuan],[data-us-putus]") : null; if (!t) return false;
+  const st = CR.ukurSisa, g = st ? crUkurSisaGrup_(st.k) : null, wadah = t.closest(".cr-us-isian"); if (!g || !wadah || st.mengirim) return true;
+  if (t.hasAttribute("data-us-satuan")) { st.nilai.satuan = t.getAttribute("data-us-satuan"); crUsdIngat_(st.nilai.satuan); }
+  else {
+    const k = t.getAttribute("data-k"), jawab = t.getAttribute("data-us-putus"), p = st.nilai.putus || (st.nilai.putus = {});
+    if (k === "*") crUsdHitung_(st.nilai).gantung.forEach(function (x) { p[x.kunci] = jawab; }); else p[k] = jawab;
+  }
+  crUsdSegarkan_(wadah, st, g);
+  return true;   // sudah ditangani: crUkurSisaKlik_ berhenti
+}
+/** Blok "sudah diukur": menyebut kalau panjangnya diukur dalam meter (yang tampil sudah yard). */
+function crUsdAsalHtml_(u) {
+  return ((u && u.baris) || []).some(function (x) { return x.satuanUkur === "m"; })
+    ? '<p class="cr-us-ket" data-us-asal="m">Diukur dalam meter &#8212; panjang di atas sudah dikonversi ke yard (1 yd = 0,9144 m).</p>' : "";
 }
 
 /** Keterangan kotak 'Masih di roll': jumlah roll utuh / sedang dipotong / lain (gs >= @445, susunLaporanCuttingRoll_). */
