@@ -222,3 +222,35 @@
 /* HP: nama wujud selebar baris, lalu Potong + Panjang berdampingan, Tujuan di baris sendiri (terukur 390 px di pratinjau: tanpa ini nama
    berbagi baris dengan Potong dan Panjang jatuh sendirian ke baris kedua). */
 @media (max-width: 560px) { .cr-us-nama { flex-basis: 100%; } .cr-us-f-angka { flex: 1 1 130px; } }
+
+/* ---------- v472 roll utuh & cetak laporan (permintaan Femri 3 Des 2026) ----------
+   Daftar roll utuh = GRID, bukan tabel: dua isian + tombol hapus selalu muat selebar kartu tanpa penggeser, dan sebab merah
+   selebar baris di bawah isiannya (kosong = tidak memakan tinggi). Kotak 16 px dari .cr-in (zoom iOS). Judul neraca + tombol cetak
+   satu baris; di HP tombolnya turun ke baris sendiri (flex-wrap), bukan memeras judul. */
+.cr-utuh-kepala, .cr-lap-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.cr-utuh-kepala .cr-judul { margin: 0; flex: 1 1 auto; }
+.cr-utuh-tertunda { color: var(--terra-deep, #9E3528); font-size: 12.5px; font-weight: 600; }
+.cr-utuh-ket { margin: 8px 0 12px; }
+.cr-utuh-daftar { max-width: 520px; margin: 0 0 12px; }
+.cr-utuh-kolom, .cr-utuh-baris { display: grid; grid-template-columns: 24px minmax(0, 1.2fr) minmax(0, 1fr) 32px; gap: 4px 8px; align-items: center; }
+.cr-utuh-kolom { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft, #6B7280); padding: 0 0 4px;
+  word-break: normal; overflow-wrap: normal; }
+.cr-utuh-kolom span:first-child, .cr-utuh-n { text-align: right; }
+.cr-utuh-baris { padding: 5px 0; border-top: 1px solid var(--line-soft, #EFEAE0); }
+.cr-utuh-n { font-size: 13px; color: var(--ink-soft, #6B7280); }
+/* NISAN v472 (sebelum dirilis): aturan ".cr-utuh-baris .cr-in" (width 100%, min-width 0) DIBUANG -- terukur NO-OP di 1300/761/640/390/360 px
+   (sabotase S68 tidak memerahkan apa pun; letak & lebar isian identik dengan dan tanpa aturan itu). Lajur minmax(0, ..fr) sudah boleh
+   menyusut sampai 0 (minimum otomatis item grid hanya berlaku untuk lajur ber-minimum auto), dan isian meregang sendiri (justify-self
+   normal = stretch). Kalau lajurnya kelak diganti ke auto atau ukuran tetap, baru min-width 0 berarti -- ukur dulu di 360 px. */
+.cr-utuh-galat { grid-column: 2 / -1; margin-top: 0; }
+.cr-utuh-galat:empty { display: none; }
+.cr-utuh-salah .cr-in { border-color: var(--terra, #C4553F); }
+.cr-lap-kepala { margin: 22px 0 10px; }
+.cr-lap-kepala .cr-judul-lap { margin: 0; }
+/* NISAN v472 (sebelum dirilis): aturan "a.cr-btn" (inline-flex, align/justify center, gap, box-sizing, text-decoration none, warna navy)
+   DIBUANG -- terukur NO-OP di lima lebar (sabotase S70 tidak memerahkan L1; tinggi 46, lebar, letak teks dan warna identik). box-sizing
+   sudah dari aturan "*" dan text-decoration/warna dari aturan "a" di simpro-global.css; bundel Blogger dan skin template tidak punya
+   aturan yang mengenai a di sini (diperiksa atas halaman live 3 Des 2026); lebar tombol = isinya (item flex) dan isinya satu teks.
+   Satu-satunya keadaan yang membedakannya: tinggi alami .cr-btn (line-height + padding + border) turun di bawah min-height 44 --
+   button memusatkan teksnya sendiri, a tidak. Kalau padding atau line-height .cr-btn diturunkan, pasang inline-flex + align-items
+   center untuk a.cr-btn BERSAMA asersi pusat teks di jalan178 L1. */

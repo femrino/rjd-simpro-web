@@ -34,6 +34,10 @@
  * & Sisa (kg) ditimbang, kolom Lot muncul kalau ada > 1 lot (kosong, wajib dipilih), hasil per baris dalam kg (+ meter), neraca kg dari
  * server (crKelompokKg_), koreksi berat/sisa/lot, ukur sisa akhir semua ditimbang, tempel Excel mengenali BERAT / LOT. Kelompok yard tidak berubah.
  *
+ * v472 (permintaan Femri 3 Des 2026): ROLL UTUH -- kartu di antara tabel isian dan neraca untuk mendaftarkan roll yang belum pernah
+ * digelar (rute produksi simpanRollKain, yds; lihat kepala bagian roll utuh), dan tombol CETAK LAPORAN CUTTING di judul neraca (tab
+ * baru, dokumen yang sama dengan tombol di Produksi > Rekap Kain). Tanpa rilis gs.
+ *
  * Kunci kiriman (idPermintaan) TERIKAT ISIAN (rjdKunciIsian_, pola P18-A): jawaban yang hilang di jalan -> simpan
  * ulang isian yang sama -> server menjawab dengan catatan yang sudah ada atau MELANJUTKAN langkah yang belum, tidak
  * menggandakan. Kunci dilepas saat server menjawab (berhasil atau menolak), dipertahankan saat jawaban tidak sampai.
@@ -91,14 +95,14 @@ function crPasangKerangka_() {
     '<div class="cr-po-daftar hidden" id="cr-po-daftar" role="listbox"></div></div></div>' +
     '<label class="cr-f cr-f-kw">Kain &#183; warna<select id="cr-kw" disabled><option value="">Pilih PO dulu</option></select></label></div>' +
     '<div class="cr-pesan hidden" id="cr-pesan-muat"></div>' +
-    '<div id="cr-form"></div><div id="cr-laporan"></div></div></div>';
+    '<div id="cr-form"></div><div id="cr-utuh"></div><div id="cr-laporan"></div></div></div>';
   const frag = document.createDocumentFragment();
   while (div.firstChild) frag.appendChild(div.firstChild);
   document.body.insertBefore(frag, document.body.firstChild);
   crEl_("cr-nav-logout").addEventListener("click", crLogout);
   crEl_("cr-menu-logout").addEventListener("click", crLogout);
   crPoPasang_();
-  crEl_("cr-kw").addEventListener("change", function () { if (CR.menyimpan || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; crRenderForm_(); crRenderLaporan_(); });
+  crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); crRenderLaporan_(); });
 }
 // Isian tabel milik SATU PO + kain . warna: berganti = tabelnya dibuang, jadi ditanya dulu kalau ada yang belum disimpan.
 function crBuangIsian_() { return !crAdaIsian_() || window.confirm("Isian tabel yang BELUM disimpan akan dibuang. Lanjut?"); }
@@ -138,7 +142,7 @@ function crPoSorot_(n) {
 function crPoPilih_(id) {
   const inp = crEl_("cr-po"); crPoTutup_();
   if (!id || id === CR.po) { if (inp) inp.value = CR.po; return; }
-  if (CR.menyimpan || !crBuangIsian_()) { if (inp) inp.value = CR.po; return; }
+  if (crSibuk_() || !crBuangIsian_()) { if (inp) inp.value = CR.po; return; }
   if (inp) inp.value = id;
   CR.baris = []; crPilihPO_(id);
 }
@@ -252,11 +256,11 @@ function crMuatDaftarPO_() {
 }
 
 function crPilihPO_(po) {
-  CR.po = po || ""; CR.konteks = null; CR.lap = null; CR.kw = ""; CR.pesan = null; CR.baris = []; CR.ukurSisa = null; CR.ujiForm = null; CR.satuanPilih = {};
+  CR.po = po || ""; CR.konteks = null; CR.lap = null; CR.kw = ""; CR.pesan = null; CR.baris = []; CR.ukurSisa = null; CR.ujiForm = null; CR.satuanPilih = {}; CR.utuh = null;
   try { if (CR.po) localStorage.setItem("cr_po", CR.po); } catch (e) { /* private mode */ }
   const kw = crEl_("cr-kw");
   kw.disabled = true; kw.innerHTML = '<option value="">' + (CR.po ? "Memuat..." : "Pilih PO dulu") + '</option>';
-  crEl_("cr-form").innerHTML = ""; crEl_("cr-laporan").innerHTML = "";
+  crEl_("cr-form").innerHTML = ""; crEl_("cr-laporan").innerHTML = ""; if (crEl_("cr-utuh")) crEl_("cr-utuh").innerHTML = "";
   if (!CR.po) return;
   crMuatPO_(true);
 }
@@ -549,11 +553,11 @@ async function crUjiSimpan_(tombol) {
 }
 /** Klik di #cr-form (satuan, uji). Dipasang SEKALI pada wadah form (isinya diganti tiap render). */
 function crFormKlik_(ev) {
-  const t = ev.target && ev.target.closest ? ev.target.closest("[data-satuan],[data-uji-baru],[data-uji-koreksi],[data-uji-batal],[data-uji-simpan],[data-uji-tutup]") : null; if (!t || CR.menyimpan) return;
+  const t = ev.target && ev.target.closest ? ev.target.closest("[data-satuan],[data-uji-baru],[data-uji-koreksi],[data-uji-batal],[data-uji-simpan],[data-uji-tutup]") : null; if (!t || crSibuk_()) return;
   if (t.hasAttribute("data-satuan")) {
     const v = t.getAttribute("data-satuan"); if (v === crSatuanKw_()) return;
     if (!crBuangIsian_()) return;
-    CR.satuanPilih[CR.kw] = v; CR.baris = []; CR.ujiForm = null; crRenderForm_(); return;
+    CR.satuanPilih[CR.kw] = v; CR.baris = []; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); return;
   }
   if (t.hasAttribute("data-uji-simpan")) { crUjiSimpan_(t); return; }
   if (CR.ujiForm && CR.ujiForm.mengirim) return;
@@ -627,7 +631,7 @@ function crTanggal_(teks, tahunBawaan) {
 function crTglTeks_(iso) { const a = String(iso || "").split("-"); return a.length === 3 ? a[2] + "/" + a[1] + "/" + a[0] : String(iso || ""); }
 function crTglBawaan_() { return (crEl_("cr-tanggal") && crEl_("cr-tanggal").value) || crHariIni_(); }
 function crBarisKosong_(b) { return !String(b.noRoll).trim() && !String(b.panjang).trim() && !String(b.lapis).trim() && !String(b.sisa).trim(); }
-function crAdaIsian_() { return (CR.baris || []).some(function (b) { return b.status !== "ok" && !crBarisKosong_(b); }); }
+function crAdaIsian_() { return (CR.baris || []).some(function (b) { return b.status !== "ok" && !crBarisKosong_(b); }) || crUtuhAdaIsian_(); }
 function crTambahBaris_(n) {
   const marker = crMarkerCocok_();
   for (let i = 0; i < n; i++) {
@@ -738,6 +742,7 @@ function crResolusi_() {
 }
 
 function crRenderForm_() {
+  crRenderUtuh_();   // v472: kartu roll utuh ikut kain . warna, satuan, dan muat ulang yang sama
   const el = crEl_("cr-form"); if (!el) return;
   const kw = crKwAktif_();
   if (!kw) { el.innerHTML = CR.po && CR.konteks ? '<p class="cr-info">Pilih kain &#183; warna untuk mulai mencatat.</p>' : ""; return; }
@@ -850,6 +855,7 @@ function crPerbaruiTabel_() {
     }
     if (hasil) hasil.innerHTML = h;
   });
+  if (CR.utuh && CR.utuh.buka) crUtuhPerbarui_();   // v472: roll utuh menolak nomor yang sedang diisi di tabel ini
   return R;
 }
 function crTampilPesan_(teks, ok) {
@@ -875,6 +881,7 @@ function crPayload_(r, idRollBaru) {
 
 async function crSimpanSemua() {
   if (CR.menyimpan) return;
+  if (CR.utuh && CR.utuh.menyimpan) { crTampilPesan_("Roll utuh sedang disimpan -- tunggu sampai selesai, lalu tekan Simpan semua lagi.", false); return; }   // v472: satu kiriman pada satu waktu
   const R = crPerbaruiTabel_(), kirim = R.filter(function (r) { return !r.ok && !r.kosong; });
   if (!kirim.length) { crTampilPesan_("Belum ada baris yang diisi.", false); return; }
   const salah = kirim.filter(function (r) { return r.galat.length; });
@@ -1235,7 +1242,7 @@ function crRenderLaporan_() {
   const sel = function (v) { return v === null || v === undefined ? "-" : crAngka_(v); };
   const kelasSel = function (v) { return v === null || v === undefined ? "" : (v < -0.005 ? " cr-minus" : (v > 0.005 ? " cr-plus" : "")); };
   const adaKg = grup.some(function (g) { return g.satuan === "kg"; });
-  el.innerHTML = '<h2 class="cr-judul cr-judul-lap">Neraca per roll &#8212; ' + crEsc_(L.idPurchaseOrder) + (adaKg ? '' : ' <span class="cr-satuan">(yard)</span>') + '</h2>' +
+  el.innerHTML = '<div class="cr-lap-kepala"><h2 class="cr-judul cr-judul-lap">Neraca per roll &#8212; ' + crEsc_(L.idPurchaseOrder) + (adaKg ? '' : ' <span class="cr-satuan">(yard)</span>') + '</h2>' + crTombolCetak_(L.idPurchaseOrder) + '</div>' +
     grup.map(function (g) {
       const s = g.ringkasan || {}, aktif = crKunciKw_(g.jenisKain, g.warna) === CR.kw;
       // v445: kelompok kg -- semua angka dari bidang *Kg server (kirim & sisa timbang, aktual = meter x gramasi lot), bukan konversi.
@@ -1301,6 +1308,173 @@ function crRenderLaporan_() {
     }).join("") +
     ((L.gugur && L.gugur.length) || (L.yatim && L.yatim.length) ? '<p class="cr-catatan">Pemakaian yang tidak dihitung: ' + crEsc_((L.gugur || []).concat(L.yatim || []).join("; ")) + '.</p>' : "") +
     ((L.satuanTakTerbaca || []).length ? '<p class="cr-catatan">Tidak masuk neraca (satuan / lot tidak terbaca): ' + crEsc_(L.satuanTakTerbaca.join("; ")) + '.</p>' : "");
+}
+
+// ---------- roll utuh (v472, permintaan Femri 3 Des 2026) ----------
+/* Roll yang BELUM PERNAH DIGELAR dulu hanya bisa didaftarkan lewat Produksi > Cutting > Gelaran > Tambah roll: di halaman ini roll baru
+ * masuk neraca saat baris gelaran pertamanya disimpan. Kartu ini mendaftarkannya untuk kain . warna yang dipilih lewat rute yang SAMA
+ * dengan form produksi (simpanRollKain, satuan yds -- tanpa rilis gs). Hasilnya di neraca: status Belum dipakai, ikut "Masih di roll"
+ * (utuh); saat nanti dipotong, nomornya diketik di tabel gelaran dan panjangnya terkunci (crResolusi_ menemukan roll itu).
+ * Nomor roll DIPERIKSA DI LAYAR terhadap roll kelompok ini (status apa pun), baris lain kartu ini, dan baris gelaran yang belum
+ * disimpan: simpanRollKain_ TIDAK menolak nomor kembar (simpanCuttingRoll_ menolaknya), sementara halaman ini mencocokkan roll lewat
+ * nomornya -- dua roll bernomor sama membuat gelaran tercatat ke roll yang salah. Awalan = + - @ ' ditolak: rute itu menulis nomor apa
+ * adanya (rute cutting membuangnya lewat namaAman_), jadi "=..." jadi rumus dan "+12" jadi angka. Kelompok kg: rute itu menolak roll kg
+ * (berat netto + lot belum punya jalur), jadi kartunya hanya memberi tahu. Satu kiriman = semua baris, satu idPermintaan terikat isian
+ * (P18-A): jawaban hilang -> Simpan lagi tanpa mengubah isian -> server menjawab "sudah tercatat", tidak menggandakan. */
+const CR_PANJANG_MAKS_YD = 1000;   // = BATAS_PANJANG_ROLL server (konstanta-bersama.js), dalam satuan roll (yds)
+function crUtuh_() { return CR.utuh || (CR.utuh = { buka: false, baris: [], kode: "", pesan: null, menyimpan: false }); }
+/** Ada kiriman yang sedang berjalan (gelaran ATAU roll utuh): ganti PO / kain . warna / satuan ditahan sampai selesai. */
+function crSibuk_() { return !!(CR.menyimpan || (CR.utuh && CR.utuh.menyimpan)); }
+function crUtuhTambah_(n) { const u = crUtuh_(); for (let i = 0; i < n; i++) u.baris.push({ uid: "u" + (++CR.uid), noRoll: "", panjang: "" }); }
+function crUtuhKosong_(b) { return !String(b.noRoll || "").trim() && !String(b.panjang || "").trim(); }
+function crUtuhAdaIsian_() { return !!(CR.utuh && CR.utuh.baris.some(function (b) { return !crUtuhKosong_(b); })); }
+/** Sebab per baris, tanpa kiriman. Baris kosong diabaikan; isian satu sisi saja = merah. */
+function crUtuhResolusi_() {
+  const g = crGrupAktif_(), tercatat = {}, gelar = {}, dipakai = {};
+  ((g && g.roll) || []).forEach(function (r) { const k = crNorm_(r.noRoll); if (k && !tercatat[k]) tercatat[k] = r; });
+  (CR.baris || []).forEach(function (b, i) {
+    const k = crNorm_(b.noRoll);
+    if (b.status !== "ok" && !crBarisKosong_(b) && k && !crEndCut_(b.noRoll) && !(k in gelar)) gelar[k] = i;
+  });
+  return crUtuh_().baris.map(function (b, i) {
+    const r = { b: b, i: i, galat: [] };
+    if (crUtuhKosong_(b)) { r.kosong = true; return r; }
+    const no = String(b.noRoll || "").trim(), k = crNorm_(no);
+    r.no = no;
+    if (!no) r.galat.push("No roll wajib (tulisan di label roll).");
+    else if (crEndCut_(no)) r.galat.push("End cut bukan nomor roll.");
+    else if (/^[=+\-@']/.test(no)) r.galat.push("No roll tidak boleh diawali = + - @ '.");
+    else if (no.length > 30) r.galat.push("No roll paling panjang 30 huruf.");
+    else if (tercatat[k]) r.galat.push("Roll " + no + " sudah tercatat di kain · warna ini (" + tercatat[k].status + ").");
+    else if (k in dipakai) r.galat.push("No roll " + no + " sama dengan baris " + (dipakai[k] + 1) + ".");
+    else if (k in gelar) r.galat.push("Roll " + no + " ada di tabel gelaran (baris " + (gelar[k] + 1) + ") -- roll yang digelar bukan roll utuh.");
+    if (no && !(k in dipakai)) dipakai[k] = i;
+    const pt = String(b.panjang || "").trim(), pj = crParse_(pt);
+    if (!pt) r.galat.push("Panjang roll (yd) wajib.");
+    else if (isNaN(pj)) r.galat.push("Panjang " + pt + " bukan angka -- tulis seperti 54,5.");
+    else if (!(pj > 0)) r.galat.push("Panjang harus lebih dari 0 yd.");
+    else if (pj > CR_PANJANG_MAKS_YD) r.galat.push("Panjang " + crAngka_(pj) + " yd di luar batas wajar (maks " + crAngka_(CR_PANJANG_MAKS_YD) + " yd) -- periksa angkanya.");
+    else r.pj = pj;
+    return r;
+  });
+}
+function crUtuhBarisHtml_(b, i, mati) {
+  const m = mati ? " disabled" : "";
+  return '<div class="cr-utuh-baris" data-uid="' + crEsc_(b.uid) + '"><span class="cr-utuh-n cr-nomor">' + (i + 1) + '</span>' +
+    '<input class="cr-in cr-utuh-no" data-u="noRoll" type="text" autocomplete="off" spellcheck="false" aria-label="No roll baris ' + (i + 1) + '" value="' + crEsc_(b.noRoll) + '"' + m + '/>' +
+    '<input class="cr-in cr-utuh-pj" data-u="panjang" type="text" inputmode="decimal" autocomplete="off" aria-label="Panjang (yd) baris ' + (i + 1) + '" value="' + crEsc_(b.panjang) + '"' + m + '/>' +
+    '<button class="cr-hapus" type="button" data-utuh-hapus="' + crEsc_(b.uid) + '" aria-label="Hapus baris ' + (i + 1) + '" title="Hapus baris"' + m + '>&#215;</button>' +
+    '<div class="cr-galat cr-utuh-galat"></div></div>';
+}
+/** Kartu roll utuh untuk kain . warna terpilih. Dipanggil dari crRenderForm_ (ganti kain . warna, satuan, muat ulang PO). Terlipat
+ *  bawaan: pekerjaannya sesekali (biasanya sekali di akhir PO), tabel gelaran tetap yang pertama terlihat. */
+function crRenderUtuh_() {
+  const el = crEl_("cr-utuh"); if (!el) return;
+  const kw = crKwAktif_();
+  if (!kw || !CR.lap) { el.innerHTML = ""; return; }
+  if (!el.dataset.pasang) { el.addEventListener("click", crUtuhKlik_); el.addEventListener("input", crUtuhKetik_); el.dataset.pasang = "1"; }
+  const u = crUtuh_(), judul = '<h2 class="cr-judul">Roll utuh &#8212; ' + crEsc_(kw.kain + " · " + kw.warna) + '</h2>';
+  if (crKg_()) {
+    el.innerHTML = '<div class="cr-kartu cr-utuh"><div class="cr-utuh-kepala">' + judul + '</div><p class="cr-info cr-utuh-ket">Kain timbangan (kg): roll yang belum pernah digelar belum bisa didaftarkan di halaman ini.</p></div>';
+    return;
+  }
+  const mati = u.menyimpan ? " disabled" : "";
+  const tertunda = u.buka ? 0 : u.baris.filter(function (b) { return !crUtuhKosong_(b); }).length;
+  const kepala = '<div class="cr-utuh-kepala">' + judul + (tertunda ? '<small class="cr-utuh-tertunda">' + tertunda + ' baris belum disimpan</small>' : '') +
+    '<button class="cr-btn" type="button" data-utuh="buka" aria-expanded="' + u.buka + '"' + mati + '>' + (u.buka ? "Tutup" : "+ Daftarkan roll utuh") + '</button></div>';
+  const pesan = '<div class="cr-pesan hidden" id="cr-utuh-pesan"></div>';
+  if (!u.buka) {
+    el.innerHTML = '<div class="cr-kartu cr-utuh">' + kepala + '<p class="cr-info cr-utuh-ket">Roll yang belum pernah digelar (masih utuh) &#8212; didaftarkan supaya ikut neraca dan laporan cutting.</p>' + pesan + '</div>';
+    crUtuhPesanTampil_(); return;
+  }
+  if (!u.baris.length) crUtuhTambah_(3);
+  el.innerHTML = '<div class="cr-kartu cr-utuh">' + kepala +
+    '<p class="cr-info cr-utuh-ket">Roll yang belum pernah digelar. Sesudah tersimpan, roll tampil di neraca sebagai <b>Belum dipakai</b> dan ikut dihitung di <b>Masih di roll</b>. ' +
+    'Kalau nanti dipotong, ketik nomornya di tabel gelaran &#8212; panjangnya diambil dari sini.</p>' +
+    '<div class="cr-baris"><label class="cr-f cr-f-kode">Kode kain (semua roll)<input id="cr-utuh-kode" type="text" autocomplete="off" placeholder="opsional" value="' + crEsc_(u.kode) + '"' + mati + '/></label></div>' +
+    '<div class="cr-utuh-daftar" id="cr-utuh-daftar"><div class="cr-utuh-kolom" aria-hidden="true"><span>#</span><span>No roll</span><span>Panjang (yd)</span><span></span></div>' +
+    u.baris.map(function (b, i) { return crUtuhBarisHtml_(b, i, u.menyimpan); }).join("") + '</div>' +
+    '<div class="cr-aksi"><button class="cr-btn" type="button" data-utuh="tambah"' + mati + '>+ 3 baris</button>' +
+    '<button class="cr-btn cr-btn-utama" type="button" data-utuh="simpan"' + mati + '>' + (u.menyimpan ? "Menyimpan..." : "Simpan roll utuh") + '</button>' + pesan + '</div></div>';
+  crUtuhPesanTampil_();
+  crUtuhPerbarui_();
+}
+/** Sebab merah per baris TANPA membangun ulang isian -- fokus & kursor tetap (pola crPerbaruiTabel_). */
+function crUtuhPerbarui_() {
+  const R = crUtuhResolusi_(), w = crEl_("cr-utuh-daftar"); if (!w) return R;
+  R.forEach(function (r) {
+    const d = w.querySelector('.cr-utuh-baris[data-uid="' + r.b.uid + '"]'); if (!d) return;
+    const sebab = r.kosong ? "" : r.galat.join(" ");
+    d.classList.toggle("cr-utuh-salah", !!sebab);
+    const gl = d.querySelector(".cr-utuh-galat"); if (gl) gl.textContent = sebab;
+  });
+  return R;
+}
+function crUtuhPesan_(teks, ok) { crUtuh_().pesan = teks ? { teks: teks, ok: !!ok } : null; crUtuhPesanTampil_(); }
+function crUtuhPesanTampil_() {
+  const el = crEl_("cr-utuh-pesan"), p = CR.utuh && CR.utuh.pesan; if (!el) return;
+  if (!p) { el.className = "cr-pesan hidden"; el.textContent = ""; return; }
+  el.className = "cr-pesan " + (p.ok ? "cr-pesan-ok" : "cr-pesan-galat"); el.textContent = p.teks;
+}
+function crUtuhKlik_(ev) {
+  const t = ev.target && ev.target.closest ? ev.target.closest("[data-utuh],[data-utuh-hapus]") : null; if (!t) return;
+  const u = crUtuh_(); if (u.menyimpan) return;
+  if (t.hasAttribute("data-utuh-hapus")) {
+    const id = t.getAttribute("data-utuh-hapus");
+    u.baris = u.baris.filter(function (b) { return String(b.uid) !== id; });
+    if (!u.baris.length) crUtuhTambah_(1);
+    crRenderUtuh_(); return;
+  }
+  const a = t.getAttribute("data-utuh");
+  if (a === "buka") { u.buka = !u.buka; crRenderUtuh_(); }
+  else if (a === "tambah") { crUtuhTambah_(3); crRenderUtuh_(); }
+  else if (a === "simpan") crUtuhSimpan_();
+}
+function crUtuhKetik_(ev) {
+  const el = ev.target; if (!el || !el.getAttribute) return;
+  const u = crUtuh_(); if (u.menyimpan) return;
+  if (el.id === "cr-utuh-kode") { u.kode = el.value; return; }
+  const f = el.getAttribute("data-u"); if (!f) return;
+  const d = el.closest(".cr-utuh-baris"), uid = d ? d.getAttribute("data-uid") : "";
+  const b = u.baris.filter(function (x) { return String(x.uid) === uid; })[0]; if (!b) return;
+  b[f] = el.value;
+  crUtuhPerbarui_();
+}
+/** Satu kiriman untuk semua baris (rute menerima daftar roll). Kunci isian dilepas saat server menjawab, DITAHAN saat jawaban hilang. */
+async function crUtuhSimpan_() {
+  const u = crUtuh_(), kw = crKwAktif_(); if (u.menyimpan || !kw || crKg_()) return;
+  // Satu kiriman pada satu waktu: dua-duanya memuat ulang neraca sesudah selesai, dan muat ulang di TENGAH kiriman tabel gelaran
+  // menggambar ulang tabelnya sementara crSimpanSemua masih memegang tombol lama (pasangannya ada di crSimpanSemua).
+  if (CR.menyimpan) { crUtuhPesan_("Tabel gelaran sedang disimpan -- tunggu sampai selesai, lalu tekan Simpan roll utuh lagi.", false); return; }
+  const R = crUtuhPerbarui_(), isi = R.filter(function (r) { return !r.kosong; });
+  if (!isi.length) { crUtuhPesan_("Belum ada roll yang diisi.", false); return; }
+  const salah = isi.filter(function (r) { return r.galat.length; });
+  if (salah.length) { crUtuhPesan_(salah.length + " baris belum benar (baris " + salah.map(function (r) { return r.i + 1; }).join(", ") + ") -- lihat tulisan merah di barisnya. Belum ada yang dikirim.", false); return; }
+  if (!String(kw.kain || "").trim()) { crUtuhPesan_("Kelompok ini tanpa jenis kain -- roll tidak bisa didaftarkan.", false); return; }
+  const kode = String(u.kode || "").trim(), po = CR.po;
+  const p = { idPurchaseOrder: po, roll: isi.map(function (r) { return { jenisKain: kw.kain, warna: kw.warna, noRoll: r.no, kodeKain: kode, panjangAwal: r.pj, satuan: "yds" }; }) };
+  const nama = CR_KUNCI + ":utuh";
+  p.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_(nama, p) : String(Date.now()) + "-utuh";
+  const daftar = isi.map(function (r) { return r.no; }).join(", ");
+  u.menyimpan = true; u.pesan = { teks: "Menyimpan " + isi.length + " roll utuh ...", ok: true }; crRenderUtuh_();
+  try {
+    const d = await crKirim_("simpanRollKain", { payload: p });
+    if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_(nama);
+    u.menyimpan = false; u.baris = [];
+    u.pesan = { teks: d.sudahTercatat ? "Roll " + daftar + " SUDAH tersimpan sebelumnya -- kiriman tadi tidak dicatat dua kali." : (Number(d.tersimpan) || isi.length) + " roll utuh tersimpan: " + daftar + ".", ok: true };
+    crRenderUtuh_();
+    if (po === CR.po) crMuatPO_(false);
+  } catch (e) {
+    if (!e.jaringan && typeof rjdKunciLepas_ === "function") rjdKunciLepas_(nama);
+    u.menyimpan = false;
+    u.pesan = { teks: e.jaringan ? "Jawaban server tidak sampai -- roll MUNGKIN sudah tercatat. Tekan Simpan roll utuh lagi TANPA mengubah isian: server mengenali kiriman yang sama." : "Tidak tersimpan: " + e.message, ok: false };
+    crRenderUtuh_();
+  }
+}
+/** v472 (permintaan Femri 3 Des 2026): laporan cutting cetak = dokumen yang SAMA dengan tombol di Produksi > Rekap Kain
+ *  (cetak.html?jenis=laporancutting; pilihan Internal / Untuk klien / Format klien ada di halaman itu), dibuka di TAB BARU. */
+function crTombolCetak_(po) {
+  return '<a class="cr-btn cr-cetak" href="/p/cetak.html?jenis=laporancutting&amp;id=' + encodeURIComponent(po || CR.po) + '" target="_blank" rel="noopener">&#128438; Cetak laporan cutting</a>';
 }
 
 // ---------- mulai ----------
