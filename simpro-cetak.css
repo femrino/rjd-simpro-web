@@ -169,6 +169,17 @@ body:has(nav) { padding-top: 0; }
 .ck-spk-matrix td.belum{color:var(--ink-soft);font-style:italic;font-weight:400}
 .ck-spk-matrix .tot{background:var(--paper-2);font-weight:800}
 .ck-spk-matrix tfoot th,.ck-spk-matrix tfoot td{background:var(--paper-2);font-weight:800;border-top:1.5px solid var(--ink)}
+/* 3 Des 2026 (size anak tahap 1, jalan182): tabel size kartu ITEM di LAYAR menggulir, bukan memecah kata. Kolom size anak
+   (5-6 th .. 15+ th, gs >= @497) membuat tabel dress 8 kolom dan Konfirmasi Order 10 kolom; di layar sempit bundel Blogger
+   (body word-break:break-word) memecah angka & kepala di tengah ("210/8", "TO/TAL", "15/+") dan di 390 px tabel Konfirmasi
+   Order melewati kartunya. KHUSUS @media screen -- kertas tidak punya penggeser (pola PF-23): di A4 (718 / 794 px) tabel anak
+   terukur muat satu baris tanpa aturan ini, dan tabel yang jauh lebih lebar (order dewasa XS..5XL + Harga) tetap memeras diri
+   di kertas seperti sebelumnya alih-alih terpotong di tepinya. Kepala nowrap: "15+ th" tidak terlipat jadi "15+" / "th". */
+@media screen{
+  .ck-spk-gulir{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .ck-spk-gulir .ck-spk-matrix th,.ck-spk-gulir .ck-spk-matrix td{word-break:normal;overflow-wrap:normal}
+  .ck-spk-gulir .ck-spk-matrix thead th{white-space:nowrap}
+}
 /* ---- Galeri gambar desain (dikumpulkan dari semua warna dalam 1 ITEM) ---- */
 .ck-spk-galeri{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
 .ck-spk-galeri .sel{text-align:center;min-width:0}

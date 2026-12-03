@@ -1607,6 +1607,10 @@ body.sp-siap #sp-subtabs { visibility: visible; }
 
 @media (max-width: 620px) {
   .sp-det-kepala { grid-template-columns: 1fr 1fr; padding: 12px 13px; gap: 9px 14px; }
+  /* 3 Des 2026 (jalan181 C390): baris Purchase Order -- anak PERTAMA kepala, selalu terisi -- selebar kepala. ID PO tanpa spasi
+     ("260203/Marsmellow", PO hidup) tidak muat di setengah lebar dan dipecah bundel Blogger di tengah huruf ("Marsmello/w"); cacat
+     sejak v160 yang baru terlihat begitu fixture memakai bentuk PO hidup. ID itulah yang dicocokkan orang dengan label & surat jalan. */
+  .sp-det-kepala .sp-det-baris:first-child { grid-column: 1 / -1; }
   .sp-det-item { padding: 12px 13px; }
 }
 

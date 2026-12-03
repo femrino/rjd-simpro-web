@@ -2381,7 +2381,10 @@ function ckBuildItemGroupsHtml_(daftarItem, opsi){
         '</div>' +
       '</div>' +
       '<div class="ck-spk-body">' +
-        '<table class="ck-spk-matrix">' + kepala + badan + kaki + '</table>' +
+        // 3 Des 2026 (size anak tahap 1, jalan182): pembungkus penggulir tabel size -- KHUSUS LAYAR (aturannya di simpro-cetak.css
+        // @media screen). Kolom size anak membuat tabel dress 8 kolom & Konfirmasi Order 10; di layar sempit tabel memecah angka di
+        // tengah ("210/8") alih-alih menggulir. Di kertas pembungkus ini tidak berbuat apa pun.
+        '<div class="ck-spk-gulir"><table class="ck-spk-matrix">' + kepala + badan + kaki + '</table></div>' +
         // Gambar DULU, catatan di bawahnya -- sama dengan urutan di form order:
         // klien mengunggah foto acuan lebih dulu, keterangannya menyusul.
         // Kebutuhan kain per warna DILEWATI di SPK per line: yang memotong kain

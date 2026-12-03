@@ -3675,12 +3675,39 @@ function spMuatDetailOrder_() {
   });
 }
 
+/** Nama kain satu item di tab Detail Order (3 Des 2026). kainArtikel = daftar nama (jalur Order Request; jalur PO sejak gs @497).
+ *  Cadangannya komposisiKain Master Artikel (objek {nama, ...}) yang sudah dikirim jalur PO sejak lama -- tanpa cadangan ini SEMUA PO
+ *  tampil "Kain belum tercatat" walau kainnya terdaftar. */
+function spDetailNamaKain_(it) {
+  const sumber = (it.kainArtikel && it.kainArtikel.length) ? it.kainArtikel : (it.komposisiKain || []);
+  return sumber.map(function (k) { return (k && typeof k === "object") ? String(k.nama || k.jenis || "") : String(k || ""); })
+    .filter(function (x) { return x.trim() !== ""; });
+}
+
+/** Total pcs kepala Detail Order (3 Des 2026): totalQtyKeseluruhan (jalur Order Request; jalur PO sejak gs @497), cadangannya totalQty
+ *  -- jalur PO dulu hanya mengirim totalQty, jadi kepala "Total" tampil 0 pcs untuk SEMUA PO. */
+function spDetailTotal_(d) {
+  if (d.totalQtyKeseluruhan !== undefined && d.totalQtyKeseluruhan !== null) return Number(d.totalQtyKeseluruhan) || 0;
+  return Number(d.totalQty) || 0;
+}
+
 /** Tabel warna x size untuk satu item. */
 function spDetailTabelItem_(it) {
   const kolom = it.sizeColumns || [];
-  const adaNonStandar = (it.warnaList || []).some(function (w) {
-    return w.detailAllSizeParsed && w.detailAllSizeParsed.length;
-  });
+  // 3 Des 2026 (size anak tahap 1): size LABEL ("5-6 th", "S/M") ikut di sizeColumns sejak gs @497 dan nilainya tinggal di
+  // detailAllSizeParsed -- sel dibaca seperti halaman cetak (qtyDi di simpro-cetak.js), bukan dari sizeQty saja. "Size lain"
+  // tinggal untuk label yang TIDAK punya kolom (gs lama mengirim kolom baku saja), jadi layar ini benar dengan gs lama
+  // maupun baru dan satu label tidak pernah tampil dua kali (kolom kosong + "Size lain").
+  const qtyDi = function (w, sz) {
+    const sq = w.sizeQty || {};
+    if (sq[sz] !== undefined && sq[sz] !== null) return Number(sq[sz]) || 0;
+    const c = (w.detailAllSizeParsed || []).filter(function (x) { return (x.label || x.size || "") === sz; })[0];
+    return c ? (Number(c.qty) || 0) : 0;
+  };
+  const lainDari = function (w) {
+    return (w.detailAllSizeParsed || []).filter(function (x) { return kolom.indexOf(x.label || x.size || "") === -1; });
+  };
+  const adaNonStandar = (it.warnaList || []).some(function (w) { return lainDari(w).length > 0; });
   // v162: TETAP TABEL di layar sempit, tidak berubah jadi kartu.
   //
   // Kartu masuk akal untuk tabel berkolom banyak dan berteks panjang (daftar
@@ -3697,13 +3724,13 @@ function spDetailTabelItem_(it) {
       '<th class="num">Total</th>' +
     '</tr></thead><tbody>' +
     (it.warnaList || []).map(function (w) {
-      const lain = (w.detailAllSizeParsed || []).map(function (x) {
+      const lain = lainDari(w).map(function (x) {
         return rjdEscapeHtml_(x.label || x.size || "") + " " + (x.qty || 0);
       }).join(", ");
       return '<tr>' +
         '<td data-label="Warna"><b>' + rjdEscapeHtml_(w.warna || "-") + '</b></td>' +
         kolom.map(function (sz) {
-          const v = (w.sizeQty || {})[sz] || 0;
+          const v = qtyDi(w, sz);
           return '<td class="num" data-label="' + rjdEscapeHtml_(sz) + '">' +
             (v ? v : '<span class="sp-kosong">&#183;</span>') + '</td>';
         }).join("") +
@@ -3759,11 +3786,9 @@ function spRenderDetailOrder_() {
       // menandai kutipan, cuma menambah karakter di awal angka.
       (it.catatanOrder ? '<p class="sp-det-catatan sp-det-pre">' +
         rjdEscapeHtml_(it.catatanOrder) + '</p>' : '') +
-      ((it.kainArtikel && it.kainArtikel.length)
+      (spDetailNamaKain_(it).length
         ? '<p class="sp-det-kain"><b>Kain:</b> ' +
-          it.kainArtikel.map(function (k) {
-            return rjdEscapeHtml_(k.nama || k.jenis || k);
-          }).join(", ") + '</p>'
+          spDetailNamaKain_(it).map(function (k) { return rjdEscapeHtml_(k); }).join(", ") + '</p>'
         : '<p class="sp-det-kain sp-det-kain-kosong">Kain belum tercatat untuk item ini.</p>') +
       spDetailTabelItem_(it) +
       ((it.gambarOrder || it.scOrder) ? '<div class="sp-det-thumb-grid">' +
@@ -3794,7 +3819,7 @@ function spRenderDetailOrder_() {
         baris_("Klien", rjdEscapeHtml_(d.namaKlien || "-")) +
         baris_("Masuk", rjdEscapeHtml_(d.tanggalDiajukan || "-")) +
         baris_("Target kirim", rjdEscapeHtml_(d.targetTanggalKirim || "-")) +
-        baris_("Total", (d.totalQtyKeseluruhan || 0) + " pcs") +
+        baris_("Total", spDetailTotal_(d) + " pcs") +
       '</div>' +
 
       // Standar klien & asal kain ditaruh DI ATAS rincian item: keduanya
@@ -3821,10 +3846,22 @@ function spRenderDetailOrder_() {
             '" target="_blank">Buka dokumen standar</a></div>' : '') +
           '</div>';
       })() +
-      (d.kainDariKlien
+      // 3 Des 2026: blok ini dulu muncul di SEMUA order -- kainDariKlien selalu DAFTAR (kosong pun), dan daftar kosong bernilai
+      // benar di JS. Kini hanya kalau ada kainnya, dan kainnya disebut (nama, warna, jumlah, sudah/belum diterima, keterangan --
+      // isinya sama dengan tabel kain klien di halaman cetak; `tanggal` di sana = tanggal TERIMA).
+      ((Array.isArray(d.kainDariKlien) && d.kainDariKlien.length)
         ? '<div class="sp-det-blok sp-det-standar"><h4>Kain dari klien</h4>' +
           '<p>Kain disediakan klien. Kekurangan kain bukan tanggung jawab RJD &#8212; ' +
-          'catat pemakaian apa adanya supaya ada dasar saat ditanyakan.</p></div>'
+          'catat pemakaian apa adanya supaya ada dasar saat ditanyakan.</p>' +
+          '<ul class="sp-det-list">' + d.kainDariKlien.map(function (k) {
+            k = k || {};
+            return '<li><b>' + rjdEscapeHtml_(k.nama || "-") + '</b>' +
+              (k.warna ? ' &#183; ' + rjdEscapeHtml_(k.warna) : '') +
+              (Number(k.jumlah) ? ' &#183; ' + (Number(k.jumlah) || 0) + ' ' + rjdEscapeHtml_(k.satuan || "yds") : '') +
+              ' <span>' + (String(k.tanggal || "").trim() ? 'diterima ' + rjdEscapeHtml_(k.tanggal) : 'belum diterima') +
+                (String(k.keterangan || "").trim() ? ' &#183; ' + rjdEscapeHtml_(String(k.keterangan).trim()) : '') + '</span>' +
+            '</li>';
+          }).join("") + '</ul></div>'
         : '') +
 
       jadwal +
