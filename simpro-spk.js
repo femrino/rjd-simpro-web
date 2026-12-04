@@ -429,9 +429,12 @@ function spSesiSiap_() {
    tutup-tab adalah draft yang suatu hari terpakai untuk PO yang salah, dan
    "isian otomatis yang salah lebih berbahaya daripada kotak kosong".
 
-   KUNCINYA memuat PO **dan** line. Bukan divalidasi sesudah dibaca -- dijadikan
-   kunci -- supaya ganti line memberi form KOSONG dan kembali ke line semula
-   memberi angkanya lagi, tanpa satu baris perbandingan.
+   KUNCINYA memuat PO, dan line HANYA untuk form yang tabelnya milik satu line
+   (setoran: line dipilih SEBELUM tabelnya ada, dan isinya jatah line itu). Bukan
+   divalidasi sesudah dibaca -- dijadikan kunci -- supaya ganti line setoran
+   memberi form KOSONG dan kembali ke line semula memberi angkanya lagi, tanpa
+   satu baris perbandingan. Form bagi TIDAK berkunci line sejak v479 (PF-32,
+   alasannya di SP_DRAFT_FORM).
 
    Cap waktu `t` diperbarui tiap kali pengumpul jalan, dan pengumpul jalan pada
    SETIAP ketikan dan setiap render. Jadi `t` = kapan terakhir orangnya
@@ -443,8 +446,23 @@ function spSesiSiap_() {
    sudah terisi cenderung dibiarkan, itu sebabnya isian otomatis yang salah
    lebih mahal daripada kotak kosong. */
 const SP_DRAFT_UMUR_MS = 12 * 60 * 60 * 1000;
+/* v479 (AUDIT-PRODUKSI PF-32) -- form BAGI berkunci PO SAJA, di ruang kunci baru.
+   v344-v478 memberi bagi `kunci2: "sp-line"`. Tabel bagi ada DI ATAS pilihan line
+   dan isinya per PO (sisa PO, bukan jatah line), jadi urutan layarnya qty dulu,
+   baru line. Pada urutan itu draft tertulis di kunci line KOSONG, simpan sukses
+   menghapus kunci line TERPILIH, lalu muat ulang (spRenderForm membangun ulang
+   opsi #sp-line = kosong) memulihkan angka yang SUDAH tersimpan sambil berbunyi
+   "BELUM tersimpan" -- yang percaya lalu menyimpannya ke line lain = potongan yang
+   sama tercatat di dua line. Sisi baliknya: draft yang diketik SESUDAH memilih
+   line tidak pernah pulih. Ganti line tidak merender ulang tabel, jadi kotak di
+   layar memang tidak pernah ikut line; kuncinya kini sama.
+   `ruang: "bagipo"`, bukan "bagi": kunci PO-saja di ruang lama SAMA PERSIS dengan
+   kunci line-kosong v478, jadi sisa basi di tab yang terbuka saat rilis akan
+   dipulihkan sekali lagi. Ruang baru tidak pernah membaca kunci lama; sisa itu
+   mati bersama tabnya (sessionStorage) dan tidak perlu disapu -- penyapu kunci
+   yang tidak pernah dibaca tidak mengubah apa pun yang terlihat. */
 const SP_DRAFT_FORM = {
-  bagi:    { inp: ".sp-qty",        btn: "sp-simpan-btn",       data: "SP_PO",      kunci2: "sp-line" },
+  bagi:    { inp: ".sp-qty",        btn: "sp-simpan-btn",       data: "SP_PO",      kunci2: "", ruang: "bagipo" },
   cutting: { inp: ".sp-cut-qty",    btn: "sp-cut-simpan-btn",   data: "SP_CUT",     kunci2: "" },
   keluar:  { inp: ".sp-keluar-qty", btn: "sp-keluar-simpan",    data: "SP_KELUAR",  kunci2: "" },
   setoran: { inp: ".sp-setor-qty",  btn: "sp-setor-simpan-btn", data: "SP_SETOR",   kunci2: "sp-setor-line" }
@@ -462,7 +480,7 @@ function spDraftKunci_(nama) {
   const d = window[cfg.data];
   const idPo = (d && d.idPurchaseOrder) || window.SP_PO_AKTIF || "";
   const k2 = cfg.kunci2 ? ((document.getElementById(cfg.kunci2) || {}).value || "") : "";
-  return "sp_draft_" + nama + "_" + idPo + "_" + k2;
+  return "sp_draft_" + (cfg.ruang || nama) + "_" + idPo + "_" + k2;
 }
 
 function spDraftSimpan_(nama) {
