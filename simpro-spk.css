@@ -452,6 +452,17 @@ body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
      browser lama, dan HP yang dipakai di lantai produksi belum tentu baru. */
   .sp-tabelwrap-kartu { overflow-x: visible; }
 }
+/* v477 (size anak tahap 2; ditemukan jalan183 blok L di 761 px) -- KODE MARKER PECAH SEBELUM TANDA HUBUNG.
+   Di pita 761-~840 px tabel daftar marker duduk di lebar MINIMUM-nya (pembungkusnya menggulir), dan lebar minimum
+   kolom Kode yang dihitung Chrome sepertiga piksel LEBIH SEMPIT daripada segmen terpanjang kodenya: terukur kotak isi
+   40,1 px untuk "ANAK-" 40,4 px. Itu cukup membuat overflow-wrap: break-word (warisan bundel Blogger lewat body)
+   memecah DARURAT: "MK-ANAK-A" tampil "MK- / ANAK / -A". overflow-wrap: normal tidak mengubah lebar kolom mana pun
+   (break-word tidak ikut menghitung lebar minimum; hanya `anywhere` yang ikut), jadi yang hilang cuma pecah daruratnya:
+   "MK- / ANAK- / A", kelebihan sepertiga piksel jatuh ke padding sel. Dikurung >= 761 px: di mode kartu, kode panjang
+   tanpa titik patah tetap harus bisa dibungkus. Pita yang sama dengan tablet tegak (768 / 800 / 820 px). */
+@media (min-width: 761px) {
+  .sp-tabel td[data-label="Kode"] > b { overflow-wrap: normal; }
+}
 
 /* ---- Pemilih mode gelaran (Normal / Re-cut) ----
    Diletakkan paling atas dan dibuat besar: seluruh perilaku form berubah dari

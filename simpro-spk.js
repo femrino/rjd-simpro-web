@@ -2542,7 +2542,13 @@ function spMuatCutting() {
     method: "POST",
     body: JSON.stringify({
       idToken: SP_ID_TOKEN, action: "getPOUntukCutting",
-      idPurchaseOrder: window.SP_PO_AKTIF
+      idPurchaseOrder: window.SP_PO_AKTIF,
+      // v477 (size anak tahap 2): HANYA form hasil cutting yang meminta size LABEL
+      // ("5-6 th" .. "15+ th") sebagai kolom sendiri. Pemanggil lain rute yang sama
+      // (form QC, approval sampel) sengaja tidak mengirimnya: mereka masih bekerja
+      // per size baku sampai tahap 3. Butuh gs >= @498; gs lama mengabaikan bendera
+      // ini dan menjawab bentuk lama (label tetap di All Size), jadi urutan rilis aman.
+      sizeLabel: true
     })
   })
   .then(function (r) { return r.json(); }, spTandaiJaringan_)
@@ -9096,8 +9102,11 @@ function spRenderDaftarGelaran_() {
       '<th>Warna</th><th>Kain</th><th>Lapis</th>' +
       '<th>Potongan</th><th>Kain terpakai</th><th>Tanggal</th><th></th></tr></thead><tbody>' +
       tampil.map(function (g) {
+        // v477 (size anak tahap 2): teks MENTAH di sini, di-escape SEKALI saat ditulis ke sel di bawah. Dulu sz
+        // di-escape di sini DAN `per` di-escape lagi di sel -- tak terlihat selama sizenya baku (S, M, L), tapi
+        // label size dari Detail All Size diketik orang: "S & M" tampil "S &amp; M".
         const per = Object.keys(g.sizeQty).map(function (sz) {
-          return spEsc_(sz) + " " + g.sizeQty[sz];
+          return sz + " " + g.sizeQty[sz];
         }).join("  ");
         const recut = String(g.jenisGelaran || "").toLowerCase() === "re-cut";
         // Artikel hanya ditulis kalau PO memang punya lebih dari satu artikel.
@@ -9247,8 +9256,9 @@ function spRenderSetLengkap_() {
     }).join("");
 
     const barisKain = w.kain.map(function (k) {
+      // v477: teks mentah, di-escape SEKALI di sel "Per size" -- alasan yang sama dengan daftar gelaran.
       const per = Object.keys(k.sizeQty).map(function (sz) {
-        return spEsc_(sz) + " " + k.sizeQty[sz];
+        return sz + " " + k.sizeQty[sz];
       }).join("  ");
       const tahan = w.tertahan[k.jenis];
       return '<tr' + (tahan ? ' class="sp-kain-perhatikan"' : '') + '>' +
