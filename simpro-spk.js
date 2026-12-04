@@ -3008,8 +3008,11 @@ function spRenderRiwayatKeluar_() {
           (g0.keperluan ? ' \u00b7 ' + rjdEscapeHtml_(g0.keperluan) : '') +
         '</div>' +
         grup.map(function (x) {
+          // v478 (size anak tahap 3A): teks MENTAH di sini, di-escape SEKALI di <small> di bawah -- pola v477 daftar gelaran.
+          // Dulu sz di-escape di sini DAN `per` lagi di sel: label size dari Detail All Size diketik orang ("S & M" tampil
+          // "S &amp; M"), dan sejak gs @499 label itu memang sampai ke potongan keluar.
           const per = Object.keys(x.sizeQty || {}).map(function (sz) {
-            return rjdEscapeHtml_(sz) + " " + x.sizeQty[sz];
+            return sz + " " + x.sizeQty[sz];
           }).join("  ");
           return '<div class="sp-keluar-baris">' +
             '<span>' + rjdEscapeHtml_(x.warna || "-") +
@@ -3054,10 +3057,14 @@ function spSimpanKeluar_() {
   });
   const baris = Object.keys(perBaris).map(function (i) {
     const b = po.baris[i];
+    // v478 (size anak tahap 3A): medan detailAllSize DICABUT. Isinya teks Detail All Size ORDER warna ini (dari kolam),
+    // bukan potongan yang keluar -- gs <= @498 menyalinnya apa adanya ke baris potongan keluar dan pembacanya menghitung
+    // seluruh order sebagai keluar (tanda "SAMA DENGAN TEKS ORDER" di lihatSizeLabelHilir). gs @499 mengabaikannya; label
+    // yang keluar kini dikirim sebagai kunci sizeQty biasa.
     return {
       noSO: b.noSO || "", brand: b.brand || "", artikel: b.artikel || "",
       style: b.style || "", warna: b.warna || "",
-      detailAllSize: b.detailAllSize || "", sizeQty: perBaris[i]
+      sizeQty: perBaris[i]
     };
   });
   if (!baris.length) { alert("Belum ada qty yang diisi."); return; }
@@ -4093,8 +4100,10 @@ function spRenderSiapkan_() {
               "serahan " + spTglIndo_(bt.iso) + " \u00b7 " + bt.pcs + " pcs") +
           '</div>' +
           bt.baris.map(function (b) {
+        // v478 (size anak tahap 3A): teks MENTAH, di-escape SEKALI di .sp-siap-detail -- alasan yang sama dengan riwayat
+        // potongan keluar (sejak gs @499 serahan berlabel sampai ke papan ini).
         const per = Object.keys(b.sizeQty || {}).map(function (sz) {
-          return rjdEscapeHtml_(sz) + " " + b.sizeQty[sz];
+          return sz + " " + b.sizeQty[sz];
         }).join("  ");
         // v200: umur & PO sudah di kepala serahan -- baris cukup warna + size.
         const dipilih = !!(window.SP_SIAPKAN_PILIH || {})[b.idDistribusi];
