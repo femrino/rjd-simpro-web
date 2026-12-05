@@ -757,13 +757,18 @@ body:has(nav) { padding-top: 0; }
 .ck-lc-pr .ck-lc-sz { padding-left: 6px; padding-right: 6px; min-width: 2.4em; }
 .ck-lc-pr .ck-lc-sz-total { border-left: 1px solid var(--line); }
 /* 5 Nov 2026: roll beberapa rasio = beberapa baris di tabel per roll (ckLcPerRoll_). Garis DI DALAM satu roll putus-putus; sel Roll &
-   Kirim yang digabung (rowspan) bergaris penuh di bawah baris terakhir, jadi batas antar roll tetap tegas -- di layar maupun kertas. */
+   Panjang (v482; dulu Kirim) yang digabung (rowspan) bergaris penuh di bawah baris terakhir, jadi batas antar roll tetap tegas -- di layar maupun kertas. */
 .ck-lc-pr tr.ck-lc-roll-dalam td:not([rowspan]) { border-bottom-style: dashed; }
+/* v482: kolom Tanggal tabel per roll (dd/mm/yy per pemakaian) tidak membungkus; angka tabular supaya tanggal sekolom lurus. */
+.ck-lc-pr .ck-lc-tgl { white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Di KERTAS sel dirapatkan (4 px, size 3 px) -- kertas tidak bisa digeser, dan lebar minimum tabel ditentukan jumlah size
    DAN panjang kode marker ("kode x lapis" tak boleh putus). Terukur v400 (font asli, isi A4 718 px), tanpa -> dengan:
    kode pendek (MANSL 288) 5 size 656 -> 578, 7 size 739 -> 649, 9 size 822 -> 720 (~0,3% dikecilkan); kode panjang tanpa
    spasi (fixture jalan139) 2 size 663 -> 607, 4 size 746 -> 678, 5 size 787 -> 713, 6 size 829 -> 749 (~4% dikecilkan --
    batas yang DITERIMA). Ambang "rapat hanya bila >= 7 size" dicoba lalu DIBUANG: kode panjang sudah melewati A4 di 4 size.
+   v482 (kolom Tanggal + Marker | Lapis, pilihan A Femri 5 Des 2026; lebar MINIMUM tabel, PDF A4 sungguhan): MANSL 288 548 -> 672 (tidak
+   dikecilkan); MNVDCG 370 6 size anak 569 -> 693, kode marker 3 baris, 5 halaman; kode panjang 6 size dikecilkan 5,2% -> 13,3%. Rapat
+   kertas inilah yang membuat bentuk MANSL tetap muat (jalan139 P10).
    Huruf tidak dikecilkan (PF-28); layar tetap lega + menggeser. */
 @media print {
   .ck-lc-tabel.ck-lc-pr th, .ck-lc-tabel.ck-lc-pr td { padding-left: 4px; padding-right: 4px; }

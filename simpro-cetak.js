@@ -1478,27 +1478,39 @@ function ckLcNeraca_(PR){
   }).join("") + '</div>';
 }
 
+/** v482: sel Tanggal tabel per roll -- tanggal potong PEMAKAIAN (pakai[].tanggal / endCut.gelaran[].tanggal, dikirim gs sejak 18 Nov 2026),
+ *  dd/mm/yy lewat ckLcfTgl_ (sama dengan kolom Date format klien; teks bukan ISO di-escape di sana). Kosong untuk roll belum dipakai &
+ *  data tanpa tanggal. Marker dan Lapis dua sel: kode boleh membungkus di spasinya (kertas tidak bisa digeser), lapis rata kanan. */
+function ckLcTglSel_(p){ return '<td class="ck-lc-tgl">' + (p && p.tanggal ? ckLcfTgl_(p.tanggal) : '') + '</td>'; }
+function ckLcMkLapis_(p){ return '<td>' + rjdEscapeHtml_(p.kode) + '</td><td class="num">' + rjdEscapeHtml_(p.lapis) + '</td>'; }
+
 /** 3. Rincian per roll -- ringkasan per rasio, lalu roll dikelompokkan per rasio, kolom hasil per size, End cut, total, sorotan.
  *  v412 (pilihan 1 Femri, 4 Nov 2026): SUBTOTAL per rasio KELUAR dari tabel per roll dan jadi tabel "Ringkasan per rasio" di atasnya.
  *  Alasannya data, bukan cuma kerapian: size tumpang tindih antar rasio (MANSL 288: S di Rasio 1 & 3, M di Rasio 2/3/4/End cut),
  *  jadi hasil per rasio tidak terbaca dari bab 1; dan yang berguna dibandingkan adalah % SHORT per rasio (MANSL 288: Rasio 3 2,1%
  *  vs Rasio 1 1,1%) -- sementara subtotal lama hanya memberi JUMLAH, tersebar di beberapa halaman, kolom % kosong. Ringkasan
- *  menjumlah ke Total yang sama (rasio + End cut = Total), jadi lembar tim cutting tetap bisa dicocokkan per rasio. */
+ *  menjumlah ke Total yang sama (rasio + End cut = Total), jadi lembar tim cutting tetap bisa dicocokkan per rasio.
+ *  v482 (pilihan A Femri dari pratinjau cetak 5 Des 2026): kolom tabel per roll = neraca layar v481 -- Tanggal | Roll | Panjang | Marker |
+ *  Lapis | Aktual | Sisa | Selisih | % | size. "Kirim" jadi "Panjang" (kelompok kg: "Berat") di kedua tabel & catatan kakinya.
+ *  Ongkos lebar DITERIMA dari pratinjau (PDF A4 sungguhan): MANSL 288 tetap tidak dikecilkan; MNVDCG 370 (6 size anak) kode marker
+ *  jadi 3 baris & 5 halaman (dulu 2 baris, 4 halaman); kode panjang 6 size dikecilkan 13,3% (dulu 5,2%). Tanggal dd/mm yang dicoba
+ *  cuma hemat 20 px dan tidak mengubah hasil itu, jadi bentuknya tetap dd/mm/yy seperti layar & format klien. */
 function ckLcPerRoll_(d, PR){
   const sz = d.sizeKolom || [];
   const isi = PR.kelompok.map(function(g){
-    const u = ckSatuanTeks_(g.satuan);
-    // Kolom size = size yang ada hasilnya di KELOMPOK ini (kain lain di PO yang sama bisa berbeda); 7 kolom tetap + size + Total.
-    const szK = ckSizeAda_((g.ringkasan || {}).perSize, sz), nk = 8 + szK.length;
+    const u = ckSatuanTeks_(g.satuan), kolPj = g.satuan === "kg" ? "Berat" : "Panjang";   // v482: judul kolom = layar v481
+    // Kolom size = size yang ada hasilnya di KELOMPOK ini (kain lain di PO yang sama bisa berbeda). v482: 9 kolom tetap (Tanggal, Roll,
+    // Panjang, Marker, Lapis, Aktual, Sisa, Selisih, %) + size + Total.
+    const szK = ckSizeAda_((g.ringkasan || {}).perSize, sz), nk = 10 + szK.length;
     const selSz = function(ps, pcs){ return szK.map(function(z){ return '<td class="num ck-lc-sz">' + (ps && ps[z] ? ckAngka_(ps[z], 0) : '') + '</td>'; }).join('') +
       '<td class="num ck-lc-sz-total"><b>' + ckAngka_(pcs || 0, 0) + '</b></td>'; };
     // Urut KODE rasio (1, 2, 3 ...), bukan kemunculan roll pertama: roll dua marker bisa membuat Rasio 3 muncul sebelum Rasio 2.
     const rasioUrut = (g.rasio || []).slice().sort(function(a, b){ if (!a.idMarker !== !b.idMarker) return a.idMarker ? -1 : 1;
       return String(a.kode || '').localeCompare(String(b.kode || ''), 'id', { numeric: true }); });
-    // Ringkasan per rasio: satu baris per rasio ber-marker + End cut + Total. % short = -selisih / kirim (bandingkan antar rasio).
+    // Ringkasan per rasio: satu baris per rasio ber-marker + End cut + Total. % short = -selisih / panjang (bandingkan antar rasio).
     const persenShort = function(sel, kirim){ return kirim ? ckAngka_(Math.abs(sel || 0) / kirim * 100, 1) + '%' : ''; };
     // Roll belum dipakai (kelompok tanpa marker) IKUT sebagai baris sendiri: kirim & jumlah rollnya masuk Total, jadi tanpa baris ini
-    // kolom Kirim/Roll tidak menjumlah (jalan139 P3d). Aktual/sisa/short "--": roll itu belum digelar atau diukur.
+    // kolom Panjang/Roll tidak menjumlah (jalan139 P3d). Aktual/sisa/short "--": roll itu belum digelar atau diukur.
     const adaRasio = rasioUrut.some(function(R){ return R.kode; });
     const ringkas = rasioUrut.map(function(R){
       const t = R.subtotal || {};
@@ -1522,11 +1534,11 @@ function ckLcPerRoll_(d, PR){
       '<td class="num">' + ckAngka_(sR.material) + '</td><td class="num">' + ckAngka_(sR.konsumsi) + '</td><td class="num">' + ckAngka_(sR.sisaAkhir) + '</td>' +
       '<td class="num">' + ckTanda_(-(sR.short || 0)) + '</td><td class="num ck-lc-rr-persen">' + (sR.shortPersen === null || sR.shortPersen === undefined ? '' : ckAngka_(Math.abs(sR.shortPersen), 1) + '%') + '</td>' + selSz(sR.perSize, sR.pcs) + '</tr>';
     const tabelRingkas = adaRasio ? '<div class="ck-lc-rr-judul">Ringkasan per rasio</div><div class="ck-lc-wrap"><table class="ck-dok-tabel ck-lc-tabel ck-lc-rr"><thead><tr><th rowspan="2">Rasio</th><th class="num" rowspan="2">Roll</th>' +
-      '<th class="num" rowspan="2">Kirim (' + u + ')</th><th class="num" rowspan="2">Aktual</th><th class="num" rowspan="2">Sisa</th><th class="num" rowspan="2">Short</th><th class="num" rowspan="2">% short</th>' +
+      '<th class="num" rowspan="2">' + kolPj + ' (' + u + ')</th><th class="num" rowspan="2">Aktual</th><th class="num" rowspan="2">Sisa</th><th class="num" rowspan="2">Short</th><th class="num" rowspan="2">% short</th>' +
       '<th colspan="' + (szK.length + 1) + '" class="ck-lc-sz-kepala">Hasil cutting (pcs)</th></tr><tr>' +
       szK.map(function(z){ return '<th class="num ck-lc-sz">' + rjdEscapeHtml_(z) + '</th>'; }).join('') + '<th class="num ck-lc-sz-total">Total</th></tr></thead>' +
       '<tbody>' + ringkas + ringkasEc + ringkasTotal + '</tbody></table></div>' +
-      '<p class="ck-lc-catatan">% short = short &#247; kirim per rasio -- bandingkan antar rasio: yang jauh di atas Total patut diperiksa panjang gelaran atau batch rollnya. ' +
+      '<p class="ck-lc-catatan">% short = short &#247; ' + kolPj.toLowerCase() + ' per rasio -- bandingkan antar rasio: yang jauh di atas Total patut diperiksa panjang gelaran atau batch rollnya. ' +
       'Tiap kolom: rasio + End cut = Total (End cut dipotong dari sisa roll, jadi sisanya tercatat negatif). ' +
       '<b>Sisa di baris Total = sisa potongan</b> (potongan pendek, bukan kain utuh -- lihat Neraca kain).</p>' : '';
     const baris = rasioUrut.map(function(R){
@@ -1536,27 +1548,29 @@ function ckLcPerRoll_(d, PR){
         ' &#183; ' + (R.roll || []).length + ' roll</td></tr>';
       const rows = (R.roll || []).map(function(x){
         const kelas = x.tanda === "periksa" ? ' class="ck-lc-periksa"' : (x.tanda === "perhatikan" ? ' class="ck-lc-perhatikan"' : '');
-        const pakai = (x.pakai || []).length ? x.pakai.map(function(p){ return rjdEscapeHtml_(p.kode) + CK_NBSP + '&#215;' + CK_NBSP + rjdEscapeHtml_(p.lapis); }).join('<br>') : '&#8212;';
+        // v482: marker, lapis & tanggal tiga sel; data server lama (pakai tanpa aktual) tetap SATU baris, tiap pemakaian satu baris teks di ketiganya.
+        const pakai = (x.pakai || []).length ? x.pakai.map(function(p){ return rjdEscapeHtml_(p.kode); }).join('<br>') : '&#8212;';
+        const lapisT = (x.pakai || []).map(function(p){ return rjdEscapeHtml_(p.lapis); }).join('<br>');
+        const tglT = (x.pakai || []).map(function(p){ return p.tanggal ? ckLcfTgl_(p.tanggal) : ''; }).join('<br>');
         const pct = x.selisih === null || x.selisih === undefined ? '<span class="ck-lc-kecil">' + rjdEscapeHtml_(String(x.status || '').toLowerCase()) + '</span>'
           : ckAngka_(x.persen, 1) + '%' + (x.tanda === "periksa" || x.tanda === "perhatikan" ? '<div class="ck-lc-kecil">' + x.tanda + '</div>' : '');
-        // 5 Nov 2026 (permintaan Femri, roll 10 MCONX A34): roll beberapa marker/rasio = SATU BARIS PER PEMAKAIAN; hanya Roll & Kirim
-        // digabung (rowspan); aktual & hasil per size milik pemakaiannya; Sisa / Selisih / % milik roll -> di baris penutup (terakhir,
+        // 5 Nov 2026 (permintaan Femri, roll 10 MCONX A34): roll beberapa marker/rasio = SATU BARIS PER PEMAKAIAN; hanya Roll & Panjang
+        // digabung (rowspan); tanggal (v482), marker, lapis, aktual & hasil per size milik pemakaiannya; Sisa / Selisih / % milik roll -> di baris penutup (terakhir,
         // server sudah mengurutkannya). Butuh gs >= @441 (pakai[].aktual); tanpa itu tetap satu baris seperti dulu.
         const pk = x.pakai || [];
         if (pk.length > 1 && pk.every(function(p){ return p.aktual !== undefined && p.aktual !== null; })) {
           const n = pk.length, tanda = x.tanda === "periksa" ? "ck-lc-periksa" : (x.tanda === "perhatikan" ? "ck-lc-perhatikan" : "");
           return pk.map(function(p, i){
             const akhir = i === n - 1, kls = [tanda, akhir ? '' : 'ck-lc-roll-dalam'].filter(function(c){ return c; }).join(' ');
-            return '<tr' + (kls ? ' class="' + kls + '"' : '') + '>' + (i === 0 ? '<td class="ck-lc-no" rowspan="' + n + '">' + rjdEscapeHtml_(x.noRoll || '-') + '</td>' : '') +
-              '<td>' + rjdEscapeHtml_(p.kode) + CK_NBSP + '&#215;' + CK_NBSP + rjdEscapeHtml_(p.lapis) + '</td>' +
-              (i === 0 ? '<td class="num" rowspan="' + n + '">' + ckAngka_(x.kirim) + '</td>' : '') + '<td class="num">' + ckAngka_(p.aktual) + '</td>' +
+            return '<tr' + (kls ? ' class="' + kls + '"' : '') + '>' + ckLcTglSel_(p) + (i === 0 ? '<td class="ck-lc-no" rowspan="' + n + '">' + rjdEscapeHtml_(x.noRoll || '-') + '</td>' +
+              '<td class="num" rowspan="' + n + '">' + ckAngka_(x.kirim) + '</td>' : '') + ckLcMkLapis_(p) + '<td class="num">' + ckAngka_(p.aktual) + '</td>' +
               (akhir ? '<td class="num">' + (x.sisa === null || x.sisa === undefined ? '&#8212;' : ckAngka_(x.sisa) + ckUkurAsli_(x, u)) + '</td>' +
                 '<td class="num' + (x.selisih < 0 ? ' ck-lc-merah' : '') + '">' + (x.selisih === null || x.selisih === undefined ? '&#8212;' : ckTanda_(x.selisih)) + '</td>' +
                 '<td class="num">' + pct + '</td>' : '<td class="num"></td><td class="num"></td><td class="num"></td>') + selSz(p.perSize, p.pcs) + '</tr>';
           }).join("");
         }
-        return '<tr' + kelas + '><td class="ck-lc-no">' + rjdEscapeHtml_(x.noRoll || '-') + '</td><td>' + pakai + '</td>' +
-          '<td class="num">' + ckAngka_(x.kirim) + '</td><td class="num">' + ckAngka_(x.aktual) + '</td>' +
+        return '<tr' + kelas + '><td class="ck-lc-tgl">' + tglT + '</td><td class="ck-lc-no">' + rjdEscapeHtml_(x.noRoll || '-') + '</td>' +
+          '<td class="num">' + ckAngka_(x.kirim) + '</td><td>' + pakai + '</td><td class="num">' + lapisT + '</td><td class="num">' + ckAngka_(x.aktual) + '</td>' +
           '<td class="num">' + (x.sisa === null || x.sisa === undefined ? '&#8212;' : ckAngka_(x.sisa) + ckUkurAsli_(x, u)) + '</td>' +
           '<td class="num' + (x.selisih < 0 ? ' ck-lc-merah' : '') + '">' + (x.selisih === null || x.selisih === undefined ? '&#8212;' : ckTanda_(x.selisih)) + '</td>' +
           '<td class="num">' + pct + '</td>' + selSz(x.perSize, x.pcs) + '</tr>';
@@ -1566,12 +1580,13 @@ function ckLcPerRoll_(d, PR){
     const ec = g.endCut || { gelaran: [] };
     const endCut = (ec.gelaran || []).length ? '<tr class="ck-lc-rasio"><td colspan="' + nk + '"><b>End cut</b> &#183; memakai lagi potongan sisa roll</td></tr>' +
       ec.gelaran.map(function(x){
-        return '<tr class="ck-lc-ec"><td></td><td>' + rjdEscapeHtml_(x.kode) + CK_NBSP + '&#215;' + CK_NBSP + rjdEscapeHtml_(x.lapis) + '</td>' +
-          '<td class="num">&#8212;</td><td class="num">' + ckAngka_(x.aktual) + '</td><td class="num">&#8212;</td><td class="num">&#8212;</td><td></td>' + selSz(x.perSize, x.pcs) + '</tr>';
+        return '<tr class="ck-lc-ec">' + ckLcTglSel_(x) + '<td></td><td class="num">&#8212;</td>' + ckLcMkLapis_(x) +
+          '<td class="num">' + ckAngka_(x.aktual) + '</td><td class="num">&#8212;</td><td class="num">&#8212;</td><td></td>' + selSz(x.perSize, x.pcs) + '</tr>';
       }).join("") : '';
     const s = g.ringkasan || {};
-    const total = '<tr class="ck-lc-kaki ck-lc-total"><td>Total</td><td></td>' +
-      '<td class="num">' + ckAngka_(s.material) + '</td><td class="num">' + ckAngka_(s.konsumsi) + '</td><td class="num">' + ckAngka_(s.sisaAkhir) + '</td>' +
+    // v482: "Total" merentang Tanggal + Roll; sel Marker & Lapis kosong (lapis marker berbeda tidak dijumlah) -- bentuk kaki neraca layar.
+    const total = '<tr class="ck-lc-kaki ck-lc-total"><td colspan="2">Total</td>' +
+      '<td class="num">' + ckAngka_(s.material) + '</td><td></td><td></td><td class="num">' + ckAngka_(s.konsumsi) + '</td><td class="num">' + ckAngka_(s.sisaAkhir) + '</td>' +
       '<td class="num">' + ckTanda_(-(s.short || 0)) + '</td><td class="num">' + (s.shortPersen === null || s.shortPersen === undefined ? '' : ckAngka_(Math.abs(s.shortPersen), 1) + '%') + '</td>' + selSz(s.perSize, s.pcs) + '</tr>';
     const so = g.sorotan || {};
     const sorot = so.roll ? '<p class="ck-lc-sorot"><b>' + so.roll + ' roll di luar batas wajar</b> (' + so.periksa + ' periksa, ' + so.perhatikan + ' perhatikan) menyumbang ' +
@@ -1583,7 +1598,8 @@ function ckLcPerRoll_(d, PR){
     const tanpa = (g.tanpaRoll || []).length ? '<p class="ck-lc-catatan">Tanpa roll (form gelaran lama, tidak masuk neraca roll): ' +
       g.tanpaRoll.map(function(t){ return t.gelaran + ' gelaran ' + rjdEscapeHtml_(t.jenis) + ' ' + ckAngka_(t.panjang) + ' ' + u + ', ' + t.pcs + ' pcs'; }).join('; ') + '.</p>' : '';
     return '<div class="ck-lc-kel"><div class="ck-lc-kel-judul"><b>' + rjdEscapeHtml_(g.jenisKain) + ' &#183; ' + rjdEscapeHtml_(g.warna) + '</b></div>' + sorot + tabelRingkas +
-      '<div class="ck-lc-rr-judul">Per roll</div><div class="ck-lc-wrap"><table class="ck-dok-tabel ck-lc-tabel ck-lc-pr"><thead><tr><th rowspan="2">Roll</th><th rowspan="2">Marker &#215; lapis</th><th class="num" rowspan="2">Kirim (' + u + ')</th>' +
+      '<div class="ck-lc-rr-judul">Per roll</div><div class="ck-lc-wrap"><table class="ck-dok-tabel ck-lc-tabel ck-lc-pr"><thead><tr><th rowspan="2">Tanggal</th><th rowspan="2">Roll</th><th class="num" rowspan="2">' + kolPj + ' (' + u + ')</th>' +
+      '<th rowspan="2">Marker</th><th class="num" rowspan="2">Lapis</th>' +
       '<th class="num" rowspan="2">Aktual</th><th class="num" rowspan="2">Sisa</th><th class="num" rowspan="2">Selisih</th><th class="num" rowspan="2">%</th>' +
       '<th colspan="' + (szK.length + 1) + '" class="ck-lc-sz-kepala">Hasil cutting (pcs)</th></tr><tr>' +
       szK.map(function(z){ return '<th class="num ck-lc-sz">' + rjdEscapeHtml_(z) + '</th>'; }).join('') + '<th class="num ck-lc-sz-total">Total</th></tr></thead>' +
@@ -1591,9 +1607,9 @@ function ckLcPerRoll_(d, PR){
   }).join("");
   const a = PR.ambang || {};
   return '<div class="ck-lc-blok"><h2>3. Rincian per roll</h2>' + isi +
-    '<p class="ck-lc-catatan">Aktual = panjang gelaran &#215; lapis. Selisih = aktual + sisa &#8722; kirim (negatif = kurang dari bahan kirim). ' +
-    '% = selisih &#247; kirim: wajar sampai ' + (a.wajar || 3) + '%, di atas ' + (a.periksa || 7) + '% periksa. Total: kirim = material, aktual = konsumsi (roll + end cut), sisa = sisa potongan. ' +
-    'Roll yang digelar beberapa rasio: satu baris per rasio (roll &amp; kirim digabung; sisa, selisih &amp; % di baris penutup), tampil di kelompok rasio ' +
+    '<p class="ck-lc-catatan">Aktual = panjang gelaran &#215; lapis. Panjang = panjang roll yang dikirim (kain kg: berat). Selisih = aktual + sisa &#8722; panjang (negatif = kurang dari bahan kiriman). ' +
+    '% = selisih &#247; panjang: wajar sampai ' + (a.wajar || 3) + '%, di atas ' + (a.periksa || 7) + '% periksa. Total: panjang = material, aktual = konsumsi (roll + end cut), sisa = sisa potongan. ' +
+    'Roll yang digelar beberapa rasio: satu baris per rasio (roll &amp; panjang digabung; sisa, selisih &amp; % di baris penutup), tampil di kelompok rasio ' +
     'tempat roll itu ditutup; di Ringkasan per rasio hasil tiap pemakaian dihitung ke rasionya sendiri. ' +
     'Sisa per roll = potongan yang tersisa saat roll itu selesai digelar; sebagian besar lalu dipakai lagi oleh End cut.' +
     (PR.gugur ? ' ' + PR.gugur + ' pemakaian roll tidak dihitung (gelarannya dibatalkan).' : '') + '</p></div>';
