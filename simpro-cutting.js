@@ -327,9 +327,11 @@ const CR_NBSP = String.fromCharCode(160);
 function crTeksPakai_(x) { return crEsc_(crNamaMarker_(x.idMarker)) + CR_NBSP + "×" + CR_NBSP + crEsc_(x.lapis); }
 /**
  * 5 Nov 2026 (permintaan Femri): baris neraca untuk roll / End cut dengan BEBERAPA pemakaian -- satu <tr> per pemakaian.
- * `kepala` = sel yang digabung (rowspan: Roll & Kirim), hanya di baris pertama. `ekor` (Sisa + Selisih) dan `status` hanya di
+ * `kepala` = sel yang digabung (rowspan: Roll & Panjang/Berat), hanya di baris pertama. `ekor` (Sisa + Selisih) dan `status` hanya di
  * baris TERAKHIR; baris lain sel kosong. Pemakaian penutup roll (rollSelesai) SELALU terakhir, urutan lain dipertahankan.
  * Baris yang bukan terakhir bergaris putus-putus supaya satu roll tetap terbaca satu kelompok.
+ * 5 Des 2026: tiap baris membawa Tanggal SENDIRI (kolom pertama, sebelum sel yang digabung -- grid tabel menaruhnya di kolom 0 walau
+ * Roll & Panjang ber-rowspan) dan pensil koreksi SENDIRI (kolom terakhir).
  */
 function crPakaiBaris_(pakai, kepala, ekor, status, sel, selSz, kelas, fAkt) {
   fAkt = fAkt || function (x) { return x.aktualYd; };
@@ -338,17 +340,17 @@ function crPakaiBaris_(pakai, kepala, ekor, status, sel, selSz, kelas, fAkt) {
   return urut.map(function (x, i) {
     const akhir = i === urut.length - 1;
     const k = [kelas, akhir ? "" : "cr-roll-dalam"].filter(function (c) { return c; }).join(" ");
-    return '<tr' + (k ? ' class="' + k + '"' : '') + '>' + (i === 0 ? kepala : '') + '<td>' + crTeksPakaiKoreksi_(x) + '</td>' +
+    return '<tr' + (k ? ' class="' + k + '"' : '') + '>' + crSelTgl_(x) + (i === 0 ? kepala : '') + crSelPakai_(x) +
       '<td class="num">' + sel(fAkt(x)) + '</td>' + (akhir ? ekor : '<td class="num"></td><td class="num"></td>') +
-      selSz(x.perSize, x.pcs) + (akhir ? status : '<td></td>') + '</tr>';
+      selSz(x.perSize, x.pcs) + (akhir ? status : '<td></td>') + crSelKoreksi_(x) + '</tr>';
   }).join("");
 }
 /* ============================================================
  * KOREKSI BARIS NERACA (5 Nov 2026, permintaan Femri: "perlu solusi untuk edit jika ada kesalahan input"; butuh gs >= @442)
- * Tombol pensil di sel Marker x lapis tiap pemakaian (roll & End cut) membuka panel berisi nilai LAMA. Yang dikirim ke
+ * Tombol pensil tiap pemakaian (roll & End cut; sejak 5 Des 2026 di kolom TERAKHIR, dulu di sel Marker x lapis) membuka panel berisi nilai LAMA. Yang dikirim ke
  * koreksiCuttingRoll HANYA medan yang diubah: server mengganti gelaran (pengganti ditulis dulu, lama dibatalkan) atau menimpa
  * sisa / data roll dengan jejak, dan mencatat Log Koreksi Cutting. Sisa hanya di baris PENUTUP roll; End cut tanpa sisa/roll;
- * kirim (yd) hanya untuk roll yang dicatat dalam yard. Alasan wajib (server juga menolak). Kunci kiriman terikat isian
+ * panjang roll (yd) hanya untuk roll yang dicatat dalam yard. Alasan wajib (server juga menolak). Kunci kiriman terikat isian
  * (rjdKunciIsian_) dan tombol dikunci selama mengirim: jawaban yang hilang -> Simpan lagi TANPA mengubah = kiriman yang sama.
  * Ikon SVG (bukan teks): textContent sel tidak berubah, jadi pencocokan teks marker di tempat lain tetap utuh.
  * ============================================================ */
@@ -358,9 +360,27 @@ function crTombolKoreksi_(x) {
   return '<button class="cr-koreksi-btn" type="button" data-koreksi="' + crEsc_(x.idPemakaian) + '" aria-label="Koreksi ' + crEsc_(crNamaMarker_(x.idMarker)) +
     ' &#215; ' + crEsc_(x.lapis) + '" title="Koreksi baris ini">' + CR_KOREKSI_IKON + '</button>';
 }
-/** Teks marker x lapis + tombol koreksi dalam SATU kotak tak terputus: tanpa itu tombol turun ke baris kedua di sel yang teks markernya
- *  panjang (MOTIFPANELDEPANBELAKANGXL x 20) dan baris neraca meninggi 21 px -- terukur jalan137 J. */
-function crTeksPakaiKoreksi_(x) { return '<span class="cr-pakai">' + crTeksPakai_(x) + crTombolKoreksi_(x) + '</span>'; }
+/* NISAN 5 Des 2026: crTeksPakaiKoreksi_ (teks marker + pensil dalam satu kotak tak terputus, 5 Nov 2026) DIHAPUS -- permintaan Femri
+ * "pensil disamakan dengan tombol hapus baris (dipinggir) agar seragam dan rapi". Pensil yang menempel di teks marker ikut panjang
+ * kodenya: terukur ~20 posisi mendatar berbeda di 54 baris MANSL 288. Sekarang kolom sendiri di pinggir kanan (crSelKoreksi_), seperti
+ * x di tabel isian; sel marker cuma teks (crSelPakai_). Konsekuensi yang disetujui Femri dari pratinjau: di layar yang tabelnya menggeser
+ * (<= ~900 px) pensil baru terlihat sesudah digeser ke kanan -- sama seperti x tabel isian di lebar itu. Kolom pensil MENEMPEL
+ * (sticky) sengaja tidak dipakai: kolom menempel pernah dicoba 2 Nov 2026 dan dicabut (lihat nisan di simpro-cutting.css). */
+/** Sel Marker + sel Lapis (5 Des 2026, usul tambahan Femri: "kolom MARKER x LAPIS dipisah menjadi kolom MARKER dan kolom LAPIS" --
+ *  seperti kolom RASIO & JUMLAH LAYER di lembar tim). Span cr-pakai = nowrap: kode marker bisa berspasi ("Rasio 1 - S 2XL"). Lapis rata
+ *  kanan seperti angka lain. crTeksPakai_ (kode x lapis berspasi tak-putus) tetap dipakai judul panel koreksi. */
+function crSelPakai_(x) { return '<td><span class="cr-pakai">' + crEsc_(crNamaMarker_(x.idMarker)) + '</span></td><td class="num">' + crEsc_(x.lapis) + '</td>'; }
+/** Pensil koreksi di kolom TERAKHIR. Sel tetap ditulis (kosong) untuk pemakaian tanpa ID supaya jumlah kolom tiap baris sama. */
+function crSelKoreksi_(x) { return '<td class="cr-aksi-koreksi">' + crTombolKoreksi_(x) + '</td>'; }
+/** 5 Des 2026 (permintaan Femri): tanggal potong per pemakaian, ringkas dd/mm/yy -- bentuk yang sama dengan kolom Date laporan cetak
+ *  format klien (keputusan Femri 2 Des 2026: hemat lebar kolom). Server mengirim yyyy-mm-dd (isoTanggal_ / teks sel); bentuk lain
+ *  ditampilkan apa adanya. SELURUH hasilnya di-escape: tanggal yang diketik tangan di sheet ikut sampai ke sini. */
+function crTglPendek_(iso) {
+  const s = String(iso || ""), a = s.split("-");
+  return crEsc_(a.length === 3 && a[0].length === 4 && a[2].length >= 2 ? a[2].slice(0, 2) + "/" + a[1] + "/" + a[0].slice(2) : s);
+}
+/** Sel Tanggal (kolom PERTAMA neraca, seperti kolom Tanggal di tabel isian). Kosong untuk roll yang belum dipakai. */
+function crSelTgl_(x) { return '<td class="cr-tgl">' + (x && x.tanggal ? crTglPendek_(x.tanggal) : "") + '</td>'; }
 function crCariPakai_(id) {
   let hasil = null;
   ((CR.lap && CR.lap.kain) || []).forEach(function (g) {
@@ -407,7 +427,9 @@ function crKoreksiBuka_(id) {
       : '<label class="cr-f">Sisa roll<span class="cr-koreksi-sisa"><input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/>' +
       '<select id="crk-satuan"><option value="m"' + (satuanAwal === "m" ? " selected" : "") + '>m</option><option value="yds"' + (satuanAwal === "yds" ? " selected" : "") + '>yd</option></select></span></label>') : '') +
     (r ? '<label class="cr-f">No roll<input id="crk-noroll" type="text" value="' + crEsc_(r.noRoll || "") + '"/></label>' +
-      (kirimYd ? '<label class="cr-f">Kirim (yd)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' : '') +
+      // 5 Des 2026: "Kirim (yd)" -> "Panjang roll (yd)" -- satu nama dengan kolom Panjang neraca (usul Femri) dan kotak isiannya;
+      // kembaran "Berat roll (kg)" di bawah. id crk-kirim & medan awal.kirim tetap (nama internal, tidak tampil).
+      (kirimYd ? '<label class="cr-f">Panjang roll (yd)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' : '') +
       (rollKg ? '<label class="cr-f">Berat roll (kg)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' +
         '<label class="cr-f">Lot (uji gramasi)<select id="crk-lot">' + (lotKoreksi.some(function (u) { return u.idUji === r.idUji; }) ? '' : '<option value="' + crEsc_(r.idUji || "") + '">' + crEsc_((r.lot || r.idUji || "-") + " (lot sekarang)") + '</option>') +
         lotKoreksi.map(function (u) { return '<option value="' + crEsc_(u.idUji) + '"' + (u.idUji === r.idUji ? " selected" : "") + '>' + crEsc_(crUjiLabel_(u)) + '</option>'; }).join("") + '</select></label>' : '') : '') +
@@ -1539,9 +1561,11 @@ function crRenderLaporan_() {
       };
       // Baris Total = JUMLAH KOLOM (sisa = sisa roll 353,24, bukan sisa potongan): sisa potongan sudah di kotak ringkasan. Laporan
       // cetak memakai sisa potongan di barisnya dan menerangkannya di catatan kaki -- perbedaan yang disetujui Femri 2 Nov 2026.
-      const kaki = '<tfoot><tr class="cr-total"><td class="cr-no">Total</td><td class="num">' + sel(F("material")) + '</td><td></td><td class="num">' +
+      // 5 Des 2026: "Total" merentang kolom Tanggal + Roll (colspan 2); Marker & Lapis kosong (lapis dari marker berbeda tidak
+      // dijumlah -- pcs per lapisnya beda); sel terakhir = kolom pensil (kosong).
+      const kaki = '<tfoot><tr class="cr-total"><td class="cr-no" colspan="2">Total</td><td class="num">' + sel(F("material")) + '</td><td></td><td class="num"></td><td class="num">' +
         sel(Math.round(((F("konsumsiRoll") || 0) + (F("endCut") || 0)) * 100) / 100) + '</td><td class="num">' + sel(F("sisaRoll")) + '</td><td class="num' + kelasSel(F("short")) + '">' +
-        sel(F("short")) + '</td>' + selSz(s.perSize, s.pcs) + '<td></td></tr></tfoot>';
+        sel(F("short")) + '</td>' + selSz(s.perSize, s.pcs) + '<td></td><td class="cr-aksi-koreksi"></td></tr></tfoot>';
       const tanpa = Object.keys(g.tanpaRoll || {}).map(function (j) { const t = g.tanpaRoll[j]; return t.gelaran + " gelaran " + j + " (" + (kg ? crAngka_(t.m) + " m ≈ " + crAngka_(t.kg) + " kg" : crAngka_(t.yd) + " yd") + ", " + t.pcs + " pcs)"; });
       const gramasi = kg ? '<p class="cr-gramasi">Gramasi: ' + (g.gramasi || []).map(function (u) { return '<b>' + crEsc_(u.lot || u.idUji) + '</b> ' + crAngka_(u.gpm) + ' g/m' + ((u.roll || []).length ? ' (' + crEsc_(u.roll.join(", ")) + ')' : ''); }).join(" &#183; ") +
         (s.gramasiKolam && s.gramasiKolam.gpm ? ' &#183; kumpulan sisa ' + crAngka_(s.gramasiKolam.gpm) + ' g/m' + (s.gramasiKolam.perkiraan ? ' (perkiraan)' : '') : '') + '</p>' : '';
@@ -1561,8 +1585,11 @@ function crRenderLaporan_() {
           sel(F("masihDiRoll")) + '</b><small class="cr-ring-sub">' + crEsc_(crMasihSub_(s)) + '</small></span>' : '') +
         '<span><small>Hasil</small><b>' + (s.pcs || 0) + ' pcs</b></span></div>' +
         crUkurSisaBlok_(g) +
-        '<div class="cr-gulir"><table class="cr-tabel"><thead><tr><th rowspan="2">Roll</th><th rowspan="2" class="num">Kirim</th><th rowspan="2">Marker &#215; lapis</th><th rowspan="2" class="num">Aktual</th><th rowspan="2" class="num">Sisa</th><th rowspan="2" class="num">Selisih</th>' +
-        '<th colspan="' + (sz.length + 1) + '" class="cr-sz-kepala">Hasil cutting per size (pcs)</th><th rowspan="2">Status</th></tr><tr>' +
+        // 5 Des 2026 (permintaan Femri): kolom Tanggal PERTAMA (urutan tabel isian & laporan cetak format klien) dan kolom pensil
+        // TERAKHIR berkepala kosong (seperti kolom x tabel isian). Usul tambahan hari yang sama: "Kirim" -> "Panjang" (judul yang sama
+        // dengan kotak isiannya; kelompok kg = "Berat", angkanya berat timbang) dan "Marker x lapis" -> kolom Marker + kolom Lapis.
+        '<div class="cr-gulir"><table class="cr-tabel"><thead><tr><th rowspan="2">Tanggal</th><th rowspan="2">Roll</th><th rowspan="2" class="num">' + (kg ? "Berat" : "Panjang") + '</th><th rowspan="2">Marker</th><th rowspan="2" class="num">Lapis</th><th rowspan="2" class="num">Aktual</th><th rowspan="2" class="num">Sisa</th><th rowspan="2" class="num">Selisih</th>' +
+        '<th colspan="' + (sz.length + 1) + '" class="cr-sz-kepala">Hasil cutting per size (pcs)</th><th rowspan="2">Status</th><th rowspan="2" class="cr-aksi-koreksi"></th></tr><tr>' +
         sz.map(function (z) { return '<th class="num cr-sz">' + crEsc_(z) + '</th>'; }).join("") + '<th class="num cr-sz-total">Total</th></tr></thead><tbody>' +
         g.roll.map(function (r) {
           const sisaSel = kg ? '<td class="num">' + sel(r.sisaKg) + '</td><td class="num' + kelasSel(r.selisihKg) + '">' + sel(r.selisihKg) + '</td>'
@@ -1570,20 +1597,21 @@ function crRenderLaporan_() {
           const noSel = crEsc_(r.noRoll || "-") + (kg && r.lot ? '<small class="cr-lot">' + crEsc_(r.lot) + '</small>' : '');
           const statusSel = '<td><span class="cr-st cr-st-' + crNorm_(r.status).replace(/[^a-z]+/g, "-") + '">' + crEsc_(r.status) + '</span></td>';
           if (r.pemakaian.length <= 1) {
-            return '<tr><td class="cr-no">' + noSel + '</td><td class="num">' + sel(kg ? r.kirimKg : r.kirimYd) + '</td><td>' +
-              (r.pemakaian.length ? r.pemakaian.map(function (x) { return crTeksPakaiKoreksi_(x); }).join("<br>") : "-") + '</td>' +
-              '<td class="num">' + sel(kg ? r.aktualKg : r.aktualYd) + '</td>' + sisaSel + selSz(r.perSize, r.pcs) + statusSel + '</tr>';
+            const x1 = r.pemakaian[0] || null;   // roll belum dipakai: tanggal, lapis & pensil kosong, marker "-"
+            return '<tr>' + crSelTgl_(x1) + '<td class="cr-no">' + noSel + '</td><td class="num">' + sel(kg ? r.kirimKg : r.kirimYd) + '</td>' +
+              (x1 ? crSelPakai_(x1) : '<td>-</td><td class="num"></td>') +
+              '<td class="num">' + sel(kg ? r.aktualKg : r.aktualYd) + '</td>' + sisaSel + selSz(r.perSize, r.pcs) + statusSel + crSelKoreksi_(x1) + '</tr>';
           }
           // 5 Nov 2026 (permintaan Femri): roll yang digelar beberapa marker/rasio = SATU BARIS PER PEMAKAIAN. Yang digabung
-          // (rowspan) HANYA Roll & Kirim; Aktual & hasil per size milik pemakaiannya; Sisa, Selisih & Status milik ROLL -> di
+          // (rowspan) HANYA Roll & Panjang/Berat (dulu "Kirim"); Tanggal, Aktual & hasil per size milik pemakaiannya; Sisa, Selisih & Status milik ROLL -> di
           // baris terakhir (baris penutup roll, seperti lembar tim). Dulu satu baris dengan marker ber-<br> dan angka dijumlah:
           // roll 10 MCONX A34 'Inner Rasio 1 x 4 + Inner Rasio 2 x 8' terbaca 100,61 yd / S 20 tanpa bisa dipisah per rasio.
           return crPakaiBaris_(r.pemakaian, '<td class="cr-no"' + ' rowspan="' + r.pemakaian.length + '">' + noSel + '</td><td class="num" rowspan="' +
             r.pemakaian.length + '">' + sel(kg ? r.kirimKg : r.kirimYd) + '</td>', sisaSel, statusSel, sel, selSz, "", akt);
         }).join("") +
-        (g.endCut && g.endCut.gelaran && g.endCut.gelaran.length === 1 ? '<tr class="cr-endcut"><td class="cr-no">End cut</td><td class="num">-</td><td>' + g.endCut.gelaran.map(function (x) { return crTeksPakaiKoreksi_(x); }).join("<br>") +
-          '</td><td class="num">' + sel(kg ? g.endCut.kg : g.endCut.yd) + '</td><td class="num">-</td><td class="num">-</td>' + selSz(g.endCut.perSize, g.endCut.pcs) + '<td><span class="cr-st">dari kumpulan sisa</span></td></tr>' : "") +
-        // End cut beberapa gelaran: pola yang sama (satu baris per gelaran, label & kirim digabung, keterangan di baris terakhir).
+        (g.endCut && g.endCut.gelaran && g.endCut.gelaran.length === 1 ? '<tr class="cr-endcut">' + crSelTgl_(g.endCut.gelaran[0]) + '<td class="cr-no">End cut</td><td class="num">-</td>' + crSelPakai_(g.endCut.gelaran[0]) +
+          '<td class="num">' + sel(kg ? g.endCut.kg : g.endCut.yd) + '</td><td class="num">-</td><td class="num">-</td>' + selSz(g.endCut.perSize, g.endCut.pcs) + '<td><span class="cr-st">dari kumpulan sisa</span></td>' + crSelKoreksi_(g.endCut.gelaran[0]) + '</tr>' : "") +
+        // End cut beberapa gelaran: pola yang sama (satu baris per gelaran, label & panjang digabung, keterangan di baris terakhir).
         (g.endCut && g.endCut.gelaran && g.endCut.gelaran.length > 1 ? crPakaiBaris_(g.endCut.gelaran, '<td class="cr-no" rowspan="' + g.endCut.gelaran.length +
           '">End cut</td><td class="num" rowspan="' + g.endCut.gelaran.length + '">-</td>', '<td class="num">-</td><td class="num">-</td>',
           '<td><span class="cr-st">dari kumpulan sisa</span></td>', sel, selSz, "cr-endcut", akt) : "") +

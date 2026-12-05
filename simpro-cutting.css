@@ -102,7 +102,8 @@
 /* NISAN 1 Nov 2026: min-width 640px DICABUT. Diukur (360-900 px, data pendek & panjang): dengan kode marker panjang lebar
    minimum isinya sendiri sudah 643 px (aturan itu no-op); dengan data pendek ia cuma membuat 640-690 px menggeser 46 px
    untuk tabel yang muat. Yang dulu ditahannya -- sel membungkus jadi 3 baris di HP -- ditahan teks yang tak boleh putus:
-   "kode x lapis" bersambung spasi tak-putus, status nowrap (jalan137 J menuntut tinggi baris = jumlah marker di sel). */
+   "kode x lapis" bersambung spasi tak-putus, status nowrap (jalan137 J menuntut tinggi baris = jumlah marker di sel).
+   5 Des 2026: lapis pindah ke kolom Lapis sendiri (.num, nowrap); yang tak boleh putus di sel marker kini kode markernya (.cr-pakai). */
 .cr-tabel { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .cr-tabel th, .cr-tabel td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft, #EFEAE0); text-align: left; vertical-align: top;
   word-break: normal; overflow-wrap: normal; }
@@ -110,15 +111,23 @@
 .cr-tabel .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cr-tabel .cr-no { font-weight: 700; white-space: nowrap; }
 .cr-endcut td { background: var(--cream, #F9F7F2); }
-/* 5 Nov 2026: roll dengan beberapa pemakaian = beberapa baris (crPakaiBaris_). Garis DI DALAM satu roll putus-putus; sel Roll/Kirim
+/* 5 Nov 2026: roll dengan beberapa pemakaian = beberapa baris (crPakaiBaris_). Garis DI DALAM satu roll putus-putus; sel Roll/Panjang
    yang digabung (rowspan) bergaris penuh di bawah baris terakhir, jadi batas antar roll tetap tegas. */
 .cr-tabel tr.cr-roll-dalam td:not([rowspan]) { border-bottom-style: dashed; }
-/* 5 Nov 2026: koreksi baris neraca -- tombol ikon di sel marker (kotak sentuh 30 px) + panel */
+/* 5 Nov 2026: koreksi baris neraca -- tombol ikon (kotak sentuh 30 px) + panel. 5 Des 2026 (permintaan Femri "pensil disamakan dengan
+   tombol hapus baris, di pinggir"): pensil pindah dari sel marker ke kolom TERAKHIR .cr-aksi-koreksi (lebar 1% = selebar tombolnya, rata
+   kanan), jadi semua pensil satu garis seperti x di tabel isian. Usul tambahan hari yang sama: lapis pindah ke kolom Lapis sendiri,
+   jadi .cr-pakai kini cuma KODE MARKER yang tak boleh putus -- kodenya bisa berspasi ("Rasio 1 - S 2XL"). Kolom Tanggal (.cr-tgl) =
+   kolom pertama, dd/mm/yy, angka sejajar (tabular). */
 .cr-pakai { white-space: nowrap; }
+.cr-tabel td.cr-tgl { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-tabel th.cr-aksi-koreksi, .cr-tabel td.cr-aksi-koreksi { width: 1%; padding-left: 4px; text-align: right; white-space: nowrap; }
 /* 4 Des 2026 opsi C: dulu TANPA garis dan transparan (hanya ikon abu, tombolnya baru tampak saat disorot) -> krem tua bergaris seperti
    tombol lain. Kotak tetap 30 x 30 (border-box dari aturan "*" di simpro-global.css, jadi garis 1 px tidak menambah ukuran) dan margin
-   negatifnya tidak diubah: baris neraca tidak meninggi. Sorotan hanya di @media (hover: hover); fokus keyboard = cincin global. */
-.cr-koreksi-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -7px -4px -7px 4px; padding: 0; vertical-align: middle;
+   negatifnya tidak diubah: baris neraca tidak meninggi. Sorotan hanya di @media (hover: hover); fokus keyboard = cincin global.
+   5 Des 2026: margin mendatar (-4px kanan, 4px kiri: jarak dari teks marker) jadi 0 -- tombolnya kini sendirian di kolomnya; margin
+   tegak -7px tetap, itu yang menjaga baris tidak meninggi. */
+.cr-koreksi-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -7px 0; padding: 0; vertical-align: middle;
   border: 1px solid #8C8578; border-radius: 8px; background: var(--cream-deep, #F0EBE0); color: var(--navy, #172134); cursor: pointer; }
 @media (hover: hover) { .cr-koreksi-btn:hover { background: #E4DCCB; border-color: var(--navy, #172134); } }
 .cr-koreksi-latar { position: fixed; inset: 0; z-index: 1000; background: rgba(23, 33, 52, .38); display: flex; align-items: center; justify-content: center; padding: 16px; }
