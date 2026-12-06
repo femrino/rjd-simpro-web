@@ -650,3 +650,29 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   color:var(--terra, #b4552d); border:1px solid var(--terra, #b4552d); vertical-align:middle; white-space:nowrap;
 }
 @media print{ #lo-panel-oo{ display:none !important; } }
+
+/* ---- SIMULASI GAJI v3 BETA (v484) ----
+   Tab kelima, disisipkan simpro-omset.js; memakai komponen tab Omset per Operasi (.lo-oo-*). Yang milik sendiri: pita label
+   (wajib terlihat di SETIAP tampilan), cap label di tiap judul bagian, dan lantai lebar tabel berkolom banyak -- pembungkusnya
+   yang menggulir, sel tidak memecah kata. Panelnya tidak dicetak: tidak boleh ada keluaran simulasi tanpa label. */
+.lo-gv-label{
+  display:block; margin:0 0 12px; padding:10px 14px; border:2px solid var(--terra, #b4552d); border-radius:8px; background:rgba(180,85,45,.08);
+  color:#8a3b1e; font-size:14px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; text-align:center;
+}
+.lo-gv-judul{ font-size:15px; font-weight:700; color:var(--ink, #23201d); margin:4px 0 10px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.lo-gv-cap{
+  display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:999px;
+  color:#8a3b1e; border:1px solid var(--terra, #b4552d); background:rgba(180,85,45,.08);
+}
+/* NISAN (v484): .lo-oo-tabel.lo-gv-lebar{min-width:1180px} DICABUT sebelum rilis. Terukur di 10 lebar: tanpa aturan itu tabel sewing 1685 px,
+   per orang 1541 px, borongan 1122 px -- selnya nowrap, jadi lebar alaminya sudah melebihi wadah sampai 1000 px dan pembungkusnya menggulir.
+   Sabotase yang mencabutnya tidak memerahkan apa pun: lantai itu tidak menahan apa-apa. Kelas lo-gv-lebar tinggal penanda di markup. */
+/* nama hal di tabel mutu ("Biaya non-upah kosong") & angka tebal: utuh sebaris -- tanda hubung di tengah kata adalah titik patah
+   yang sah bagi browser, dan nama hal yang terbelah dua baris terbaca seperti dua hal (ketemu jalan188 G3). */
+#lo-panel-gv .lo-oo-tabel td b{ white-space:nowrap; }
+.lo-oo-tabel tr.lo-gv-dipakai td{ background:rgba(180,85,45,.06); font-weight:600; }
+.lo-gv-status{ display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+.lo-gv-naik{ color:#2f6b3a; }
+.lo-gv-turun{ color:#8a3b1e; }
+.lo-gv-tetap{ color:var(--ink-soft, #6b6660); }
+@media print{ #lo-panel-gv, #lo-tab-gv{ display:none !important; } }

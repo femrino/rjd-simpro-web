@@ -83,6 +83,7 @@ function loFetchDataIsi_() {
     LO_DATA_MENTAH = data.data;
     LO_SUDAH_SEGAR = true;
     loOoPasang_();   // v483: jaga-jaga kalau saat DOM siap bilah tab belum ada
+    loGvPasang_();   // v484: tab Simulasi gaji v3, sama
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("omset_laporan", LO_DATA_MENTAH);
     loSetupTahunSelector();
     loRenderLaporan();
@@ -345,9 +346,14 @@ function loGantiTab(tab) {
   if (tabOo) tabOo.classList.toggle("aktif", isOo);
   if (panelOo) panelOo.classList.toggle("hidden", !isOo);
   // Pemilih Tahun milik laporan SPT; di tab ini periodenya periode GAJI, dan dua pemilih waktu yang berbeda arti menyesatkan.
+  // v484: tab Simulasi gaji v3 -- sama: disisipkan loGvPasang_, periodenya periode GAJI.
+  const isGv = (tab === "gv"), tabGv = document.getElementById("lo-tab-gv"), panelGv = document.getElementById("lo-panel-gv");
+  if (tabGv) tabGv.classList.toggle("aktif", isGv);
+  if (panelGv) panelGv.classList.toggle("hidden", !isGv);
   const tahunWrap = document.getElementById("lo-tahun-wrap");
-  if (tahunWrap) tahunWrap.classList.toggle("hidden", isOo);
+  if (tahunWrap) tahunWrap.classList.toggle("hidden", isOo || isGv);
   if (isOo && !LO_OO.data && !LO_OO.memuat) loOoMuat("");
+  if (isGv && !LO_GV.data && !LO_GV.memuat) loGvMuat("");
 
   // Cetak & export milik laporan SPT. Membiarkannya terlihat di tab HPP akan
   // menghasilkan CSV omset padahal yang di layar HPP -- salah satu cara paling
@@ -1192,4 +1198,268 @@ function loOoSubkon_(D) {
     'Tarif dibaca dari sheet SD Tarif Subkon (Lokasi, Brand, Artikel, Style, Tarif per Pcs, Berlaku Sejak); tarif tidak pernah ditebak.' +
     (S.tarifAda ? "" : ' <b>Sheet SD Tarif Subkon belum ada</b> -- dibuat oleh siapkanOmsetOperasi.') + '</div>';
   return h;
+}
+
+/* ============================================================
+   SIMULASI GAJI v3 BETA (v484, SPEC-GAJI-V3-BETA; butuh gs >= @502)
+   ============================================================
+   Tab kelima halaman ini, disisipkan seperti tab Omset per Operasi (template
+   Blogger tidak ditempel ulang). PEMBANDING, bukan gajian: gajian resmi tidak
+   disentuh sedikit pun, dan SETIAP tampilan di sini memuat label
+   "SIMULASI v3 – bukan slip gaji" -- di kepala panel DAN di judul tiap bagian,
+   supaya potongan layar mana pun tetap membawanya. Panelnya tidak ikut dicetak
+   dan tidak punya ekspor: keluaran tanpa label tidak bisa lahir dari sini.
+
+   Datanya dari rute getGajiV3Beta (hasil TERSIMPAN per periode; halaman tidak
+   pernah menghitung sendiri). Tombol Hitung hanya untuk owner & finance
+   (bolehHitung dari server) dan server menolaknya sebelum gajian resmi periode
+   itu diimpor. Per orang & Peta Tarif hanya terisi bila server mengirimnya. */
+
+const LO_GV_LABEL = "SIMULASI v3 – bukan slip gaji";
+let LO_GV = { data: null, periode: "", sub: "ringkasan", memuat: false, hitung: false, minta: 0, galat: "", pesanHitung: "" };
+
+function loGvPasang_() {
+  const bar = document.querySelector(".lo-tabbar"), kalk = document.getElementById("lo-panel-kalk");
+  if (!bar || !kalk || document.getElementById("lo-tab-gv")) return;
+  if (typeof loOoPasang_ === "function") loOoPasang_();   // urutan tab & panel: Omset per Operasi dulu
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "lo-tab-gv"; b.textContent = "Simulasi gaji v3";
+  b.onclick = function () { loGantiTab("gv"); };
+  bar.appendChild(b);
+  const p = document.createElement("div"), sebelum = document.getElementById("lo-panel-oo") || kalk;
+  p.id = "lo-panel-gv"; p.className = "hidden lo-no-print";
+  sebelum.parentNode.insertBefore(p, sebelum.nextSibling);
+}
+if (typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(loGvPasang_);
+
+function loGvLabel_() { return (LO_GV.data && LO_GV.data.label) || LO_GV_LABEL; }
+function loGvCap_() { return ' <span class="lo-gv-cap">' + loEsc(loGvLabel_()) + '</span>'; }
+function loGvJudul_(teks) { return '<div class="lo-gv-judul">' + teks + loGvCap_() + '</div>'; }
+function loGvRpTanda_(n) {
+  if (n === null || n === undefined || !isFinite(Number(n))) return "-";
+  const x = Math.round(Number(n));
+  return (x > 0 ? "+" : x < 0 ? "-" : "") + "Rp " + Math.abs(x).toLocaleString("id-ID");
+}
+
+/** Ambil hasil tersimpan satu periode ("" = periode terbaru yang sudah dihitung). Jawaban permintaan LAMA dibuang. */
+function loGvMuat(periode) {
+  const wadah = document.getElementById("lo-panel-gv");
+  if (!wadah) return;
+  const nomor = ++LO_GV.minta;
+  LO_GV.memuat = true; LO_GV.galat = "";
+  if (!LO_GV.data) wadah.innerHTML = '<div class="lo-gv-label" id="lo-gv-label">' + loEsc(LO_GV_LABEL) + '</div><div class="lo-hpp-memuat"><div class="lo-spinner"></div><div class="lo-loading-text">Memuat simulasi gaji v3</div></div>';
+  else loGvRender_();
+  return fetch(LO_API_URL, { method: "POST", body: JSON.stringify({ idToken: LO_ID_TOKEN, action: "getGajiV3Beta", payload: { periode: periode || "" } }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (nomor !== LO_GV.minta) return;
+      LO_GV.memuat = false;
+      if (!d || !d.success) { LO_GV.galat = (d && d.error) || "Gagal memuat simulasi gaji v3."; }
+      else { LO_GV.data = d; LO_GV.periode = d.periode || ""; }
+    }, function () {
+      if (nomor !== LO_GV.minta) return;
+      LO_GV.memuat = false;
+      LO_GV.galat = "Tidak bisa menghubungi server -- periksa sambungan lalu coba lagi.";
+    })
+    .then(function () { if (nomor === LO_GV.minta) loGvRender_(); });
+}
+function loGvGantiPeriode(v) { LO_GV.periode = v; LO_GV.pesanHitung = ""; loGvMuat(v); }
+function loGvGantiSub(s) { LO_GV.sub = s; loGvRender_(); }
+
+/* Hitung satu periode (owner & finance). Nama aksinya berawalan 'hitung', jadi penjaga fetch global MENGULANGNYA bila sambungan
+   putus. Aman di sini: hitungan menimpa hasil periode itu saja di sheet milik simulasi (idempoten), dan server menolak hitungan
+   kedua selama yang pertama berjalan. Periode yang dihitung = periode yang sedang DITAMPILKAN, dikunci saat tombol ditekan. */
+function loGvHitung() {
+  if (LO_GV.hitung || !LO_GV.data) return;
+  const periode = LO_GV.data.periode;
+  LO_GV.hitung = true; LO_GV.pesanHitung = "";
+  loGvRender_();
+  return fetch(LO_API_URL, { method: "POST", body: JSON.stringify({ idToken: LO_ID_TOKEN, action: "hitungGajiV3Beta", payload: { periode: periode } }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      LO_GV.hitung = false;
+      if (!d || !d.success) { LO_GV.pesanHitung = "Hitung simulasi " + periode + " gagal: " + ((d && d.error) || "jawaban server tidak dikenal"); loGvRender_(); return; }
+      LO_GV.pesanHitung = "";
+      return loGvMuat(periode);
+    }, function () {
+      LO_GV.hitung = false;
+      LO_GV.pesanHitung = "Hitung simulasi " + periode + " tidak terkonfirmasi -- sambungan terputus. Hitungannya mungkin tetap berjalan di server (+-1 menit); muat ulang halaman sesudah itu.";
+      loGvRender_();
+    });
+}
+
+function loGvRender_() {
+  const wadah = document.getElementById("lo-panel-gv");
+  if (!wadah) return;
+  let html;
+  try { html = loGvHtml_(); }
+  catch (e) { html = '<div class="lo-gv-label" id="lo-gv-label">' + loEsc(LO_GV_LABEL) + '</div><div class="lo-hpp-kosong lo-oo-galat" id="lo-gv-cacat">Data sudah diterima tetapi gagal ditampilkan (' + loEsc(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
+  wadah.innerHTML = html;
+}
+
+function loGvHtml_() {
+  const D = LO_GV.data;
+  let h = '<div class="lo-gv-label" id="lo-gv-label">' + loEsc(loGvLabel_()) + '</div>';
+  if (!D) return h + '<div class="lo-hpp-kosong lo-oo-galat" id="lo-gv-galat">' + loEsc(LO_GV.galat || "Belum ada data.") + ' <a class="lo-hpp-lainnya" onclick="loGvMuat(LO_GV.periode)">Coba lagi</a></div>';
+  h += '<div class="lo-oo-catatan" id="lo-gv-pengantar">Pembanding skema gaji v3 di samping gajian resmi, untuk periode ' + loEsc((D.periodeBeta || []).join(", ")) +
+    (D.periodeUji ? ' (ditambah periode uji ' + loEsc(D.periodeUji) + ')' : '') + '. Gajian resmi, Buku Gaji, Buku Kas dan Buku Kasbon tidak berubah oleh apa pun di tab ini.</div>';
+  h += '<div class="lo-oo-kepala">';
+  h += '<label class="lo-oo-pilih"><span>Periode gaji</span><select id="lo-gv-periode" onchange="loGvGantiPeriode(this.value)">' +
+    (D.daftarPeriode || []).map(function (p) {
+      return '<option value="' + loEsc(p.periode) + '"' + (p.periode === D.periode ? " selected" : "") + '>' + loEsc(p.periode) + (p.uji ? " (periode uji)" : "") +
+        (p.dihitung ? " - dihitung " + loEsc(p.dihitung) : " - belum dihitung") + '</option>';
+    }).join("") + '</select></label>';
+  if (D.bolehHitung) h += '<button type="button" class="lo-oo-tombol" id="lo-gv-hitung" onclick="loGvHitung()"' + (LO_GV.hitung || LO_GV.memuat ? " disabled" : "") + '>' +
+    (LO_GV.hitung ? "Menghitung simulasi (+-1 menit)" : (D.dihitung ? "Hitung ulang simulasi " : "Hitung simulasi ") + loEsc(D.periode)) + '</button>';
+  h += '</div>';
+  if (LO_GV.memuat) h += '<div class="lo-oo-catatan" id="lo-gv-memuat">Memuat periode yang dipilih... angka di bawah masih milik ' + loEsc(D.periode || "periode sebelumnya") + '.</div>';
+  if (LO_GV.pesanHitung) h += '<div class="lo-oo-catatan lo-oo-galat" id="lo-gv-pesan-hitung">' + loEsc(LO_GV.pesanHitung) + '</div>';
+  if (LO_GV.galat) h += '<div class="lo-oo-catatan lo-oo-galat" id="lo-gv-galat">' + loEsc(LO_GV.galat) + '</div>';
+  (D.catatan || []).forEach(function (c) { h += '<div class="lo-oo-catatan lo-oo-galat">' + loEsc(c) + '</div>'; });
+  if ((D.parameterGalat || []).length) h += '<div class="lo-oo-catatan lo-oo-galat" id="lo-gv-parameter-galat">Sheet parameter bermasalah -- Hitung ditolak sampai dibetulkan: ' + D.parameterGalat.map(loEsc).join("; ") + '.</div>';
+
+  const SUB = [["ringkasan", "Ringkasan"], ["komponen", "Komponen v3"], ["sewing", "Sewing per lokasi"], ["orang", "Per orang"], ["peta", "Peta Tarif"], ["borongan", "Dua cara borongan"], ["tren", "Tren"], ["mutu", "Mutu data"]];
+  if (!D.dihitung) {
+    h += '<div class="lo-hpp-kosong" id="lo-gv-belum">Periode ' + loEsc(D.periode) + ' BELUM dihitung. Simulasi dihitung sesudah gajian resmi periode itu diimpor ke Buku Gaji' +
+      (D.bolehHitung ? ' -- lalu tekan Hitung simulasi.' : '; minta owner / finance menekan Hitung simulasi.') + '</div>';
+    if ((D.tren || []).length) h += loGvTren_(D);
+    return h;
+  }
+  const J = D.jendela || {}, P = D.parameter || {};
+  h += '<div class="lo-hpp-jejak" id="lo-gv-jejak">Dihitung ' + loEsc(D.waktu) + ' WIB' + (D.oleh ? ' oleh ' + loEsc(D.oleh) : '') + ' &middot; jendela ' + loEsc(loOoTgl_(J.dari)) + ' - ' + loEsc(loOoTgl_(J.sampai)) +
+    ' &middot; standar ' + loOoRp_(P.standarUpahHarian) + ' per hari, ' + loOoAngka_(P.jamEfektif, P.jamEfektif % 1 ? 1 : 0) + ' jam -> ' + (D.tarifPerMenit ? "Rp " + loOoAngka_(D.tarifPerMenit, 2) : "-") + ' per menit SMV</div>';
+  h += '<div class="lo-oo-sub" id="lo-gv-sub">' + SUB.map(function (s) {
+    const n = s[0] === "mutu" ? (D.mutu || []).length : 0;
+    return '<button type="button" data-sub="' + s[0] + '"' + (LO_GV.sub === s[0] ? ' class="aktif"' : "") + ' onclick="loGvGantiSub(&quot;' + s[0] + '&quot;)">' + s[1] + (n ? " (" + n + ")" : "") + '</button>';
+  }).join("") + '</div>';
+  h += '<div id="lo-gv-isi" data-sub="' + loEsc(LO_GV.sub) + '">' + ({ ringkasan: loGvRingkasan_, komponen: loGvKomponen_, sewing: loGvSewing_, orang: loGvOrang_, peta: loGvPeta_, borongan: loGvBorongan_, tren: loGvTren_, mutu: loGvMutu_ }[LO_GV.sub] || loGvRingkasan_)(D) + '</div>';
+  return h;
+}
+
+/* 1. Ringkasan perusahaan: Internal | Subkon | Gabungan */
+function loGvRingkasan_(D) {
+  const R = D.ringkasan, K = [R.internal, R.subkon, R.gabungan];
+  const brs = function (id, nama, f) { return '<tr data-baris="' + id + '">' + loOoSel_(nama) + K.map(function (k) { return loOoSel_(f(k), 1); }).join("") + '</tr>'; };
+  const baris = [
+    brs("omset", "Omset terproduksi", function (k) { return loOoRp_(k.omset); }),
+    brs("resmi", "Beban upah resmi", function (k) { return loOoRp_(k.bebanResmi); }),
+    brs("persen-resmi", "Beban resmi, % omset", function (k) { return loOoPersen_(k.persenResmi); }),
+    brs("v3", "Beban upah v3 (simulasi)", function (k) { return loOoRp_(k.bebanV3); }),
+    brs("persen-v3", "Beban v3, % omset", function (k) { return loOoPersen_(k.persenV3); }),
+    brs("selisih", "Selisih v3 - resmi", function (k) { return loGvRpTanda_(k.selisih); }),
+    brs("sisa-resmi", "Sisa setelah upah resmi", function (k) { return loOoRp_(k.sisaResmi); }),
+    brs("sisa-v3", "Sisa setelah upah v3", function (k) { return loOoRp_(k.sisaV3); })
+  ];
+  const adaBiaya = R.biayaNonUpah !== null && R.biayaNonUpah !== undefined;
+  if (adaBiaya) {
+    baris.push(brs("laba-resmi", "Laba / rugi dengan upah resmi", function (k) { return k.labaResmi === null || k.labaResmi === undefined ? "-" : loGvRpTanda_(k.labaResmi); }));
+    baris.push(brs("laba-v3", "Laba / rugi dengan upah v3", function (k) { return k.labaV3 === null || k.labaV3 === undefined ? "-" : loGvRpTanda_(k.labaV3); }));
+  }
+  let h = loGvJudul_("Ringkasan perusahaan " + loEsc(D.periode));
+  h += loOoTabel_("lo-gv-t-ringkasan", [[""], ["Internal", 1], ["Subkon", 1], ["Gabungan", 1]], baris);
+  h += '<div class="lo-oo-catatan" id="lo-gv-ringkasan-ket">' + loOoAngka_(R.orang) + ' orang: <b>' + loOoAngka_(R.naik) + '</b> naik, <b>' + loOoAngka_(R.turun) + '</b> turun, <b>' + loOoAngka_(R.tetap) + '</b> tetap (beda sampai Rp 1.000 dihitung tetap). ' +
+    'Porsi upah sasaran ' + loOoPersen_(R.porsiTargetPersen) + ' omset (pembanding saja). ' +
+    (adaBiaya ? 'Biaya non-upah ' + loOoRp_(R.biayaNonUpah) + ' per periode hanya dikurangkan di kolom Gabungan.' : '<span id="lo-gv-tanpa-biaya">Biaya non-upah belum diisi di sheet parameter, jadi laba / rugi tidak ditampilkan -- yang tampil sisa setelah beban upah.</span>') + ' ' +
+    'Kolom Subkon memakai gaji resmi HCM orang subkon (v3 tidak mengubahnya); beban subkon menurut pcs x tarif: ' +
+    (R.subkonBebanTarif === null || R.subkonBebanTarif === undefined ? 'belum bisa dihitung (tarif subkon belum lengkap atau tidak ada subkon)' : loOoRp_(R.subkonBebanTarif)) + '.</div>';
+  return h;
+}
+
+/* 2. Komponen v3 */
+function loGvKomponen_(D) {
+  const baris = (D.komponen || []).map(function (k) { return '<tr>' + loOoSel_(loEsc(k.nama)) + loOoSel_(loOoRp_(k.rupiah), 1) + loOoSel_(loOoPersen_(k.persenOmset), 1) + '</tr>'; });
+  const T = D.komponenTotal || {};
+  return loGvJudul_("Komponen gaji v3 " + loEsc(D.periode)) +
+    loOoTabel_("lo-gv-t-komponen", [["Komponen"], ["Rupiah", 1], ["% omset gabungan", 1]], baris, '<tr class="lo-oo-kaki">' + loOoSel_(loEsc(T.nama || "Total v3")) + loOoSel_(loOoRp_(T.rupiah), 1) + loOoSel_(loOoPersen_(T.persenOmset), 1) + '</tr>') +
+    '<div class="lo-oo-catatan">Upah Hasil = menit SMV x tarif per menit (operator & leader Sewing). Jaminan Belajar hanya untuk operator dengan masa kerja di bawah 3 bulan, dihitung dari Tanggal Masuk. ' +
+    'Pool Cutting & Finishing = yang dibayarkan sesudah lantai. Admin = gaji resmi (termasuk divisi yang tidak diatur v3). Subkon = gaji resmi HCM orang subkon.</div>';
+}
+
+/* 3. Sewing per lokasi */
+function loGvSewing_(D) {
+  const P = D.parameter || {};
+  const baris = (D.sewing || []).map(function (s) {
+    return '<tr>' + loOoSel_(loEsc(s.lokasi || "(kosong)")) + loOoSel_(loOoAngka_(s.operator), 1) + loOoSel_(loOoAngka_(s.leader), 1) + loOoSel_(loOoPersen_(s.efisiensi === null || s.efisiensi === undefined ? null : s.efisiensi * 100), 1) +
+      loOoSel_(loOoPersen_(s.bonusLine === null || s.bonusLine === undefined ? null : s.bonusLine * 100), 1) + loOoSel_(loOoRp_(s.omset), 1) + loOoSel_(loOoRp_(s.upahV3), 1) + loOoSel_(loOoPersen_(s.persenV3), 1) +
+      loOoSel_(loOoRp_(s.upahResmi), 1) + loOoSel_(loOoPersen_(s.persenResmi), 1) + loOoSel_(loOoRp_(s.jaminan), 1) + loOoSel_(loOoAngka_(s.dihitung), 1) + loOoSel_(s.rataHariV3 === null ? "-" : loOoRp_(s.rataHariV3), 1) +
+      loOoSel_(s.rataHariResmi === null ? "-" : loOoRp_(s.rataHariResmi), 1) + loOoSel_(loOoAngka_(s.rendahV3), 1) + loOoSel_(loOoAngka_(s.rendahResmi), 1) + '</tr>';
+  });
+  return loGvJudul_("Sewing per lokasi " + loEsc(D.periode)) +
+    loOoTabel_("lo-gv-t-sewing", [["Lokasi"], ["Operator", 1], ["Leader", 1], ["Efisiensi line", 1], ["Bonus line", 1], ["Omset", 1], ["Upah v3", 1], ["% omset", 1], ["Upah resmi", 1], ["% omset", 1], ["Jaminan", 1],
+      ["Operator dihitung", 1], ["Rata per hari v3", 1], ["Rata per hari resmi", 1], ["Rendah v3", 1], ["Rendah resmi", 1]], baris).replace('class="lo-oo-tabel"', 'class="lo-oo-tabel lo-gv-lebar"') +
+    '<div class="lo-oo-catatan">Efisiensi line = menit SMV operator &divide; (hari x ' + loOoAngka_(P.jamEfektif, P.jamEfektif % 1 ? 1 : 0) + ' jam x 60); menit & hari Leader tidak ikut. Hari = yang lebih besar antara Absensi HCM dan jumlah hari melapor. ' +
+    'Statistik per hari hanya menghitung operator dengan minimal ' + loOoAngka_(P.hariMinStatistik) + ' hari; "rendah" = di bawah ' + loOoRp_(P.batasUpahRendah) + ' per hari.</div>';
+}
+
+/* 4. Per orang -- hanya bila server mengirimnya (owner & finance) */
+function loGvOrang_(D) {
+  let h = loGvJudul_("Per orang " + loEsc(D.periode));
+  if (!D.bolehOrang || !D.perOrang) return h + '<div class="lo-hpp-kosong" id="lo-gv-orang-tertutup">Rincian per orang hanya untuk owner dan finance.</div>';
+  const baris = D.perOrang.map(function (x) {
+    return '<tr data-status="' + loEsc(x.status) + '">' + loOoSel_(loEsc(x.nama)) + loOoSel_(loEsc(x.lokasi)) + loOoSel_(loEsc(x.divisi)) + loOoSel_(loEsc(x.peran)) +
+      loOoSel_(x.masaKerja === null || x.masaKerja === undefined ? '<span class="lo-hpp-sedang">tidak diketahui</span>' : loOoAngka_(x.masaKerja) + " bln", 1) + loOoSel_(loOoAngka_(x.hari), 1) + loOoSel_(loOoAngka_(x.menit), 1) +
+      loOoSel_(loOoRp_(x.upahHasil), 1) + loOoSel_(loOoRp_(x.bonus), 1) + loOoSel_(loOoRp_(x.jaminan), 1) + loOoSel_(loOoRp_(x.feeLeader), 1) + loOoSel_(loOoRp_(x.pool), 1) +
+      loOoSel_("<b>" + loOoRp_(x.gajiV3) + "</b>", 1) + loOoSel_(loOoRp_(x.resmi), 1) + loOoSel_(loGvRpTanda_(x.selisih), 1) + loOoSel_('<span class="lo-gv-status lo-gv-' + loEsc(x.status) + '">' + loEsc(x.status) + '</span>') +
+      loOoSel_(x.perHariV3 === null || x.perHariV3 === undefined ? "-" : loOoRp_(x.perHariV3), 1) + '</tr>';
+  });
+  return h + loOoTabel_("lo-gv-t-orang", [["Nama"], ["Lokasi"], ["Divisi"], ["Peran"], ["Masa kerja", 1], ["Hari", 1], ["Menit SMV", 1], ["Upah hasil", 1], ["Bonus line", 1], ["Jaminan", 1], ["Fee leader", 1], ["Bagian pool", 1],
+    ["Gaji v3", 1], ["Gaji resmi", 1], ["Selisih", 1], ["Status"], ["v3 per hari", 1]], baris).replace('class="lo-oo-tabel"', 'class="lo-oo-tabel lo-gv-lebar"') +
+    '<div class="lo-oo-catatan">Terurut dari yang paling turun. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. Masa kerja "tidak diketahui" = Tanggal Masuk kosong di SD Master Operator, dan orang itu tidak mendapat Jaminan Belajar.</div>';
+}
+
+/* 5. Peta Tarif -- hanya bila server mengirimnya (owner & finance) */
+function loGvPeta_(D) {
+  let h = loGvJudul_("Peta Tarif " + loEsc(D.periode));
+  if (!D.bolehOrang || !D.peta) return h + '<div class="lo-hpp-kosong" id="lo-gv-peta-tertutup">Peta Tarif hanya untuk owner dan finance.</div>';
+  const P = D.parameter || {};
+  const baris = D.peta.map(function (x) {
+    const pakai = x.standar === P.standarUpahHarian;
+    return '<tr' + (pakai ? ' class="lo-gv-dipakai"' : "") + '>' + loOoSel_(loOoRp_(x.standar) + (pakai ? ' <span class="lo-oo-tanda">dipakai</span>' : "")) + loOoSel_(loOoRp_(x.total), 1) + loOoSel_(loOoPersen_(x.persenOmset), 1) +
+      loOoSel_(loOoRp_(x.sisa), 1) + loOoSel_(x.rataHari === null || x.rataHari === undefined ? "-" : loOoRp_(x.rataHari), 1) + loOoSel_(loOoAngka_(x.rendah), 1) + loOoSel_(loOoRp_(x.jaminan), 1) + '</tr>';
+  });
+  return h + loOoTabel_("lo-gv-t-peta", [["Standar upah per hari"], ["Total gaji v3", 1], ["% omset", 1], ["Sisa setelah upah", 1], ["Rata operator per hari", 1], ["Operator rendah", 1], ["Jaminan", 1]], baris) +
+    '<div class="lo-oo-catatan">Seandainya standar upah harian diubah dan semua parameter lain tetap. Pool Cutting & Finishing, Admin dan Subkon tidak bergantung pada standar ini.</div>';
+}
+
+/* 6. Dua cara hitung borongan */
+function loGvBorongan_(D) {
+  const B = D.borongan;
+  let h = loGvJudul_("Dua cara hitung borongan " + loEsc(D.periode));
+  if (!B) return h + '<div class="lo-hpp-kosong" id="lo-gv-borongan-kosong">Perbandingan tidak tersedia untuk periode ini (lihat Mutu data).</div>';
+  const baris = (B.baris || []).map(function (x) {
+    return '<tr>' + loOoSel_(loEsc(x.divisi || "(kosong)")) + loOoSel_(loOoAngka_(x.baris), 1) + loOoSel_(loOoAngka_(x.pcs), 1) + loOoSel_(loOoRp_(x.A), 1) + loOoSel_(loOoRp_(x.B), 1) + loOoSel_(loGvRpTanda_(x.A - x.B), 1) +
+      loOoSel_(loOoAngka_(x.pcsTanpaTarif), 1) + loOoSel_(loOoRp_(x.nilaiTanpaTarif), 1) + loOoSel_(loOoAngka_(x.pcsTarifTanpaCT), 1) + loOoSel_(loOoRp_(x.nilaiTarifTanpaCT), 1) + '</tr>';
+  });
+  return h + loOoTabel_("lo-gv-t-borongan", [["Divisi"], ["Baris laporan", 1], ["Pcs", 1], ["A: menit x tarif menit", 1], ["B: pcs x tarif pcs", 1], ["A - B", 1], ["Pcs tanpa tarif pcs", 1], ["Nilai A-nya", 1], ["Pcs bertarif tanpa CT", 1], ["Nilai B-nya", 1]], baris)
+      .replace('class="lo-oo-tabel"', 'class="lo-oo-tabel lo-gv-lebar"') +
+    '<div class="lo-oo-catatan">Laporan harian ' + loEsc(loOoTgl_(B.dari)) + ' - ' + loEsc(loOoTgl_(B.sampai)) + ' (jendela umum periode), semua pelapor. Cara A = menit SMV x ' + (B.tarifPerMenit ? "Rp " + loOoAngka_(B.tarifPerMenit, 2) : "-") +
+    ' per menit; cara B = Output x Tarif per Pcs di SD Tarif Borongan yang berlaku pada tanggal laporannya. Selisih A - B hanya berarti untuk baris yang punya KEDUANYA: dua kolom terakhir menyebut yang hanya punya salah satunya.</div>';
+}
+
+/* 7. Tren antar periode */
+function loGvTren_(D) {
+  const baris = (D.tren || []).map(function (t) {
+    return '<tr>' + loOoSel_(loEsc(t.periode) + (t.uji ? ' <span class="lo-oo-tanda">uji</span>' : "")) + loOoSel_(loOoRp_(t.omset), 1) + loOoSel_(loOoPersen_(t.bebanV3Persen), 1) + loOoSel_(loOoPersen_(t.bebanResmiPersen), 1) +
+      loOoSel_(t.rataHariV3 === null || t.rataHariV3 === undefined ? "-" : loOoRp_(t.rataHariV3), 1) + loOoSel_(t.rataHariResmi === null || t.rataHariResmi === undefined ? "-" : loOoRp_(t.rataHariResmi), 1) +
+      loOoSel_((t.efisiensi || []).map(function (e) { return loEsc(e.lokasi) + " " + loOoPersen_(e.efisiensi * 100); }).join(" &middot; ") || "-") + '</tr>';
+  });
+  return loGvJudul_("Tren antar periode") +
+    loOoTabel_("lo-gv-t-tren", [["Periode"], ["Omset gabungan", 1], ["Beban v3, % omset", 1], ["Beban resmi, % omset", 1], ["Rata operator per hari v3", 1], ["Rata operator per hari resmi", 1], ["Efisiensi line"]], baris) +
+    '<div class="lo-oo-catatan">Hanya periode yang sudah dihitung. Periode uji ikut ditampilkan dan ditandai.</div>';
+}
+
+/* Mutu data + parameter yang dipakai (asal tiap nilai) */
+function loGvMutu_(D) {
+  const baris = (D.mutu || []).map(function (m) {
+    return '<tr>' + loOoSel_("<b>" + loEsc(m.jenis) + "</b>") + loOoSel_(loOoAngka_(m.jumlah), 1) + loOoSel_(m.nilai === null || m.nilai === undefined ? "-" : loOoRp_(m.nilai), 1) + loOoSel_(loEsc(m.catatan)) + '</tr>';
+  });
+  const P = D.parameter || {}, S = D.parameterSumber || {};
+  const par = Object.keys(P).map(function (k) {
+    return '<tr>' + loOoSel_(loEsc(k)) + loOoSel_(P[k] === null || P[k] === undefined ? '<span class="lo-hpp-sedang">kosong</span>' : loOoAngka_(P[k], Number(P[k]) % 1 ? 2 : 0), 1) + loOoSel_(loEsc(S[k] || "bawaan")) + '</tr>';
+  });
+  return loGvJudul_("Mutu data " + loEsc(D.periode)) +
+    (baris.length ? loOoTabel_("lo-gv-t-mutu", [["Hal"], ["Jumlah", 1], ["Nilai", 1], ["Catatan"]], baris) : '<div class="lo-hpp-kosong" id="lo-gv-mutu-kosong">Tidak ada catatan mutu data untuk periode ini.</div>') +
+    loGvJudul_("Parameter yang dipakai hitungan ini") +
+    loOoTabel_("lo-gv-t-parameter", [["Parameter"], ["Nilai", 1], ["Asal"]], par) +
+    '<div class="lo-oo-catatan">Parameter diubah dengan MENAMBAH baris ber-Berlaku Sejak di sheet SD Parameter Gaji v3 Beta (mis. 2027 01), bukan menimpa baris lama; hasil periode yang sudah dihitung menyimpan parameter yang dipakainya.</div>';
 }
