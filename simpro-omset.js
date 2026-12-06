@@ -82,6 +82,7 @@ function loFetchDataIsi_() {
     }
     LO_DATA_MENTAH = data.data;
     LO_SUDAH_SEGAR = true;
+    loOoPasang_();   // v483: jaga-jaga kalau saat DOM siap bilah tab belum ada
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("omset_laporan", LO_DATA_MENTAH);
     loSetupTahunSelector();
     loRenderLaporan();
@@ -339,6 +340,14 @@ function loGantiTab(tab) {
   document.getElementById("lo-panel-spt").classList.toggle("hidden", tab !== "spt");
   document.getElementById("lo-panel-hpp").classList.toggle("hidden", !isHpp);
   document.getElementById("lo-panel-kalk").classList.toggle("hidden", !isKalk);
+  // v483: tab Omset per Operasi -- tombol & panelnya disisipkan loOoPasang_ (bukan dari template), jadi dijaga keberadaannya.
+  const isOo = (tab === "oo"), tabOo = document.getElementById("lo-tab-oo"), panelOo = document.getElementById("lo-panel-oo");
+  if (tabOo) tabOo.classList.toggle("aktif", isOo);
+  if (panelOo) panelOo.classList.toggle("hidden", !isOo);
+  // Pemilih Tahun milik laporan SPT; di tab ini periodenya periode GAJI, dan dua pemilih waktu yang berbeda arti menyesatkan.
+  const tahunWrap = document.getElementById("lo-tahun-wrap");
+  if (tahunWrap) tahunWrap.classList.toggle("hidden", isOo);
+  if (isOo && !LO_OO.data && !LO_OO.memuat) loOoMuat("");
 
   // Cetak & export milik laporan SPT. Membiarkannya terlihat di tab HPP akan
   // menghasilkan CSV omset padahal yang di layar HPP -- salah satu cara paling
@@ -929,4 +938,258 @@ function loKalkHasil(tarifUpah, ohMin, ohMax, D) {
         'dikerjakan sekali. Setelah itu angkanya muncul sendiri di daftar dan ' +
         'harga berikutnya berdiri di atas data, bukan perkiraan.') +
     '</div>';
+}
+
+/* ============================================================
+   OMSET PER OPERASI (v483, butuh gs >= @500; SPEC-OMSET-PER-OPERASI, 6 Des 2026)
+   ============================================================
+   Tab keempat halaman ini. Tombol & panelnya DISISIPKAN dari sini (template
+   Blogger tidak ditempel ulang): loOoPasang_ dipanggil saat DOM siap dan sekali
+   lagi sesudah data laporan tiba -- idempoten.
+
+   Datanya dari rute getOmsetOperasi (cache Cache_OmsetOperasi; menghitung dari
+   170 ribu baris laporan harian memakan +-2 menit, jadi halaman TIDAK pernah
+   menghitung sendiri). Umur cache selalu ditampilkan; tombol Hitung ulang hanya
+   untuk owner & finance (bolehOrang dari server).
+
+   Lima bagian: Lokasi & divisi | Per orang | Per style | Mutu data | Subkon.
+   Tiap bagian menyebut Internal / Subkon / Gabungan. Per orang hanya terisi
+   untuk peran yang boleh melihat gaji -- server yang memutuskan, layar hanya
+   menampilkan apa yang dikirim. */
+
+let LO_OO = { data: null, periode: "", sub: "lokasi", menurut: "laporan", memuat: false, hitung: false, minta: 0, galat: "" };
+
+function loOoPasang_() {
+  const bar = document.querySelector(".lo-tabbar"), kalk = document.getElementById("lo-panel-kalk");
+  if (!bar || !kalk || document.getElementById("lo-tab-oo")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "lo-tab-oo"; b.textContent = "Omset per Operasi";
+  b.onclick = function () { loGantiTab("oo"); };
+  bar.appendChild(b);
+  const p = document.createElement("div");
+  p.id = "lo-panel-oo"; p.className = "hidden lo-no-print";
+  kalk.parentNode.insertBefore(p, kalk.nextSibling);
+}
+if (typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(loOoPasang_);
+
+function loOoAngka_(n, des) {
+  const x = Number(n);
+  if (n === null || n === undefined || !isFinite(x)) return "-";
+  return x.toLocaleString("id-ID", { minimumFractionDigits: des || 0, maximumFractionDigits: des || 0 });
+}
+function loOoRp_(n) { return n === null || n === undefined || !isFinite(Number(n)) ? "-" : "Rp " + Math.round(Number(n)).toLocaleString("id-ID"); }
+function loOoTgl_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  if (!m) return String(iso || "");
+  return Number(m[3]) + " " + LO_BULAN_NAMA[Number(m[2]) - 1].slice(0, 3) + " " + m[1];
+}
+
+/** Ambil data satu periode ("" = periode terbaru yang ada datanya). Jawaban permintaan LAMA dibuang (minta berganti). */
+function loOoMuat(periode) {
+  const wadah = document.getElementById("lo-panel-oo");
+  if (!wadah) return;
+  const nomor = ++LO_OO.minta;
+  LO_OO.memuat = true; LO_OO.galat = "";
+  if (!LO_OO.data) wadah.innerHTML = '<div class="lo-hpp-memuat"><div class="lo-spinner"></div><div class="lo-loading-text">Memuat omset per operasi</div></div>';
+  else loOoRender_();
+  return fetch(LO_API_URL, { method: "POST", body: JSON.stringify({ idToken: LO_ID_TOKEN, action: "getOmsetOperasi", payload: { periode: periode || "" } }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (nomor !== LO_OO.minta) return;
+      LO_OO.memuat = false;
+      if (!d || !d.success) { LO_OO.galat = (d && d.error) || "Gagal memuat omset per operasi."; }
+      else if (d.galat) { LO_OO.data = d; LO_OO.galat = d.galat; }
+      else { LO_OO.data = d; LO_OO.periode = d.periode || ""; }
+    }, function () {
+      if (nomor !== LO_OO.minta) return;
+      LO_OO.memuat = false;
+      LO_OO.galat = "Tidak bisa menghubungi server -- periksa sambungan lalu coba lagi.";
+    })
+    .then(function () { if (nomor === LO_OO.minta) loOoRender_(); });
+}
+function loOoGantiPeriode(v) { LO_OO.periode = v; loOoMuat(v); }
+function loOoGantiSub(s) { LO_OO.sub = s; loOoRender_(); }
+function loOoGantiMenurut(m) { LO_OO.menurut = m; loOoRender_(); }
+
+/** Hitung ulang cache (owner & finance). Tombol terkunci selama berjalan; sesudahnya periode yang sedang dibuka dimuat ulang. */
+/* Nama aksinya berawalan 'hitung', jadi penjaga fetch global (simpro-global.js) MENGULANGNYA sampai dua kali bila sambungan putus.
+   Itu aman di sini dan hanya di sini: hitung ulang = tulis-ulang-penuh cache milik fitur ini (idempoten, sama dengan trigger hariannya),
+   dan server menolak hitungan kedua selama yang pertama masih berjalan (penanda + lock). Jangan meniru pola ini untuk tulisan lain. */
+function loOoHitungUlang() {
+  if (LO_OO.hitung) return;
+  LO_OO.hitung = true; LO_OO.pesanHitung = "";
+  loOoRender_();
+  return fetch(LO_API_URL, { method: "POST", body: JSON.stringify({ idToken: LO_ID_TOKEN, action: "hitungUlangOmsetOperasi", payload: {} }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      LO_OO.hitung = false;
+      if (!d || !d.success) { LO_OO.pesanHitung = "Hitung ulang gagal: " + ((d && d.error) || "jawaban server tidak dikenal") + "."; loOoRender_(); return; }
+      LO_OO.pesanHitung = "";
+      return loOoMuat(LO_OO.periode);
+    }, function () {
+      LO_OO.hitung = false;
+      LO_OO.pesanHitung = "Hitung ulang tidak terkonfirmasi -- sambungan terputus. Hitungannya mungkin tetap berjalan di server (+-2 menit); muat ulang halaman sesudah itu.";
+      loOoRender_();
+    });
+}
+
+function loOoRender_() {
+  const wadah = document.getElementById("lo-panel-oo");
+  if (!wadah) return;
+  let html;
+  try { html = loOoHtml_(); }
+  catch (e) { html = '<div class="lo-hpp-kosong lo-oo-galat">Data sudah diterima tetapi gagal ditampilkan (' + loEsc(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
+  wadah.innerHTML = html;
+}
+
+function loOoHtml_() {
+  const D = LO_OO.data;
+  if (!D) return '<div class="lo-hpp-kosong lo-oo-galat">' + loEsc(LO_OO.galat || "Belum ada data.") + ' <a class="lo-hpp-lainnya" onclick="loOoMuat(LO_OO.periode)">Coba lagi</a></div>';
+  const st = D.status, umur = st ? loUmurHari(String(st.waktu).replace(" ", "T") + ":00+07:00") : null;
+  let h = '<div class="lo-oo-kepala">';
+  h += '<label class="lo-oo-pilih"><span>Periode gaji</span><select id="lo-oo-periode" onchange="loOoGantiPeriode(this.value)">' +
+    (D.daftarPeriode || []).map(function (p) {
+      return '<option value="' + loEsc(p.periode) + '"' + (p.periode === D.periode ? " selected" : "") + '>' + loEsc(p.periode) + " (" + loEsc(loOoTgl_(p.dari)) + " - " + loEsc(loOoTgl_(p.sampai)) + ")" +
+        (p.adaData ? (p.utuh ? "" : " - terpotong") : " - tanpa data") + '</option>';
+    }).join("") + '</select></label>';
+  if (D.bolehOrang) h += '<button type="button" class="lo-oo-tombol" id="lo-oo-hitung" onclick="loOoHitungUlang()"' + (LO_OO.hitung ? " disabled" : "") + '>' + (LO_OO.hitung ? "Menghitung ulang (+-2 menit)" : "Hitung ulang") + '</button>';
+  h += '</div>';
+  h += '<div class="lo-hpp-jejak' + (!st || umur === null || umur >= 2 ? " lo-hpp-jejak-buruk" : "") + '" id="lo-oo-jejak">' +
+    (st ? "Dihitung " + loEsc(st.waktu) + " WIB" + (umur !== null && umur >= 2 ? " (" + umur + " hari lalu)" : "") + " dari laporan harian " + loEsc(loOoTgl_(st.dari)) + " - " + loEsc(loOoTgl_(st.sampai)) + ", " + loOoAngka_(st.sumber && st.sumber.lolos) + " baris"
+      : "Cache BELUM PERNAH dihitung -- angka di bawah kosong." + (D.bolehOrang ? " Tekan Hitung ulang." : " Minta owner / finance menekan Hitung ulang.")) + '</div>';
+  if (LO_OO.memuat) h += '<div class="lo-oo-catatan" id="lo-oo-memuat">Memuat periode yang dipilih... angka di bawah masih milik ' + loEsc(D.periode || "periode sebelumnya") + '.</div>';
+  if (LO_OO.pesanHitung) h += '<div class="lo-oo-catatan lo-oo-galat" id="lo-oo-pesan-hitung">' + loEsc(LO_OO.pesanHitung) + '</div>';
+  if (LO_OO.galat) h += '<div class="lo-oo-catatan lo-oo-galat" id="lo-oo-galat">' + loEsc(LO_OO.galat) + '</div>';
+  (D.catatan || []).forEach(function (c) { h += '<div class="lo-oo-catatan lo-oo-galat">' + loEsc(c) + '</div>'; });
+  if (D.galat || !D.ringkas) return h;
+
+  const J = D.jendela || {}, R = D.ringkas;
+  h += '<div class="lo-oo-catatan">Jendela periode ' + loEsc(D.periode) + ': ' + loEsc(loOoTgl_(J.dari)) + ' - ' + loEsc(loOoTgl_(J.sampai)) +
+    (J.terluasDari !== J.dari || J.terluasSampai !== J.sampai ? ' (umum); tiap orang memakai Start / End Date-nya sendiri di HCM, terluas ' + loEsc(loOoTgl_(J.terluasDari)) + ' - ' + loEsc(loOoTgl_(J.terluasSampai)) : '') +
+    '. Subkon = lokasi ' + loEsc((D.subkonLokasi || []).join(", ")) + ' [' + loEsc(D.subkonSumber || "") + '].</div>';
+  h += '<div class="lo-hpp-kartu-grid" id="lo-oo-kartu">' + [["internal", "Internal"], ["subkon", "Subkon"], ["gabungan", "Gabungan"]].map(function (k) {
+    const x = R[k[0]];
+    return '<div class="lo-hpp-kartu" data-kelompok="' + k[0] + '"><div class="lo-hpp-kartu-label">' + k[1] + '</div><div class="lo-hpp-kartu-nilai">' + loOoRp_(x.omset) + '</div>' +
+      '<div class="lo-hpp-kartu-ket">' + loOoAngka_(x.menit) + ' menit SMV &middot; ' + (x.perMenit === null ? "-" : loOoRp_(x.perMenit)) + ' / menit &middot; ' + loOoAngka_(x.pelapor) + ' pelapor</div></div>';
+  }).join("") + '</div>';
+
+  const SUB = [["lokasi", "Lokasi & divisi"], ["orang", "Per orang"], ["style", "Per style"], ["mutu", "Mutu data"], ["subkon", "Subkon"]];
+  h += '<div class="lo-oo-sub" id="lo-oo-sub">' + SUB.map(function (s) {
+    return '<button type="button" data-sub="' + s[0] + '"' + (LO_OO.sub === s[0] ? ' class="aktif"' : "") + ' onclick="loOoGantiSub(&quot;' + s[0] + '&quot;)">' + s[1] + '</button>';
+  }).join("") + '</div>';
+  h += '<div id="lo-oo-isi" data-sub="' + loEsc(LO_OO.sub) + '">' + ({ lokasi: loOoLokasi_, orang: loOoOrang_, style: loOoStyle_, mutu: loOoMutu_, subkon: loOoSubkon_ }[LO_OO.sub] || loOoLokasi_)(D) + '</div>';
+  return h;
+}
+
+function loOoTabel_(id, kepala, baris, kaki) {
+  if (!baris.length) return '<div class="lo-hpp-kosong" id="' + id + '-kosong">Tidak ada baris.</div>';
+  return '<div class="lo-oo-tabelwrap"><table class="lo-oo-tabel" id="' + id + '"><thead><tr>' + kepala.map(function (k) {
+    return '<th' + (k[1] ? ' class="lo-hpp-num"' : "") + '>' + k[0] + '</th>';
+  }).join("") + '</tr></thead><tbody>' + baris.join("") + '</tbody>' + (kaki ? '<tfoot>' + kaki + '</tfoot>' : "") + '</table></div>';
+}
+function loOoSel_(v, angka) { return '<td' + (angka ? ' class="lo-hpp-num"' : "") + '>' + v + '</td>'; }
+function loOoTanda_(subkon) { return subkon ? ' <span class="lo-oo-tanda">subkon</span>' : ""; }
+function loOoPersen_(p) { return p === null || p === undefined ? "-" : loOoAngka_(p, 1) + "%"; }
+
+function loOoLokasi_(D) {
+  const R = D.ringkas, lap = LO_OO.menurut !== "hcm";
+  let h = '<div class="lo-oo-sakelar" id="lo-oo-menurut">' +
+    '<button type="button"' + (lap ? ' class="aktif"' : "") + ' onclick="loOoGantiMenurut(&quot;laporan&quot;)">Menurut laporan harian</button>' +
+    '<button type="button"' + (!lap ? ' class="aktif"' : "") + ' onclick="loOoGantiMenurut(&quot;hcm&quot;)">Menurut HCM (per orang)</button></div>';
+  if (lap) {
+    const baris = (D.perLokasi || []).map(function (x) {
+      return '<tr' + (x.subkon ? ' class="lo-oo-tr-subkon"' : "") + '>' + loOoSel_(loEsc(x.lokasi || "(kosong)") + loOoTanda_(x.subkon)) + loOoSel_(loEsc(x.divisi || "(kosong)")) + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) +
+        loOoSel_(x.perMenit === null ? "-" : loOoRp_(x.perMenit), 1) + loOoSel_(loOoAngka_(x.pelapor), 1) + loOoSel_(x.hariOrang === null ? "-" : loOoAngka_(x.hariOrang), 1) + loOoSel_(loOoPersen_(x.persenLengkap), 1) + '</tr>';
+    });
+    const kaki = [["internal", "Internal"], ["subkon", "Subkon"], ["gabungan", "Gabungan"]].map(function (k) {
+      const x = R[k[0]];
+      return '<tr class="lo-oo-kaki" data-kelompok="' + k[0] + '"><td colspan="2">' + k[1] + '</td>' + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) + loOoSel_(x.perMenit === null ? "-" : loOoRp_(x.perMenit), 1) +
+        loOoSel_(loOoAngka_(x.pelapor), 1) + loOoSel_(x.hariOrang === null ? "-" : loOoAngka_(x.hariOrang), 1) + loOoSel_(loOoPersen_(x.persenLengkap), 1) + '</tr>';
+    }).join("");
+    h += loOoTabel_("lo-oo-t-lokasi", [["Lokasi"], ["Divisi"], ["Omset", 1], ["Menit SMV", 1], ["Omset / menit", 1], ["Pelapor", 1], ["Hari-orang", 1], ["Baris lengkap", 1]], baris, kaki);
+    h += '<div class="lo-oo-catatan">Lokasi & divisi mengikuti baris laporan harian. Hari-orang = pasangan nama + tanggal unik; subkon tidak dihitung hari-orangnya, jadi hari-orang Gabungan = Internal. ' +
+      'Baris lengkap = baris laporan yang punya proses, Cycle Time, dan harga. Cutting belum punya Cycle Time, jadi belum mendapat bagian omset.</div>';
+  } else {
+    const baris = (D.perLokasiHCM || []).map(function (x) {
+      return '<tr' + (x.subkon ? ' class="lo-oo-tr-subkon"' : "") + '>' + loOoSel_(x.tanpaGaji ? "<em>(pelapor tanpa baris gaji)</em>" : loEsc(x.lokasi || "(kosong)") + loOoTanda_(x.subkon)) + loOoSel_(x.tanpaGaji ? "-" : loEsc(x.divisi || "(kosong)")) +
+        loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) + loOoSel_(x.perMenit === null ? "-" : loOoRp_(x.perMenit), 1) + loOoSel_(loOoAngka_(x.pelapor), 1) + loOoSel_(x.hariOrang === null ? "-" : loOoAngka_(x.hariOrang), 1) + '</tr>';
+    });
+    h += loOoTabel_("lo-oo-t-hcm", [["Lokasi HCM"], ["Divisi HCM"], ["Omset", 1], ["Menit SMV", 1], ["Omset / menit", 1], ["Orang melapor", 1], ["Hari-orang", 1]], baris);
+    h += '<div class="lo-oo-catatan">Tiap orang dikelompokkan menurut Lokasi & Divisi-nya di HCM (bukan tempat ia melapor), jadi angkanya bisa berbeda dari tampilan laporan harian -- contoh: staf Admin yang melapor produksi.</div>';
+  }
+  return h;
+}
+
+function loOoOrang_(D) {
+  const o = D.orangRingkas || {};
+  let h = '<div class="lo-oo-catatan" id="lo-oo-orang-ringkas">' + loOoAngka_(o.barisGaji) + ' orang bergaji di periode ini; ' + loOoAngka_(o.melapor) + ' melapor, ' + loOoAngka_(o.tanpaLaporan) + ' tanpa laporan harian. Pelapor tanpa baris gaji: ' +
+    loOoAngka_(o.tanpaBarisGaji) + ' (lihat Mutu data).</div>';
+  if (!D.bolehOrang || !D.perOrang) return h + '<div class="lo-hpp-kosong" id="lo-oo-orang-tertutup">Rincian per orang hanya untuk owner dan finance.</div>';
+  const baris = D.perOrang.map(function (x) {
+    return '<tr' + (x.subkon ? ' class="lo-oo-tr-subkon"' : "") + '>' + loOoSel_(loEsc(x.nama) + loOoTanda_(x.subkon)) + loOoSel_(loEsc(x.lokasi)) + loOoSel_(loEsc(x.divisi)) + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) +
+      loOoSel_(loOoAngka_(x.hariLapor), 1) + loOoSel_(loEsc(String(x.jendela || "").split("; ").map(function (j) { const a = j.split(" .. "); return loOoTgl_(a[0]) + " - " + loOoTgl_(a[1]); }).join("; "))) + '</tr>';
+  });
+  return h + loOoTabel_("lo-oo-t-orang", [["Nama"], ["Lokasi HCM"], ["Divisi HCM"], ["Omset", 1], ["Menit SMV", 1], ["Hari lapor", 1], ["Jendela"]], baris);
+}
+
+function loOoStyle_(D) {
+  const baris = (D.perStyle || []).map(function (x) {
+    const dv = Object.keys(x.menitPerDivisi || {}).sort().map(function (d) { return loEsc(d) + " " + loOoAngka_(x.menitPerDivisi[d], 1); }).join(" &middot; ");
+    return '<tr>' + loOoSel_(loEsc(x.brand) + " / " + loEsc(x.artikel) + " / " + loEsc(x.style)) + loOoSel_(x.harga === null ? '<span class="lo-hpp-berat">tanpa harga</span>' : loOoRp_(x.harga), 1) +
+      loOoSel_(x.menitStyle > 0 ? loOoAngka_(x.menitStyle, 1) : '<span class="lo-hpp-berat">tanpa CT</span>', 1) + loOoSel_(x.nilaiPerMenit === null ? "-" : loOoRp_(x.nilaiPerMenit), 1) + loOoSel_(dv || "-") +
+      loOoSel_('<span' + (x.operasiBerCT < x.operasiSemua ? ' class="lo-hpp-sedang"' : "") + '>' + loOoAngka_(x.operasiBerCT) + " dari " + loOoAngka_(x.operasiSemua) + '</span>', 1) + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) + '</tr>';
+  });
+  return loOoTabel_("lo-oo-t-style", [["Brand / Artikel / Style"], ["Harga jasa", 1], ["Menit per pcs", 1], ["Nilai / menit", 1], ["Menit per divisi"], ["Operasi ber-CT", 1], ["Omset periode", 1], ["Menit periode", 1]], baris) +
+    '<div class="lo-oo-catatan">Harga jasa = Harga Satuan order yang dikerjakan di periode ini (rata-rata tertimbang Output per PO). Menit per pcs = jumlah Cycle Time sah semua operasi style itu, lintas divisi. ' +
+    'Nilai per menit = harga jasa &divide; menit per pcs. Operasi tanpa Cycle Time tidak ikut penyebut, jadi style yang resepnya belum lengkap tampak bernilai per menit lebih tinggi daripada sebenarnya.</div>';
+}
+
+function loOoMutu_(D) {
+  const M = D.mutu || {}, op = function (id, judul, daftar) {
+    return '<div class="lo-hpp-blok"><div class="lo-hpp-blok-judul">' + judul + ' (' + loOoAngka_(daftar.length) + ')</div>' + loOoTabel_(id, [["Brand / Artikel / Style"], ["Divisi"], ["Proses"], ["Baris", 1], ["Output", 1]], daftar.map(function (x) {
+      return '<tr>' + loOoSel_(loEsc(x.brand) + " / " + loEsc(x.artikel) + " / " + loEsc(x.style)) + loOoSel_(loEsc(x.divisi)) + loOoSel_(loEsc(x.proses)) + loOoSel_(loOoAngka_(x.baris), 1) + loOoSel_(loOoAngka_(x.output), 1) + '</tr>';
+    })) + '</div>';
+  };
+  let h = op("lo-oo-t-tanpaproses", "Operasi tanpa proses di resep", M.tanpaProses || []) + op("lo-oo-t-tanpact", "Operasi tanpa Cycle Time", M.tanpaCT || []);
+  h += '<div class="lo-hpp-blok"><div class="lo-hpp-blok-judul">Order tanpa harga (' + loOoAngka_((M.tanpaHarga || []).length) + ')</div>' + loOoTabel_("lo-oo-t-tanpaharga", [["ID PO"], ["Brand / Artikel / Style"], ["Baris", 1], ["Output", 1]], (M.tanpaHarga || []).map(function (x) {
+    return '<tr>' + loOoSel_(loEsc(x.po || "(tanpa PO)")) + loOoSel_(loEsc(x.brand) + " / " + loEsc(x.artikel) + " / " + loEsc(x.style)) + loOoSel_(loOoAngka_(x.baris), 1) + loOoSel_(loOoAngka_(x.output), 1) + '</tr>';
+  })) + '</div>';
+  const ls = M.lebihSemua || {};
+  h += '<div class="lo-hpp-blok"><div class="lo-hpp-blok-judul">Output melebihi jumlah order lebih dari 2% (' + loOoAngka_((M.lebih || []).length) + ')</div>' +
+    '<div class="lo-hpp-blok-sub">Ditandai saja, tidak dipotong dari omset. Yang tampil: yang laporan terakhirnya jatuh di periode ini. Seluruh arsip: ' + loOoAngka_(ls.n) + ' kombinasi, ' + loOoRp_(ls.nilai) + '.</div>' +
+    loOoTabel_("lo-oo-t-lebih", [["ID Detail Order"], ["Style"], ["Operasi"], ["Output kumulatif", 1], ["Jumlah order", 1], ["Kelebihan", 1], ["Nilai kelebihan", 1], ["Terakhir"]], (M.lebih || []).map(function (x) {
+      return '<tr>' + loOoSel_(loEsc(x.idDetail) + '<div class="lo-hpp-sub">' + loEsc(x.po) + '</div>') + loOoSel_(loEsc(x.brand) + " / " + loEsc(x.artikel) + " / " + loEsc(x.style)) + loOoSel_(loEsc(x.divisi) + " / " + loEsc(x.proses)) +
+        loOoSel_(loOoAngka_(x.output), 1) + loOoSel_(loOoAngka_(x.jumlah), 1) + loOoSel_(loOoAngka_(x.kelebihan), 1) + loOoSel_(loOoRp_(x.nilai), 1) + loOoSel_(loEsc(loOoTgl_(x.terakhir))) + '</tr>';
+    })) + '</div>';
+  const tg = M.tanpaGaji || {};
+  h += '<div class="lo-hpp-blok"><div class="lo-hpp-blok-judul">Pelapor tanpa baris gaji (' + loOoAngka_(tg.pelapor) + ')</div>' +
+    '<div class="lo-hpp-blok-sub" id="lo-oo-tanpagaji-ringkas">Omsetnya tetap dihitung: ' + loOoRp_(tg.omset) + ', ' + loOoAngka_(tg.menit) + ' menit SMV. Per lokasi laporan: ' +
+    ((tg.perLokasi || []).map(function (x) { return loEsc(x.lokasi || "(kosong)") + " " + loOoAngka_(x.pelapor); }).join(", ") || "-") + '.</div>' +
+    (tg.daftar ? loOoTabel_("lo-oo-t-tanpagaji", [["Nama di laporan"], ["Lokasi"], ["Omset", 1], ["Menit SMV", 1], ["Baris", 1], ["Hari lapor", 1]], tg.daftar.map(function (x) {
+      return '<tr>' + loOoSel_(loEsc(x.nama)) + loOoSel_(loEsc(x.lokasi)) + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menit), 1) + loOoSel_(loOoAngka_(x.baris), 1) + loOoSel_(loOoAngka_(x.hariLapor), 1) + '</tr>';
+    })) : '<div class="lo-hpp-kosong" id="lo-oo-tanpagaji-tertutup">Nama pelapor hanya untuk owner dan finance.</div>') + '</div>';
+  return h;
+}
+
+function loOoSubkon_(D) {
+  const S = D.subkon || { baris: [] };
+  const baris = (S.baris || []).map(function (x) {
+    return '<tr>' + loOoSel_(loEsc(x.lokasi)) + loOoSel_(loEsc(x.brand) + " / " + loEsc(x.artikel) + " / " + loEsc(x.style)) + loOoSel_(loOoRp_(x.omset), 1) + loOoSel_(loOoAngka_(x.menitSewing), 1) +
+      loOoSel_(x.pcsSetara === null ? '<span class="lo-hpp-berat">tanpa CT sewing</span>' : loOoAngka_(x.pcsSetara, 1), 1) + loOoSel_(x.pcsSetoran === null ? "-" : loOoAngka_(x.pcsSetoran), 1) +
+      loOoSel_(loEsc(x.sumberPcs) + (x.pcs === null ? "" : " &middot; " + loOoAngka_(x.pcs, x.sumberPcs === "setara" ? 1 : 0))) + loOoSel_(x.tarif === null ? '<span class="lo-hpp-berat">belum ada</span>' : loOoRp_(x.tarif), 1) +
+      loOoSel_(x.beban === null ? "-" : loOoRp_(x.beban), 1) + '</tr>';
+  });
+  let h = '<div class="lo-hpp-kartu-grid" id="lo-oo-subkon-kartu">' +
+    '<div class="lo-hpp-kartu"><div class="lo-hpp-kartu-label">Beban hitungan (pcs x tarif)</div><div class="lo-hpp-kartu-nilai">' + (S.tarifBaris > 0 ? loOoRp_(S.beban) : "-") + '</div><div class="lo-hpp-kartu-ket">' +
+    (S.tanpaTarif > 0 ? loOoAngka_(S.tanpaTarif) + ' lokasi x style BELUM bertarif -- bebannya tidak dihitung, bukan nol' : 'semua lokasi x style bertarif') + '</div></div>' +
+    '<div class="lo-hpp-kartu"><div class="lo-hpp-kartu-label">Dibayar di buku kas (Sub konveksi)</div><div class="lo-hpp-kartu-nilai">' + (S.kas ? loOoRp_(S.kas.jumlah) : "tidak terbaca") + '</div><div class="lo-hpp-kartu-ket">' +
+    (S.kas ? loOoAngka_(S.kas.baris) + ' baris kas di jendela periode' : "") + '</div></div>' +
+    (S.hcm ? '<div class="lo-hpp-kartu" id="lo-oo-subkon-hcm"><div class="lo-hpp-kartu-label">Pembanding: baris HCM subkon</div><div class="lo-hpp-kartu-nilai">' + loOoRp_(S.hcm.bruto) + '</div><div class="lo-hpp-kartu-ket">' + loOoAngka_(S.hcm.orang) +
+      ' orang; estimasi seandainya dihitung seperti karyawan, BUKAN beban</div></div>' : "") + '</div>';
+  h += loOoTabel_("lo-oo-t-subkon", [["Lokasi"], ["Brand / Artikel / Style"], ["Omset", 1], ["Menit sewing", 1], ["Pcs setara", 1], ["Pcs setoran", 1], ["Pcs dipakai"], ["Tarif / pcs", 1], ["Beban", 1]], baris);
+  h += '<div class="lo-oo-catatan">Pcs setara = menit SMV sewing yang dilaporkan &divide; menit sewing per pcs style itu. Pcs setoran = setoran "Jadi Baju" line berlokasi subkon yang Tanggal Setor-nya di jendela periode. ' +
+    'Lokasi yang punya setoran di jendela memakai pcs setoran; yang tidak, pcs setara -- kedua angka selalu ditampilkan karena lengkap-tidaknya setoran tidak bisa dinilai mesin. ' +
+    'Tarif dibaca dari sheet SD Tarif Subkon (Lokasi, Brand, Artikel, Style, Tarif per Pcs, Berlaku Sejak); tarif tidak pernah ditebak.' +
+    (S.tarifAda ? "" : ' <b>Sheet SD Tarif Subkon belum ada</b> -- dibuat oleh siapkanOmsetOperasi.') + '</div>';
+  return h;
 }

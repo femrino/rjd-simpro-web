@@ -612,3 +612,41 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 /* @K17 OM-3/OM-4 (v362): tabel kedua "Bahan hitung PPh Final". */
 .lo-sub { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 400; }
 .lo-pisah { color: var(--ink-soft); }
+
+/* ---- OMSET PER OPERASI (v483) ----
+   Tab keempat, disisipkan simpro-omset.js. Tabelnya kelas sendiri (.lo-oo-tabel), bukan .lo-hpp-tabel: bundel CSS Blogger
+   memasang word-break:break-word di body, dan tabel yang selnya mewarisi itu memecah kata di huruf mana pun alih-alih
+   menggulir. Di sini sel menolak pecah-kata dan pembungkusnya yang menggulir. */
+.lo-tabbar{ flex-wrap:wrap; }
+.lo-oo-kepala{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin:0 0 12px; }
+.lo-oo-pilih{ min-width:0; max-width:100%; display:flex; flex-direction:column; gap:4px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft, #6b6660); font-weight:600; }
+.lo-oo-pilih select{ font-size:16px; padding:8px 10px; border:1px solid var(--line, #e5e2dd); border-radius:8px; background:#fff; color:var(--ink, #23201d); width:100%; min-width:0; }
+.lo-oo-tombol{
+  appearance:none; cursor:pointer; font-size:13px; font-weight:600; padding:10px 14px; border-radius:8px;
+  border:1px solid var(--terra, #b4552d); background:none; color:var(--terra, #b4552d);
+}
+.lo-oo-tombol:disabled{ cursor:default; opacity:.55; }
+.lo-oo-catatan{ font-size:12px; line-height:1.6; color:var(--ink-soft, #6b6660); margin:0 0 12px; max-width:96ch; }
+.lo-oo-galat{ color:#8a3b1e; font-weight:600; }
+.lo-oo-sub, .lo-oo-sakelar{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px; }
+.lo-oo-sub button, .lo-oo-sakelar button{
+  appearance:none; cursor:pointer; font-size:13px; font-weight:600; padding:8px 12px; border-radius:999px;
+  border:1px solid var(--line, #e5e2dd); background:none; color:var(--ink-soft, #6b6660);
+}
+.lo-oo-sub button.aktif, .lo-oo-sakelar button.aktif{ border-color:var(--terra, #b4552d); color:var(--terra, #b4552d); background:rgba(180,85,45,.08); }
+.lo-oo-tabelwrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 0 12px; }
+.lo-oo-tabel{ width:100%; border-collapse:collapse; font-size:13px; min-width:640px; }
+.lo-oo-tabel th, .lo-oo-tabel td{ word-break:normal; overflow-wrap:normal; }
+.lo-oo-tabel th{
+  text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft, #6b6660); font-weight:600;
+  padding:8px 10px; border-bottom:1px solid var(--line, #e5e2dd); white-space:nowrap;
+}
+.lo-oo-tabel td{ padding:9px 10px; border-bottom:1px solid rgba(0,0,0,.05); color:var(--ink, #23201d); vertical-align:top; }
+.lo-oo-tabel th.lo-hpp-num{ text-align:right; }
+.lo-oo-tabel tr.lo-oo-tr-subkon td{ background:rgba(180,85,45,.05); }
+.lo-oo-tabel tfoot td{ font-weight:700; border-top:2px solid var(--line, #e5e2dd); border-bottom:none; }
+.lo-oo-tanda{
+  display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:1px 6px; border-radius:999px;
+  color:var(--terra, #b4552d); border:1px solid var(--terra, #b4552d); vertical-align:middle; white-space:nowrap;
+}
+@media print{ #lo-panel-oo{ display:none !important; } }
