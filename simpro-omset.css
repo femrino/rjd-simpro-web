@@ -634,17 +634,38 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   border:1px solid var(--line, #e5e2dd); background:none; color:var(--ink-soft, #6b6660);
 }
 .lo-oo-sub button.aktif, .lo-oo-sakelar button.aktif{ border-color:var(--terra, #b4552d); color:var(--terra, #b4552d); background:rgba(180,85,45,.08); }
-.lo-oo-tabelwrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 0 12px; }
+/* v485 (uji coba, permintaan Femri 7 Des 2026): "bergaya tabel Laporan SPT" (.lo-tabel) -- kartu putih bersudut bulat & berbayang,
+   kepala kolom mono kapital di atas krem tua, angka tabular, sorot baris krem, baris muncul bertahap, baris total ditegaskan.
+   DUA beda yang disengaja dari .lo-tabel: (1) kartunya adalah PEMBUNGKUS, bukan tabelnya -- tabel ini menggulir mendatar di dalam
+   pembungkus (sampai 17 kolom), sedangkan .lo-tabel overflow:hidden; (2) perataan mengikuti kelas sel (teks kiri, .lo-hpp-num kanan),
+   bukan "semua kanan kecuali kolom pertama" -- tabel ini punya beberapa kolom teks. */
+.lo-oo-tabelwrap{
+  overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 0 16px;
+  background:var(--white, #fff); border:1px solid var(--line, #e5e0d6); border-radius:16px; box-shadow:var(--shadow-md, 0 8px 24px rgba(15,22,35,.08));
+}
 .lo-oo-tabel{ width:100%; border-collapse:collapse; font-size:13px; min-width:640px; }
 .lo-oo-tabel th, .lo-oo-tabel td{ word-break:normal; overflow-wrap:normal; }
 .lo-oo-tabel th{
-  text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft, #6b6660); font-weight:600;
-  padding:8px 10px; border-bottom:1px solid var(--line, #e5e2dd); white-space:nowrap;
+  text-align:left; font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+  color:var(--ink-soft, #6b6660); font-weight:600; background:var(--cream-deep, #f0ebe0);
+  padding:12px 14px; border-bottom:2px solid var(--line, #e5e0d6); white-space:nowrap;
 }
-.lo-oo-tabel td{ padding:9px 10px; border-bottom:1px solid rgba(0,0,0,.05); color:var(--ink, #23201d); vertical-align:top; }
+.lo-oo-tabel td{ padding:10px 14px; border-bottom:1px solid var(--line-soft, #efeae0); color:var(--ink, #23201d); vertical-align:top; font-variant-numeric:tabular-nums; }
 .lo-oo-tabel th.lo-hpp-num{ text-align:right; }
+.lo-oo-tabel tbody tr:last-child td{ border-bottom:none; }
+.lo-oo-tabel tbody tr{ transition:background .15s; animation:loItemIn 0.35s ease-out backwards; }
+.lo-oo-tabel tbody tr:hover{ background:var(--cream, #f9f7f2); }
+.lo-oo-tabel tbody tr:nth-child(2){ animation-delay:0.04s; }
+.lo-oo-tabel tbody tr:nth-child(3){ animation-delay:0.08s; }
+.lo-oo-tabel tbody tr:nth-child(4){ animation-delay:0.12s; }
+.lo-oo-tabel tbody tr:nth-child(5){ animation-delay:0.16s; }
+.lo-oo-tabel tbody tr:nth-child(6){ animation-delay:0.20s; }
+.lo-oo-tabel tbody tr:nth-child(7){ animation-delay:0.24s; }
+.lo-oo-tabel tbody tr:nth-child(8){ animation-delay:0.28s; }
+.lo-oo-tabel tbody tr:nth-child(n+9){ animation-delay:0.32s; }
 .lo-oo-tabel tr.lo-oo-tr-subkon td{ background:rgba(180,85,45,.05); }
-.lo-oo-tabel tfoot td{ font-weight:700; border-top:2px solid var(--line, #e5e2dd); border-bottom:none; }
+.lo-oo-tabel tbody tr.lo-oo-tr-subkon:hover td{ background:rgba(180,85,45,.10); }
+.lo-oo-tabel tfoot td{ font-weight:800; color:var(--navy, #172134); background:var(--cream-deep, #f0ebe0); border-top:2px solid var(--navy, #172134); border-bottom:none; }
 .lo-oo-tanda{
   display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:1px 6px; border-radius:999px;
   color:var(--terra, #b4552d); border:1px solid var(--terra, #b4552d); vertical-align:middle; white-space:nowrap;
@@ -671,6 +692,7 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
    yang sah bagi browser, dan nama hal yang terbelah dua baris terbaca seperti dua hal (ketemu jalan188 G3). */
 #lo-panel-gv .lo-oo-tabel td b{ white-space:nowrap; }
 .lo-oo-tabel tr.lo-gv-dipakai td{ background:rgba(180,85,45,.06); font-weight:600; }
+.lo-oo-tabel tbody tr.lo-gv-dipakai:hover td{ background:rgba(180,85,45,.11); }
 .lo-gv-status{ display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
 .lo-gv-naik{ color:#2f6b3a; }
 .lo-gv-turun{ color:#8a3b1e; }
