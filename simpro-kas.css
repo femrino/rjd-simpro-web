@@ -550,3 +550,80 @@
   .ks-kb-bilah-aksi { flex: 1 1 100%; }
   .ks-kb-bilah-aksi > .ks-btn { flex: 1 1 auto; }
 }
+
+/* ============================================================
+   v489 -- halaman Kas bergaya tabel Laporan SPT (.lo-tabel di simpro-omset.css). Perintah Femri 7 Des 2026, tiga pratinjau
+   (pratinjau/kas-gaya-spt/). Blok ini SENGAJA di ujung berkas: ia menang seri atas aturan .ks-tabel di atas, dan halaman Kas
+   hanya memuat berkas ini sesudah simpro-global.css. Seluruhnya dikurung @media screen -- kertas tidak berubah sedikit pun.
+   YANG SENGAJA BEDA dari .lo-tabel, jangan "dirapikan":
+   - HP & tablet (<= 760 px): huruf 12 px dan jarak sel 7 / 8 TETAP (keputusan Femri: tetap rapat). Kepala kolom, garis, sorot,
+     kartu dan baris total tetap ikut gaya baru di semua lebar.
+     Ongkos terukur di 390 px (jalan191 U2): tabel buku kas +17 px, arus kas +5 px -- angka tabular di sel teks berangka panjang -- di dalam
+     penggulir .ks-kartu-tabel yang memang sudah menggulir di lebar itu; nol luber halaman, 760 px tidak berubah.
+   - TANPA animasi baris masuk di tabel yang dirender ulang tiap ketikan: buku kas (#ks-buku, keputusan Femri), daftar kasbon per
+     orang (#ks-kb-orang) dan rekap biaya (#ks-biaya-po, #ks-biaya-klien-tabel). Di sana animasi berulang tiap huruf = kedip.
+   - Tabel Master supplier (komponen bersama halaman Produksi, rjdMasterPasang) TIDAK disentuh -- rilis terpisah (keputusan Femri).
+   - Kotak DI DALAM kartu (form kasbon, peringatan, ubin KPI) tanpa bayangan: bayangan bertumpuk di dalam kartu.
+   loItemIn disalin dengan nama & isi yang sama dengan simpro-omset.css / simpro-cutting.css: halaman ini tidak memuat keduanya.
+   ============================================================ */
+@keyframes loItemIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media screen {
+  /* PEKAT seperti Laporan SPT: isi halaman diangkat di atas latar hias (.bg-canvas position:fixed z-index 0 di simpro-global.css),
+     persis #lo-app. Tanpa ini gradasi & bentuk melayang digambar DI ATAS kartu putih dan kartunya tampak tembus. Konsekuensi
+     tumpukan (terukur, jalan191 L1 / L2): bilah tab menempel (z 20) dan daftar melayang (z 15) kini bertumpuk DI DALAM .ks-wrap, jadi
+     terhadap kepala halaman (z 40) dan menu (z 79+) mereka tetap di bawah seperti sebelumnya. Tidak ada elemen position:fixed di
+     dalam .ks-wrap; kalau suatu hari ditambah (modal), ia akan terkurung di bawah kepala halaman -- taruh di body. */
+  .ks-wrap { position: relative; z-index: 1; }
+  /* semua kartu: sudut & bayangan kartu Laporan SPT */
+  .ks-kartu, .ks-saldo-kartu, .ks-form-wrap, .ks-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
+  .ks-tabel th {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);
+  }
+  .ks-tabel td { border-bottom: 1px solid var(--line-soft, #EFEAE0); font-variant-numeric: tabular-nums; }
+  .ks-tabel tbody tr:last-child td { border-bottom: none; }
+  /* angka & tanggal: huruf badan + angka tabular (Laporan SPT tidak memakai mono di sel). Hanya td: kepala kolom angka tetap mono. */
+  .ks-tabel td.ks-td-rp, .ks-tabel td.ks-td-tgl { font-family: inherit; font-size: inherit; font-variant-numeric: tabular-nums; }
+  /* kepala kolom ANGKA rata kanan di atas angkanya. Cacat lama: .ks-tabel th { text-align: left } (0,1,1) mengalahkan .ks-td-rp (0,1,0),
+     jadi 'Jumlah' menggantung di kiri kolom yang isinya rata kanan -- ketemu jalan191 B2, kembaran kepala kolom tab HPP (v486). */
+  .ks-tabel th.ks-td-rp { text-align: right; }
+  /* sorot baris */
+  .ks-tabel tbody tr { transition: background .15s; }
+  .ks-tabel tbody tr:hover { background: var(--cream, #F9F7F2); }
+  /* baris yang punya latar sendiri: latarnya pindah dari SEL ke BARIS (supaya sorot & transisi baris bekerja), sorot setingkat lebih tua.
+     NISAN: aturan lama .ks-r-pembalik td / .ks-r-ubah td / .ks-r-grup td { background } di atas masih berlaku di kertas. */
+  .ks-tabel tr.ks-r-pembalik td, .ks-tabel tr.ks-r-ubah td, .ks-tabel tr.ks-r-grup td { background: transparent; }
+  .ks-tabel tr.ks-r-pembalik { background: var(--cream, #F9F7F2); }
+  .ks-tabel tr.ks-r-pembalik:hover { background: var(--cream-deep, #F0EBE0); }
+  .ks-tabel tr.ks-r-ubah, .ks-tabel tr.ks-r-ubah:hover { background: var(--cream-deep, #F0EBE0); }
+  .ks-tabel tr.ks-r-grup, .ks-tabel tr.ks-r-grup:hover { background: var(--cream-deep, #F0EBE0); }
+  .ks-tabel tr.ks-r-grup td { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; }
+  /* baris total = baris total Laporan SPT */
+  .ks-tabel tfoot td, .ks-tabel tr.ks-r-total td {
+    font-weight: 800; color: var(--navy, #172134); background: var(--cream-deep, #F0EBE0); border-top: 2px solid var(--navy, #172134);
+  }
+  /* kaki tabel yang ditulis dengan th (neraca laporan keuangan): tetap baris total, bukan kepala kolom */
+  .ks-tabel tfoot th { font-family: inherit; font-size: inherit; letter-spacing: 0; text-transform: none; font-weight: 800; color: var(--navy, #172134);
+    background: var(--cream-deep, #F0EBE0); border-top: 2px solid var(--navy, #172134); border-bottom: none; }
+  /* baris muncul bertahap */
+  .ks-tabel tbody tr { animation: loItemIn 0.35s ease-out backwards; }
+  .ks-tabel tbody tr:nth-child(2) { animation-delay: 0.04s; }
+  .ks-tabel tbody tr:nth-child(3) { animation-delay: 0.08s; }
+  .ks-tabel tbody tr:nth-child(4) { animation-delay: 0.12s; }
+  .ks-tabel tbody tr:nth-child(5) { animation-delay: 0.16s; }
+  .ks-tabel tbody tr:nth-child(6) { animation-delay: 0.20s; }
+  .ks-tabel tbody tr:nth-child(7) { animation-delay: 0.24s; }
+  .ks-tabel tbody tr:nth-child(8) { animation-delay: 0.28s; }
+  .ks-tabel tbody tr:nth-child(n+9) { animation-delay: 0.32s; }
+  /* ... kecuali tabel yang dirender ulang tiap ketikan (lihat kepala blok) */
+  #ks-buku .ks-tabel tbody tr, #ks-kb-orang tbody tr, #ks-biaya-po tbody tr, #ks-biaya-klien-tabel tbody tr { animation: none; }
+}
+/* lega di layar lebar saja; <= 760 px memakai huruf 12 px & jarak 7 / 8 dari blok media di atas */
+@media screen and (min-width: 761px) {
+  .ks-tabel { font-size: 13px; }
+  .ks-tabel th { padding: 12px 14px; }
+  .ks-tabel td { padding: 10px 14px; }
+}
