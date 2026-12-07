@@ -387,20 +387,41 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 /* Tabel dibungkus supaya bisa digeser mendatar di layar sempit, BUKAN
    memaksa halaman ikut melebar. overflow-x di sini aman -- yang merusak
    position:sticky adalah overflow-x pada html DAN body sekaligus. */
-.lo-hpp-tabelwrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+/* v486 (permintaan Femri 7 Des 2026): tabel tab HPP & Harga "bergaya tabel Laporan SPT" (.lo-tabel), sama dengan .lo-oo-tabel v485 --
+   kartu putih bersudut bulat & berbayang, kepala kolom mono kapital di atas krem tua, angka tabular, sorot baris krem bertransisi,
+   baris muncul bertahap. Kartunya PEMBUNGKUS (tabel menggulir mendatar di dalamnya); perataan mengikuti kelas sel.
+   Yang ikut dibetulkan karena terukur (uji/jalan189, keadaan v485): (1) bundel CSS Blogger memecah kata di sel tabel ini di <= 601 px
+   ("Kem/eja", "Hita/m", nama klien) -- tabel ini tidak pernah punya word-break:normal; (2) kepala kolom angka rata KIRI di atas angka
+   rata kanan: .lo-hpp-tabel th (0,1,1) mengalahkan .lo-hpp-num (0,1,0) sejak ditulis. */
+.lo-hpp-tabelwrap{
+  overflow-x:auto; -webkit-overflow-scrolling:touch;
+  background:var(--white, #fff); border:1px solid var(--line, #e5e0d6); border-radius:16px; box-shadow:var(--shadow-md, 0 8px 24px rgba(15,22,35,.08));
+}
 .lo-hpp-tabel{
   width:100%; border-collapse:collapse; font-size:13px; min-width:560px;
 }
+.lo-hpp-tabel th, .lo-hpp-tabel td{ word-break:normal; overflow-wrap:normal; }
 .lo-hpp-tabel th{
-  text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
-  color:var(--ink-soft, #6b6660); font-weight:600;
-  padding:8px 10px; border-bottom:1px solid var(--line, #e5e2dd); white-space:nowrap;
+  text-align:left; font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+  color:var(--ink-soft, #6b6660); font-weight:600; background:var(--cream-deep, #f0ebe0);
+  padding:12px 14px; border-bottom:2px solid var(--line, #e5e0d6); white-space:nowrap;
 }
 .lo-hpp-tabel td{
-  padding:9px 10px; border-bottom:1px solid rgba(0,0,0,.05);
-  color:var(--ink, #23201d); vertical-align:top;
+  padding:10px 14px; border-bottom:1px solid var(--line-soft, #efeae0);
+  color:var(--ink, #23201d); vertical-align:top; text-align:left; font-variant-numeric:tabular-nums;
 }
-.lo-hpp-tabel tbody tr:hover{ background:rgba(0,0,0,.02); }
+.lo-hpp-tabel th.lo-hpp-num, .lo-hpp-tabel td.lo-hpp-num{ text-align:right; }
+.lo-hpp-tabel tbody tr:last-child td{ border-bottom:none; }
+.lo-hpp-tabel tbody tr{ transition:background .15s; animation:loItemIn 0.35s ease-out backwards; }
+.lo-hpp-tabel tbody tr:hover{ background:var(--cream, #f9f7f2); }
+.lo-hpp-tabel tbody tr:nth-child(2){ animation-delay:0.04s; }
+.lo-hpp-tabel tbody tr:nth-child(3){ animation-delay:0.08s; }
+.lo-hpp-tabel tbody tr:nth-child(4){ animation-delay:0.12s; }
+.lo-hpp-tabel tbody tr:nth-child(5){ animation-delay:0.16s; }
+.lo-hpp-tabel tbody tr:nth-child(6){ animation-delay:0.20s; }
+.lo-hpp-tabel tbody tr:nth-child(7){ animation-delay:0.24s; }
+.lo-hpp-tabel tbody tr:nth-child(8){ animation-delay:0.28s; }
+.lo-hpp-tabel tbody tr:nth-child(n+9){ animation-delay:0.32s; }
 .lo-hpp-num{ text-align:right; white-space:nowrap; }
 .lo-hpp-sub{ font-size:11px; color:var(--ink-soft, #6b6660); margin-top:2px; }
 
@@ -483,8 +504,18 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   border-radius:8px; background:rgba(0,0,0,.03); margin-bottom:14px;
 }
 
-.lo-kalk-tabel{ min-width:0; margin-bottom:14px; }
-.lo-kalk-total td{ font-weight:700; border-top:1px solid var(--line, #e5e2dd); }
+/* v486: tabel kalkulator bergaya tabel Laporan SPT. Tanpa pembungkus, jadi KARTUNYA tabel itu sendiri (seperti .lo-tabel: sudut bulat
+   lewat overflow:hidden); baris "Biaya per pcs" = baris total Laporan SPT. SENGAJA tanpa animasi masuk: panel kalkulator dirender ulang
+   tiap isian berubah, jadi baris yang "masuk" lagi tiap kali = hasil hitung berkedip. Sorot baris & transisinya tetap. */
+.lo-hpp-tabel.lo-kalk-tabel{
+  min-width:0; margin-bottom:14px; background:var(--white, #fff); border:1px solid var(--line, #e5e0d6); border-radius:16px; overflow:hidden;
+  box-shadow:var(--shadow-md, 0 8px 24px rgba(15,22,35,.08));
+}
+.lo-hpp-tabel.lo-kalk-tabel tbody tr{ animation:none; }
+.lo-hpp-tabel.lo-kalk-tabel tr.lo-kalk-total td{
+  font-weight:800; color:var(--navy, #172134); background:var(--cream-deep, #f0ebe0); border-top:2px solid var(--navy, #172134); border-bottom:none;
+}
+.lo-hpp-tabel.lo-kalk-tabel tbody tr.lo-kalk-total:hover{ background:var(--cream-deep, #f0ebe0); }
 
 .lo-kalk-total-order{
   font-size:13.5px; padding:11px 13px; border-radius:8px;
@@ -573,14 +604,20 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
    2) Zebra + garis tegas antar keluarga baris; angka rata kanan mono;
       rentang min..max diredupkan supaya angka utama menonjol. */
 .lo-hpp-tabel tbody tr.lo-hpp-tr-order td { border-top: 2px solid var(--line, #E5E0D6); }
+/* v486: order PERTAMA menempel di kepala kolom yang sudah bergaris 2px -- tanpa ini garisnya ganda. */
+.lo-hpp-tabel tbody tr.lo-hpp-tr-order:first-child td { border-top: none; }
+/* v486: latar & sorot baris item pindah dari SEL ke BARIS (sel tembus), supaya sorot bertransisi seperti tabel Laporan SPT.
+   Baris item sudah krem (= warna sorot baris biasa), jadi sorotnya satu tingkat lebih tua. */
+.lo-hpp-tabel tbody tr.lo-hpp-tr-item { background: var(--cream, #F9F7F2); }
+.lo-hpp-tabel tbody tr.lo-hpp-tr-item:hover { background: var(--cream-deep, #F0EBE0); }
 .lo-hpp-tabel tbody tr.lo-hpp-tr-item td {
-  border-top: none; padding-top: 4px; padding-bottom: 8px;
-  background: rgba(0,0,0,.018); font-size: 13px;
+  border-top: none; padding-top: 4px; padding-bottom: 8px; font-size: 13px;
 }
 .lo-hpp-item-sel { padding-left: 22px !important; color: var(--ink-soft); }
 .lo-hpp-rentang { color: var(--ink-soft); font-weight: 400; font-size: 12px; }
-.lo-hpp-tabel .lo-hpp-num { font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
-.lo-hpp-tabel tbody tr:hover td { background: rgba(0,0,0,.03); }
+.lo-hpp-tabel .lo-hpp-num { white-space: nowrap; }
+/* NISAN (v486): dua aturan v135 dicabut -- angka ber-huruf 'IBM Plex Mono' (tabel Laporan SPT memakai huruf badan + tabular-nums; mono
+   kini hanya di kepala kolom) dan sorot di SEL (tbody tr:hover td), yang menutupi sorot baris. */
 
 /* ============================================================
    LATAR PADAT TAB HPP (v135) -- permintaan Femri 21 Agu
@@ -600,13 +637,10 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   border: 1px solid var(--line, #E5E0D6);
   border-radius: 14px;
 }
-.lo-hpp-tabelwrap { background: var(--white); border-radius: 12px; }
-.lo-hpp-tabel { background: var(--white); border-collapse: separate; border-spacing: 0; width: 100%; }
-.lo-hpp-tabel thead th { background: var(--cream); position: sticky; top: 0; }
-.lo-hpp-tabel td, .lo-hpp-tabel th { background-clip: padding-box; }
-.lo-hpp-tabel tbody td { background: var(--white); }
-.lo-hpp-tabel tbody tr.lo-hpp-tr-item td { background: var(--cream); }
-.lo-hpp-tabel tbody tr:hover td { background: var(--cream-deep, #F3EEE4); }
+/* NISAN (v486): tujuh aturan "latar padat" tabel dicabut. Latar padatnya kini datang dari KARTU pembungkus (.lo-hpp-tabelwrap putih,
+   tabel kalkulator putih sendiri), jadi sel boleh tembus dan sorot cukup di baris. Ikut dicabut: border-collapse:separate (dipakai
+   demi latar per sel) dan thead position:sticky -- pembungkusnya overflow-x:auto, yang memaksa overflow-y ikut auto, sehingga kepala
+   menempel pada pembungkus yang tidak pernah menggulir tegak: tidak pernah bekerja. */
 .lo-hpp-basis { font-size: 11px; color: var(--ink-soft); font-family: inherit; }
 
 /* @K17 OM-3/OM-4 (v362): tabel kedua "Bahan hitung PPh Final". */
