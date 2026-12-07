@@ -1672,6 +1672,24 @@ body[data-bagian~="lintas"] .rjd-bagian-lain { display: none; }
   .rjd-master-form { grid-template-columns: 1fr; }
   .rjd-master-hitung { margin-left: 0; flex-basis: 100%; }
 }
+/* v490 -- tabel Master (rjdMasterPasang; dipakai fase Master halaman Produksi DAN kartu Master supplier halaman Kas) bergaya tabel
+   Laporan SPT. Hanya layar. TANPA animasi baris masuk: tabelnya digambar ulang tiap ketikan di kotak cari. <= 760 px jarak sel tetap. */
+@media screen {
+  .rjd-master-tabelwrap { background: var(--white, #fff); border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
+  .rjd-master-tabel th {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);
+  }
+  .rjd-master-tabel td { border-bottom: 1px solid var(--line-soft, #EFEAE0); font-variant-numeric: tabular-nums; }
+  .rjd-master-tabel tbody tr:last-child td { border-bottom: none; }
+  .rjd-master-tabel tbody tr { transition: background .15s; }
+  .rjd-master-tabel tbody tr:hover { background: var(--cream, #F9F7F2); }
+}
+@media screen and (min-width: 761px) {
+  .rjd-master-tabel th { padding: 12px 14px; }
+  .rjd-master-tabel td { padding: 10px 14px; }
+}
+/* akhir blok v490 (penanda dipakai uji/jalan192.py untuk menyusun keadaan TANPA blok ini) */
 
 
 /* ==========================================================================

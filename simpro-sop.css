@@ -249,3 +249,25 @@
   .sop-tabel-rantai td:nth-child(2) { display: inline; font-size: 14px; }
   .sop-tabel-rantai td[data-label]:nth-child(2)::before { content: none; }
 }
+
+/* v490 -- tabel SOP bergaya tabel Laporan SPT (saudara blok v490 di simpro-spk.css; berlaku juga di /p/sop.html). Hanya layar: lembar
+   yang dicetak & ditempel di dinding line tidak berubah. Tanpa animasi baris masuk. MODE KARTU tidak disentuh (semua tabel <= 620 px,
+   tabel rantai <= 820 px): sorot baris baru ada di atas ambang kartunya, dan jarak sel lega baru di >= 821 px -- aturan lega di 761 px
+   terukur menimpa jarak sel kartu tabel rantai di 761-820 px (uji/jalan192 U3). */
+@media screen {
+  .sop-tabel th {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);
+  }
+}
+@media screen and (min-width: 621px) {
+  .sop-tabel:not(.sop-tabel-rantai) tbody tr { transition: background .15s; }
+  .sop-tabel:not(.sop-tabel-rantai) tbody tr:hover { background: var(--cream, #F9F7F2); }
+}
+@media screen and (min-width: 821px) {
+  .sop-tabel-rantai tbody tr { transition: background .15s; }
+  .sop-tabel-rantai tbody tr:hover { background: var(--cream, #F9F7F2); }
+  .sop-tabel { font-size: 13px; }
+  .sop-tabel th { padding: 12px 14px; }
+  .sop-tabel td { padding: 10px 14px; }
+}

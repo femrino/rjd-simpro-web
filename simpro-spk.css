@@ -2497,3 +2497,41 @@ h4 .sp-kms-sub { display: inline; margin-left: 6px; }
 .sp-kms-riwayat { margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
 .sp-kms-riwayat p { margin: 4px 0; }
 .sp-lps-catatan { margin-top: 2px; }
+
+/* ============================================================
+   v490 -- tabel halaman Produksi bergaya tabel Laporan SPT (.lo-tabel di simpro-omset.css). Perintah Femri 7 Des 2026, pratinjau
+   pratinjau/produksi-gaya-spt/ disetujui. Blok ini SENGAJA di ujung berkas (menang seri atas aturan .sp-tabel di atas) dan dikurung
+   @media screen -- kertas tidak berubah. Saudaranya: simpro-sop.css & simpro-qc.css (dimuat SESUDAH berkas ini, jadi aturan tabelnya
+   harus di sana) dan .rjd-master-tabel di simpro-global.css.
+   YANG SENGAJA BEDA dari .lo-tabel, jangan "dirapikan" (keputusan Femri):
+   - TANPA animasi baris masuk di seluruh Produksi: banyak tabelnya digambar ulang saat mengetik.
+   - Tabel ISIAN (selnya berisi kotak isian -- :has(input, select, textarea)): hanya kepala kolom, sorot baris dan kartu. Jarak sel,
+     ukuran huruf dan lebar kolomnya TIDAK berubah: form per-size sudah dua kali kehilangan digit karena lebar (PF-11, PF-17).
+   - HP & tablet (<= 760 px): hanya kepala kolom & sorot. Kartu, jarak sel dan huruf tetap; mode kartu (.sp-tabel-kartu) tidak disentuh.
+   - Angka tabular hanya di tabel BACA >= 761 px: di Kas ia melebarkan tabel 17 px di HP (jalan191 U2).
+   ============================================================ */
+@media screen {
+  .sp-tabel th, #sp-panel-beli .rjd-beli-tabel th {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);
+  }
+  .sp-tabel tbody tr, #sp-panel-beli .rjd-beli-tabel tbody tr { transition: background .15s; }
+  /* mode kartu (.sp-tabel-kartu, <= 760 px): barisnya KARTU dan tidak ikut disorot -- sorotnya baru ada di blok min-width 761 px */
+  .sp-tabel:not(.sp-tabel-kartu) tbody tr:hover, #sp-panel-beli .rjd-beli-tabel tbody tr:hover { background: var(--cream, #F9F7F2); }
+  /* baris total = baris total Laporan SPT (.sp-kms-ring disebut sendiri: aturan lamanya (0,3,1) memberi garis 1,5 px) */
+  .sp-tabel tfoot td, .sp-tabel.sp-kms-ring tfoot td, #sp-panel-beli .rjd-beli-tabel tfoot td { color: var(--navy, #172134); background: var(--cream-deep, #F0EBE0); border-top: 2px solid var(--navy, #172134); }
+}
+@media screen and (min-width: 761px) {
+  .sp-tabel-kartu tbody tr:hover { background: var(--cream, #F9F7F2); }
+  /* tebal 800 baru di sini: di HP angka total yang menebal terukur melebarkan tabel ringkasan packing susulan 5 px (390 px) */
+  #sp-panel-beli .rjd-beli-tabel tfoot td, .sp-tabel tfoot td, .sp-tabel.sp-kms-ring tfoot td { font-weight: 800; }
+  .sp-tabelwrap, #sp-panel-beli .rjd-beli-tabelwrap { background: var(--white, #fff); border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
+  .sp-tabel:not(:has(input, select, textarea)), #sp-panel-beli .rjd-beli-tabel:not(:has(input, select, textarea)) { font-size: 13px; }
+  .sp-tabel:not(:has(input, select, textarea)) th, #sp-panel-beli .rjd-beli-tabel:not(:has(input, select, textarea)) th { padding: 12px 14px; }
+  .sp-tabel:not(:has(input, select, textarea)) td, #sp-panel-beli .rjd-beli-tabel:not(:has(input, select, textarea)) td { padding: 10px 14px; font-variant-numeric: tabular-nums; }
+}
+@media screen and (max-width: 760px) {
+  /* HP & tablet: ukuran & jarak huruf kepala kolom LAMA (10 px, tanpa jarak antarhuruf). 10,5 px + .04em terukur melebarkan tabel
+     isian per-size 14 px dan tabel ringkasan packing susulan 35 px di 360-390 px (uji/jalan192 U1). Hurufnya mono, jadi kapital tidak melebarkan. */
+  .sp-tabel th { font-size: 10px; letter-spacing: 0; }
+}

@@ -271,3 +271,19 @@ tr.sp-recut-target > td:first-child { box-shadow: inset 3px 0 0 #C9972B; }
 .qc-riwayat-setoran { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
 .qc-riwayat-tanpa { color: var(--ink-soft); }
 .qc-riwayat-penyelesaian td { color: var(--ink-soft); font-style: italic; }
+
+/* v490 -- tabel riwayat sesi QC bergaya tabel Laporan SPT (saudara blok v490 di simpro-spk.css). Hanya layar, tanpa animasi baris masuk;
+   jarak sel tetap (tabelnya nowrap & menggulir di .qc-riwayat-gulir). */
+@media screen {
+  .qc-riwayat-tabel th {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);
+  }
+  .qc-riwayat-tabel td { border-bottom: 1px solid var(--line-soft, #EFEAE0); }
+  .qc-riwayat-tabel tbody tr { transition: background .15s; }
+  .qc-riwayat-tabel tbody tr:hover { background: var(--cream, #F9F7F2); }
+}
+@media screen and (max-width: 760px) {
+  /* HP & tablet: tanpa jarak antarhuruf & 10 px -- 10,5 px + .04em terukur melebarkan tabel (yang nowrap & menggulir) 4 px (uji/jalan192 U1) */
+  .qc-riwayat-tabel th { font-size: 10px; letter-spacing: 0; }
+}
