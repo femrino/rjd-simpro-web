@@ -1371,7 +1371,8 @@ function loGvKomponen_(D) {
   const T = D.komponenTotal || {};
   return loGvJudul_("Komponen gaji v3 " + loEsc(D.periode)) +
     loOoTabel_("lo-gv-t-komponen", [["Komponen"], ["Rupiah", 1], ["% omset gabungan", 1]], baris, '<tr class="lo-oo-kaki">' + loOoSel_(loEsc(T.nama || "Total v3")) + loOoSel_(loOoRp_(T.rupiah), 1) + loOoSel_(loOoPersen_(T.persenOmset), 1) + '</tr>') +
-    '<div class="lo-oo-catatan">Upah Hasil = menit SMV x tarif per menit (operator & leader Sewing). Jaminan Belajar hanya untuk operator dengan masa kerja di bawah 3 bulan, dihitung dari Tanggal Masuk. ' +
+    '<div class="lo-oo-catatan">Upah Hasil = menit SMV x tarif per menit (operator & leader Sewing). Jaminan Belajar hanya untuk operator dengan masa kerja di bawah 3 periode gaji, ' +
+    (D.masaKerja ? 'dihitung dari riwayat HCM Gaji Karyawan (periode pertama yang berabsensi atau berbruto). ' : 'dihitung dari Tanggal Masuk (aturan lama). ') +
     'Pool Cutting & Finishing = yang dibayarkan sesudah lantai. Admin = gaji resmi (termasuk divisi yang tidak diatur v3). Subkon = gaji resmi HCM orang subkon.</div>';
 }
 
@@ -1391,20 +1392,38 @@ function loGvSewing_(D) {
     'Statistik per hari hanya menghitung operator dengan minimal ' + loOoAngka_(P.hariMinStatistik) + ' hari; "rendah" = di bawah ' + loOoRp_(P.batasUpahRendah) + ' per hari.</div>';
 }
 
+/* Sel masa kerja (periode gaji). Sejak gs 7 Des 2026 masa kerja DITURUNKAN dari riwayat HCM Gaji Karyawan (SPEC-GAJI-V3-BETA bagian 4):
+   periode pertama yang berabsensi atau berbruto = 0. Hasil yang dihitung sebelum itu tidak membawa D.masaKerja -- angkanya masih aturan
+   Tanggal Masuk (kosong = "tidak diketahui"), jadi digambar dengan aturan LAMA; server menambah catatan "Hitung ulang" untuknya.
+   ">=" = periode pertamanya adalah periode TERTUA di HCM, jadi masa kerja sebenarnya bisa lebih lama. */
+function loGvMasaKerja_(x, D) {
+  const MK = D.masaKerja, kosong = x.masaKerja === null || x.masaKerja === undefined;
+  if (!MK) return kosong ? '<span class="lo-hpp-sedang">tidak diketahui</span>' : loOoAngka_(x.masaKerja) + " bln";
+  if (kosong) return "-";
+  if (!x.periodePertama) return loOoAngka_(x.masaKerja) + ' bln<span class="lo-gv-mk" data-mk="belum"><span class="lo-hpp-sedang">belum pernah aktif</span></span>';
+  const awal = !!MK.mulai && x.periodePertama === MK.mulai;
+  return (awal ? "&ge;" : "") + loOoAngka_(x.masaKerja) + ' bln<span class="lo-gv-mk" data-mk="' + (awal ? "awal" : "sejak") + '">sejak ' + loEsc(x.periodePertama) +
+    (x.jeda > 2 ? ' &middot; <span class="lo-hpp-sedang" data-mk-jeda="' + loEsc(x.jeda) + '">jeda ' + loOoAngka_(x.jeda) + '</span>' : "") + '</span>';
+}
+
 /* 4. Per orang -- hanya bila server mengirimnya (owner & finance) */
 function loGvOrang_(D) {
   let h = loGvJudul_("Per orang " + loEsc(D.periode));
   if (!D.bolehOrang || !D.perOrang) return h + '<div class="lo-hpp-kosong" id="lo-gv-orang-tertutup">Rincian per orang hanya untuk owner dan finance.</div>';
   const baris = D.perOrang.map(function (x) {
     return '<tr data-status="' + loEsc(x.status) + '">' + loOoSel_(loEsc(x.nama)) + loOoSel_(loEsc(x.lokasi)) + loOoSel_(loEsc(x.divisi)) + loOoSel_(loEsc(x.peran)) +
-      loOoSel_(x.masaKerja === null || x.masaKerja === undefined ? '<span class="lo-hpp-sedang">tidak diketahui</span>' : loOoAngka_(x.masaKerja) + " bln", 1) + loOoSel_(loOoAngka_(x.hari), 1) + loOoSel_(loOoAngka_(x.menit), 1) +
+      loOoSel_(loGvMasaKerja_(x, D), 1) + loOoSel_(loOoAngka_(x.hari), 1) + loOoSel_(loOoAngka_(x.menit), 1) +
       loOoSel_(loOoRp_(x.upahHasil), 1) + loOoSel_(loOoRp_(x.bonus), 1) + loOoSel_(loOoRp_(x.jaminan), 1) + loOoSel_(loOoRp_(x.feeLeader), 1) + loOoSel_(loOoRp_(x.pool), 1) +
       loOoSel_("<b>" + loOoRp_(x.gajiV3) + "</b>", 1) + loOoSel_(loOoRp_(x.resmi), 1) + loOoSel_(loGvRpTanda_(x.selisih), 1) + loOoSel_('<span class="lo-gv-status lo-gv-' + loEsc(x.status) + '">' + loEsc(x.status) + '</span>') +
       loOoSel_(x.perHariV3 === null || x.perHariV3 === undefined ? "-" : loOoRp_(x.perHariV3), 1) + '</tr>';
   });
   return h + loOoTabel_("lo-gv-t-orang", [["Nama"], ["Lokasi"], ["Divisi"], ["Peran"], ["Masa kerja", 1], ["Hari", 1], ["Menit SMV", 1], ["Upah hasil", 1], ["Bonus line", 1], ["Jaminan", 1], ["Fee leader", 1], ["Bagian pool", 1],
     ["Gaji v3", 1], ["Gaji resmi", 1], ["Selisih", 1], ["Status"], ["v3 per hari", 1]], baris).replace('class="lo-oo-tabel"', 'class="lo-oo-tabel lo-gv-lebar"') +
-    '<div class="lo-oo-catatan">Terurut dari yang paling turun. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. Masa kerja "tidak diketahui" = Tanggal Masuk kosong di SD Master Operator, dan orang itu tidak mendapat Jaminan Belajar.</div>';
+    '<div class="lo-oo-catatan" id="lo-gv-orang-ket">Terurut dari yang paling turun. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. ' + (D.masaKerja ?
+      'Masa kerja = jumlah periode gaji sejak periode pertama orang itu di HCM Gaji Karyawan yang berabsensi atau berbruto (periode pertama = 0; belum pernah aktif = 0). ' +
+      '"&ge;" = periode pertamanya adalah periode tertua di HCM (' + loEsc(D.masaKerja.mulai || "-") + '), jadi masa kerja sebenarnya bisa lebih lama. ' +
+      '"jeda" = pernah tidak aktif lebih dari 2 periode; masa kerja tetap dihitung dari kemunculan pertama. Jaminan Belajar hanya untuk operator bermasa kerja 0-2.' :
+      'Masa kerja "tidak diketahui" = Tanggal Masuk kosong di SD Master Operator, dan orang itu tidak mendapat Jaminan Belajar (aturan lama -- lihat catatan di atas).') + '</div>';
 }
 
 /* 5. Peta Tarif -- hanya bila server mengirimnya (owner & finance) */

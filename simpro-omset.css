@@ -731,4 +731,7 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 .lo-gv-naik{ color:#2f6b3a; }
 .lo-gv-turun{ color:#8a3b1e; }
 .lo-gv-tetap{ color:var(--ink-soft, #6b6660); }
+/* masa kerja dari HCM (7 Des 2026): angka di baris pertama, "sejak TTTT BB" / "belum pernah aktif" / jeda di baris kedua yang lebih kecil --
+   selnya .lo-hpp-num (nowrap), jadi keterangan sebaris akan melebarkan kolom; blok memecahnya tanpa memecah kata. */
+.lo-gv-mk{ display:block; font-size:11px; color:var(--ink-soft, #6b6660); }
 @media print{ #lo-panel-gv, #lo-tab-gv{ display:none !important; } }
