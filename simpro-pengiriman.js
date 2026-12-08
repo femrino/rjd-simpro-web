@@ -171,16 +171,31 @@ var KR_SUDAH_SEGAR = false;
 var KR_SNAP_WAKTU = null;   // v243: jam snapshot yang sedang TAMPIL; null = yang tampil data segar
 
 // v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+/* v494 -- ANIMASI MASUK seluruh isi halaman (perintah Femri 8 Des 2026; mekanisme di simpro-global.css blok v493). Dipanggil pemuat data
+ * pada saat yang SAMA dengan penanda baris masuk v492 -- render pertama tiap pemuatan, bukan tiap ketukan di kotak cari. Baris tabel TIDAK
+ * ada di peta: ia sudah beranimasi lewat kelas rjd-baris-masuk. Pemuatan PERTAMA ikut memasukkan bilah alat dan deret tab; Refresh hanya isinya. */
+var KR_MASUK_PERTAMA = true;
+function krMasuk_() {
+  if (typeof rjdMasuk_ !== "function") return;
+  var a = document.getElementById("kr-isi"); if (!a) return;
+  rjdMasuk_(a, { kartu: "#kr-ringkas > .kr-kartu", blok: (KR_MASUK_PERTAMA ? ".kr-tabs, .kr-alat, " : "") + ".kr-tabelwrap" }); KR_MASUK_PERTAMA = false;
+}
+/* pindah tab: isi tab yang DIBUKA masuk (kartu form, ringkasan, tabel beserta barisnya). Hanya kalau tabnya memang berganti. */
+function krMasukTab_(tab) {
+  if (typeof rjdMasuk_ !== "function") return;
+  var p = document.getElementById("kr-panel-" + tab); if (!p) return;
+  rjdMasuk_(p, { kartu: "#kr-ringkas > .kr-kartu", blok: ".kr-alat, .kr-tabelwrap, .kr-buat-card", baris: ".kr-tabelwrap > table > tbody > tr:not(.kr-rincian)" });
+}
 var KR_BARIS_MASUK = false;
 function krMuat(){
   var masuk = true;
-  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; masuk = false; krRender(); return; }
+  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false; return; }
   if(!KR_SUDAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){
     const snap = rjdSnapshotBaca_("pengiriman_daftar", 3 * 24 * 60);
     if(snap && Array.isArray(snap.data)){
       window.KR_DAFTAR = snap.data;
       krShow("kr-isi");
-      KR_BARIS_MASUK = masuk; masuk = false; krRender();
+      KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false;
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("kr-tabel", snap.waktu);
       KR_SNAP_WAKTU = snap.waktu;
     }
@@ -202,7 +217,7 @@ function krMuat(){
     KR_SUDAH_SEGAR = true;
     KR_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("pengiriman_daftar", window.KR_DAFTAR);
-    KR_BARIS_MASUK = masuk; masuk = false; krRender();
+    KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   })
   .catch(function(){
@@ -409,11 +424,13 @@ function krToggleRincian(i){
  * ============================================================ */
 
 function krSwitchTab(tab) {
+  var panelTuju_ = document.getElementById("kr-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".kr-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
   document.getElementById("kr-panel-daftar").classList.toggle("hidden", tab !== "daftar");
   document.getElementById("kr-panel-buat").classList.toggle("hidden", tab !== "buat");
+  if (ganti_) krMasukTab_(tab);   // v494
   if (tab === "buat" && !window.KR_DAFTAR_PO) krMuatDaftarPO();
 }
 

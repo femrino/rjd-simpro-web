@@ -165,17 +165,26 @@ function olIsiStatusPO_(){
 }
 
 // v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+/* v494 -- ANIMASI MASUK seluruh isi halaman (perintah Femri 8 Des 2026; mekanisme di simpro-global.css blok v493). Dipanggil pemuat data
+ * pada saat yang SAMA dengan penanda baris masuk v492 -- render pertama tiap pemuatan, bukan tiap ketukan di kotak cari. Baris tabel TIDAK
+ * ada di peta: ia sudah beranimasi lewat kelas rjd-baris-masuk. Pemuatan PERTAMA ikut memasukkan bilah alat; Refresh hanya isinya. */
+var OL_MASUK_PERTAMA = true;
+function olMasuk_() {
+  if (typeof rjdMasuk_ !== "function") return;
+  var a = document.getElementById("ol-isi"); if (!a) return;
+  rjdMasuk_(a, { blok: (OL_MASUK_PERTAMA ? ".db-po-alat, " : "") + ".db-po-jumlah, .db-po-tabelwrap" }); OL_MASUK_PERTAMA = false;
+}
 var OL_BARIS_MASUK = false;
 function dbMuatDaftarPO(){
   var masuk = true;
-  if(window.OL_DAFTAR_PO && OL_SUDAH_SEGAR) { OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO(); return; }
+  if(window.OL_DAFTAR_PO && OL_SUDAH_SEGAR) { OL_BARIS_MASUK = masuk; dbRenderDaftarPO(); if (masuk) olMasuk_(); masuk = false; return; }
   if(!OL_SUDAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){
     const snap = rjdSnapshotBaca_("orderlist_po", 3 * 24 * 60);
     if(snap && Array.isArray(snap.data)){
       window.OL_DAFTAR_PO = snap.data;
       olShow("ol-isi");
       olIsiStatusPO_();
-      OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO();
+      OL_BARIS_MASUK = masuk; dbRenderDaftarPO(); if (masuk) olMasuk_(); masuk = false;
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("db-po-isi", snap.waktu);
     }
   }
@@ -202,7 +211,7 @@ function dbMuatDaftarPO(){
     // status apa pun yang dipakai di AppSheet ikut muncul tanpa perlu
     // menyunting kode setiap kali ada status baru.
     olIsiStatusPO_();
-    OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO();
+    OL_BARIS_MASUK = masuk; dbRenderDaftarPO(); if (masuk) olMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-po-isi");
   })
   .catch(function(){

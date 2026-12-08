@@ -488,17 +488,32 @@ function ivSisaTujuanTerpilih_(){
 var IV_SNAP_WAKTU = null;   // v243: jam snapshot yang sedang TAMPIL; null = yang tampil data segar
 
 // v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+/* v494 -- ANIMASI MASUK seluruh isi halaman (perintah Femri 8 Des 2026; mekanisme di simpro-global.css blok v493). Dipanggil pemuat data
+ * pada saat yang SAMA dengan penanda baris masuk v492 -- render pertama tiap pemuatan, bukan tiap ketukan di kotak cari. Baris tabel TIDAK
+ * ada di peta: ia sudah beranimasi lewat kelas rjd-baris-masuk. Pemuatan PERTAMA ikut memasukkan bilah alat dan deret tab; Refresh hanya isinya. */
+var IV_MASUK_PERTAMA = true;
+function ivMasuk_() {
+  if (typeof rjdMasuk_ !== "function") return;
+  var a = document.getElementById("iv-isi"); if (!a) return;
+  rjdMasuk_(a, { kartu: "#iv-ringkas > .iv-kartu", blok: (IV_MASUK_PERTAMA ? ".iv-tabs, .iv-alat, " : "") + ".iv-jumlah, .iv-tabelwrap" }); IV_MASUK_PERTAMA = false;
+}
+/* pindah tab: isi tab yang DIBUKA masuk. Hanya kalau tabnya memang berganti. */
+function ivMasukTab_(tab) {
+  if (typeof rjdMasuk_ !== "function") return;
+  var p = document.getElementById("iv-panel-" + tab); if (!p) return;
+  rjdMasuk_(p, { kartu: "#iv-ringkas > .iv-kartu", blok: ".iv-alat, .iv-jumlah, .iv-tabelwrap, .iv-buat-card", baris: ".iv-tabelwrap > table > tbody > tr" });
+}
 var IV_BARIS_MASUK = false;
 function ivMuat(){
   var masuk = true;
-  if(window.IV_DAFTAR && IV_SUDAH_SEGAR){ IV_BARIS_MASUK = masuk; masuk = false; ivRender(); return; }
+  if(window.IV_DAFTAR && IV_SUDAH_SEGAR){ IV_BARIS_MASUK = masuk; ivRender(); if (masuk) ivMasuk_(); masuk = false; return; }
   if(!IV_SUDAH_SEGAR && !IV_PERNAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){   // v308 (KF-2)
     const snap = rjdSnapshotBaca_("invoice_daftar", 3 * 24 * 60);
     if(snap && snap.data && Array.isArray(snap.data.daftar)){
       window.IV_DAFTAR = snap.data.daftar;
       window.IV_RINGKASAN = snap.data.ringkasan || {};
       ivShow("iv-isi");
-      IV_BARIS_MASUK = masuk; masuk = false; ivRender();
+      IV_BARIS_MASUK = masuk; ivRender(); if (masuk) ivMasuk_(); masuk = false;
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("iv-tabel", snap.waktu);
       IV_SNAP_WAKTU = snap.waktu;
     }
@@ -523,7 +538,7 @@ function ivMuat(){
     IV_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function")
       rjdSnapshotSimpan_("invoice_daftar", { daftar: window.IV_DAFTAR, ringkasan: window.IV_RINGKASAN });
-    IV_BARIS_MASUK = masuk; masuk = false; ivRender();
+    IV_BARIS_MASUK = masuk; ivRender(); if (masuk) ivMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("iv-tabel");
   })
   .catch(function(){
@@ -1020,12 +1035,14 @@ function ivSetupTombolGoogle(){
  *  dibuka pertama kali, bukan saat halaman dimuat (halaman ini paling sering
  *  dibuka untuk melihat piutang, bukan untuk membuat invoice). */
 function ivSwitchTab(tab) {
+  var panelTuju_ = document.getElementById("iv-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".iv-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
   document.getElementById("iv-panel-daftar").classList.toggle("hidden", tab !== "daftar");
   document.getElementById("iv-panel-buat").classList.toggle("hidden", tab !== "buat");
   document.getElementById("iv-panel-bayar").classList.toggle("hidden", tab !== "bayar");
+  if (ganti_) ivMasukTab_(tab);   // v494
   if (tab === "buat" && !window.IV_PENGIRIMAN) ivMuatPengiriman();
   if (tab === "bayar") ivPasangKotakRef_();   // v305 (KP-8): tab dibuka = kotak ref ada, apa pun keadaan IV_TUJUAN
   if (tab === "bayar") ivPasangKotakPotongan_();   // @KP-9: idem untuk kotak potongan

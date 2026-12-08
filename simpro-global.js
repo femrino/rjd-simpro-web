@@ -7143,22 +7143,27 @@ function rjdKmsWarnaSizeGabung_(u) {
 var RJD_MASUK_URUT = 0;
 var RJD_MASUK_JENIS = [["kartu", 0.07, 6], ["blok", 0.06, 5], ["baris", 0.04, 8]];
 function rjdMasuk_(akar, peta) {
-  if (!akar || !peta || typeof akar.querySelectorAll !== "function") return 0;
+  // v494 -- akar boleh LARIK: tunda kartu & blok bertahap LINTAS akar (halaman yang bagiannya tersebar di beberapa wadah, mis. Kas).
+  var akarSemua = (Array.isArray(akar) ? akar : [akar]).filter(function (a) { return a && typeof a.querySelectorAll === "function"; });
+  if (!akarSemua.length || !peta) return 0;
   var urut = ++RJD_MASUK_URUT, kena = [];
   RJD_MASUK_JENIS.forEach(function (j) {
     var sel = peta[j[0]]; if (!sel) return;
-    var daftar = Array.prototype.slice.call(akar.querySelectorAll(sel));
-    if (typeof akar.matches === "function" && akar.matches(sel)) daftar.unshift(akar);
+    var daftar = [];
+    akarSemua.forEach(function (a) {
+      if (typeof a.matches === "function" && a.matches(sel)) daftar.push(a);
+      Array.prototype.push.apply(daftar, Array.prototype.slice.call(a.querySelectorAll(sel)));
+    });
     var hitung = new Map();
     daftar.forEach(function (el) {
-      var induk = j[0] === "baris" ? el.parentNode : akar, n = hitung.get(induk) || 0;
+      var induk = j[0] === "baris" ? el.parentNode : akarSemua, n = hitung.get(induk) || 0;
       hitung.set(induk, n + 1);
       kena.push([el, j[0], (Math.min(n, j[2]) * j[1]).toFixed(2) + "s"]);
     });
   });
   if (!kena.length) return 0;
   kena.forEach(function (k) { k[0].removeAttribute("data-rjd-masuk"); });
-  void akar.offsetWidth;   // satu kali hitung ulang: tanpa ini atribut yang dicabut lalu dipasang lagi tidak memulai animasinya dari awal
+  void akarSemua[0].offsetWidth;   // satu kali hitung ulang: tanpa ini atribut yang dicabut lalu dipasang lagi tidak memulai animasinya dari awal
   kena.forEach(function (k) { k[0].setAttribute("data-rjd-masuk", k[1]); k[0].style.animationDelay = k[2]; k[0].__rjdMasuk = urut; });
   setTimeout(function () {
     kena.forEach(function (k) { if (k[0].__rjdMasuk !== urut) return; k[0].removeAttribute("data-rjd-masuk"); k[0].style.animationDelay = ""; });

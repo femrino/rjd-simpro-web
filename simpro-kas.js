@@ -193,7 +193,7 @@ function ksMuatPertama_() {
     var snap = rjdSnapshotBaca_("kas_terakhir", KS_SNAP_UMUR_MENIT);
     if (snap && snap.data && snap.data.akun) {
       KS_DATA = snap.data; KS_BULAN = snap.data.bulan; KS_SNAP_WAKTU = snap.waktu;
-      ksShow("ks-isi"); ksRender();
+      ksShow("ks-isi"); ksRender(); ksMasukPertama_();
       // v229: bilah ditaruh di #ks-saldo, BUKAN #ks-buku. Penangan galat
       // ksMuat menimpa seluruh isi #ks-buku -- dulu bilahnya ikut terhapus
       // justru saat paling dibutuhkan, sementara kartu saldo di #ks-saldo
@@ -266,7 +266,7 @@ function ksMuat(bulan, opsi) {
       // Buku Kasbon diturunkan dari baris kas: sesudah TULIS ia dibuang SEBELUM ksRender, yang memuatnya lagi kalau tabnya terbuka.
       // Dibuang SESUDAH ksRender = dua getBukuKasbon tiap muatan (terukur jalan165 A3); ganti bulan tidak menyentuhnya (kasbon tak berbulan).
       if (KS_PRA_TULIS) { KS_KB = null; KS_KB_STATUS = ""; KS_KB_URUT++; }
-      KS_DATA = d; KS_BULAN = d.bulan; ksShow("ks-isi"); ksRender();
+      KS_DATA = d; KS_BULAN = d.bulan; ksShow("ks-isi"); ksRender(); ksMasukPertama_();
       KS_SUDAH_SEGAR = true; KS_SNAP_WAKTU = null;
       KS_PRA_TULIS = false; ksBilahPraTulis_(false);
       // @K18: tiap pemuatan buku kas yang BERHASIL membuang jurnal yang sedang tampil -- ia diturunkan dari data
@@ -415,6 +415,7 @@ function ksPilihTab(t, opsi) {
   ksTerapkanTab_();
   if (t === "laporan") ksRenderKpi_();   // dimuat malas: pertama kali tab ini dibuka (atau bulan berganti sejak itu)
   if (t === "kasbon") ksRenderKasbon_();   // Buku Kasbon dimuat malas, pola KPI
+  if (ganti) ksMasuk_();   // v494
   if (!ganti || (opsi && opsi.tanpaGulir)) return;
   // Halaman sudah digulir jauh ke bawah (mis. di ujung tabel buku): tab baru dimulai dari atas isinya, bukan dari posisi gulir
   // tab lama -- yang terakhir mendarat di tengah tab yang lebih pendek, atau di ruang kosong.
@@ -423,6 +424,26 @@ function ksPilihTab(t, opsi) {
   const y = jangkar.getBoundingClientRect().top + (window.scrollY || 0) - (kepala ? kepala.offsetHeight : 0);
   if ((window.scrollY || 0) > y) window.scrollTo(0, Math.max(0, y));
 }
+
+/* v494 -- ANIMASI MASUK seluruh isi tab (perintah Femri 8 Des 2026; mekanisme & alasannya di simpro-global.css blok v493).
+ * Dipanggil HANYA: (1) SEKALI saat isi halaman pertama tampil (snapshot atau data segar, bukan keduanya), (2) saat pindah tab,
+ * (3) saat KPI / Buku Kasbon yang dimuat malas TIBA untuk tab yang baru saja dibuka. TIDAK dari ksRender: ia berjalan tiap simpan,
+ * batal, koreksi dan ganti bulan -- animasi di sana = kedip tiap aksi. Ganti bulan SENGAJA tidak beranimasi: ia sudah punya tandanya
+ * sendiri (redup .ks-memuat, v406). Baris tabel tidak ada di peta: tabel Kas beranimasi lewat CSS-nya sendiri sejak v489, dan buku kas
+ * sengaja tidak (keputusan Femri). ":scope >" pada kartu: kotak .ks-kartu DI DALAM kartu tidak ikut bergerak sendiri. */
+const KS_MASUK_PETA = { kartu: ".ks-saldo-kartu, .ks-kpi-ubin", blok: ":scope > .ks-kartu, .ks-form-wrap, .ks-saring, .ks-bagian" };
+let KS_MASUK_SUDAH = false, KS_MASUK_TUNGGU = "";
+function ksMasuk_(hanyaId) {
+  if (typeof rjdMasuk_ !== "function" || !KS_TAB) return;
+  const t = KS_TAB_PETA.filter(function (x) { return x[0] === KS_TAB; })[0]; if (!t) return;
+  const akar = t[2].filter(function (id) { return !hanyaId || id === hanyaId; }).map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  if (akar.length) rjdMasuk_(akar, KS_MASUK_PETA);
+  if (hanyaId) return;
+  // isi yang dimuat malas dan BELUM tiba: masuk sekali lagi saat tiba (ubin KPI, rekap kasbon) -- hanya untuk pembukaan tab ini
+  KS_MASUK_TUNGGU = (KS_TAB === "laporan" && KS_KPI_STATUS === "memuat") ? "ks-kpi" : (KS_TAB === "kasbon" && KS_KB_STATUS === "memuat") ? "ks-kasbon" : "";
+}
+function ksMasukPertama_() { if (KS_MASUK_SUDAH) return; KS_MASUK_SUDAH = true; ksMasuk_(); }
+function ksMasukTiba_(id) { if (KS_MASUK_TUNGGU !== id) return; KS_MASUK_TUNGGU = ""; ksMasuk_(id); }
 
 function ksRenderSaldo_() {
   const el = document.getElementById("ks-saldo"); if (!el) return;
@@ -2378,7 +2399,7 @@ function ksKpiMuat() {
   const urut = ++KS_KPI_URUT, bulan = KS_BULAN; KS_KPI_BULAN_MUAT = bulan;
   KS_KPI_STATUS = "memuat"; ksKpiRender_();
   ksKirim_("getKpiOwner", { payload: { bulan: bulan } })
-    .then(function (d) { if (urut !== KS_KPI_URUT) return; KS_KPI = d; KS_KPI_STATUS = ""; ksKpiRender_(); })
+    .then(function (d) { if (urut !== KS_KPI_URUT) return; KS_KPI = d; KS_KPI_STATUS = ""; ksKpiRender_(); ksMasukTiba_("ks-kpi"); })
     .catch(function (e) { if (urut !== KS_KPI_URUT) return; KS_KPI_STATUS = /Failed to fetch|NetworkError|jaringan/i.test(String(e && e.message || e)) ? "KPI tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : "Gagal memuat: " + String(e && e.message || e); ksKpiRender_(); });
 }
 function ksKpiPesan_(teks, galat) {
@@ -2500,7 +2521,7 @@ function ksRenderKasbon_() {
 }
 function ksKasbonMuat() {
   const urut = ++KS_KB_URUT; KS_KB_STATUS = "memuat"; ksKasbonRender_();
-  ksKirim_("getBukuKasbon").then(function (d) { if (urut !== KS_KB_URUT) return; KS_KB = d; KS_KB_STATUS = ""; ksKasbonRender_(); })
+  ksKirim_("getBukuKasbon").then(function (d) { if (urut !== KS_KB_URUT) return; KS_KB = d; KS_KB_STATUS = ""; ksKasbonRender_(); ksMasukTiba_("ks-kasbon"); })
     .catch(function (e) {
       if (urut !== KS_KB_URUT) return;
       KS_KB_STATUS = /Failed to fetch|NetworkError|Load failed|jaringan/i.test(String((e && e.message) || e))
