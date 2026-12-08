@@ -1852,3 +1852,23 @@ body:not([data-peran]) .rjd-menu-panel a[href='/p/cutting.html'] { display: none
   .rlp-blok { page-break-inside: auto; }
   .rlp-temuan, .rlp-tabel tr { page-break-inside: avoid; }
 }
+
+/* ============================================================================================================================
+   v493 -- ANIMASI MASUK BERSAMA (perintah Femri 8 Des 2026: animasi berlaku untuk seluruh isi halaman, di semua halaman).
+   Resepnya resep halaman Laporan SPT (simpro-omset.css): kartu ringkasan masuk dengan sedikit pantulan (loCardEntrance), blok lain
+   naik-memudar (loFadeUp), baris tabel bertahap (loItemIn). Kepala halaman (.db-header) sudah meluncur turun sejak dulu.
+   ATRIBUT data-rjd-masuk TIDAK DITULIS DI MARKUP (dan sengaja ATRIBUT, bukan kelas: kode & uji yang membaca className baris tidak
+   boleh ikut berubah selama animasi): rjdMasuk_() di simpro-global.js memasangnya pada elemen yang ADA saat halaman / tab dibuka atau
+   data dimuat, lalu mencabutnya. Elemen yang digambar ulang sesudahnya (ketik di kotak cari, ganti saringan, pesan sesudah kirim) lahir
+   tanpa atribut itu, jadi tidak beranimasi -- keputusan Femri 8 Des 2026 (v492): animasi hanya saat dimuat, bukan tiap ketukan.
+   fill-mode WAJIB backwards, JANGAN both: transform yang menempel sesudah animasi mematikan position:sticky dan mengurung position:fixed
+   di dalamnya (nisan .db-header di atas). Hanya layar; perangkat yang meminta gerak dikurangi tidak dianimasikan.
+   ============================================================================================================================ */
+@keyframes rjdMasukBlok { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rjdMasukKartu { from { opacity: 0; transform: scale(0.92) translateY(30px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes rjdMasukBaris { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-rjd-masuk="blok"] { animation: rjdMasukBlok 0.6s ease-out backwards; }
+  [data-rjd-masuk="kartu"] { animation: rjdMasukKartu 0.7s cubic-bezier(.34,1.56,.64,1) backwards; }
+  [data-rjd-masuk="baris"] { animation: rjdMasukBaris 0.35s ease-out backwards; }
+}

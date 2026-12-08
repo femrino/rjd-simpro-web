@@ -7125,3 +7125,43 @@ function rjdKmsWarnaSizeGabung_(u) {
   const w = (u.anggota || []).map(function (a) { return [a.warna, a.size].filter(Boolean).join(" · "); });
   return w.every(function (x) { return x === w[0]; }) ? (w[0] || "") : w.join(" / ");
 }
+
+
+/* ============================================================================================================================
+ * v493 -- ANIMASI MASUK BERSAMA (aturan & alasannya di simpro-global.css, blok v493).
+ * rjdMasuk_(akar, peta): peta = { kartu, blok, baris } berisi selektor CSS. Tiap elemen yang cocok DI DALAM akar (dan akar sendiri bila
+ * cocok) diberi atribut data-rjd-masuk + tunda bertahap, lalu atributnya dicabut sesudah selesai. Dipanggil halaman SESUDAH menggambar, hanya
+ * pada saat halaman / tab dibuka atau data dimuat.
+ *   - Tunda baris dihitung PER TABEL (urutan di dalam induknya), kartu & blok per panggilan; semuanya berplafon supaya tabel panjang
+ *     tidak menunggu: baris ke-9 dst. masuk bersama (0,32 dtk), sama dengan tabel Laporan SPT.
+ *   - Atribut WAJIB dicabut: elemen yang disembunyikan lalu ditampilkan lagi (ganti tab = display none) mengulang animasi CSS-nya
+ *     sendiri, jadi atribut yang tertinggal membuat tab lama "masuk lagi" tanpa diminta, dan hanya separuh isinya (yang belum digambar ulang).
+ *   - Panggilan kedua pada elemen yang sama (snapshot lalu data segar) memulai lagi dari awal; pencabutan milik panggilan lama dikenali
+ *     dari nomor urutnya dan tidak menyentuh panggilan baru.
+ * Mengembalikan jumlah elemen yang dianimasikan (0 = tidak ada yang cocok; dipakai harness).
+ * ============================================================================================================================ */
+var RJD_MASUK_URUT = 0;
+var RJD_MASUK_JENIS = [["kartu", 0.07, 6], ["blok", 0.06, 5], ["baris", 0.04, 8]];
+function rjdMasuk_(akar, peta) {
+  if (!akar || !peta || typeof akar.querySelectorAll !== "function") return 0;
+  var urut = ++RJD_MASUK_URUT, kena = [];
+  RJD_MASUK_JENIS.forEach(function (j) {
+    var sel = peta[j[0]]; if (!sel) return;
+    var daftar = Array.prototype.slice.call(akar.querySelectorAll(sel));
+    if (typeof akar.matches === "function" && akar.matches(sel)) daftar.unshift(akar);
+    var hitung = new Map();
+    daftar.forEach(function (el) {
+      var induk = j[0] === "baris" ? el.parentNode : akar, n = hitung.get(induk) || 0;
+      hitung.set(induk, n + 1);
+      kena.push([el, j[0], (Math.min(n, j[2]) * j[1]).toFixed(2) + "s"]);
+    });
+  });
+  if (!kena.length) return 0;
+  kena.forEach(function (k) { k[0].removeAttribute("data-rjd-masuk"); });
+  void akar.offsetWidth;   // satu kali hitung ulang: tanpa ini atribut yang dicabut lalu dipasang lagi tidak memulai animasinya dari awal
+  kena.forEach(function (k) { k[0].setAttribute("data-rjd-masuk", k[1]); k[0].style.animationDelay = k[2]; k[0].__rjdMasuk = urut; });
+  setTimeout(function () {
+    kena.forEach(function (k) { if (k[0].__rjdMasuk !== urut) return; k[0].removeAttribute("data-rjd-masuk"); k[0].style.animationDelay = ""; });
+  }, 1600);
+  return kena.length;
+}

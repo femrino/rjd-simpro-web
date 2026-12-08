@@ -461,3 +461,49 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
   .up-tabs { display: none !important; }
   .up-tabbilah { position: static; border: 0; background: none; backdrop-filter: none; margin: 0 0 8px; padding: 0; }
 }
+
+/* ============================================================================================================================
+   v493 -- halaman Upah bergaya tabel Laporan SPT (.lo-tabel di simpro-omset.css) + animasi masuk seluruh isi (perintah Femri 8 Des
+   2026). Blok ini SENGAJA di ujung berkas: ia menang seri atas aturan .up-tabel di atas. Seluruhnya dikurung @media screen -- kertas
+   tidak berubah. Animasinya TIDAK di sini: atribut data-rjd-masuk (simpro-global.css) dipasang rjdMasuk_ lewat upMasuk_ di simpro-upah.js.
+   YANG SENGAJA BEDA dari .lo-tabel, jangan "dirapikan":
+   - Selektor memakai anak langsung (> thead > tr > th, > tbody > tr > td): tabel rincian per operator (.up-tabel-rinci) hidup DI DALAM
+     sel .up-tabel, dan selektor turunan akan ikut mengubah selnya.
+   - HP & tablet (<= 760 px): huruf, jarak sel dan kepala kolom TETAP seperti semula; hanya warna kepala kolom, garis, sorot dan kartu
+     yang ikut (pola v489 / v492: kepala kolom kapital mono melebarkan tabel di layar sempit).
+   - Tab Upah borongan tetap padat atas-bawah (8 px, v451 "satu baris per operator"): aturannya ber-ID dan menang; yang ikut lega
+     hanya jarak sampingnya.
+   - Tabel tanda di dalam kotak peringatan Gajian (.up-gj-kbt: selisih kasbon, komponen gaji) TIDAK diubah: ia tabel ringkas di dalam
+     kotak berwarna, bukan tabel halaman. Barisnya tetap ikut animasi masuk.
+   - Pembungkus tabel (.up-tabelwrap) bertepi & bersudut tetapi TANPA bayangan: ia kotak di dalam kartu (.up-kartu), dan bayangan
+     bertumpuk di dalam kartu (pola v489).
+   ============================================================================================================================ */
+@media screen {
+  /* PEKAT seperti Laporan SPT: isi halaman diangkat di atas latar hias (.bg-canvas position:fixed z-index 0 di simpro-global.css). Bilah
+     tab menempel (z 20) kini bertumpuk DI DALAM .up-wrap; terhadap kepala halaman (z 40) ia tetap di bawah seperti sebelumnya. */
+  .up-wrap { position: relative; z-index: 1; }
+  .up-kartu, .up-alat, .up-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
+  /* overflow-y hidden: baris masuk mulai 10 px di bawah tempatnya dan overflow-x auto memaksa overflow-y ikut auto -- tanpa ini bilah
+     gulir tegak berkedip selama animasi (v491). Pembungkus ini tidak pernah menggulir tegak. */
+  /* Tepinya BAYANGAN 1 px, bukan border: border memakan 2 px lebar pembungkus, dan tabel berlantai lebar (600 / 760 / 900 px) di HP jadi
+     menggulir 2 px lebih jauh -- terukur di 78 tabel sebelum diganti. */
+  .up-tabelwrap:not(.up-gj-kbt-wrap) { box-shadow: 0 0 0 1px var(--line, #E5E0D6); border-radius: 12px; overflow-y: hidden; }
+  .up-tabel > thead > tr > th { color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6); }
+  .up-tabel > tbody > tr > td { border-bottom: 1px solid var(--line-soft, #EFEAE0); }
+  .up-tabel > tbody > tr:last-child > td { border-bottom: none; }
+  .up-tabel > tbody > tr { transition: background .15s; }
+  .up-tabel > tbody > tr:hover { background: var(--cream, #F9F7F2); }
+  /* baris rincian yang terbuka punya latarnya sendiri di SEL (.up-rinci > td, .up-s-rinci > td): sorot baris tidak mengubahnya */
+}
+@media screen and (min-width: 761px) {
+  .up-tabel { font-size: 13px; }
+  .up-tabel > thead > tr > th { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .up-tabel > tbody > tr > td { font-variant-numeric: tabular-nums; }
+}
+/* Jarak sel lega (12/14, 10/14) hanya di 1101 px ke atas dan hanya untuk tabel BACA. Terukur sebelum dibatasi: di 900 px jarak samping
+   14 px melahirkan penggulir 21 px pada tabel slip, dan tabel slip yang sedang DIUBAH (selnya berisi kotak isian) melebar 81 px.
+   Kotak centang bukan isian: tabel slip berkotak centang tetap tabel baca. */
+@media screen and (min-width: 1101px) {
+  .up-tabel:not(:has(input:not([type="checkbox"]), select, textarea)) > thead > tr > th { padding: 12px 14px; }
+  .up-tabel:not(:has(input:not([type="checkbox"]), select, textarea)) > tbody > tr > td { padding: 10px 14px; }
+}

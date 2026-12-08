@@ -160,12 +160,13 @@ function upMuat() {
      Bendera segar tidak dipakai di sini: setiap penekanan Hitung adalah
      permintaan eksplisit atas periode tertentu, jadi snapshot boleh tampil
      lagi saat orang berpindah periode -- selama labelnya ikut tampil. */
+  var masuk = true;   // v493: animasi masuk SEKALI per pemuatan -- render pertama (snapshot atau data segar), bukan keduanya
   const kunciSnap = "upah_" + dari + "_" + sampai;
   if (typeof rjdSnapshotBaca_ === "function") {
     const snap = rjdSnapshotBaca_(kunciSnap, 7 * 24 * 60);
     if (snap && snap.data) {
       window.UP_DATA = snap.data;
-      upRender_();
+      upRender_(); upMasuk_("upah", true); masuk = false;
       if (typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("up-hasil", snap.waktu);
     }
   }
@@ -185,7 +186,7 @@ function upMuat() {
     }
     window.UP_DATA = d;
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_(kunciSnap, d);
-    upRender_();
+    upRender_(); if (masuk) upMasuk_("upah", true);
     if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("up-hasil");
     upTabSesudahUpah_(d);   // v451: lingkup kini pasti dari server -> tab ditata; bukan lingkup penuh = slip & gajian dikosongkan
   })
@@ -417,7 +418,20 @@ function upTabIsi_(t) {
     else upGjRender_();
   }
 }
-function upTabMulai_() { UP_TAB = upTabAwal_(); upTerapkanTab_(); upTabIsi_(UP_TAB); }
+function upTabMulai_() { UP_TAB = upTabAwal_(); upTerapkanTab_(); upTabIsi_(UP_TAB); upMasuk_(UP_TAB); }
+/* v493 -- ANIMASI MASUK seluruh isi tab (perintah Femri 8 Des 2026; aturan & alasannya di simpro-global.css blok v493).
+ * Dipanggil HANYA saat halaman / tab dibuka dan saat data tab itu selesai dimuat -- TIDAK dari fungsi render: kartu tiap tab digambar
+ * ulang tiap aksi (ketik cari, saring, pilih akun, pesan kirim), dan animasi di sana = kedip tiap klik.
+ * hanyaIsi (tab upah): data selesai dimuat -> bilah periode di atasnya tidak ikut masuk lagi. Data yang datang untuk tab yang sedang
+ * TIDAK dibuka dilewati: isinya tersembunyi, dan tab itu beranimasi sendiri saat dibuka. */
+const UP_MASUK_PETA = { kartu: ".up-kotak", blok: ".up-alat, .up-kartu, .up-gj-blok",
+  baris: "table.up-tabel > tbody > tr:not(.up-rinci):not(.up-s-rinci), table.up-gj-kbt > tbody > tr" };
+function upMasuk_(t, hanyaIsi) {
+  if (typeof rjdMasuk_ !== "function" || t !== UP_TAB) return;
+  const w = t === "upah" ? [hanyaIsi ? null : document.querySelector("#up-isi > .up-alat"), document.getElementById("up-hasil")]
+    : [t === "slip" ? upSlipWadah_() : t === "gajian" ? upGjWadah_() : upKgWadah_()];
+  w.forEach(function (el) { if (el) rjdMasuk_(el, UP_MASUK_PETA); });
+}
 /** Pindah tab. opsi.tanpaGulir: pemanggil menggulir sendiri. */
 function upPilihTab(t, opsi) {
   if (!upTabBoleh_(t)) return;
@@ -426,6 +440,7 @@ function upPilihTab(t, opsi) {
   try { if (history.replaceState) history.replaceState(null, "", "#" + t); } catch (e) { /* file:// atau sandbox */ }
   upTerapkanTab_();
   upTabIsi_(t);
+  if (ganti) upMasuk_(t);
   if (!ganti || (opsi && opsi.tanpaGulir)) return;
   // halaman sudah digulir jauh (ujung tabel slip): tab baru dimulai dari atas isinya, bukan dari posisi gulir tab lama
   const jangkar = document.getElementById("up-tabjangkar"), kepala = document.querySelector(".db-header");
@@ -534,7 +549,7 @@ function upSlipMuat() {
   const urut = ++UP_SLIP_URUT;
   UP_SLIP_PERIODE = per; UP_SLIP_STATUS = "memuat"; UP_SLIP_EDIT = null; upSlipRender_();
   upSlipKirim_("getPenggajian", per)
-    .then(function (d) { if (urut !== UP_SLIP_URUT) return; UP_SLIP = d; UP_SLIP_STATUS = ""; upSlipRender_(); })
+    .then(function (d) { if (urut !== UP_SLIP_URUT) return; UP_SLIP = d; UP_SLIP_STATUS = ""; upSlipRender_(); upMasuk_("slip"); })
     .catch(function (e) { if (urut !== UP_SLIP_URUT) return; UP_SLIP_STATUS = upSlipPesanGagal_(e); upSlipRender_(); });
 }
 function upSlipPesan_(teks, galat) {
@@ -800,7 +815,7 @@ function upGjMuat(periode) {
   let impor = null;
   upSlipKirim_("getImporGajiHCM", periode ? { periode: periode } : {})
     .then(function (d) { impor = d; return upSlipKirim_("getBayarGajian", { periode: d.periode }); })
-    .then(function (b) { if (urut !== UP_GJ_URUT) return; UP_GJ = { periode: impor.periode, impor: impor, bayar: b }; UP_GJ_STATUS = ""; upGjRender_(); })
+    .then(function (b) { if (urut !== UP_GJ_URUT) return; UP_GJ = { periode: impor.periode, impor: impor, bayar: b }; UP_GJ_STATUS = ""; upGjRender_(); upMasuk_("gajian"); })
     .catch(function (e) { if (urut !== UP_GJ_URUT) return; UP_GJ_STATUS = upGjPesanGagal_(e); upGjRender_(); });
 }
 function upGjPesan_(teks, galat) {
@@ -1322,7 +1337,7 @@ function upKgMuat(periode) {
   const urut = ++UP_KG_URUT;
   UP_KG_DIMINTA = String(periode || ""); UP_KG_STATUS = "memuat"; UP_KG_BASI = false; UP_KG_NOM = { idGaji: "", jumlah: "", alasan: "" }; upKgRender_();
   upSlipKirim_("getKomponenGaji", periode ? { periode: periode } : {})
-    .then(function (d) { if (urut !== UP_KG_URUT) return; UP_KG = d; UP_KG_STATUS = ""; upKgRender_(); })
+    .then(function (d) { if (urut !== UP_KG_URUT) return; UP_KG = d; UP_KG_STATUS = ""; upKgRender_(); upMasuk_("komponen"); })
     .catch(function (e) { if (urut !== UP_KG_URUT) return; UP_KG_STATUS = upKgPesanGagal_(e); upKgRender_(); });
 }
 function upKgPesan_(teks, galat) {
