@@ -735,3 +735,16 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
    selnya .lo-hpp-num (nowrap), jadi keterangan sebaris akan melebarkan kolom; blok memecahnya tanpa memecah kata. */
 .lo-gv-mk{ display:block; font-size:11px; color:var(--ink-soft, #6b6660); }
 @media print{ #lo-panel-gv, #lo-tab-gv{ display:none !important; } }
+
+/* ============================================================
+   v491 -- bilah gulir TEGAK sesaat saat baris tabel masuk (laporan Femri 8 Des 2026).
+   Baris beranimasi loItemIn mulai 10 px di bawah tempatnya. Pembungkus tabel ber-overflow-x: auto, dan peramban memaksa overflow-y ikut
+   auto -- jadi selama 0,35 detik itu ada luapan tegak 8-10 px dan bilah gulirnya muncul lalu hilang. Terukur di 37 harness (uji-dok,
+   ukur-gulir-tegak.py): tak satu pun pembungkus ini punya max-height, luapan tegak saat tenang, atau anak melayang yang keluar dari
+   kotaknya -- mereka tidak pernah menggulir tegak, jadi luapan tegaknya disembunyikan. Gulir ke samping tidak berubah. Hanya layar.
+   Yang TIDAK ikut, dua-duanya terukur: neraca per roll Cutting tidak meluap (kaki tabel menampungnya; dijaga jalan193 E), dan tabel Laporan
+   SPT di HP sudah overflow-y hidden dari aturan dasarnya (.lo-tabel { overflow: hidden }) -- aturan untuknya terbukti no-op lewat sabotase.
+   ============================================================ */
+@media screen {
+  .lo-hpp-tabelwrap, .lo-oo-tabelwrap { overflow-y: hidden; }
+}
