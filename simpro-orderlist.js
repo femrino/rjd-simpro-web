@@ -164,15 +164,18 @@ function olIsiStatusPO_(){
   if(lama && statusUnik.indexOf(lama) !== -1) sel.value = lama;
 }
 
+// v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+var OL_BARIS_MASUK = false;
 function dbMuatDaftarPO(){
-  if(window.OL_DAFTAR_PO && OL_SUDAH_SEGAR) { dbRenderDaftarPO(); return; }
+  var masuk = true;
+  if(window.OL_DAFTAR_PO && OL_SUDAH_SEGAR) { OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO(); return; }
   if(!OL_SUDAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){
     const snap = rjdSnapshotBaca_("orderlist_po", 3 * 24 * 60);
     if(snap && Array.isArray(snap.data)){
       window.OL_DAFTAR_PO = snap.data;
       olShow("ol-isi");
       olIsiStatusPO_();
-      dbRenderDaftarPO();
+      OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO();
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("db-po-isi", snap.waktu);
     }
   }
@@ -199,7 +202,7 @@ function dbMuatDaftarPO(){
     // status apa pun yang dipakai di AppSheet ikut muncul tanpa perlu
     // menyunting kode setiap kali ada status baru.
     olIsiStatusPO_();
-    dbRenderDaftarPO();
+    OL_BARIS_MASUK = masuk; masuk = false; dbRenderDaftarPO();
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-po-isi");
   })
   .catch(function(){
@@ -212,6 +215,7 @@ function dbMuatDaftarPO(){
 function dbRenderDaftarPO(){
   const wadah = document.getElementById("db-po-isi");
   if(!wadah) return;
+  const barisMasuk = OL_BARIS_MASUK; OL_BARIS_MASUK = false;
   const semua = window.OL_DAFTAR_PO || [];
   const cari = (document.getElementById("db-po-cari").value || "").trim().toLowerCase();
   const fStatus = document.getElementById("db-po-status").value || "";
@@ -234,7 +238,7 @@ function dbRenderDaftarPO(){
 
   wadah.innerHTML =
     '<div class="db-po-jumlah">' + hasil.length + ' dari ' + semua.length + ' PO</div>' +
-    '<div class="db-po-tabelwrap"><table class="db-po-tabel"><thead><tr>' +
+    '<div class="db-po-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="db-po-tabel"><thead><tr>' +
       '<th>PO</th><th>Klien</th><th>Artikel</th><th class="num">Qty</th>' +
       // v174: dua kolom terakhir DISEMBUNYIKAN SEKOLOM untuk peran tanpa area
       // "keuangan" -- header DAN selnya, supaya tabel tidak bergeser.

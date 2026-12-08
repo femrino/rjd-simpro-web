@@ -102,8 +102,7 @@ body { padding-top: 0; }
 .db-po-nama { font-size: 11.5px; color: var(--ink-soft); line-height: 1.35; margin-top: 1px; }
 .db-po-sub { margin-top: 3px; }
 
-/* Baris berselang-seling -- membantu mata mengikuti baris di tabel selebar ini. */
-.db-po-tabel tbody tr:nth-child(even) td { background: rgba(0,0,0,.015); }
+/* v492: belang baris genap DIBUANG (keputusan Femri 8 Des 2026: samakan dengan tabel Laporan SPT -- baris polos bergaris, sorot saat disentuh). */
 .db-po-tabel tbody tr:hover td { background: var(--cream); }
 
 /* ============================================================
@@ -135,3 +134,37 @@ body { padding-top: 0; }
    kata -- gejala yang sama persis dengan yang sudah pernah diperbaiki di
    simpro-invoice.css. */
 .db-po-tabel { min-width: 1180px; }
+
+/* ============================================================================================================================
+   v492 -- tabel halaman Order List bergaya tabel Laporan SPT (perintah Femri 7-8 Des 2026, pratinjau disetujui).
+   Hanya layar (kertas tidak berubah). Tabel ISIAN (selnya berisi kotak isian) hanya ikut kepala kolom, sorot dan kartu.
+   HP & tablet tetap rapat. loItemIn disalin dengan nama & isi yang sama dengan simpro-omset.css: halaman ini tidak memuatnya.
+   ============================================================================================================================ */
+@keyframes loItemIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media screen {
+  /* Pembungkus jadi kartu. overflow-y hidden: baris masuk mulai 10 px di bawah tempatnya dan overflow-x auto memaksa overflow-y ikut auto --
+     tanpa ini bilah gulir tegak berkedip selama animasi (v491). Pembungkus ini tidak pernah menggulir tegak. */
+  .db-po-tabelwrap { border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); overflow-y: hidden; }
+  /* Kepala kolom: di SEMUA lebar hanya warnanya (latar krem tua, garis 2 px). Huruf kapital, jarak huruf, ukuran dan angka tabular hanya di
+     761 px ke atas: terukur di HP kapital melebarkan tabel riwayat pembayaran sampai 42 px (kepala kolomnya nowrap). */
+  .db-po-tabel th { color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6); }
+  .db-po-tabel tbody tr, .db-po-tabel tbody tr td { transition: background .15s; }
+  /* Baris masuk HANYA saat data dimuat (keputusan Femri 8 Des 2026): daftar ini dirender ulang tiap ketukan di kotak cari, jadi
+     animasinya digantungkan pada kelas rjd-baris-masuk yang dipasang pemuat data (dbMuatDaftarPO), bukan pada tabelnya. */
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr { animation: loItemIn 0.35s ease-out backwards; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(2) { animation-delay: 0.04s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(3) { animation-delay: 0.08s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(4) { animation-delay: 0.12s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(5) { animation-delay: 0.16s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(6) { animation-delay: 0.20s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(7) { animation-delay: 0.24s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(8) { animation-delay: 0.28s; }
+  .db-po-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(n+9) { animation-delay: 0.32s; }
+}
+@media screen and (min-width: 761px) {
+  .db-po-tabel th { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .db-po-tabel td { font-variant-numeric: tabular-nums; }
+  .db-po-tabel:not(:has(input, select, textarea)) { font-size: 13px; }
+  .db-po-tabel:not(:has(input, select, textarea)) th { padding: 12px 14px; }
+  .db-po-tabel:not(:has(input, select, textarea)) td { padding: 10px 14px; }
+}

@@ -487,15 +487,18 @@ function ivSisaTujuanTerpilih_(){
 
 var IV_SNAP_WAKTU = null;   // v243: jam snapshot yang sedang TAMPIL; null = yang tampil data segar
 
+// v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+var IV_BARIS_MASUK = false;
 function ivMuat(){
-  if(window.IV_DAFTAR && IV_SUDAH_SEGAR){ ivRender(); return; }
+  var masuk = true;
+  if(window.IV_DAFTAR && IV_SUDAH_SEGAR){ IV_BARIS_MASUK = masuk; masuk = false; ivRender(); return; }
   if(!IV_SUDAH_SEGAR && !IV_PERNAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){   // v308 (KF-2)
     const snap = rjdSnapshotBaca_("invoice_daftar", 3 * 24 * 60);
     if(snap && snap.data && Array.isArray(snap.data.daftar)){
       window.IV_DAFTAR = snap.data.daftar;
       window.IV_RINGKASAN = snap.data.ringkasan || {};
       ivShow("iv-isi");
-      ivRender();
+      IV_BARIS_MASUK = masuk; masuk = false; ivRender();
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("iv-tabel", snap.waktu);
       IV_SNAP_WAKTU = snap.waktu;
     }
@@ -520,7 +523,7 @@ function ivMuat(){
     IV_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function")
       rjdSnapshotSimpan_("invoice_daftar", { daftar: window.IV_DAFTAR, ringkasan: window.IV_RINGKASAN });
-    ivRender();
+    IV_BARIS_MASUK = masuk; masuk = false; ivRender();
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("iv-tabel");
   })
   .catch(function(){
@@ -587,6 +590,7 @@ function ivSembunyiBatalUbah_(nilai){
 function ivRender(){
   const wadah = document.getElementById("iv-tabel");
   if(!wadah) return;
+  const barisMasuk = IV_BARIS_MASUK; IV_BARIS_MASUK = false;
   const semua = window.IV_DAFTAR || [];
   const r = window.IV_RINGKASAN || {};
   const cari = (document.getElementById("iv-cari").value || "").trim().toLowerCase();
@@ -656,7 +660,7 @@ function ivRender(){
   wadah.innerHTML =
     '<div class="iv-jumlah">' + hasil.length + ' dari ' + semua.length + ' invoice' +
       (kabarSembunyi ? ' &#183; ' + kabarSembunyi : '') + '</div>' +
-    '<div class="iv-tabelwrap"><table class="iv-tabel"><thead><tr>' +
+    '<div class="iv-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="iv-tabel"><thead><tr>' +
       '<th>Invoice</th><th>Klien</th><th>PO</th><th class="num">Total</th>' +
       '<th class="num">Dibayar</th><th class="num">Sisa</th><th>Tanggal</th><th>Umur</th><th>Status</th>' +
     '</tr></thead><tbody>' +

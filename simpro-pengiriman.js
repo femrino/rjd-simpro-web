@@ -170,14 +170,17 @@ function krBukaDariTautan_() {
 var KR_SUDAH_SEGAR = false;
 var KR_SNAP_WAKTU = null;   // v243: jam snapshot yang sedang TAMPIL; null = yang tampil data segar
 
+// v492: baris masuk beranimasi HANYA pada render pertama tiap pemuatan data (bukan tiap ketukan di kotak cari / ganti filter).
+var KR_BARIS_MASUK = false;
 function krMuat(){
-  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ krRender(); return; }
+  var masuk = true;
+  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; masuk = false; krRender(); return; }
   if(!KR_SUDAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){
     const snap = rjdSnapshotBaca_("pengiriman_daftar", 3 * 24 * 60);
     if(snap && Array.isArray(snap.data)){
       window.KR_DAFTAR = snap.data;
       krShow("kr-isi");
-      krRender();
+      KR_BARIS_MASUK = masuk; masuk = false; krRender();
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("kr-tabel", snap.waktu);
       KR_SNAP_WAKTU = snap.waktu;
     }
@@ -199,7 +202,7 @@ function krMuat(){
     KR_SUDAH_SEGAR = true;
     KR_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("pengiriman_daftar", window.KR_DAFTAR);
-    krRender();
+    KR_BARIS_MASUK = masuk; masuk = false; krRender();
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   })
   .catch(function(){
@@ -242,6 +245,7 @@ function krRefresh(){
 function krRender(){
   const wadah = document.getElementById("kr-tabel");
   if(!wadah) return;
+  const barisMasuk = KR_BARIS_MASUK; KR_BARIS_MASUK = false;
   const semua = window.KR_DAFTAR || [];
   const cari = (document.getElementById("kr-cari").value || "").trim().toLowerCase();
   const fStatus = document.getElementById("kr-status").value;
@@ -271,7 +275,7 @@ function krRender(){
   }
 
   wadah.innerHTML =
-    '<div class="kr-tabelwrap"><table class="kr-tabel"><thead><tr>' +
+    '<div class="kr-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="kr-tabel"><thead><tr>' +
       '<th>PO</th><th>Klien</th><th class="num">Order</th><th class="num">Terkirim</th>' +
       '<th class="num">Sisa</th><th>Progres</th><th>Deadline</th><th>Status</th><th/>' +
     '</tr></thead><tbody>' +

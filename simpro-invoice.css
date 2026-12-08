@@ -492,3 +492,37 @@ tr.iv-baris-batal td { color: var(--ink-soft); }
 .iv-biaya-field select { width: 100%; padding: 9px 11px; background: var(--white); border: 1px solid var(--line-soft); border-radius: 9px;
   font-family: 'Inter', sans-serif; font-size: 13px; color: var(--ink); }
 .iv-biaya-field select:focus { outline: none; border-color: var(--ink); }
+
+/* ============================================================================================================================
+   v492 -- tabel halaman Invoice bergaya tabel Laporan SPT (perintah Femri 7-8 Des 2026, pratinjau disetujui).
+   Hanya layar (kertas tidak berubah). Tabel ISIAN (selnya berisi kotak isian) hanya ikut kepala kolom, sorot dan kartu.
+   HP & tablet tetap rapat. loItemIn disalin dengan nama & isi yang sama dengan simpro-omset.css: halaman ini tidak memuatnya.
+   ============================================================================================================================ */
+@keyframes loItemIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media screen {
+  /* Pembungkus jadi kartu. overflow-y hidden: baris masuk mulai 10 px di bawah tempatnya dan overflow-x auto memaksa overflow-y ikut auto --
+     tanpa ini bilah gulir tegak berkedip selama animasi (v491). Pembungkus ini tidak pernah menggulir tegak. */
+  .iv-tabelwrap { border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); overflow-y: hidden; }
+  /* Kepala kolom: di SEMUA lebar hanya warnanya (latar krem tua, garis 2 px). Huruf kapital, jarak huruf, ukuran dan angka tabular hanya di
+     761 px ke atas: terukur di HP kapital melebarkan tabel riwayat pembayaran sampai 42 px (kepala kolomnya nowrap). */
+  .iv-tabel th { color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6); }
+  .iv-tabel tbody tr, .iv-tabel tbody tr td { transition: background .15s; }
+  /* Baris masuk HANYA saat data dimuat (keputusan Femri 8 Des 2026): daftar ini dirender ulang tiap ketukan di kotak cari, jadi
+     animasinya digantungkan pada kelas rjd-baris-masuk yang dipasang pemuat data (ivMuat), bukan pada tabelnya. */
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr { animation: loItemIn 0.35s ease-out backwards; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(2) { animation-delay: 0.04s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(3) { animation-delay: 0.08s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(4) { animation-delay: 0.12s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(5) { animation-delay: 0.16s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(6) { animation-delay: 0.20s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(7) { animation-delay: 0.24s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(8) { animation-delay: 0.28s; }
+  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(n+9) { animation-delay: 0.32s; }
+}
+@media screen and (min-width: 761px) {
+  .iv-tabel th { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .iv-tabel td { font-variant-numeric: tabular-nums; }
+  .iv-tabel:not(:has(input, select, textarea)) { font-size: 13px; }
+  .iv-tabel:not(:has(input, select, textarea)) th { padding: 12px 14px; }
+  .iv-tabel:not(:has(input, select, textarea)) td { padding: 10px 14px; }
+}
