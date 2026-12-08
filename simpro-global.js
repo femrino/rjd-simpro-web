@@ -7148,8 +7148,12 @@ function rjdMasuk_(akar, peta) {
   if (!akarSemua.length || !peta) return 0;
   var urut = ++RJD_MASUK_URUT, kena = [];
   RJD_MASUK_JENIS.forEach(function (j) {
-    var sel = peta[j[0]]; if (!sel) return;
+    var sel = peta[j[0]]; if (!sel && peta.akar !== j[0]) return;
     var daftar = [];
+    // v495 -- peta.akar = "blok" | "kartu": tiap AKAR sendiri dianimasikan sebagai jenis itu (halaman yang bloknya tidak punya kelas bersama,
+    // mis. Produksi: anak langsung panel). Selektor jenis yang sama tetap dicari di dalamnya.
+    if (peta.akar === j[0]) Array.prototype.push.apply(daftar, akarSemua);
+    if (!sel) { /* hanya akar */ } else
     akarSemua.forEach(function (a) {
       if (typeof a.matches === "function" && a.matches(sel)) daftar.push(a);
       Array.prototype.push.apply(daftar, Array.prototype.slice.call(a.querySelectorAll(sel)));
@@ -7166,7 +7170,7 @@ function rjdMasuk_(akar, peta) {
   void akarSemua[0].offsetWidth;   // satu kali hitung ulang: tanpa ini atribut yang dicabut lalu dipasang lagi tidak memulai animasinya dari awal
   kena.forEach(function (k) { k[0].setAttribute("data-rjd-masuk", k[1]); k[0].style.animationDelay = k[2]; k[0].__rjdMasuk = urut; });
   setTimeout(function () {
-    kena.forEach(function (k) { if (k[0].__rjdMasuk !== urut) return; k[0].removeAttribute("data-rjd-masuk"); k[0].style.animationDelay = ""; });
+    kena.forEach(function (k) { if (k[0].__rjdMasuk !== urut) return; k[0].removeAttribute("data-rjd-masuk"); k[0].style.animationDelay = ""; if (!k[0].getAttribute("style")) k[0].removeAttribute("style"); });   // v495: style="" kosong tidak ditinggalkan
   }, 1600);
   return kena.length;
 }

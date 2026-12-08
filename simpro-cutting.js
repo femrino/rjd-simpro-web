@@ -106,7 +106,7 @@ function crPasangKerangka_() {
   crEl_("cr-nav-logout").addEventListener("click", crLogout);
   crEl_("cr-menu-logout").addEventListener("click", crLogout);
   crPoPasang_();
-  crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); crRenderLaporan_(); });
+  crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); crRenderLaporan_(); crMasuk_(["cr-form", "cr-utuh", "cr-laporan"]); });
   // v474: tombol marker (tab baru) + muat ulang marker saat tab ini aktif lagi. auxclick = klik tengah, contextmenu = klik kanan /
   // tekan lama di HP ("Buka di tab baru") -- ketiganya membuka Produksi tanpa event click.
   crEl_("cr-form").addEventListener("click", crMarkerKlik_);
@@ -225,9 +225,22 @@ function crPasangTombolGoogle_() {
 function crMulai() {
   if (typeof rjdJagaHalaman === "function") rjdJagaHalaman(CR_ID_TOKEN, CR_API_URL, crMulaiIsi_); else crMulaiIsi_();
 }
+/* v495 -- ANIMASI MASUK isi halaman (rjdMasuk_): kartu Pilih PO saat halaman dibuka; form + roll utuh + neraca saat PO DIBUKA dan saat
+ * kain . warna DIGANTI. TIDAK saat muat ulang sesudah Simpan / koreksi (crMuatPO_(false)) dan tidak saat mengetik (crRenderForm_).
+ * Blok = anak langsung ketiga wadah (tidak berkelas bersama). Baris neraca tetap animasi CSS v487 (.cr-grup .cr-tabel tbody tr). */
+function crMasuk_(wadah) {
+  if (typeof rjdMasuk_ !== "function") return;
+  const blok = [];
+  wadah.forEach(function (w) {
+    const el = typeof w === "string" ? crEl_(w) : w; if (!el) return;
+    if (typeof w !== "string") { blok.push(el); return; }
+    Array.prototype.forEach.call(el.children, function (c) { if (!c.classList.contains("hidden") && c.getClientRects().length) blok.push(c); });
+  });
+  if (blok.length) rjdMasuk_(blok, { akar: "blok" });
+}
 function crMulaiIsi_() {
   const b = crEl_("cr-nav-logout"); if (b) b.classList.remove("hidden");
-  crShow("cr-isi"); crMuatDaftarPO_();
+  crShow("cr-isi"); crMasuk_([document.querySelector("#cr-isi > .cr-pilih")]); crMuatDaftarPO_();
 }
 
 // ---------- API ----------
@@ -288,6 +301,7 @@ function crMuatPO_(pertama) {
       CR.konteks = h[0]; CR.lap = h[1];
       crPesanMuat_("");
       crRenderPilihKw_(); crRenderForm_(); crRenderLaporan_();
+      if (pertama) crMasuk_(["cr-form", "cr-utuh", "cr-laporan"]);   // v495
     })
     .catch(function (e) {
       if (urut !== CR.urut || po !== CR.po) return;

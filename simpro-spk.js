@@ -835,6 +835,7 @@ function spPilihPO(idPO, tab) {
   // dan itu jenis salah baca yang berakhir dengan memotong warna yang keliru.
   window.SP_DETAIL = null;
   window.SP_DETAIL_PO = null;
+  SP_MASUK_PAKSA = true;   // v495: PO dipilih = data tab dimuat untuk PO lain -> isi panel masuk
   spSwitchTab(tab || spTabAktif_());
 }
 
@@ -2420,7 +2421,75 @@ function spSegarkanBaca_(tab) {
   }).observe(panel, { childList: true, subtree: true });
 }
 
+/* ============================================================================================================================
+ * v495 -- ANIMASI MASUK SELURUH ISI PANEL (rjdMasuk_ di simpro-global.js; langkah 3 roadmap animasi sesudah Upah v493 dan Kas dkk. v494)
+ * KAPAN: tab / fase BERGANTI (termasuk pendaratan pertama), PO dipilih, lalu SEKALI lagi per blok saat datanya tiba.
+ * TIDAK: muat ulang senyap sesudah Simpan, mengetik / mengisi form, render ulang biasa, tab yang sama dipanggil lagi.
+ * Halaman ini punya +-40 pemuat dan panel yang bloknya tidak berkelas bersama, jadi pemicunya SATU, di spSwitchTab:
+ *   1. blok = anak langsung panel yang terlihat (satu pembungkus tunggal dibuka satu tingkat), barisnya = baris tabel di dalamnya;
+ *   2. sesudah itu panel DIJAGA MutationObserver: blok yang isinya berganti (data tiba) masuk SEKALI lagi. Penjagaan lepas begitu orang
+ *      menyentuh halaman (pointerdown / keydown), tab berganti, atau 12 detik -- sesudah itu render apa pun tidak beranimasi. Itulah
+ *      yang membuat muat ulang sesudah Simpan diam: Simpan didahului pointerdown.
+ * JANGAN menganimasikan leluhur elemen position:fixed (SP_MASUK_TETAP): transform pada leluhur menjadikannya acuan si fixed, jadi
+ * bilah aksi yang menempel di dasar layar ikut meloncat selama animasi (nisan .sp-siap-aksi di simpro-spk.css). Blok yang memuatnya
+ * dibuka satu tingkat; elemen fixed-nya sendiri tidak pernah dianimasikan. Menambah elemen fixed di dalam panel = tambahkan di sini.
+ * ============================================================================================================================ */
+const SP_MASUK_TETAP = ".sp-pratinjau, .sp-siap-aksi, .sp-konf-aksi-massal, .sp-keatas";
+const SP_MASUK_PETA = { akar: "blok", baris: "tbody > tr" };
+let SP_MASUK_JAGA = null, SP_MASUK_PAKSA = false, SP_MASUK_DENGAR = false, SP_MASUK_PERTAMA = true;
+function spMasukTampak_(el) {
+  return el.nodeType === 1 && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName) && !el.classList.contains("hidden") && !el.matches(SP_MASUK_TETAP) && el.getClientRects().length > 0;
+}
+function spMasukBlok_(panel) {
+  let anak = Array.prototype.filter.call(panel.children, spMasukTampak_);
+  if (anak.length === 1 && anak[0].tagName !== "TABLE" && anak[0].children.length > 1) anak = Array.prototype.filter.call(anak[0].children, spMasukTampak_);
+  const keluar = [];
+  anak.forEach(function (el) {
+    if (!el.querySelector(SP_MASUK_TETAP)) { keluar.push(el); return; }
+    Array.prototype.forEach.call(el.children, function (c) { if (spMasukTampak_(c) && !c.querySelector(SP_MASUK_TETAP)) keluar.push(c); });
+  });
+  return keluar;
+}
+function spMasukLepas_() { const j = SP_MASUK_JAGA; SP_MASUK_JAGA = null; if (j) { j.obs.disconnect(); clearTimeout(j.batas); } }
+function spMasukPanel_(kartuBaru) {
+  if (typeof rjdMasuk_ !== "function") return;
+  spMasukLepas_();
+  const panel = document.querySelector("[id^='sp-panel-']:not(.hidden)"); if (!panel) return;
+  const blok = spMasukBlok_(panel), kartuPO = document.getElementById("sp-kartu-po");
+  if ((SP_MASUK_PERTAMA || kartuBaru) && kartuPO && spMasukTampak_(kartuPO)) blok.unshift(kartuPO);   // kartu Pilih PO ikut hanya saat ia BARU muncul
+  SP_MASUK_PERTAMA = false;
+  if (blok.length) rjdMasuk_(blok, SP_MASUK_PETA);
+  if (typeof MutationObserver !== "function") return;
+  const tiba = new WeakSet(), jaga = {};
+  jaga.obs = new MutationObserver(function (ms) {
+    if (SP_MASUK_JAGA !== jaga) return;
+    const semua = spMasukBlok_(panel), kena = [];
+    const catat = function (b) { if (b && !tiba.has(b) && kena.indexOf(b) < 0) kena.push(b); };
+    ms.forEach(function (m) {
+      const baru = Array.prototype.filter.call(m.addedNodes, function (n) { return n.nodeType === 1; });
+      if (!baru.length) return;
+      const induk = semua.filter(function (b) { return b === m.target || b.contains(m.target); })[0];
+      if (induk) { catat(induk); return; }
+      semua.forEach(function (b) { if (baru.some(function (n) { return n === b || n.contains(b); })) catat(b); });   // blok BARU (isi pembungkus diganti)
+    });
+    kena.forEach(function (b) { tiba.add(b); });
+    if (kena.length) rjdMasuk_(kena, SP_MASUK_PETA);
+  });
+  jaga.obs.observe(panel, { childList: true, subtree: true });
+  jaga.batas = setTimeout(function () { if (SP_MASUK_JAGA === jaga) spMasukLepas_(); }, 12000);
+  SP_MASUK_JAGA = jaga;
+  if (!SP_MASUK_DENGAR) {
+    SP_MASUK_DENGAR = true;
+    document.addEventListener("pointerdown", spMasukLepas_, true);
+    document.addEventListener("keydown", spMasukLepas_, true);
+  }
+}
 function spSwitchTab(tab) {
+  const lama_ = window.SP_TAB, paksa_ = SP_MASUK_PAKSA, k_ = document.getElementById("sp-kartu-po"), kSembunyi_ = !!k_ && k_.classList.contains("hidden"); SP_MASUK_PAKSA = false;
+  spSwitchTabInti_(tab);
+  if (lama_ !== tab || paksa_ || SP_MASUK_PERTAMA) spMasukPanel_(kSembunyi_);   // v495 (PERTAMA: SP_TAB sudah "orderan" sejak spInitDuaTingkat_, jadi pendaratan tidak terbaca berganti)
+}
+function spSwitchTabInti_(tab) {
   window.SP_TAB = tab;
   // Dua tingkat (v110): pastikan fase pemilik tab ini yang terbuka --
   // pemanggil programatik (lompatan gelaran->cutting, pilih PO, penyaring
