@@ -115,6 +115,17 @@
 .ks-tabel tfoot td { background: #F6F3EC; font-size: 12.5px; }
 .ks-td-tgl { white-space: nowrap; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; }
 .ks-td-rp { text-align: right; font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* v498: ANGKA kolom rupiah rata kanan juga di tabel berkelas rjd-beli-tabel (Pembelian, Stok, Biaya per PO, Laporan, Kasbon, Titipan).
+   Cacatnya: .rjd-beli-tabel td { text-align: left } di simpro-global.css bernilai (0,1,1) dan mengalahkan .ks-td-rp (0,1,0), jadi angkanya
+   rata KIRI; sejak v489 kepalanya rata kanan (.ks-tabel th.ks-td-rp), sehingga 'Dibayar' menggantung di kanan atas angka yang menempel di
+   kiri -- terukur di tabel Tagihan 1300 px: tepi kanan teks kepala 781 px, tepi kanan angka 694 px.
+   Spesifisitasnya SENGAJA persis (0,1,1) lewat :where(): seri dengan aturan global dan menang karena berkas ini dimuat sesudah
+   simpro-global.css, tetapi KALAH dari setiap aturan mode kartu di bawah (.ks-kb-pinjaman > tbody > tr > td, .ks-kb-usulan td.ks-kb-u-sisa,
+   #ks-kb-orang .ks-kb-c-cic) yang memang meratakan kiri. Jangan 'dirapikan' jadi td.ks-td-rp (0,2,1): itu membalik kartu-kartu tersebut.
+   Dua tabel yang di <= 760 px menjadi KARTU tanpa aturan perataan per sel (daftar orang Kasbon, usulan potongan) dikecualikan di lebar
+   itu dan baru ikut di >= 761 px: tanpa pengecualian, cicilan di kartu usulan terukur pindah rata kanan -- perubahan yang tidak diminta. */
+.rjd-beli-tabel:where(:not(.ks-kb-tabel, .ks-kb-usulan)) td:where(.ks-td-rp) { text-align: right; }
+@media (min-width: 761px) { .rjd-beli-tabel td:where(.ks-td-rp) { text-align: right; } }
 .ks-td-aksi { white-space: nowrap; text-align: right; }
 .ks-plus { color: #2F6B3A; } .ks-min { color: #8f2c22; }
 .ks-arah { font-size: 11.5px; font-weight: 600; }
