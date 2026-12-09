@@ -358,6 +358,18 @@ nav{
 .hero h1 em{font-style:normal;color:var(--thread)}
 .hero p.lead{font-size:18px;color:var(--ink-soft);max-width:52ch;margin-bottom:34px}
 .hero-ctas{display:flex;gap:14px;flex-wrap:wrap}
+/* ---------- kepala halaman mengecil sesudah masuk (v499, keputusan Femri 9 Des 2026: opsi 1) ----------
+   Terukur di halaman live: kepala penuh membuat isi baru mulai di piksel 283-333, yaitu 44-51% tinggi layar pada lebar 900 px.
+   Kepala penuh kini HANYA tampil selama kotak login tampil; di luar itu (memuat, sudah masuk, galat) tinggal judul satu baris --
+   pola yang sama dengan Produksi (body.sp-siap, simpro-spk.css), yang punya aturannya sendiri dan tidak disentuh.
+   Pemicunya CSS saja: kotak login tiap halaman membawa kelas hidden sejak dari template, jadi staf yang sudah masuk tidak pernah
+   melihat kepala melompat; yang belum masuk melihatnya membesar sekali saat kotak login muncul.
+   SENGAJA tidak ikut: Order (form publik klien, kepalanya sambutan), Dashboard (sudah disembunyikan JS sesudah masuk).
+   !important pada padding & font-size WAJIB: template memberi kepala gaya INLINE (lihat nisan v475 di simpro-spk.css).
+   Halaman baru yang memakai header.hero + kotak login: tambahkan id kotak loginnya ke daftar ini. */
+body:has(:is(#ol-login-box,#kr-login-box,#iv-login-box,#sop-login-box,#ks-login-box,#up-login-box,#cr-login-box).hidden) header.hero{padding-top:24px !important;padding-bottom:14px !important}
+body:has(:is(#ol-login-box,#kr-login-box,#iv-login-box,#sop-login-box,#ks-login-box,#up-login-box,#cr-login-box).hidden) header.hero h1{font-size:clamp(20px,2.4vw,26px) !important;margin-bottom:2px}
+body:has(:is(#ol-login-box,#kr-login-box,#iv-login-box,#sop-login-box,#ks-login-box,#up-login-box,#cr-login-box).hidden) header.hero :is(.eyebrow,.lead){display:none}
 .btn{
   display:inline-flex;align-items:center;gap:10px;
   padding:15px 26px;font-weight:600;font-size:15px;border-radius:2px;
