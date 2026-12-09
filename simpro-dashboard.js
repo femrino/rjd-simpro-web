@@ -70,6 +70,37 @@ function dbLogout(){
   dbShow("db-login-box");
 }
 
+/* v496 -- ANIMASI MASUK seluruh isi halaman (rjdMasuk_ di simpro-global.js; langkah 4 roadmap animasi sesudah v493 / v494 / v495).
+ * KAPAN: halaman dibuka (render PERTAMA, dari snapshot atau dari server -- sekali saja), tab bagian DIGANTI lewat klik atau pintasan,
+ *        dan sekali lagi saat jadwal produksi tiba kalau tab Jadwal dibuka sebelum datanya ada.
+ * TIDAK: tombol Refresh (data diganti di tempat), data segar yang menyusul snapshot, saringan / dropdown / sub-tab di dalam panel,
+ *        tab yang sama ditekan lagi.
+ * Blok = anak langsung #db-results, panel tab dibuka satu tingkat. YANG SUDAH BERANIMASI SENDIRI DARI CSS HALAMAN INI TIDAK DISENTUH:
+ * kartu ringkasan (#db-ringkasan, dbCardIn), batang grafik, kartu Perlu Perhatian, isi daftar -- memberi mereka atribut juga berarti dua
+ * animasi berebut satu elemen (aturan CSS halaman menang, tundanya jadi campuran). Wadah #db-ringkasan karena itu DILEWATI seluruhnya. */
+var DB_MASUK_PERTAMA = true, DB_MASUK_JADWAL = false;
+function dbMasukTampak_(el){ return el.nodeType === 1 && el.getClientRects().length > 0; }
+function dbMasukPanel_(){
+  if (typeof rjdMasuk_ !== "function") return;
+  var p = Array.prototype.filter.call(document.querySelectorAll("#db-app .lp-section-panel"), dbMasukTampak_)[0];
+  if (!p) return;
+  DB_MASUK_JADWAL = p.dataset.panel === "jadwal" && !JP_DATA;   // jadwal dihitung server: bloknya masuk sekali lagi saat datanya tiba
+  var blok = Array.prototype.filter.call(p.children, dbMasukTampak_);
+  if (blok.length) rjdMasuk_(blok, { akar: "blok" });
+}
+function dbMasukHalaman_(){
+  if (typeof rjdMasuk_ !== "function" || !DB_MASUK_PERTAMA) return;
+  var r = document.getElementById("db-results"); if (!r || !dbMasukTampak_(r)) return;
+  DB_MASUK_PERTAMA = false;
+  var blok = [], ringkas = document.getElementById("db-ringkasan");
+  Array.prototype.forEach.call(r.children, function(c){
+    if (!dbMasukTampak_(c) || c === ringkas) return;
+    if (c.classList.contains("lp-section-panel")) Array.prototype.push.apply(blok, Array.prototype.filter.call(c.children, dbMasukTampak_));
+    else blok.push(c);
+  });
+  if (blok.length) rjdMasuk_(blok, { akar: "blok" });
+}
+function dbTabAktif_(){ var t = document.querySelector("#db-section-tabs .lp-section-tab.active"); return t ? t.dataset.section : ""; }
 function dbSwitchTab(sectionName){
   document.querySelectorAll("#db-section-tabs .lp-section-tab").forEach(function(tab){
     tab.classList.toggle("active", tab.dataset.section === sectionName);
@@ -90,7 +121,9 @@ function dbSwitchTab(sectionName){
 
 document.querySelectorAll("#db-section-tabs .lp-section-tab").forEach(function(tab){
   tab.addEventListener("click", function(){
+    var lama_ = dbTabAktif_();
     dbSwitchTab(tab.dataset.section);
+    if (lama_ !== tab.dataset.section) dbMasukPanel_();   // v496
   });
 });
 
@@ -596,6 +629,7 @@ function jpMuatData(paksa){
     }
     JP_DATA = data;
     jpRender();
+    if (DB_MASUK_JADWAL) { DB_MASUK_JADWAL = false; dbMasukPanel_(); }   // v496
   })
   .catch(function(){
     document.getElementById("jp-beban").innerHTML =
@@ -1185,6 +1219,7 @@ function dbFetchIsi_() {
       try {
         DB_SNAP_WAKTU = snap.waktu;
         dbRender(snap.data);
+        dbMasukHalaman_();   // v496
         if (typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("db-results", snap.waktu);
       } catch (e) {
         // Bentuk data lama yang tidak lagi cocok dengan dbRender tidak boleh
@@ -1212,6 +1247,7 @@ function dbFetchIsi_() {
       return;
     }
     dbRender(data);
+    dbMasukHalaman_();   // v496: sekali saja -- kalau snapshot sudah tampil, data segar menggantinya di tempat
     DB_SUDAH_SEGAR = true; DB_SNAP_WAKTU = null;
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("dashboard", data);
     if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-results");
@@ -1492,7 +1528,9 @@ function dbFormatRupiahRingkas(n){
  * dan strip "Harus kelar hari ini".
  */
 function dbGoToTab(section){
+  var lama_ = dbTabAktif_();
   dbSwitchTab(section);
+  if (lama_ !== section) dbMasukPanel_();   // v496
   const tabs = document.getElementById("db-section-tabs");
   if(tabs && tabs.scrollIntoView) tabs.scrollIntoView({ behavior: "smooth", block: "start" });
 }

@@ -792,8 +792,15 @@ function sopIsiHtml_(opsi) {
 function sopRender() {
   const b = document.getElementById("sop-nav-logout");
   if (b) b.classList.remove("hidden");
-  document.getElementById("sop-isi").innerHTML = sopIsiHtml_();
+  const isi = document.getElementById("sop-isi");
+  isi.innerHTML = sopIsiHtml_();
   sopShow("sop-isi");
+  // v496 -- ANIMASI MASUK (rjdMasuk_): blok SOP naik-memudar SEKALI saat halaman dibuka. Hanya di halaman ini: tab SOP di Produksi
+  // memanggil sopIsiHtml_ langsung dan dianimasikan pemicu tab Produksi (v495).
+  if (typeof rjdMasuk_ === "function") {
+    const blok = Array.prototype.filter.call(isi.children, function (c) { return c.getClientRects().length > 0; });
+    if (blok.length) rjdMasuk_(blok, { akar: "blok" });
+  }
 }
 
 window.addEventListener("load", function () {

@@ -92,6 +92,7 @@ function khTampilkanForm_(){
   khShow("kh-isi");
   khBangunForm_();
   pjPasang_();   // v388: kartu Penjualan di bawah kisi (Tahap 8B)
+  khMasukHalaman_();   // v496
 }
 
 
@@ -700,6 +701,25 @@ function pjPesanGagal_(e, apa) {
   return /Failed to fetch|NetworkError|jaringan/i.test(t) ? apa + " tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : t;
 }
 /** Dipanggil sesudah login (khTampilkanForm_): memasang kartu di bawah kisi kalkulator. Idempoten. */
+/* v496 -- ANIMASI MASUK (rjdMasuk_): kartu Penjualan saat halaman dibuka (kisi form + hasil SUDAH masuk sendiri lewat .kh-grid { animation:
+ * khMasuk } di CSS halaman ini -- tidak diberi atribut, supaya tidak dua animasi pada isi yang sama); isi kartu Penjualan saat TAB-nya
+ * DIGANTI -- kalau tab itu masih memuat, isinya masuk SEKALI saat datanya tiba (pjRender_ menulis ulang seluruh kartu, jadi animasi yang
+ * dimulai lebih awal terpotong). TIDAK: hasil hitung (dihitung otomatis 1 detik sesudah mengetik), muat ulang sesudah aksi / saringan
+ * klien, cek kredit, tab yang sama ditekan lagi. */
+let PJ_MASUK_TUNGGU = false;
+function khMasukTampak_(el) { return el.nodeType === 1 && el.getClientRects().length > 0; }
+function khMasukHalaman_() {
+  if (typeof rjdMasuk_ !== "function") return;
+  const kartu = Array.prototype.filter.call(document.querySelectorAll("#pj-wadah"), khMasukTampak_);
+  if (kartu.length) rjdMasuk_(kartu, { akar: "blok" });
+}
+function pjMasuk_() {
+  PJ_MASUK_TUNGGU = false;
+  const W = document.getElementById("pj-wadah"); if (typeof rjdMasuk_ !== "function" || !W) return;
+  const blok = Array.prototype.filter.call(W.children, function (c) { return khMasukTampak_(c) && !c.classList.contains("pj-tabs"); });
+  if (blok.length) rjdMasuk_(blok, { akar: "blok", baris: "tbody > tr" });
+}
+function pjMasukTiba_() { if (PJ_MASUK_TUNGGU) pjMasuk_(); }
 function pjPasang_() {
   if (document.getElementById("pj-wadah")) return;
   const grid = document.querySelector(".kh-grid"); if (!grid || !grid.parentNode) return;
@@ -707,7 +727,11 @@ function pjPasang_() {
   grid.parentNode.insertBefore(el, grid.nextSibling);
   pjRender_(); pjMuat_();   // daftar klien untuk form penawaran datang dari getPenawaran -- tanpa ini select klien kosong (ditemukan jalan133 A1)
 }
-function pjTab(tab) { PJ_TAB = tab; pjRender_(); if (tab === "penawaran" && !PJ_DATA) pjMuat_(); if (tab === "harga" && !PJ_HARGA) pjMuatHarga_(); }
+function pjTab(tab) {
+  const ganti_ = tab !== PJ_TAB;
+  PJ_TAB = tab; pjRender_(); if (tab === "penawaran" && !PJ_DATA) pjMuat_(); if (tab === "harga" && !PJ_HARGA) pjMuatHarga_();
+  if (ganti_) { if (PJ_STATUS === "memuat") PJ_MASUK_TUNGGU = true; else pjMasuk_(); }   // v496
+}
 function pjPesan_(teks, galat) {
   PJ_PESAN = teks ? { teks: teks, galat: !!galat } : null;
   const el = document.getElementById("pj-pesan"); if (el) { el.textContent = teks || ""; el.className = "pj-pesan" + (galat ? " pj-galat" : (teks ? " pj-ok" : "")); }
@@ -715,13 +739,13 @@ function pjPesan_(teks, galat) {
 function pjMuat_() {
   const urut = ++PJ_URUT; PJ_STATUS = "memuat"; pjRender_();
   pjKirim_("getPenawaran", PJ_KLIEN_FILTER ? { idKlien: PJ_KLIEN_FILTER } : {})
-    .then(function (d) { if (urut !== PJ_URUT) return; PJ_DATA = d; PJ_STATUS = ""; pjRender_(); })
-    .catch(function (e) { if (urut !== PJ_URUT) return; PJ_STATUS = pjPesanGagal_(e, "Daftar penawaran"); pjRender_(); });
+    .then(function (d) { if (urut !== PJ_URUT) return; PJ_DATA = d; PJ_STATUS = ""; pjRender_(); pjMasukTiba_(); })
+    .catch(function (e) { if (urut !== PJ_URUT) return; PJ_STATUS = pjPesanGagal_(e, "Daftar penawaran"); pjRender_(); pjMasukTiba_(); });
 }
 function pjMuatHarga_() {
   const urut = ++PJ_URUT; PJ_STATUS = "memuat"; pjRender_();
-  pjKirim_("getHargaKlien", {}).then(function (d) { if (urut !== PJ_URUT) return; PJ_HARGA = d; PJ_STATUS = ""; pjRender_(); })
-    .catch(function (e) { if (urut !== PJ_URUT) return; PJ_STATUS = pjPesanGagal_(e, "Harga klien"); pjRender_(); });
+  pjKirim_("getHargaKlien", {}).then(function (d) { if (urut !== PJ_URUT) return; PJ_HARGA = d; PJ_STATUS = ""; pjRender_(); pjMasukTiba_(); })
+    .catch(function (e) { if (urut !== PJ_URUT) return; PJ_STATUS = pjPesanGagal_(e, "Harga klien"); pjRender_(); pjMasukTiba_(); });
 }
 function pjFilterKlien(id) { PJ_KLIEN_FILTER = String(id || ""); PJ_DATA = null; pjMuat_(); }
 /** Satu jalur untuk semua aksi tulis: kunci sibuk, pesan, muat ulang. `sesudah(d)` -> teks pesan. */
