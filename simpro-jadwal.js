@@ -92,11 +92,48 @@ function jmBacaMode_() {
   try { const m = localStorage.getItem(JM_MODE_KUNCI); if (JM_MODE_SAH.indexOf(m) !== -1) JM_LIHAT.mode = m; }
   catch (e) { /* abaikan */ }
 }
+/* v497 -- ANIMASI MASUK (rjdMasuk_ di simpro-global.js; langkah 4 roadmap animasi sesudah v493-v496).
+   Yang masuk beranimasi HANYA bilah & kartu: anak langsung #jm-isi yang terlihat selain #jm-matriks (bilah alat, legenda, peringatan,
+   antrean, status data) SEKALI saat data pertama digambar, dan kartu mode Harian / Bulan / Minggu saat halaman dibuka di mode itu atau
+   saat modenya DIGANTI. MATRIKS (.jm-gulir) TIDAK PERNAH dianimasikan, dan itu bukan soal selera:
+     - kepala kolom & kolom kiri matriks position:sticky, dan tinggi matriks dihitung dari getBoundingClientRect().top .jm-gulir
+       (jmPasTinggi_) -- transform pada matriks atau LELUHURNYA menggeser angka itu selama animasi; karena itu #jm-isi dan #jm-matriks
+       sendiri juga tidak pernah diberi atribut, hanya SAUDARA matriks dan ANAK #jm-matriks yang bukan .jm-gulir;
+     - matriks digambar ulang oleh tiap centang filter, geser minggu, sembunyikan item dan flush antrean 60 detik.
+   Tidak beranimasi: geser / Hari ini, filter, sembunyikan item, simpan / hapus, data segar yang menggantikan snapshot, dan mode yang
+   sama ditekan lagi. Global lama tanpa rjdMasuk_ = halaman tampil seperti sebelum v497. */
+let JM_MASUK_PERTAMA = false;
+function jmMasukTampak_(el) { return !!el && el.getClientRects().length > 0; }
+function jmMasukKartu_() {
+  if (typeof rjdMasuk_ !== "function") return 0;
+  const w = document.getElementById("jm-matriks");
+  if (!w) return 0;
+  const kartu = Array.prototype.filter.call(w.children, function (c) {
+    return jmMasukTampak_(c) && !(c.classList && c.classList.contains("jm-gulir")) && !c.querySelector(".jm-gulir");
+  });
+  return kartu.length ? rjdMasuk_(kartu, { akar: "blok" }) : 0;
+}
+function jmMasukHalaman_() {
+  if (JM_MASUK_PERTAMA) return 0;
+  JM_MASUK_PERTAMA = true;
+  if (typeof rjdMasuk_ !== "function") return 0;
+  const isi = document.getElementById("jm-isi");
+  if (!isi) return 0;
+  const blok = Array.prototype.filter.call(isi.children, function (c) { return c.id !== "jm-matriks" && jmMasukTampak_(c); });
+  const w = document.getElementById("jm-matriks");
+  if (w) Array.prototype.forEach.call(w.children, function (c) {
+    if (jmMasukTampak_(c) && !(c.classList && c.classList.contains("jm-gulir")) && !c.querySelector(".jm-gulir")) blok.push(c);
+  });
+  return blok.length ? rjdMasuk_(blok, { akar: "blok" }) : 0;
+}
+
 function jmGantiMode(mode) {
+  const modeLama = JM_LIHAT.mode;   // v497
   JM_LIHAT.mode = JM_MODE_SAH.indexOf(mode) !== -1 ? mode : "artikel";   // v278: + harian; v341: + bulan/minggu
   try { localStorage.setItem(JM_MODE_KUNCI, JM_LIHAT.mode); } catch (e) { /* abaikan */ }
   jmRenderTombolMode_();
   jmRender();
+  if (JM_LIHAT.mode !== modeLama && JM_DATA) jmMasukKartu_();   // v497: kartu Harian / Bulan / Minggu; matriks tidak
 }
 
 /* v246 -- SEMBUNYIKAN / FOKUS ITEM
@@ -973,6 +1010,7 @@ function jmTerapkanData_(data) {
   jmIsiFilter_();
   jmIsiFormPilihan_();
   jmRender();
+  jmMasukHalaman_();   // v497: sekali per halaman dibuka (snapshot ATAU data segar, mana yang digambar lebih dulu)
 }
 
 function jmStatusData_(teks) {
