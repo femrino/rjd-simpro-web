@@ -1288,10 +1288,18 @@ function jmRenderPeringatan_() {
   el.classList.remove("hidden");
   let html = "";
   if (p.length) {
-    html += '<div class="jm-peringatan-blok"><b>' + p.length + ' baris di sheet tidak bisa digambar</b> -- perbaiki di "SD Jadwal Produksi":' +
+    // v500 (Femri 10 Des 2026): baris yang tidak bisa digambar bisa DIHAPUS dari sini. Tombol Ubah / Hapus hanya ada pada bar yang
+    // tergambar, jadi dulu peringatan ini tinggal selamanya kecuali kolom Dihapus diisi tangan di sheet (10 baris milik request yang
+    // sudah dihapus). Tombolnya hanya untuk yang boleh menulis dan hanya pada baris ber-ID (butuh gs >= @508; server lama tidak
+    // mengirim id -> tombol tidak ditawarkan, bukan tombol yang pasti ditolak).
+    const bisaHapus = JM_BOLEH_TULIS ? p.filter(function (x) { return x.id; }) : [];
+    html += '<div class="jm-peringatan-blok jm-tak-tergambar"><b>' + p.length + ' baris di sheet tidak bisa digambar</b> -- perbaiki di "SD Jadwal Produksi"' +
+      (bisaHapus.length ? ', atau hapus dari sini' : '') + ':' +
+      (bisaHapus.length > 1 ? ' <button type="button" class="jm-btn jm-btn-kecil jm-btn-hapus-tak" id="jm-btn-hapus-tak-semua" onclick="jmHapusTakTergambar_(null)">Hapus semua (' + bisaHapus.length + ')</button>' : '') +
       '<ul>' + p.map(function (x) {
         return '<li>Baris ' + jmEsc_(x.baris) + (x.item ? ' <span class="jm-mono">' + jmEsc_(x.item) + '</span>' : '') +
-          (x.tahap ? ' (' + jmEsc_(x.tahap) + ')' : '') + ': ' + jmEsc_(x.pesan) + '</li>';
+          (x.tahap ? ' (' + jmEsc_(x.tahap) + ')' : '') + ': ' + jmEsc_(x.pesan) +
+          (JM_BOLEH_TULIS && x.id ? ' <button type="button" class="jm-btn jm-btn-kecil jm-btn-hapus-tak" data-id="' + jmEsc_(x.id) + '" onclick="jmHapusTakTergambar_(this.dataset.id)">Hapus</button>' : '') + '</li>';
       }).join("") + '</ul></div>';
   }
   // v413 (permintaan Femri 4 Nov 2026): catatan server DILIPAT jadi satu baris ringkasan -- enam pengingat "request N hari tanpa
@@ -1842,6 +1850,34 @@ function jmSimpanRencana_() {
     .catch(function (e) {
       if (btn) btn.disabled = false;
       jmPesanRencana_("Gagal: " + (e && e.message || e), true);
+    });
+}
+/**
+ * v500: hapus baris jadwal yang TIDAK BISA DIGAMBAR dari kotak peringatan. idSatu = satu baris; null = semua yang ber-ID.
+ * Daftarnya diambil dari JM_DATA.peringatan (data), bukan dari teks yang tampil. Server menghapus LUNAK dan hanya id yang MASIH tak
+ * tergambar saat ia membaca ulang -- baris yang sementara itu diperbaiki di sheet dilewati, dan itu dilaporkan, bukan didiamkan.
+ * Selama berjalan semua tombol hapus di blok itu terkunci (klik kedua tidak mengirim apa pun); sesudahnya data dimuat ulang.
+ */
+function jmHapusTakTergambar_(idSatu) {
+  if (!JM_BOLEH_TULIS || !JM_DATA) return;
+  const semua = (JM_DATA.peringatan || []).filter(function (x) { return x.id; });
+  const pilih = idSatu ? semua.filter(function (x) { return x.id === idSatu; }) : semua;
+  if (!pilih.length) { alert("Baris itu sudah tidak ada di daftar. Muat ulang halaman."); return; }
+  const tombol = Array.prototype.slice.call(document.querySelectorAll(".jm-btn-hapus-tak"));
+  if (tombol.some(function (t) { return t.disabled; })) return;
+  const daftar = pilih.slice(0, 12).map(function (x) { return "\u2022 Baris " + x.baris + " \u2014 " + (x.item || "(tanpa item)") + (x.tahap ? " \u2014 " + x.tahap : ""); }).join("\n") +
+    (pilih.length > 12 ? "\n\u2026 dan " + (pilih.length - 12) + " baris lain" : "");
+  if (!confirm("Hapus " + pilih.length + " baris ini dari jadwal?\n\n" + daftar + "\n\nBarisnya tetap di sheet bertanda Dihapus (bisa dipulihkan dengan mengosongkan kolom itu).")) return;
+  tombol.forEach(function (t) { t.disabled = true; });
+  jmPanggil_("hapusJadwalTakTergambar", { ids: pilih.map(function (x) { return x.id; }) })
+    .then(function (res) {
+      const n = Number(res && res.dihapus) || 0;
+      if (n !== pilih.length) alert(n + " dari " + pilih.length + " baris dihapus. Sisanya sudah berubah keadaan (diperbaiki atau sudah dihapus) dan dilewati.");
+      jmMuat();   // data segar dari server, bukan snapshot
+    })
+    .catch(function (e) {
+      tombol.forEach(function (t) { t.disabled = false; });
+      alert("Hapus gagal, tidak ada yang berubah: " + (e && e.message || e));
     });
 }
 /**

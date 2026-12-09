@@ -3884,7 +3884,9 @@ function omHapus(idOrderRequest){
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
-    if(data.success){ omTutupModalProofing(); omRender_(); } else { alert(data.error || "Gagal menghapus order."); }
+    // v500: server (gs >= @508) ikut menghapus lunak jadwal produksi milik request ini -- dikabarkan, supaya tidak terasa hilang diam-diam.
+    if(data.success){ omTutupModalProofing(); omRender_(); if(Number(data.jadwalDihapus) > 0) alert(data.jadwalDihapus + " baris jadwal produksi milik order request ini ikut dihapus dari halaman Jadwal."); }
+    else { alert(data.error || "Gagal menghapus order."); }
   });
 }
 
