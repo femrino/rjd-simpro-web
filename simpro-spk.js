@@ -6899,16 +6899,25 @@ function spMkxKodeSudahAda_(kode) {
   const k = String(kode || "").trim().toUpperCase();
   if (!k) return null;
   const kainKini = String((document.getElementById("sp-mkx-kain") || {}).value || "").trim().toUpperCase();
-  const sama = (window.SP_MARKER || []).filter(function (m) {
+  const sekode = (window.SP_MARKER || []).filter(function (m) {
     if (m.warisan) return false;
     if (String(m.status || "") === "Batal") return false;
     if (String(m.kodeMarker || "").trim().toUpperCase() !== k) return false;
     if (kainKini && String(m.jenisKain || "").trim() && String(m.jenisKain || "").trim().toUpperCase() !== kainKini) return false;   // kosong = semua kain
+    return true;
+  });
+  const seitem = function (m) {
     if (it && it.style) return m.artikel === it.artikel && m.style === it.style;
     if (it) return m.artikel === it.artikel;
     return true;
-  });
-  return sama.length ? sama[sama.length - 1] : null;
+  };
+  const sama = sekode.filter(seitem);
+  if (sama.length) return sama[sama.length - 1];
+  // Des 2026 (opsi 1 Femri): item LAIN di PO & kain yang sama. Nomor urut tetap per item (keputusan), jadi "Rasio 1" item kedua
+  // sah -- tapi daftar marker Cutting per roll lintas item, dan di sana keduanya berdampingan. Peringatan, bukan larangan; SALINAN
+  // bertanda itemLain supaya pratinjau menyebut itemnya. Digantikan dilewati: ia tidak tampil di daftar Cutting.
+  const lain = sekode.filter(function (m) { return !seitem(m) && String(m.status || "") !== "Digantikan"; });
+  return lain.length ? Object.assign({}, lain[lain.length - 1], { itemLain: true }) : null;
 }
 
 /** Gerbang pratinjau. Tidak ada jalur yang melewati ini menuju penyimpanan. */
@@ -6949,7 +6958,9 @@ function spMkxPratinjau() {
         return '<tr' + (b.sudahAda ? ' class="sp-mkx-sudah"' : "") + '>' +
           '<td><b>' + spEsc_(b.kode) + '</b>' +
           (b.sudahAda ? '<div class="sp-mkx-sudah-teks">kode ini sudah dipakai ' +
-            spEsc_(b.sudahAda.idMarker) + ' (' + b.sudahAda.panjangMarker + ' m)</div>' : "") +
+            spEsc_(b.sudahAda.idMarker) + ' (' + b.sudahAda.panjangMarker + ' m)' +
+            (b.sudahAda.itemLain ? ' di item lain: ' + spEsc_([b.sudahAda.artikel, b.sudahAda.style].filter(Boolean).join(" / ") || "(tanpa nama)") : "") +
+            '</div>' : "") +
           '</td><td>' + spEsc_(b.sz) + '</td>' +
           '<td>' + Object.keys(b.susun).map(function (k) {
             return spEsc_(k) + ":" + b.susun[k]; }).join(" ") + '</td><td>' + b.panjang + ' m</td>' +
@@ -6960,7 +6971,13 @@ function spMkxPratinjau() {
       (info.baris.filter(function (b) { return b.sudahAda; }).length
         ? '<p class="sp-mkx-ingat"><b>Periksa kodenya.</b> ' +
             info.baris.filter(function (b) { return b.sudahAda; }).length +
-            ' dari ' + info.baris.length + ' kode sudah dipakai marker aktif di item &amp; kain ini. ' +
+            ' dari ' + info.baris.length + ' kode sudah dipakai marker aktif ' +
+            (function (nLain, n) {
+              if (!nLain) return 'di item &amp; kain ini. ';
+              return (nLain === n ? 'ITEM LAIN di PO ini (kain yang sama). ' : 'di PO ini (' + nLain + ' oleh item lain, kain yang sama). ') +
+                'Daftar marker di halaman Cutting per roll memuat semua item: di sana yang sekode dibedakan nama itemnya &#8212; ' +
+                'beri awalan sendiri (mis. nama item) kalau ingin kodenya berbeda. ';
+            })(info.baris.filter(function (b) { return b.sudahAda && b.sudahAda.itemLain; }).length, info.baris.filter(function (b) { return b.sudahAda; }).length) +
             'Kadang memang disengaja &#8212; tapi dua marker sekode tampil kembar di dropdown gelaran, ' +
             'dan tempel dari Excel di halaman Cutting tidak bisa memilih salah satunya.</p>'
         : "") +

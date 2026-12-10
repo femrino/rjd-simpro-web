@@ -345,9 +345,45 @@ function crNamaMarker_(id) {
   const m = ((CR.konteks && CR.konteks.marker) || []).filter(function (x) { return x.idMarker === id; })[0];
   return (m && String(m.kodeMarker || "").trim()) || id || "-";
 }
+/* ---------- Pembeda kode marker kembar (Des 2026, keputusan Femri: opsi 1) ----------
+ * Kode marker TIDAK unik per PO: server (markerKembar_) hanya menahan kiriman yang sama persis dalam 300 detik, dan nomor urut form
+ * marker dihitung per ITEM & kain -- item kedua di PO yang sama juga lahir "Rasio 1". Terukur 10 Des 2026 (lihatDesimalMencurigakan):
+ * 8 kelompok kode aktif kembar per PO. Daftar marker halaman ini LINTAS item (satu roll kain . warna boleh dipotong untuk item mana
+ * pun), jadi dua "Rasio 1" berdampingan dan dulu dibedakan hanya oleh panjangnya; salah pilih = potongan tercatat di item yang salah.
+ * Aturannya: kode yang muncul LEBIH DARI SEKALI di daftar yang sedang ditampilkan diberi pembeda -- artikel / style / komponen yang
+ * memang BERBEDA di antara kembarannya; kembaran yang ketiganya sama (dua marker sekode dalam satu item, mis. LQ 4.0) dibedakan ID
+ * markernya. Kode yang tidak kembar tampil PERSIS seperti dulu. Yang SENGAJA tidak ikut: crCocokRasio_ (tempel dari Excel) -- ia
+ * sudah mengosongkan marker kalau cocoknya lebih dari satu, dan kosong terlihat. */
+const CR_MARKER_BEDA = ["artikel", "style", "komponen"];
+/** Marker aktif yang bisa tampil sedaftar dengan m (kain sama, atau salah satunya tanpa kain) -- untuk neraca, yang tidak memegang daftar. */
+function crMarkerSedaftar_(m) {
+  const kain = crNorm_(m.jenisKain);
+  const d = ((CR.konteks && CR.konteks.marker) || []).filter(function (x) {
+    const st = crNorm_(x.status);
+    if (st === "batal" || st === "digantikan" || !(x.pcsPerLapis > 0)) return false;
+    return !kain || !x.jenisKain || crNorm_(x.jenisKain) === kain;
+  });
+  return d.indexOf(m) === -1 ? d.concat([m]) : d;
+}
+/** Pembeda m di antara marker SEKODE di daftar; "" kalau kodenya tidak kembar di daftar itu. */
+function crMarkerBeda_(m, daftar) {
+  const k = crNorm_(m && m.kodeMarker); if (!k) return "";
+  const sama = (daftar || crMarkerSedaftar_(m)).filter(function (x) { return crNorm_(x.kodeMarker) === k; });
+  if (sama.length < 2) return "";
+  const kunci = function (x) { return CR_MARKER_BEDA.map(function (f) { return crNorm_(x[f]); }).join("||"); };
+  const bagian = CR_MARKER_BEDA.filter(function (f) { return sama.some(function (x) { return crNorm_(x[f]) !== crNorm_(sama[0][f]); }); })
+    .map(function (f) { return String(m[f] || "").trim(); }).filter(Boolean);
+  if (!bagian.length || sama.filter(function (x) { return kunci(x) === kunci(m); }).length > 1) bagian.push(String(m.idMarker || ""));
+  return bagian.join(" / ");
+}
+function crMarkerNama_(m, daftar) { const b = crMarkerBeda_(m, daftar); return String(m.kodeMarker || m.idMarker || "") + (b ? " (" + b + ")" : ""); }
+function crPakaiBeda_(id) {
+  const m = ((CR.konteks && CR.konteks.marker) || []).filter(function (x) { return x.idMarker === id; })[0];
+  return m ? crMarkerBeda_(m) : "";
+}
 /** "kode x lapis" satu kesatuan: spasi TAK-PUTUS (chr 160) supaya lapisnya tidak jatuh ke baris sendiri di HP. */
 const CR_NBSP = String.fromCharCode(160);
-function crTeksPakai_(x) { return crEsc_(crNamaMarker_(x.idMarker)) + CR_NBSP + "×" + CR_NBSP + crEsc_(x.lapis); }
+function crTeksPakai_(x) { const b = crPakaiBeda_(x.idMarker); return crEsc_(crNamaMarker_(x.idMarker) + (b ? " (" + b + ")" : "")) + CR_NBSP + "×" + CR_NBSP + crEsc_(x.lapis); }
 /**
  * 5 Nov 2026 (permintaan Femri): baris neraca untuk roll / End cut dengan BEBERAPA pemakaian -- satu <tr> per pemakaian.
  * `kepala` = sel yang digabung (rowspan: Roll & Panjang/Berat), hanya di baris pertama. `ekor` (Sisa + Selisih) dan `status` hanya di
@@ -392,7 +428,11 @@ function crTombolKoreksi_(x) {
 /** Sel Marker + sel Lapis (5 Des 2026, usul tambahan Femri: "kolom MARKER x LAPIS dipisah menjadi kolom MARKER dan kolom LAPIS" --
  *  seperti kolom RASIO & JUMLAH LAYER di lembar tim). Span cr-pakai = nowrap: kode marker bisa berspasi ("Rasio 1 - S 2XL"). Lapis rata
  *  kanan seperti angka lain. crTeksPakai_ (kode x lapis berspasi tak-putus) tetap dipakai judul panel koreksi. */
-function crSelPakai_(x) { return '<td><span class="cr-pakai">' + crEsc_(crNamaMarker_(x.idMarker)) + '</span></td><td class="num">' + crEsc_(x.lapis) + '</td>'; }
+function crSelPakai_(x) {
+  const b = crPakaiBeda_(x.idMarker);   // kode kembar di neraca: tanpa pembeda, pilihan yang baru dibuat tidak bisa dicocokkan lagi
+  return '<td><span class="cr-pakai">' + crEsc_(crNamaMarker_(x.idMarker)) + '</span>' + (b ? ' <span class="cr-pakai-beda">' + crEsc_(b) + '</span>' : '') +
+    '</td><td class="num">' + crEsc_(x.lapis) + '</td>';
+}
 /** Pensil koreksi di kolom TERAKHIR. Sel tetap ditulis (kosong) untuk pemakaian tanpa ID supaya jumlah kolom tiap baris sama. */
 function crSelKoreksi_(x) { return '<td class="cr-aksi-koreksi">' + crTombolKoreksi_(x) + '</td>'; }
 /** 5 Des 2026 (permintaan Femri): tanggal potong per pemakaian, ringkas dd/mm/yy -- bentuk yang sama dengan kolom Date laporan cetak
@@ -444,7 +484,7 @@ function crKoreksiBuka_(id) {
     '<div class="cr-koreksi-isian">' +
     '<label class="cr-f">Tanggal potong<input id="crk-tanggal" type="date" value="' + crEsc_(CR.koreksi.awal.tanggal) + '"/></label>' +
     '<label class="cr-f">Marker<select id="crk-marker">' + marker.map(function (m) { return '<option value="' + crEsc_(m.idMarker) + '"' + (m.idMarker === x.idMarker ? " selected" : "") + '>' +
-      crEsc_(m.kodeMarker || m.idMarker) + '</option>'; }).join("") + '</select></label>' +
+      crEsc_(crMarkerNama_(m, marker)) + '</option>'; }).join("") + '</select></label>' +
     '<label class="cr-f">Lapis<input id="crk-lapis" type="text" inputmode="numeric" value="' + crEsc_(x.lapis) + '"/></label>' +
     (penutup ? (rollKg ? '<label class="cr-f">Sisa roll (kg, ditimbang)<input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/></label>'
       : '<label class="cr-f">Sisa roll<span class="cr-koreksi-sisa"><input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/>' +
@@ -888,7 +928,7 @@ function crBarisHtml_(b, i, marker) {
     (CR.kolomLot ? '<td><select class="cr-in cr-in-lot" data-f="lot"' + kunci + '><option value="">-- lot --</option>' + crUjiAktif_().map(function (u) {
       return '<option value="' + crEsc_(u.idUji) + '"' + (u.idUji === b.lot ? " selected" : "") + '>' + crEsc_(crUjiLabel_(u)) + '</option>'; }).join("") + '</select></td>' : '') +
     '<td><select class="cr-in cr-in-marker" data-f="idMarker"' + kunci + '><option value="">-- marker --</option>' + marker.map(function (m) {
-      return '<option value="' + crEsc_(m.idMarker) + '"' + (m.idMarker === b.idMarker ? " selected" : "") + '>' + crEsc_([m.kodeMarker || m.idMarker, crAngka_(m.panjangMarker) + " " + (m.satuanPanjang || "m"), m.pcsPerLapis + " pcs/lapis"].join(" · ")) + '</option>';
+      return '<option value="' + crEsc_(m.idMarker) + '"' + (m.idMarker === b.idMarker ? " selected" : "") + '>' + crEsc_([crMarkerNama_(m, marker), crAngka_(m.panjangMarker) + " " + (m.satuanPanjang || "m"), m.pcsPerLapis + " pcs/lapis"].join(" · ")) + '</option>';
     }).join("") + '</select></td>' +
     '<td><input class="cr-in cr-in-lapis" data-f="lapis" type="text" inputmode="numeric" autocomplete="off" value="' + crEsc_(b.lapis) + '"' + kunci + '/></td>' +
     '<td><input class="cr-in cr-in-yd" data-f="sisa" type="text" inputmode="decimal" autocomplete="off" value="' + crEsc_(b.sisa) + '"' + kunci + '/></td>' +
@@ -908,6 +948,7 @@ function crUbahSel_(ev) {
 /** Perbarui sel turunan (panjang terkunci, hasil, sebab, warna baris) TANPA membangun ulang kotak isian -- fokus & kursor tetap. */
 function crPerbaruiTabel_() {
   const R = crResolusi_(), body = crEl_("cr-isian-body"); if (!body) return R;
+  const markerSedaftar = crMarkerCocok_();
   R.forEach(function (r) {
     const tr = body.querySelector('tr[data-uid="' + r.b.uid + '"]'); if (!tr) return;
     const pj = tr.querySelector('[data-f="panjang"]'), sisa = tr.querySelector('[data-f="sisa"]'), hasil = tr.querySelector(".cr-hasil"), tg = tr.querySelector('[data-f="tanggal"]');
@@ -926,6 +967,9 @@ function crPerbaruiTabel_() {
     let h = "";
     if (r.ok) h = '<span class="cr-ok">' + crEsc_(r.b.hasil) + '</span>';
     else if (!r.kosong) {
+      // Kode marker kembar: kotak pilih yang tertutup bisa memotong pembedanya (210 px di layar sempit) -- disebut utuh di sini.
+      const bedaM = r.m ? crMarkerBeda_(r.m, markerSedaftar) : "";
+      if (bedaM) h += '<span class="cr-hasil-beda">' + crEsc_(bedaM) + '</span> &#183; ';
       if (kgT && r.meter) h += '<b>' + r.pcs + ' pcs</b> &#183; ' + (r.kg !== undefined ? crAngka_(r.kg) + ' kg (' + crAngka_(crR2_(r.meter)) + ' m)' : crAngka_(crR2_(r.meter)) + ' m') +
         (r.perkiraanSisa !== undefined ? ' &#183; sisa &#8776; ' + crAngka_(r.perkiraanSisa) + ' kg' + (r.cukupLapis !== undefined ? ' (cukup &#177;' + r.cukupLapis + ' lapis lagi)' : '') : "") + (r.sisa !== undefined ? ' &#183; <b>SELESAI</b>' : "");
       else if (r.yd) h += '<b>' + r.pcs + ' pcs</b> &#183; ' + crAngka_(r.yd) + ' yd' + (r.perkiraanSisa !== undefined ? ' &#183; sisa &#8776; ' + crAngka_(r.perkiraanSisa) + ' yd (' + crAngka_(Math.round(r.perkiraanSisa * CR_YD * 100) / 100) + ' m)' : "") + (r.sisa !== undefined ? ' &#183; <b>SELESAI</b>' : "");
@@ -1318,7 +1362,7 @@ function crTempelBaca_() {
       '<small>' + crEsc_(u.data.slice(0, 3).map(function (c) { return c[i] || "-"; }).join(" · ")) + '</small></label>';
   }
   h += '</div><label class="cr-f cr-f-marker">Marker untuk baris tanpa rasio<select id="cr-tempel-marker">' +
-    marker.map(function (m) { return '<option value="' + crEsc_(m.idMarker) + '">' + crEsc_(m.kodeMarker || m.idMarker) + '</option>'; }).join("") + '</select></label>' +
+    marker.map(function (m) { return '<option value="' + crEsc_(m.idMarker) + '">' + crEsc_(crMarkerNama_(m, marker)) + '</option>'; }).join("") + '</select></label>' +
     '<div class="cr-aksi"><button class="cr-btn cr-btn-utama" id="cr-tempel-masuk" type="button">Masukkan ' + u.data.length + ' baris ke tabel</button></div>';
   el.innerHTML = h;
   crEl_("cr-tempel-masuk").addEventListener("click", crTempelMasukkan_);
@@ -2094,7 +2138,7 @@ function crMarkerSaatKembali_() {
 function crSidikMarker_(k) {
   if (!k) return "";
   return JSON.stringify([(k.marker || []).map(function (m) {
-    return [m.idMarker, m.kodeMarker, m.status, m.pcsPerLapis, m.jenisKain, m.panjangMarker, m.allowancePerLapis, m.satuanPanjang, m.brand, m.artikel, m.style];
+    return [m.idMarker, m.kodeMarker, m.status, m.pcsPerLapis, m.jenisKain, m.panjangMarker, m.allowancePerLapis, m.satuanPanjang, m.brand, m.artikel, m.style, m.komponen];
   }), k.daftarItem || [], k.jenisKain || [], k.warna || []]);
 }
 function crTempelTerbuka_() { const t = crEl_("cr-tempel"); return !!(t && !t.classList.contains("hidden")); }
