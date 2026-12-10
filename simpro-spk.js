@@ -849,7 +849,8 @@ function spPilihPO(idPO, tab) {
  * markup ke render tab mana pun. Daftar belum ada -> ditunggu: spTautanPO_ dipanggil lagi sesudah snapshot, data segar, dan
  * galat (spMuatDaftarPO); snapshot tanpa PO itu menunggu data segar. Pilihan orang menang (spPilihPO membuang yang menunggu).
  * URL TIDAK dibersihkan sesudah dipakai: muat ulang = membuka tautan yang sama (pola tautan dalam), bukan mendarat di Orderan. */
-const SP_TAUTAN_TAB = { marker: true };
+// Des 2026: "cutting" (Hasil Potong) & "gelar" (Re-cut / Panel klien) ikut -- dibuka tautan "Lanjut di Produksi" halaman Cutting.
+const SP_TAUTAN_TAB = { marker: true, gelar: true, cutting: true };
 function spTautanAwal_() {
   let q = null;
   try { q = new URLSearchParams(window.location.search || ""); } catch (e) { return null; }
@@ -6561,45 +6562,15 @@ function spMkxKode_(pola, sz) {
   return String(pola || "").split("{size}").join(daftar.join(spMkxPemisah_())).trim();
 }
 
-/**
- * Saran bentuk Pola Kode saat polanya belum memuat {size}.
- *
- * "{size}" itu syntax yang harus DIINGAT, dan lupa mengetiknya adalah kesalahan yang paling
- * mungkin terjadi di panel ini -- terbukti pada pemakaian pertama. Menolaknya dengan pesan galat
- * saja berarti menyuruh orang menebak bentuk yang benar; jadi ditawarkan bentuknya, diturunkan
- * dari apa yang BENAR-BENAR dipakai di data: "Motif - S" (paling umum), "Style 11 (XS)",
- * "Cokelat Tua M". Ketiganya cuma berbeda pemisah, dan tidak ada cara menebak pemisah mana yang
- * dimaksud -- karena itu ditawarkan, bukan dipilihkan.
- */
-function spMkxSaranPola_() {
-  const el = document.getElementById("sp-mkx-pola");
-  const wadah = document.getElementById("sp-mkx-saran");
-  if (!el || !wadah) return;
-  const v = String(el.value || "").trim();
-  const nAktif = document.querySelectorAll(".sp-mkx-aktif:checked").length;
-  if (!v || v.indexOf("{size}") !== -1 || nAktif < 2) { wadah.innerHTML = ""; return; }
-  const bentuk = [v + " - {size}", v + " ({size})", v + " {size}"];
-  wadah.innerHTML = '<span class="sp-mkx-saran-teks">Pola ini belum memuat ' +
-    '<b>{size}</b>, jadi semua baris akan dapat kode yang sama. Pakai:</span> ' +
-    bentuk.map(function (b) {
-      return '<button class="sp-mkx-saran-btn" data-pola="' + spEsc_(b) +
-        '" onclick="spMkxPakaiPola(this.dataset.pola)" type="button">' + spEsc_(b) + '</button>';
-    }).join(" ");
-}
+// (nisan) spMkxSaranPola_ + spMkxPakaiPola DIHAPUS: saran "tambahkan {size}" lahir saat kode dibangkitkan dari SATU pola, dan pola
+// tanpa {size} berarti semua baris berkode sama. Sejak kode ditulis per baris dan awalan tanpa {size} berarti NOMOR URUT, keadaan
+// yang disarankannya bukan kesalahan lagi. Kode yang benar-benar kembar ditandai per baris (sp-mkx-kembar) dan ditolak pengumpul.
 
 function spMkxPakaiAllowanceNol() {
   const el = document.getElementById("sp-mkx-allow");
   if (!el) return;
   el.value = "0";
   spMkxUbah_();
-}
-
-function spMkxPakaiPola(pola) {
-  const el = document.getElementById("sp-mkx-pola");
-  if (!el) return;
-  el.value = pola;
-  spMkxUbah_();
-  el.focus();
 }
 
 /**
@@ -6633,12 +6604,13 @@ function spMkxIsiDariTerakhir_() {
     // dipakai 236 dari 246 marker aktif. Diisi DI SINI, bukan di markup, supaya saat ADA marker
     // sebelumnya kotaknya masih kosong dan salinannya bisa menang.
     isi("sp-mkx-allow", "0.02");
+    isi("sp-mkx-pola", "Rasio");   // Des 2026: belum ada marker di item ini -> penamaan yang dipakai sejak Nov 2026
     window.SP_MKX_ASAL = null;
     if (cat) cat.innerHTML = "";
     spMkxSegarkanKode_();
     return;
   }
-  isi("sp-mkx-pola", spMkxPolaDariKode_(m.kodeMarker, m.susunanSize));
+  isi("sp-mkx-pola", spMkxAwalanDariKode_(m.kodeMarker, m.susunanSize));
   isi("sp-mkx-lebar", m.lebarKain);
   isi("sp-mkx-allow", m.allowancePerLapis);
   isi("sp-mkx-kain", m.jenisKain);
@@ -6670,55 +6642,110 @@ function spMkxItem_() {
 }
 
 /** Perbarui kolom pratayang kode di tiap baris. Dipanggil tiap pola/centang berubah. */
+/* ---------- Kode marker per baris (Des 2026) ----------
+ * Terukur 10 Des 2026 (diagnosaMarkerMultiSize, diagnosa-kembali-alokasi.js): sejak 1 Nov 2026, 50 dari 51 marker multi-size
+ * aktif berkode "<awalan> Rasio N" ("Rasio 1", "Tunik Rasio 2", "Inner Rasio 1", "Rasio 1 Motif sama") -- bentuk yang TIDAK bisa
+ * dibangkitkan Pola Kode ber-{size} (v322, dirancang saat 92% marker satu size). Jadi kodenya sekarang KOTAK ISIAN per baris:
+ * terisi sendiri "<awalan> <nomor urut>", boleh diganti apa saja. Penjaganya pola spIsiKodeKain_ (v143): kotak hanya ditimpa
+ * kalau KOSONG atau isinya persis yang ditaruh isian otomatis sebelumnya (data-auto) -- ketikan orang tidak pernah ditimpa.
+ * Awalan yang memuat {size} tetap bekerja seperti dulu ("Motif - {size}" -> "Motif - S"). */
+
+/** Awalan dari kode marker terakhir: "Motif - S" -> "Motif - {size}" (aturan lama), "Tunik Rasio 3" -> "Tunik Rasio",
+ *  "Rasio 1 Motif sama" -> "Rasio". Penamaan bebas lain ("Khiban Square 140") TIDAK ditebak: jatuh ke "Rasio". */
+function spMkxAwalanDariKode_(kode, susunan) {
+  const pola = spMkxPolaDariKode_(kode, susunan);
+  if (pola) return pola;
+  const k = String(kode || "").trim();
+  const m = /^(.*\D)\s+\d{1,2}$/.exec(k) || /^(.*?rasio)\s+\d{1,2}(\D|$)/i.exec(k);
+  return m ? m[1].trim() : "Rasio";
+}
+
+/** Nomor urut pertama untuk baris baru: sesudah nomor TERBESAR yang sudah dipakai awalan ini pada item DAN jenis kain yang
+ *  sama (marker aktif), termasuk baris yang baru saja tersimpan di tabel ini. Per jenis kain, karena daftar marker di form
+ *  gelaran & halaman Cutting disaring per kain -- "Rasio 1" kain utama dan "Rasio 1" kain furing bukan kembar di sana. */
+function spMkxNomorMulai_(awalan) {
+  const a = String(awalan || "").trim().toUpperCase();
+  if (!a) return 1;
+  const it = spMkxItem_();
+  const kain = String((document.getElementById("sp-mkx-kain") || {}).value || "").trim().toUpperCase();
+  let maks = 0;
+  const lihat = function (kode) {
+    const k = String(kode || "").trim().toUpperCase();
+    if (k.indexOf(a + " ") !== 0) return;
+    const m = /^(\d{1,3})(\D|$)/.exec(k.slice(a.length + 1).trim());
+    if (m) maks = Math.max(maks, Number(m[1]));
+  };
+  (window.SP_MARKER || []).forEach(function (m) {
+    if (m.warisan || String(m.status || "") === "Batal") return;
+    if (it && it.style) { if (m.artikel !== it.artikel || m.style !== it.style) return; }
+    else if (it && m.artikel !== it.artikel) return;
+    // Jenis Kain KOSONG = marker lama yang di Cutting per roll tampil di SEMUA kain -- ikut dihitung supaya nomornya tidak kembar di sana.
+    if (kain && String(m.jenisKain || "").trim() && String(m.jenisKain || "").trim().toUpperCase() !== kain) return;
+    lihat(m.kodeMarker);
+  });
+  document.querySelectorAll("#sp-mkx-tabel tbody tr.sp-mkx-ok .sp-mkx-kode-isi").forEach(function (i) { lihat(i.value); });
+  return maks + 1;
+}
+
+/** Taruh kode otomatis di kotak baris -- HANYA kalau kotaknya kosong dan tidak sedang diketik atau isinya masih milik isian
+ *  otomatis sebelumnya. data-beku = baris yang sudah pernah dikirim: kodenya tidak digeser lagi (kunci kirimannya memuat kode). */
+function spMkxKodeIsiAuto_(inp, auto) {
+  // Kotak beku yang DIKOSONGKAN orang (dan tidak sedang diketik) = permintaan kembali ke otomatis -- petunjuk di layar menjanjikannya.
+  // Sama saja dengan mengetik kode lain di kotak beku, yang memang boleh: isian berubah, kunci kirimannya ikut baru.
+  if (inp.dataset.beku === "1" && String(inp.value || "").trim() === "" && inp.dataset.ketik !== "1") delete inp.dataset.beku;
+  if (inp.dataset.beku !== "1") {
+    const kini = String(inp.value || "");
+    // Kotak yang SEDANG diketik (data-ketik, dipasang oninput kotaknya, dilepas saat selesai) tidak diisi ulang di tengah ketikan.
+    const boleh = kini.trim() === "" ? inp.dataset.ketik !== "1" : (inp.dataset.auto !== undefined && kini === inp.dataset.auto);
+    if (boleh) { inp.value = auto; inp.dataset.auto = auto; }
+  }
+  inp.classList.toggle("sp-mkx-kode-tangan", !!String(inp.value || "").trim() && inp.value !== inp.dataset.auto);
+}
+
+/** Perbarui kode & tanda tiap baris. Dipanggil tiap isian panel berubah. */
 function spMkxSegarkanKode_() {
-  const pola = (document.getElementById("sp-mkx-pola") || {}).value || "";
+  const pola = String((document.getElementById("sp-mkx-pola") || {}).value || "").trim();
+  const pakaiSize = pola.indexOf("{size}") !== -1;
   let n = 0;
+  let urut = pakaiSize ? 0 : spMkxNomorMulai_(pola);
   let adaGabungan = false;
   document.querySelectorAll("#sp-mkx-tabel tbody tr").forEach(function (tr) {
     const cb = tr.querySelector(".sp-mkx-aktif");
-    const sel = tr.querySelector(".sp-mkx-kode");
+    const inp = tr.querySelector(".sp-mkx-kode-isi");
     const selSz = tr.querySelector(".sp-mkx-sz");
-    if (!sel) return;
-    const aktif = cb && cb.checked;
+    if (!inp) return;
+    const aktif = !!(cb && cb.checked);
     tr.classList.toggle("sp-mkx-mati", !aktif);
     if (aktif) n++;
-    // Kolom Size jadi TURUNAN: ia menampilkan size mana saja yang qty-nya terisi di baris itu.
+    // Kolom Size TURUNAN: size mana saja yang qty-nya terisi di baris itu.
     const daftarSz = Object.keys(spMkxSusunBaris_(tr));
     if (daftarSz.length > 1) adaGabungan = true;
     if (selSz) selSz.textContent = daftarSz.join(" ") || "·";
-    sel.textContent = (daftarSz.length ? spMkxKode_(pola, daftarSz) : "") || "·";
+    // Tiap baris AKTIF memakai satu nomor, diketik tangan atau tidak -- mengganti kode baris 2 tidak menggeser nomor baris 3.
+    let auto = "";
+    if (aktif && daftarSz.length) auto = pakaiSize ? spMkxKode_(pola, daftarSz) : (pola ? pola + " " + (urut++) : "");
+    if (tr.classList.contains("sp-mkx-ok")) return;   // sudah tersimpan: kodenya catatan, bukan isian
+    spMkxKodeIsiAuto_(inp, auto);
   });
-  // Pemisah cuma berarti kalau ada baris bergabung -- disembunyikan selama tidak ada, supaya
-  // 92% pekerjaan (satu size per marker) tidak dibebani pilihan yang tidak dipakainya.
+  // Pemisah cuma berarti kalau kodenya memakai {size} DAN ada baris bergabung.
   const wp = document.getElementById("sp-mkx-pemisah-wadah");
-  if (wp) wp.hidden = !adaGabungan;
-  // v324: baris yang kodenya KEMBAR dengan baris lain ditandai di gridnya sendiri, bukan cuma
-  // dilaporkan sesudah menekan Pratinjau -- kolom Kode Marker yang menampilkan empat "Motif" yang
-  // sama tidak terbaca sebagai masalah sampai seseorang menghitungnya.
+  if (wp) wp.hidden = !(adaGabungan && pakaiSize);
+  // Kode KEMBAR antarbaris ditandai di tabelnya sendiri (v324). Kotak kosong bukan kembar (v329).
   const hitung = {};
-  document.querySelectorAll("#sp-mkx-tabel tbody tr").forEach(function (tr) {
+  const kunci = function (tr) {
     const cb = tr.querySelector(".sp-mkx-aktif");
-    if (!cb || !cb.checked) return;
-    const k = (tr.querySelector(".sp-mkx-kode") || {}).textContent || "";
-    // "·" = kode belum terbentuk (Pola Kode kosong / baris tanpa size).
-    // Bukan kembar. Sampai v329 baris begini saling dianggap kembar dan SEMUA barisnya
-    // ditandai merah sebelum orang sempat mengetik apa pun -- peringatan yang muncul
-    // terlalu dini berhenti dibaca.
-    if (!k || k === "·") return;
-    hitung[k] = (hitung[k] || 0) + 1;
-  });
+    if (!cb || !cb.checked) return "";
+    return String((tr.querySelector(".sp-mkx-kode-isi") || {}).value || "").trim().toUpperCase();
+  };
+  document.querySelectorAll("#sp-mkx-tabel tbody tr").forEach(function (tr) { const k = kunci(tr); if (k) hitung[k] = (hitung[k] || 0) + 1; });
   document.querySelectorAll("#sp-mkx-tabel tbody tr").forEach(function (tr) {
-    const cb = tr.querySelector(".sp-mkx-aktif");
     const sel = tr.querySelector(".sp-mkx-kode");
-    if (!sel) return;
-    const kembar = !!(cb && cb.checked) && hitung[sel.textContent] > 1;
-    sel.classList.toggle("sp-mkx-kembar", kembar);
+    if (sel) sel.classList.toggle("sp-mkx-kembar", hitung[kunci(tr)] > 1);
   });
-  spMkxSaranPola_();
   spMkxAwasAllowance_();
   const b = document.getElementById("sp-mkx-tombol");
   if (b) {
-    b.textContent = n ? "Pratinjau " + n + " marker" : "Pilih minimal satu size";
+    b.textContent = n ? "Pratinjau " + n + " marker" : "Pilih minimal satu baris";
     b.disabled = !n;
   }
 }
@@ -6808,12 +6835,13 @@ function spMkxKumpulkan_() {
     const sz = daftarSz.join(" ") || "(kosong)";
     const panjangTeks = String((tr.querySelector(".sp-mkx-panjang") || {}).value || "").trim();
     const panjang = spParseDesimal_(panjangTeks);   // @P18-C WJ-4
-    const kode = daftarSz.length ? spMkxKode_(pola, daftarSz) : "";
+    const elKode = tr.querySelector(".sp-mkx-kode-isi");
+    const kode = daftarSz.length ? String((elKode && elKode.value) || "").trim() : "";
     if (!daftarSz.length) {
       galat.push("Baris ke-" + (baris.length + 1) + ": belum ada size yang diisi pola/lapisnya. " +
         "Isi minimal satu kotak di kolom Pola/lapis, atau lepas centangnya.");
     } else {
-      if (!kode) galat.push("Size " + sz + ": kode marker kosong. Isi Pola Kode di atas.");
+      if (!kode) galat.push("Size " + sz + ": kode marker kosong. Isi kotak kodenya, atau isi Awalan kode di atas.");
       const gPanjang = spGalatDesimal_("Size " + sz + ": panjang marker", panjangTeks, SP_BATAS_DESIMAL.panjangMarker, "m");
       if (gPanjang) galat.push(gPanjang);
       else if (!(panjang > 0)) galat.push("Size " + sz + ": panjang marker belum diisi.");
@@ -6829,8 +6857,9 @@ function spMkxKumpulkan_() {
     // saling dianggap kembar dan SEMUA barisnya ditandai merah "(kembar)" -- peringatan yang
     // muncul sebelum orang sempat mengetik apa pun, dan karena itu berhenti dibaca.
     if (kode) {
-      if (dipakai[kode]) { if (bentrok.indexOf(kode) === -1) bentrok.push(kode); }
-      else dipakai[kode] = sz;
+      const kunciKode = kode.toUpperCase();
+      if (dipakai[kunciKode]) { if (bentrok.indexOf(kode) === -1) bentrok.push(kode); }
+      else dipakai[kunciKode] = sz;
     }
     // @P18-C WJ-10: SATU idPermintaan per baris, bertahan selama isinya sama -- 'Simpan ulang yang gagal' sesudah
     // jawaban hilang (berapa menit pun) dijawab server dengan marker yang sudah tercatat. Pola daftar bentangan.
@@ -6846,9 +6875,8 @@ function spMkxKumpulkan_() {
   });
   if (!baris.length) galat.push("Belum ada size yang dicentang.");
   if (bentrok.length) {
-    galat.push("Pola Kode tidak memuat {size}, jadi " + baris.length + " baris dapat kode yang " +
-      "sama: '" + bentrok.join("', '") + "'. Pakai salah satu bentuk yang disarankan di bawah " +
-      "kotak Pola Kode.");
+    galat.push("Ada baris yang kodenya sama: '" + bentrok.join("', '") + "'. Tiap marker butuh kode sendiri -- " +
+      "ganti salah satunya (kotak yang dikosongkan kembali terisi nomor urut).");
   }
   return { baris: baris, galat: galat, bentrok: bentrok };
 }
@@ -6870,10 +6898,12 @@ function spMkxKodeSudahAda_(kode) {
   const it = spMkxItem_();
   const k = String(kode || "").trim().toUpperCase();
   if (!k) return null;
+  const kainKini = String((document.getElementById("sp-mkx-kain") || {}).value || "").trim().toUpperCase();
   const sama = (window.SP_MARKER || []).filter(function (m) {
     if (m.warisan) return false;
     if (String(m.status || "") === "Batal") return false;
     if (String(m.kodeMarker || "").trim().toUpperCase() !== k) return false;
+    if (kainKini && String(m.jenisKain || "").trim() && String(m.jenisKain || "").trim().toUpperCase() !== kainKini) return false;   // kosong = semua kain
     if (it && it.style) return m.artikel === it.artikel && m.style === it.style;
     if (it) return m.artikel === it.artikel;
     return true;
@@ -6928,12 +6958,11 @@ function spMkxPratinjau() {
       }).join("") +
       '</tbody></table></div>' +
       (info.baris.filter(function (b) { return b.sudahAda; }).length
-        ? '<p class="sp-mkx-ingat"><b>Periksa Pola Kode.</b> ' +
+        ? '<p class="sp-mkx-ingat"><b>Periksa kodenya.</b> ' +
             info.baris.filter(function (b) { return b.sudahAda; }).length +
-            ' dari ' + info.baris.length + ' kode sudah dipakai marker aktif di item ini. ' +
-            'Kadang memang disengaja (satu warna bisa punya dua marker sekode dengan panjang ' +
-            'berbeda) &#8212; tapi kalau Pola Kode lupa diganti sesudah selesai satu warna, ' +
-            'yang lahir adalah dua entri berkode sama di dropdown gelaran.</p>'
+            ' dari ' + info.baris.length + ' kode sudah dipakai marker aktif di item &amp; kain ini. ' +
+            'Kadang memang disengaja &#8212; tapi dua marker sekode tampil kembar di dropdown gelaran, ' +
+            'dan tempel dari Excel di halaman Cutting tidak bisa memilih salah satunya.</p>'
         : "") +
       '<p class="sp-info">Disimpan satu per satu, bukan sekaligus &#8212; kalau ada yang gagal, ' +
         'baris lain tetap tersimpan dan yang gagal bisa diulang tanpa membuat kembar.</p>' +
@@ -6978,6 +7007,9 @@ async function spMkxSimpan(btn) {
   if (!spPoFormSah_(window.SP_MARKER_PO, "Matriks marker")) return;
   const info = spMkxKumpulkan_();
   if (info.galat.length) { spMkxPratinjau(); return; }
+  // Des 2026: kode baris yang DIKIRIM dibekukan -- kunci kirimannya memuat kode, jadi kode yang bergeser sesudah kiriman
+  // sebagian gagal akan melahirkan kunci baru (= kemungkinan marker kembar saat diulang).
+  info.baris.forEach(function (b) { const k = b.tr.querySelector(".sp-mkx-kode-isi"); if (k) k.dataset.beku = "1"; });
   const it = spMkxItem_();
   const kain = (document.getElementById("sp-mkx-kain") || {}).value || "";
   const lebar = spParseDesimal_((document.getElementById("sp-mkx-lebar") || {}).value) || 0;   // @P18-C WJ-4
@@ -7069,7 +7101,9 @@ function spMkxBarisSatuHtml_(sizes, sizeTerisi, dariOrder) {
     '<td data-label=""><input class="sp-mkx-aktif" ' +
       'type="checkbox"' + (dariOrder ? ' checked="checked"' : "") + '/></td>' +
     '<td class="sp-mkx-sz" data-label="Size">&#183;</td>' +
-    '<td class="sp-mkx-kode" data-label="Kode">&#183;</td>' +
+    '<td class="sp-mkx-kode" data-label="Kode"><input autocomplete="off" class="sp-mkx-kode-isi" ' +
+      'oninput="this.dataset.ketik=1" onchange="this.removeAttribute(&#39;data-ketik&#39;)" ' +
+      'onblur="this.removeAttribute(&#39;data-ketik&#39;); spMkxSegarkanKode_()" placeholder="kode marker" type="text"/></td>' +
     '<td data-label="Panjang"><input class="sp-mkx-panjang" min="0" placeholder="1.207" ' +
       'inputmode="decimal" type="text"/></td>' +
     '<td class="sp-mkx-susun" data-label="Pola/lapis"><div class="sp-mkx-szgrid">' +
@@ -7194,9 +7228,10 @@ function spMkxPanelHtml_() {
       '<div class="sp-mkx-isi" id="sp-mkx-isi" onchange="spMkxUbah_()" oninput="spMkxUbah_()"' +
         (buka ? "" : ' hidden="hidden"') + '>' +
         '<p class="sp-info">Satu kain/warna. <b>Satu baris = satu marker</b>; isi kotak ' +
-          'Pola/lapis untuk tiap size yang masuk dalam SATU lapis. <b>{size}</b> di Pola Kode ' +
-          'diganti nama size baris itu &#8212; "Motif - {size}" jadi "Motif - S", dan untuk baris ' +
-          'bergabung jadi "Motif - S M". <b>Tidak langsung tersimpan</b>: ada pratinjau dulu.</p>' +
+          'Pola/lapis untuk tiap size yang masuk dalam SATU lapis. <b>Kode marker</b> terisi sendiri: ' +
+          'Awalan kode + nomor urut, melanjutkan nomor terakhir item &amp; kain ini &#8212; dan <b>boleh ' +
+          'diganti</b> langsung di kotaknya (kosongkan kotaknya untuk kembali otomatis). ' +
+          '<b>Tidak langsung tersimpan</b>: ada pratinjau dulu.</p>' +
         // v330: medan bersama jadi DUA baris, diurutkan menurut SEBERAPA SERING berubah --
         // bukan menurut urutan lama. Baris atas yang disentuh tiap ganti warna (item, pola kode,
         // jenis kain); baris bawah yang biasanya tetap sepanjang satu item (lebar, allowance,
@@ -7212,8 +7247,9 @@ function spMkxPanelHtml_() {
                 '<option value="semua">&#8212; Berlaku untuk SEMUA style &#8212;</option>' +
               '</select></label>'
             : "") +
-          '<label>Pola Kode Marker<input id="sp-mkx-pola" ' +
-            'placeholder="mis. Motif - {size}" type="text" value=""/></label>' +
+          '<label>Awalan kode<input id="sp-mkx-pola" ' +
+            'placeholder="mis. Rasio, Tunik Rasio" type="text" value=""/>' +
+            '<small class="sp-mkx-sub">Kode pakai nama size? Tulis {size}, mis. Motif - {size}</small></label>' +
           '<label class="sp-mkx-awas">Jenis Kain<input id="sp-mkx-kain" list="sp-datalist-kain" ' +
             'placeholder="mis. Polos" value=""/></label>' +
         '</div>' +
@@ -7234,7 +7270,6 @@ function spMkxPanelHtml_() {
           spDatalistKomponen_("sp-dl-komponen-mkx") +   // v345 (PF-9): datalist sendiri, bukan menumpang
         '</div>' +
         '<div class="sp-mkx-saran" id="sp-mkx-awas-allow"></div>' +
-        '<div class="sp-mkx-saran" id="sp-mkx-saran"></div>' +
         '<p class="sp-info sp-mkx-catatan" id="sp-mkx-asal"></p>' +
 
         (dariOrder ? "" : '<p class="sp-info sp-size-catatan">Rincian ukuran order tidak terbaca, ' +
@@ -7254,7 +7289,7 @@ function spMkxPanelHtml_() {
           spMkxBarisHtml_(sizes, dariOrder) +
         '</tbody></table></div>' +
         '<button class="sp-btn-kecil sp-mkx-tambah" onclick="spMkxTambahBaris()" type="button">' +
-          '+ Tambah baris (marker gabungan beberapa size)</button>' +
+          '+ Tambah baris</button>' +
         '<button class="sp-simpan-btn" id="sp-mkx-tombol" onclick="spMkxPratinjau()" ' +
           'type="button">Pratinjau</button>' +
         '<div id="sp-mkx-pratinjau"></div>' +
@@ -7323,9 +7358,7 @@ function spRenderFormMarker_(asal) {
     // jalur utamanya. Saat REVISI ia terbuka apa adanya, karena memang itu satu-satunya jalurnya.
     (asal
       ? '<h4 class="sp-subjudul">Revisi marker ' + spEsc_(a.kodeMarker) + '</h4>'
-      : '<button class="sp-mkx-toggle sp-mk-satuan-toggle" id="sp-mk-satuan-toggle" ' +
-          'onclick="spMkSatuanToggle()" type="button">&#9654; Buat SATU marker saja ' +
-          '(form lama)</button>') +
+      : '') +   // Des 2026: tombol "Buat SATU marker saja (form lama)" dihilangkan; satu baris matriks = marker yang sama (v328)
     '<div class="sp-mk-satuan" id="sp-mk-satuan"' + (asal ? "" : ' hidden="hidden"') + '>' +
     (asal ? '<p class="sp-info">Marker lama tetap tersimpan. Yang ini jadi baris baru berstatus Revisi.</p>' : '') +
     // Pilihan ITEM. Marker milik ITEM (artikel + style), bukan PO. Tanpa
@@ -7440,18 +7473,13 @@ function spRenderFormMarker_(asal) {
   if (!asal) spMkxSegarkanKode_();
 }
 
+// (nisan) spMkSatuanToggle DIHAPUS bersama tombol "Buat SATU marker saja (form lama)": satu baris matriks menghasilkan marker yang
+// sama (v328), jadi tombol itu jalur kedua untuk pekerjaan yang sama. Form satuannya SENDIRI tetap ada -- ia satu-satunya jalur REVISI.
+
 /**
  * v326: saran allowance 0 di form SATUAN. Sama aturannya dengan panel matriks -- dua form untuk
  * pekerjaan yang sama tidak boleh menangkap kesalahan yang berbeda.
  */
-function spMkSatuanToggle() {
-  const w = document.getElementById("sp-mk-satuan");
-  const b = document.getElementById("sp-mk-satuan-toggle");
-  if (!w || !b) return;
-  w.hidden = !w.hidden;
-  b.innerHTML = (w.hidden ? "&#9654; " : "&#9660; ") + "Buat SATU marker saja (form lama)";
-}
-
 function spMkAwasPanel_() {
   const elK = document.getElementById("sp-mk-kode");
   const elA = document.getElementById("sp-mk-allow");
@@ -7823,6 +7851,7 @@ function spMuatGelaran() {
     // menunjuk item yang tidak ada lagi, atau -- lebih berbahaya -- item lain
     // yang kebetulan ada di posisi yang sama.
     window.SP_GL_ITEM_IDX = 0;
+    window.SP_GL_MODE = "";   // PO baru (atau muat ulang sesudah simpan) = belum ada jenis yang dipilih
     window.SP_PO_KAIN = (hasil[0] && hasil[0].jenisKain) || [];
     window.SP_KAIN = (hasil[1] && hasil[1].kain) || [];
     window.SP_KAIN_AMBANG = hasil[1] || {};
@@ -7847,6 +7876,53 @@ function spMuatGelaran() {
     document.getElementById("sp-gelar-form").innerHTML =
       '<p class="sp-info">' + spEsc_(spPesanGalat_(e, "Muat gelaran")) + '</p>';
   });
+}
+
+/* ---------- Tab Gelaran tanpa jenis bawaan (Des 2026) ----------
+   Terukur di data hidup (lihatCuttingRoll, 4 PO terbaru, 10 Des 2026): 216 gelaran normal, SEMUANYA dicatat lewat halaman Cutting
+   per roll ("tanpa roll 0"); satu-satunya gelaran yang lahir dari tab ini adalah 1 re-cut. Jadi form ini de-facto form Re-cut /
+   Panel klien, tapi masih terbuka dalam mode Gelaran normal -- jalur catat KEDUA yang melewati roll (gelaran dari sini tampil
+   sebagai "tanpa roll" di neraca per roll). Karena itu tidak ada mode bawaan; isian baru muncul sesudah jenisnya dipilih. */
+function spGlPengarahHtml_() {
+  const po = window.SP_PO_AKTIF || "";
+  return '<div class="sp-gl-pengarah"><div><b>Gelaran normal dicatat di halaman Cutting per roll.</b> ' +
+    '<small>Di sana panjang, lapis, dan sisa tiap roll tercatat sekaligus &#8212; neraca kain per roll hanya lengkap kalau gelarannya dicatat di sana.</small></div>' +
+    '<a class="sp-btn-kecil sp-gl-pengarah-btn" href="/p/cutting.html?po=' + encodeURIComponent(po) + '" rel="noopener" target="_blank">Buka Cutting per roll &#8599;</a></div>';
+}
+/** Isian form tampil hanya sesudah jenis gelaran DIPILIH; pilihan diingat selama PO yang sama (ganti item merender ulang form). */
+function spGlIsiTampil_() {
+  const r = document.querySelector('input[name="sp-gl-jenis"]:checked');
+  window.SP_GL_MODE = r ? r.value : "";
+  const isi = document.getElementById("sp-gl-isi");
+  if (isi) isi.classList.toggle("hidden", !r);
+  const awas = document.getElementById("sp-gl-awas-normal");
+  if (awas) awas.classList.toggle("hidden", !(r && r.value === "Normal"));
+}
+function spGlModePulih_() {
+  if (!window.SP_GL_MODE) return;
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="sp-gl-jenis"]'), function (r) { r.checked = r.value === window.SP_GL_MODE; });
+}
+/** Kode marker sebuah gelaran, dari daftar marker PO yang sudah dimuat tab ini. */
+function spGlKodeMarker_(idMarker) {
+  const m = (window.SP_MARKER || []).filter(function (x) { return x.idMarker === idMarker; })[0];
+  return m ? (m.kodeMarker || idMarker) : (idMarker || "-");
+}
+function spGlTgl_(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + "/" + m[2] + "/" + m[1] : (iso || "-");
+}
+/** Ringkasan gelaran AKTIF: pcs (hanya gelaran normal yang menghasilkan baju) dan kain per satuan. */
+function spGlNormal_(g) { const j = String(g.jenisGelaran || "").toLowerCase(); return j !== "re-cut" && !/panel/.test(j); }
+function spGlTotalTeks_(daftar) {
+  let pcs = 0, adaLain = false; const kain = {};
+  daftar.forEach(function (g) {
+    if (g.dibatalkan) return;
+    if (spGlNormal_(g)) pcs += Number(g.total) || 0; else adaLain = true;   // re-cut & panel klien punya qty, tapi bukan baju baru
+    const s = g.satuanKain || "m";
+    kain[s] = (kain[s] || 0) + (Number(g.kainTerpakai) || 0);
+  });
+  const teksKain = Object.keys(kain).map(function (s) { return (Math.round(kain[s] * 100) / 100).toLocaleString("id-ID") + " " + s; }).join(" + ");
+  return ' &#183; <b>' + pcs.toLocaleString("id-ID") + ' pcs</b>' + (adaLain ? ' dari gelaran normal' : '') + (teksKain ? ' &#183; kain ' + spEsc_(teksKain) : '');
 }
 
 function spRenderFormGelaran_() {
@@ -7926,6 +8002,7 @@ function spRenderFormGelaran_() {
   const itemIdx = spItemGelaranIdx_();
 
   document.getElementById("sp-gelar-form").innerHTML =
+    spGlPengarahHtml_() +
     (perluPilihItem
       ? '<div class="sp-grid3">' +
           '<label>Item (artikel &#183; style)' +
@@ -7944,10 +8021,8 @@ function spRenderFormGelaran_() {
     // Pemilih mode di paling atas: seluruh perilaku form berubah dari sini,
     // jadi keputusannya harus diambil SEBELUM mengisi apa pun -- bukan sesudah
     // semua terisi lalu baru sadar salah mode.
+    '<p class="sp-info sp-gl-mode-judul">Yang dicatat di tab ini &#8212; pilih jenisnya:</p>' +
     '<div class="sp-mode">' +
-      '<label class="sp-mode-opsi"><input checked="checked" name="sp-gl-jenis" ' +
-        'onchange="spUbahModeGelaran_()" type="radio" value="Normal"/>' +
-        '<span><b>Gelaran normal</b><small>menghasilkan baju baru</small></span></label>' +
       '<label class="sp-mode-opsi"><input name="sp-gl-jenis" onchange="spUbahModeGelaran_()" ' +
         'type="radio" value="Re-cut"/>' +
         '<span><b>Re-cut</b><small>ganti panel cacat &#183; kain saja</small></span></label>' +
@@ -7959,7 +8034,13 @@ function spRenderFormGelaran_() {
       '<label class="sp-mode-opsi"><input name="sp-gl-jenis" onchange="spUbahModeGelaran_()" ' +
         'type="radio" value="Panel Klien"/>' +
         '<span><b>Panel klien</b><small>diminta klien &#183; kain saja</small></span></label>' +
+      '<label class="sp-mode-opsi"><input name="sp-gl-jenis" onchange="spUbahModeGelaran_()" type="radio" value="Normal"/>' +
+        '<span><b>Gelaran normal</b><small>tanpa roll &#183; cara lama</small></span></label>' +
     '</div>' +
+    '<p class="sp-info sp-gl-awas-normal hidden" id="sp-gl-awas-normal">Gelaran yang dicatat dari sini <b>tidak terhubung ke roll</b>: ' +
+      'di neraca per roll ia tampil sebagai &#8220;gelaran tanpa roll&#8221; dan sisa rollnya tidak ikut terhitung. ' +
+      'Pakai hanya kalau kainnya memang tidak dicatat per roll.</p>' +
+    '<div class="hidden" id="sp-gl-isi">' +
     // Panel matriks berdiri SENDIRI, di LUAR .sp-grid3. Versi pertamanya disisipkan di dalam grid
     // tiga kolom itu, jadi seluruh tabelnya terjepit jadi satu sel selebar sepertiga layar --
     // nama marker terpecah per huruf -- dan </div> penutupnya menutup elemen yang salah sehingga
@@ -8084,7 +8165,9 @@ function spRenderFormGelaran_() {
     '</div>' +
     '<div class="sp-hitung" id="sp-gl-hasil"></div>' +
     '<button class="sp-simpan-btn" onclick="spSimpanGelaran()" type="button">Simpan Gelaran</button>' +
+    '</div>' +
     '</div>';
+  spGlModePulih_();
   spGbUbah_();
   spUbahModeGelaran_();
 }
@@ -8096,6 +8179,7 @@ function spRenderFormGelaran_() {
  */
 /** Mode gelaran berubah -> tampilkan/sembunyikan blok re-cut, hitung ulang. */
 function spUbahModeGelaran_() {
+  spGlIsiTampil_();
   const mode = spModeGelaran_();
   // Re-cut dan Panel Klien berbagi SATU blok isian -- yang dibutuhkan sama
   // persis (komponen, alasan, kain manual). Yang berbeda cuma kata-katanya,
@@ -8181,6 +8265,16 @@ function spNamaLine_(idLine) {
 }
 
 /** Mode gelaran terpilih: "Normal" | "Re-cut" | "Panel Klien". */
+/** Penjaga di JALUR AKSI, bukan cuma di tampilan: form gelaran tidak punya jenis bawaan dan tombol Simpan tersembunyi sampai
+ *  jenisnya dipilih -- tetapi spModeGelaran_ membaca "tidak ada yang terpilih" sebagai Normal, jadi pemanggil lain mana pun akan
+ *  menyimpan gelaran NORMAL tanpa ada yang memilihnya. Form yang pilihan jenisnya belum terender sama sekali tidak dihalangi. */
+function spGlJenisDipilih_() {
+  if (!document.querySelector('input[name="sp-gl-jenis"]')) return true;
+  if (document.querySelector('input[name="sp-gl-jenis"]:checked')) return true;
+  alert("Pilih dulu jenis gelarannya: Re-cut, Panel klien, atau Gelaran normal.");
+  return false;
+}
+
 function spModeGelaran_() {
   const r = document.querySelector('input[name="sp-gl-jenis"]:checked');
   return (r && r.value) ? r.value : "Normal";
@@ -8914,6 +9008,7 @@ async function spGbSimpan(btn) {
   // v343 (PF-3): dijaga di PINTU, bukan di spMkxKirim_/spGbKirim_ yang
   // dipanggil di dalam loop -- penjaga di sana memunculkan alert per baris.
   if (!spPoFormSah_(window.SP_MARKER_PO, "Daftar bentangan")) return;
+  if (!spGlJenisDipilih_()) return;
   const info = spGbKumpulkan_();
   const salah = info.galat.filter(function (g) { return g.indexOf("__AWAS__") !== 0; });
   if (salah.length) { spGbUbah_(); return; }
@@ -9049,6 +9144,7 @@ function spHitungGelaran_() {
 function spSimpanGelaran() {
   // v343 (PF-3): daftar marker/roll yang terender milik PO mana?
   if (!spPoFormSah_(window.SP_MARKER_PO, "Form gelaran")) return;
+  if (!spGlJenisDipilih_()) return;
   const sel = document.getElementById("sp-gl-marker");
   const lapis = Number((document.getElementById("sp-gl-lapis") || {}).value) || 0;
   const recut = spModeRecut_();
@@ -9184,7 +9280,7 @@ function spRenderDaftarGelaran_() {
   const pakaiKolomItem = banyakItem || adaTanpaStyle;
 
   wadah.innerHTML =
-    '<p class="sp-info">' + aktif + ' gelaran tercatat' +
+    '<p class="sp-info">' + aktif + ' gelaran tercatat' + spGlTotalTeks_(daftar) +
       (batal ? ' &#183; ' + batal + ' dibatalkan' : '') +
       '. Salah input? Batalkan lalu catat ulang &#8212; barisnya tidak dihapus.</p>' +
     (adaTanpaStyle
@@ -9195,7 +9291,7 @@ function spRenderDaftarGelaran_() {
     '<div class="sp-tabelwrap sp-tabelwrap-kartu"><table class="sp-tabel sp-tabel-kartu">' +
       '<thead><tr>' +
       (pakaiKolomItem ? '<th>Item</th>' : '') +
-      '<th>Warna</th><th>Kain</th><th>Lapis</th>' +
+      '<th>Marker</th><th>Warna</th><th>Kain</th><th>Lapis</th>' +
       '<th>Potongan</th><th>Kain terpakai</th><th>Tanggal</th><th></th></tr></thead><tbody>' +
       tampil.map(function (g) {
         // v477 (size anak tahap 2): teks MENTAH di sini, di-escape SEKALI saat ditulis ke sel di bawah. Dulu sz
@@ -9261,6 +9357,7 @@ function spRenderDaftarGelaran_() {
           // ke SD Gelaran dan bahkan ikut dikirim ke layar -- tapi tidak
           // pernah dirender, jadi mengisinya terasa sia-sia. Ditaruh di
           // kolom Warna karena kolom itu satu-satunya yang selalu tampil.
+          '<td data-label="Marker">' + spEsc_(spGlKodeMarker_(g.idMarker)) + '</td>' +
           '<td data-label="Warna">' + spEsc_(g.warna || "-") + penanda +
             (g.catatan ? '<div class="sp-gelar-size" title="catatan">&#8220;' +
               spEsc_(g.catatan) + '&#8221;</div>' : '') + '</td>' +
@@ -9280,7 +9377,7 @@ function spRenderDaftarGelaran_() {
           '<td data-label="Potongan"><b>' + g.total + '</b>' +
             (per ? '<div class="sp-gelar-size">' + spEsc_(per) + '</div>' : '') + '</td>' +
           '<td data-label="Kain terpakai">' + g.kainTerpakai + ' ' + spEsc_(g.satuanKain) + '</td>' +
-          '<td data-label="Tanggal">' + spEsc_(g.tanggal || "-") +
+          '<td data-label="Tanggal">' + spEsc_(spGlTgl_(g.tanggal)) +
             (jam ? '<div class="sp-gelar-size">' + jam + '</div>' : '') + '</td>' +
           // v153: baris PANEL KLIEN dapat tautan surat jalan -- panelnya keluar
           // pabrik sama seperti potongan yang diambil dari stok, jadi berhak
@@ -9663,7 +9760,7 @@ function spRenderRecut_() {
     totalPcs += recut[kain].total || 0;
     (recut[kain].rincian || []).forEach(function (r) {
       baris.push('<tr>' +
-        '<td data-label="Tanggal">' + spEsc_(r.tanggal || "-") + '</td>' +
+        '<td data-label="Tanggal">' + spEsc_(spGlTgl_(r.tanggal)) + '</td>' +
         '<td data-label="Warna">' + spEsc_(r.warna || "-") + '</td>' +
         '<td data-label="Komponen"><b>' + spEsc_(r.komponen || "-") + '</b></td>' +
         '<td data-label="Kain">' + spEsc_(kain) + '</td>' +
@@ -9821,7 +9918,9 @@ function spFormTambahRoll_() {
   const kain = window.SP_PO_KAIN || [];
   const warna = window.SP_PO_WARNA || [];
   return '<div class="sp-roll-tambah">' +
-    '<div class="sp-lbl">Tambah roll (saat kain datang)</div>' +
+    '<details class="sp-roll-lipat"' + ((window.SP_ROLL || []).length ? '' : ' open="open"') + '>' +
+    '<summary class="sp-lbl">Tambah roll (saat kain datang)</summary>' +
+    '<p class="sp-info">Roll yang dicatat lewat Cutting per roll sudah otomatis masuk daftar di bawah. Form ini hanya untuk mendaftarkan roll lebih dulu, sebelum dipotong.</p>' +
     // v354: MODE KARTU disambungkan. `data-label` sudah ditulis di tiap <td>
     // sejak form ini dibuat dan `simpro-spk.css:382` sudah punya media query
     // di bawah 760px -- yang kurang hanya kedua kelas ini, jadi tujuh kolom
@@ -9841,6 +9940,7 @@ function spFormTambahRoll_() {
     '<datalist id="sp-datalist-warnaroll">' +
       warna.map(function (w) { return '<option value="' + spEsc_(w) + '"></option>'; }).join("") +
     '</datalist>' +
+    '</details>' +
   '</div>';
 }
 

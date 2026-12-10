@@ -361,3 +361,29 @@
 .cr-form-kepala .cr-judul { margin: 0; flex: 1 1 auto; }
 .cr-marker-kosong { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .cr-marker-kosong .cr-info { flex: 1 1 320px; margin: 0; }
+
+/* ---------- Tabel isian (Des 2026) ----------
+   Kelas baru semua, kecuali .cr-hapus (hanya menengahkan ikon SVG; warna, ukuran, sorotan tetap aturan aslinya di atas). */
+.cr-f-catatan { flex: 2 1 220px; }
+.cr-hapus { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.cr-hapus svg { display: block; }
+.cr-ringkas { margin-top: 12px; padding: 10px 14px; background: var(--cream, #F9F7F2); border-radius: 10px; font-size: 14.5px; line-height: 1.5; color: var(--ink, #172134); }
+.cr-ringkas-baris { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; }
+.cr-ringkas-baris b { color: var(--navy, #172134); }
+.cr-ringkas-baris small { color: var(--ink-soft, #6B7280); font-size: 12.5px; }
+.cr-ringkas-size { margin-top: 2px; font-size: 13px; color: var(--ink-soft, #6B7280); }
+.cr-ringkas-size b { color: var(--ink, #172134); }
+.cr-ringkas-salah { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--terra-deep, #9E3528); }
+.cr-ringkas-ket, .cr-ringkas-sepi { font-size: 12.5px; color: var(--ink-soft, #6B7280); }
+.cr-ringkas-ket { margin-top: 2px; }
+.cr-draf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 12px; padding: 10px 14px;
+  border: 1px solid #C9B27A; background: #FBF4E2; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.cr-draf > span { flex: 1 1 280px; }
+.cr-draf .cr-btn { font-size: 13.5px; padding: 6px 14px; min-height: 36px; }
+.cr-cara { margin: 0 0 12px; padding: 0 14px; border: 1px solid var(--line, #E5E0D6); border-radius: 10px; }
+.cr-cara summary { cursor: pointer; padding: 10px 0; font-size: 14px; font-weight: 700; color: var(--terra-deep, #9E3528); }
+.cr-cara ul { margin: 0 0 12px; padding-left: 20px; font-size: 13.5px; line-height: 1.55; color: var(--ink, #172134); list-style: disc; }
+.cr-cara li { margin: 2px 0; }
+.cr-lanjut { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line, #E5E0D6);
+  font-size: 14px; color: var(--ink-soft, #6B7280); }
+.cr-lanjut a { color: var(--navy, #172134); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

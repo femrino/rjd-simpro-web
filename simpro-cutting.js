@@ -106,7 +106,7 @@ function crPasangKerangka_() {
   crEl_("cr-nav-logout").addEventListener("click", crLogout);
   crEl_("cr-menu-logout").addEventListener("click", crLogout);
   crPoPasang_();
-  crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crBuangIsian_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); crRenderLaporan_(); crMasuk_(["cr-form", "cr-utuh", "cr-laporan"]); });
+  crEl_("cr-kw").addEventListener("change", function () { if (crSibuk_() || !crPindahAman_()) { this.value = CR.kw; return; } CR.kw = this.value; CR.baris = []; CR.pesan = null; CR.ujiForm = null; CR.utuh = null; CR.drafLain = false; crKepalaLepas_(); crRenderForm_(); crRenderLaporan_(); crMasuk_(["cr-form", "cr-utuh", "cr-laporan"]); });
   // v474: tombol marker (tab baru) + muat ulang marker saat tab ini aktif lagi. auxclick = klik tengah, contextmenu = klik kanan /
   // tekan lama di HP ("Buka di tab baru") -- ketiganya membuka Produksi tanpa event click.
   crEl_("cr-form").addEventListener("click", crMarkerKlik_);
@@ -114,6 +114,7 @@ function crPasangKerangka_() {
   crEl_("cr-form").addEventListener("contextmenu", crMarkerKlik_);
   document.addEventListener("visibilitychange", crMarkerSaatKembali_);
   window.addEventListener("focus", crMarkerSaatKembali_);
+  window.addEventListener("storage", crDrafDariTabLain_);   // Des 2026: draf yang sama dibuka di dua tab
 }
 // Isian tabel milik SATU PO + kain . warna: berganti = tabelnya dibuang, jadi ditanya dulu kalau ada yang belum disimpan.
 function crBuangIsian_() { return !crAdaIsian_() || window.confirm("Isian tabel yang BELUM disimpan akan dibuang. Lanjut?"); }
@@ -153,7 +154,7 @@ function crPoSorot_(n) {
 function crPoPilih_(id) {
   const inp = crEl_("cr-po"); crPoTutup_();
   if (!id || id === CR.po) { if (inp) inp.value = CR.po; return; }
-  if (crSibuk_() || !crBuangIsian_()) { if (inp) inp.value = CR.po; return; }
+  if (crSibuk_() || !crPindahAman_()) { if (inp) inp.value = CR.po; return; }
   if (inp) inp.value = id;
   CR.baris = []; crPilihPO_(id);
 }
@@ -270,8 +271,16 @@ function crMuatDaftarPO_() {
   crKirim_("getDaftarPO").then(function (d) {
     CR.daftarPO = (d.daftar || []).filter(function (p) { return !/batal|cancel|selesai/i.test(String(p.status || "")); });
     let simpan = ""; try { simpan = localStorage.getItem("cr_po") || ""; } catch (e) { /* private mode */ }
+    // Tautan ber-?po= didahulukan dari PO yang terakhir dibuka di perangkat ini. PO tautan yang TIDAK ada di daftar aktif tidak
+    // boleh diam-diam diganti PO terakhir: orang datang untuk PO itu, dan layar yang membuka PO lain terbaca seperti PO yang diminta.
+    const poTaut = crPoDariTautan_();
+    let pesanTaut = "";
+    if (poTaut) {
+      if (CR.daftarPO.some(function (p) { return p.idPurchaseOrder === poTaut; })) simpan = poTaut;
+      else { simpan = ""; pesanTaut = "PO " + poTaut + " dari tautan tidak ada di daftar PO aktif (Selesai / Dibatalkan tidak ditampilkan). Pilih PO di kotak di atas."; }
+    }
     inp.disabled = false; inp.placeholder = "Ketik nomor PO, klien, atau artikel";
-    crPesanMuat_("");
+    crPesanMuat_(pesanTaut);
     if (simpan && CR.daftarPO.some(function (p) { return p.idPurchaseOrder === simpan; })) { inp.value = simpan; crPilihPO_(simpan); }
   }).catch(function (e) {
     inp.placeholder = "Daftar PO gagal dimuat";
@@ -280,7 +289,7 @@ function crMuatDaftarPO_() {
 }
 
 function crPilihPO_(po) {
-  CR.po = po || ""; CR.konteks = null; CR.lap = null; CR.kw = ""; CR.pesan = null; CR.baris = []; CR.ukurSisa = null; CR.ujiForm = null; CR.satuanPilih = {}; CR.utuh = null;
+  CR.po = po || ""; CR.konteks = null; CR.lap = null; CR.kw = ""; CR.pesan = null; CR.baris = []; CR.drafKepala = null; CR.kepalaDraf = false; CR.drafLain = false; CR.ukurSisa = null; CR.ujiForm = null; CR.satuanPilih = {}; CR.utuh = null;
   // v474: CR.markerTunggu SENGAJA tidak dikosongkan -- ia menyebut PO-nya sendiri, jadi PO lain tidak terpengaruh; kembali ke PO
   // yang tombolnya pernah dipakai = tab Produksi untuk PO itu mungkin masih terbuka, dan markernya tetap dimuat ulang saat kembali.
   try { if (CR.po) localStorage.setItem("cr_po", CR.po); } catch (e) { /* private mode */ }
@@ -324,7 +333,7 @@ function crRenderPilihKw_() {
   if (!daftar.length) { kw.innerHTML = '<option value="">PO ini belum punya rencana kain/warna</option>'; kw.disabled = true; return; }
   const lama = CR.kw;
   kw.innerHTML = '<option value="">-- pilih kain &#183; warna --</option>' + daftar.map(function (x) {
-    return '<option value="' + crEsc_(x.k) + '">' + crEsc_(x.kain + " · " + x.warna) + '</option>';
+    return '<option value="' + crEsc_(x.k) + '">' + crEsc_(x.kain + " · " + x.warna + crDrafLabel_(x.k)) + '</option>';
   }).join("");
   kw.disabled = false;
   CR.kwDaftar = daftar;
@@ -605,7 +614,9 @@ function crFormKlik_(ev) {
   const t = ev.target && ev.target.closest ? ev.target.closest("[data-satuan],[data-uji-baru],[data-uji-koreksi],[data-uji-batal],[data-uji-simpan],[data-uji-tutup]") : null; if (!t || crSibuk_()) return;
   if (t.hasAttribute("data-satuan")) {
     const v = t.getAttribute("data-satuan"); if (v === crSatuanKw_()) return;
+    if (CR.drafLain) return;   // ganti satuan menghapus draf -- dan draf itu sekarang milik tab lain
     if (!crBuangIsian_()) return;
+    crDrafHapus_();   // ganti satuan = isian lama tidak berlaku (yard vs kg): drafnya ikut dibuang
     CR.satuanPilih[CR.kw] = v; CR.baris = []; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); return;
   }
   if (t.hasAttribute("data-uji-simpan")) { crUjiSimpan_(t); return; }
@@ -809,6 +820,8 @@ function crRenderForm_() {
     return;
   }
   if (!el.dataset.ujiPasang) { el.addEventListener("click", crFormKlik_); el.addEventListener("input", crFormKetik_); el.dataset.ujiPasang = "1"; }   // v445
+  if (!CR.baris.length) crDrafPulih_();   // Des 2026: isian yang belum disimpan untuk PO . kain . warna ini
+  crKwLabelSegarkan_();   // pilihan kain . warna LAIN yang masih punya isian diberi keterangan
   const kg = crKg_(), terkunci = crSatuanTerkunci_(), aktifUji = kg ? crUjiAktif_() : [];
   CR.kolomLot = kg && aktifUji.length > 1;
   const pilihSatuan = '<div class="cr-satuan-pilih">' + (terkunci ? '<span>Satuan roll: <b>' + (kg ? "Kg (ditimbang)" : "Yard") + '</b> <small>terkunci: kelompok ini sudah punya roll</small></span>'
@@ -820,42 +833,51 @@ function crRenderForm_() {
     return;
   }
   if (!CR.baris.length) crTambahBaris_(5);
-  const tglLama = crEl_("cr-tanggal") ? crEl_("cr-tanggal").value : "", kodeLama = crEl_("cr-kode") ? crEl_("cr-kode").value : "";
+  const kp = CR.drafKepala; CR.drafKepala = null;   // kepala draf dipakai SEKALI, saat kotaknya benar-benar digambar
+  if (kp) CR.kepalaDraf = !kp.kosong;   // kepala yang sekarang tampil datang dari draf (atau baru saja dikosongkan)
+  const tglLama = kp ? kp.tanggal : (crEl_("cr-tanggal") ? crEl_("cr-tanggal").value : ""), kodeLama = kp ? kp.kode : (crEl_("cr-kode") ? crEl_("cr-kode").value : "");
+  const catLama = kp ? kp.catatan : (crEl_("cr-catatan") ? crEl_("cr-catatan").value : "");
   el.innerHTML = '<div class="cr-kartu cr-form">' + crJudulForm_(kw) + pilihSatuan + (kg ? crUjiKartu_() : '') +
     '<div class="cr-baris"><label class="cr-f cr-f-tgl">Tanggal potong<input id="cr-tanggal" type="date"/></label>' +
-    '<label class="cr-f cr-f-kode">Kode kain (semua baris)<input id="cr-kode" type="text" autocomplete="off" placeholder="opsional"/></label></div>' +
-    (kg ? '<p class="cr-info cr-petunjuk">Satu baris = satu marker &#215; lapis dari satu roll. No roll yang sama di beberapa baris = satu roll: <b>berat netto (kg)</b> cukup di baris pertamanya ' +
-      '(tanpa plastik/kertas), <b>sisa ditimbang (kg)</b> di baris terakhir saat roll habis (0 kalau habis). Pemakaian dihitung dari marker &#215; lapis &#215; gramasi lot' +
-      (CR.kolomLot ? '; kelompok ini punya beberapa lot, jadi <b>pilih lot</b> di baris pertama tiap roll baru' : '') + '. Ketik <b>End cut</b> di No roll untuk gelaran dari kumpulan sisa. '
-    : '<p class="cr-info cr-petunjuk">Satu baris = satu marker &#215; lapis dari satu roll. No roll yang sama di beberapa baris = satu roll: panjang cukup di baris pertamanya, ' +
-    '<b>sisa dalam METER</b> (hasil meteran) diisi di baris terakhir saat roll habis (0 kalau habis). Ketik <b>End cut</b> di No roll untuk gelaran dari kumpulan sisa. ') +
-    '<b>Tanggal</b> abu-abu = ikut baris di atasnya (baris pertama ikut Tanggal potong); ganti di baris pertama tiap hari, kosongkan untuk kembali ikut.</p>' +
+    '<label class="cr-f cr-f-kode">Kode kain (semua baris)<input id="cr-kode" type="text" autocomplete="off" placeholder="opsional"/></label>' +
+    '<label class="cr-f cr-f-catatan">Catatan (semua baris)<input id="cr-catatan" type="text" autocomplete="off" maxlength="200" placeholder="opsional"/></label></div>' +
+    crDrafBilahHtml_() + crCaraHtml_(kg) +
     '<datalist id="cr-daftar-roll">' + crRollTerbuka_().map(function (r) { return '<option value="' + crEsc_(r.noRoll) + '"></option>'; }).join("") + '<option value="End cut"></option></datalist>' +
     '<div class="cr-gulir"><table class="cr-tabel cr-isian"><thead><tr><th class="num">#</th><th>Tanggal</th><th>No roll</th><th>' + (kg ? "Berat (kg)" : "Panjang (yd)") + '</th>' + (CR.kolomLot ? '<th>Lot</th>' : '') +
       '<th>Marker</th><th>Lapis</th><th>' + (kg ? "Sisa (kg)" : "Sisa (m)") + '</th><th>Hasil</th><th></th></tr></thead>' +
     '<tbody id="cr-isian-body">' + CR.baris.map(function (b, i) { return crBarisHtml_(b, i, marker); }).join("") + '</tbody></table></div>' +
+    '<div class="cr-ringkas" id="cr-ringkas" role="status"></div>' +
     '<div class="cr-aksi"><button class="cr-btn" id="cr-tambah" type="button">+ 5 baris</button>' +
     '<button class="cr-btn" id="cr-tempel-buka" type="button">Tempel dari Excel</button>' +
     '<button class="cr-btn cr-btn-utama" id="cr-simpan" type="button">Simpan semua</button>' +
     '<div class="cr-pesan hidden" id="cr-pesan"></div></div>' +
-    '<div class="cr-tempel hidden" id="cr-tempel"></div></div>';
+    '<div class="cr-tempel hidden" id="cr-tempel"></div>' + crLanjutHtml_() + '</div>';
   crEl_("cr-tanggal").value = tglLama || crHariIni_();
-  crEl_("cr-tanggal").addEventListener("input", function () { crPerbaruiTabel_(); });   // baris yang ikut berganti tanggal
+  crEl_("cr-tanggal").addEventListener("input", function () { crDrafSimpan_(crPerbaruiTabel_()); });   // baris yang ikut berganti tanggal
   crEl_("cr-kode").value = kodeLama;
+  crEl_("cr-catatan").value = catLama;
+  ["cr-kode", "cr-catatan"].forEach(function (id) { crEl_(id).addEventListener("input", function () { crDrafSimpan_(); }); });
+  const cara = el.querySelector(".cr-cara"); if (cara) cara.addEventListener("toggle", function () { CR.caraBuka = cara.open; });
+  const buang = crEl_("cr-draf-buang"); if (buang) buang.addEventListener("click", crDrafBuang_);
+  const segar = crEl_("cr-draf-segar"); if (segar) segar.addEventListener("click", crDrafSegarkan_);
   const body = crEl_("cr-isian-body");
   body.addEventListener("input", crUbahSel_);
   body.addEventListener("change", crUbahSel_);
+  body.addEventListener("keydown", crEnterTurun_);
   body.addEventListener("click", function (ev) {
     const t = ev.target.closest ? ev.target.closest("[data-hapus]") : null; if (!t || CR.menyimpan) return;
     CR.baris = CR.baris.filter(function (b) { return String(b.uid) !== t.getAttribute("data-hapus"); });
     if (!CR.baris.length) crTambahBaris_(1);
-    crRenderForm_();
+    crRenderForm_(); crDrafSimpan_();
   });
   crEl_("cr-tambah").addEventListener("click", function () { if (CR.menyimpan) return; crTambahBaris_(5); crRenderForm_(); });
   crEl_("cr-tempel-buka").addEventListener("click", crTempelBuka_);
   crEl_("cr-simpan").addEventListener("click", crSimpanSemua);
   if (CR.pesan) crTampilPesan_(CR.pesan.teks, CR.pesan.ok);
   crPerbaruiTabel_();
+  // Tab terkunci (CR.drafLain): semua isian & tombol tabel MATI -- lihat crDrafDariTabLain_. Sesudah crPerbaruiTabel_, yang menyetel tombol.
+  if (CR.drafLain) el.querySelectorAll("#cr-isian-body input, #cr-isian-body select, #cr-isian-body button, #cr-tambah, #cr-tempel-buka, #cr-simpan, #cr-tanggal, #cr-kode, #cr-catatan, .cr-satuan-btn")
+    .forEach(function (x) { x.disabled = true; });
 }
 function crBarisHtml_(b, i, marker) {
   const kunci = b.status === "ok" ? " disabled" : "";
@@ -871,16 +893,17 @@ function crBarisHtml_(b, i, marker) {
     '<td><input class="cr-in cr-in-lapis" data-f="lapis" type="text" inputmode="numeric" autocomplete="off" value="' + crEsc_(b.lapis) + '"' + kunci + '/></td>' +
     '<td><input class="cr-in cr-in-yd" data-f="sisa" type="text" inputmode="decimal" autocomplete="off" value="' + crEsc_(b.sisa) + '"' + kunci + '/></td>' +
     '<td class="cr-hasil"></td>' +
-    '<td>' + (b.status === "ok" ? "" : '<button class="cr-hapus" data-hapus="' + b.uid + '" type="button" aria-label="Hapus baris ' + (i + 1) + '" title="Hapus baris">&#215;</button>') + '</td></tr>';
+    '<td>' + (b.status === "ok" ? "" : '<button class="cr-hapus" data-hapus="' + b.uid + '" type="button" aria-label="Hapus baris ' + (i + 1) + '" title="Hapus baris">' + CR_IKON_HAPUS + '</button>') + '</td></tr>';
 }
 function crUbahSel_(ev) {
   const el = ev.target, f = el.getAttribute && el.getAttribute("data-f"); if (!f) return;
   const tr = el.closest("tr"), uid = tr ? tr.getAttribute("data-uid") : "";
   const b = CR.baris.filter(function (x) { return String(x.uid) === uid; })[0]; if (!b || b.status === "ok") return;
+  if (CR.drafLain) { el.value = b[f]; return; }   // tab terkunci: ketikan TIDAK diterima (tidak akan masuk draf maupun terkirim)
   b[f] = el.value;
   if (f === "tanggal") b.tglMentah = "";   // dipilih orang: tempelan yang tak terbaca tidak berlaku lagi; kosong = ikut atas
   if (b.status === "gagal" || b.status === "tunda") { b.status = ""; b.pesan = ""; }   // isian berubah: sebab lama kedaluwarsa
-  crPerbaruiTabel_();
+  crDrafSimpan_(crPerbaruiTabel_());
 }
 /** Perbarui sel turunan (panjang terkunci, hasil, sebab, warna baris) TANPA membangun ulang kotak isian -- fokus & kursor tetap. */
 function crPerbaruiTabel_() {
@@ -912,6 +935,7 @@ function crPerbaruiTabel_() {
     }
     if (hasil) hasil.innerHTML = h;
   });
+  crRingkasTulis_(R);
   if (CR.utuh && CR.utuh.buka) crUtuhPerbarui_();   // v472: roll utuh menolak nomor yang sedang diisi di tabel ini
   return R;
 }
@@ -925,7 +949,7 @@ function crPayload_(r, idRollBaru) {
   const kw = crKwAktif_(), m = r.m;
   const item = ((CR.konteks && CR.konteks.daftarItem) || []).filter(function (it) { return !m.style || crNorm_(it.style) === crNorm_(m.style); })[0] || {};
   const p = { idPurchaseOrder: CR.po, jenisKain: kw.kain, warna: kw.warna, idMarker: m.idMarker, jumlahLapis: r.lapis,
-    tanggalPotong: r.tanggal || crTglBawaan_(), kodeKain: String((crEl_("cr-kode") && crEl_("cr-kode").value) || "").trim(),
+    tanggalPotong: r.tanggal || crTglBawaan_(), kodeKain: String((crEl_("cr-kode") && crEl_("cr-kode").value) || "").trim(), catatan: String((crEl_("cr-catatan") && crEl_("cr-catatan").value) || "").trim(),
     brand: m.brand || item.brand || "", artikel: m.artikel || item.artikel || "", style: m.style || item.style || "", sumber: r.endCut ? "End cut" : "Roll" };
   if (!r.endCut) {
     if (r.ada) p.idRoll = r.ada.idRoll;
@@ -938,6 +962,7 @@ function crPayload_(r, idRollBaru) {
 
 async function crSimpanSemua() {
   if (CR.menyimpan) return;
+  if (CR.drafLain) { CR.pesan = { teks: CR_PESAN_TAB_LAIN, ok: false }; crTampilPesan_(CR_PESAN_TAB_LAIN, false); return; }
   if (CR.utuh && CR.utuh.menyimpan) { crTampilPesan_("Roll utuh sedang disimpan -- tunggu sampai selesai, lalu tekan Simpan semua lagi.", false); return; }   // v472: satu kiriman pada satu waktu
   const R = crPerbaruiTabel_(), kirim = R.filter(function (r) { return !r.ok && !r.kosong; });
   if (!kirim.length) { crTampilPesan_("Belum ada baris yang diisi.", false); return; }
@@ -955,11 +980,22 @@ async function crSimpanSemua() {
     if (!r.endCut && !r.ada && !r.pertamaBaru && !idRollBaru[r.kunci]) {
       b.status = "tunda"; b.pesan = "Ditunda: baris pertama roll " + String(b.noRoll).trim() + " belum tersimpan."; tunda++; crPerbaruiTabel_(); continue;
     }
-    const p = crPayload_(r, idRollBaru), nama = CR_KUNCI + ":" + b.uid;
+    let p = crPayload_(r, idRollBaru); const nama = CR_KUNCI + ":" + b.uid;
+    // Kiriman ULANG baris yang isinya tidak diubah memakai payload ASLI-nya, bukan yang dibangun ulang dari neraca: baris pertama
+    // roll baru berubah dari rollBaru menjadi idRoll begitu roll itu lahir, dan sidik yang berubah = kunci kiriman BARU = gelaran
+    // kedua di roll yang sama. Yang dibandingkan sidik ISIAN (yang diketik orang), bukan payloadnya.
+    const isian = crSidikIsian_(b, p), lama = (window.RJD_KUNCI_ISIAN || {})[nama];
+    if (lama && lama.isian === isian && lama.sidik) { try { p = JSON.parse(lama.sidik); } catch (e) { /* sidik rusak: payload baru, kunci baru */ } }
     p.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_(nama, p) : String(Date.now()) + "-" + b.uid;
+    if (window.RJD_KUNCI_ISIAN && window.RJD_KUNCI_ISIAN[nama]) window.RJD_KUNCI_ISIAN[nama].isian = isian;
+    // Draf ditulis SEBELUM kiriman berangkat, bersama kuncinya: halaman yang mati di tengah kiriman memulihkan baris ini sebagai
+    // "mungkin sudah tercatat" dengan kunci yang sama -- bukan sebagai baris baru.
+    // Sekaligus mengeluarkan baris yang BARU tersimpan dari draf (satu-satunya await di loop ini ada di bawah).
+    b.mengirim = true; crDrafSimpan_();
     crTampilPesan_("Menyimpan " + (n + 1) + " dari " + kirim.length + ": " + (r.endCut ? "End cut" : "roll " + String(b.noRoll).trim()) + " ...", true);
     try {
       const d = await crKirim_("simpanCuttingRoll", { payload: p });
+      b.mengirim = false;
       if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_(nama);
       if (r.pertamaBaru && d.idRoll) idRollBaru[r.kunci] = d.idRoll;
       b.status = "ok"; b.pesan = ""; b.tanggal = p.tanggalPotong;   // tersimpan: tanggalnya beku, tidak ikut perubahan di atasnya
@@ -967,6 +1003,7 @@ async function crSimpanSemua() {
         (d.kainTerpakaiKg !== undefined ? " · " + crAngka_(d.kainTerpakaiKg) + " kg" : (d.kainTerpakaiYd !== undefined ? " · " + crAngka_(d.kainTerpakaiYd) + " yd" : "")) + (d.rollSelesai ? " · roll selesai" + (d.sisa !== undefined && d.sisa !== null ? ", sisa " + crAngka_(d.sisa) + " " + (d.satuanSisa || "m") : "") : "") + (d.peringatan ? " -- PERHATIAN: " + d.peringatan : "");
       ok++;
     } catch (e) {
+      b.mengirim = false;
       if (!e.jaringan && typeof rjdKunciLepas_ === "function") rjdKunciLepas_(nama);
       b.status = "gagal";
       b.pesan = e.jaringan ? "Jawaban server tidak sampai -- baris ini MUNGKIN sudah tercatat. Simpan lagi TANPA mengubahnya: server mengenali kiriman yang sama." : "Tidak tersimpan: " + e.message;
@@ -977,11 +1014,231 @@ async function crSimpanSemua() {
   CR.menyimpan = false; tombol.disabled = false; tombol.textContent = "Simpan semua";
   if (!gagal && !tunda) {
     CR.baris = []; CR.pesan = { teks: ok + " baris tersimpan.", ok: true };
+    const ct = crEl_("cr-catatan"); if (ct) ct.value = "";   // catatan milik simpanan yang baru selesai
   } else {
     CR.pesan = { teks: ok + " tersimpan, " + gagal + " gagal" + (tunda ? ", " + tunda + " ditunda" : "") + ". Baris yang tersimpan dikunci hijau; tekan Simpan semua lagi untuk mengirim sisanya saja.", ok: false };
   }
   crTampilPesan_(CR.pesan.teks, CR.pesan.ok);
+  crDrafSimpan_();   // yang tersimpan keluar dari draf; yang gagal / ditunda tetap di sana
   if (ok) crMuatPO_(false); else crRenderForm_();
+}
+
+// ---------- Tabel isian (Des 2026): ringkasan, Enter, draf, cara mencatat, tautan Produksi ----------
+/* Tong sampah, bukan silang: di dalam tabel silang lebih sering dibaca "tutup" daripada "hapus" (nisan SP_IKON_HAPUS di
+ * simpro-spk.js). aria-label tetap di tombolnya. */
+const CR_IKON_HAPUS = '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M2.6 4.3h10.8"/><path d="M6.4 4.3V3.1a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v1.2"/><path d="M4.1 4.3l.6 8.3a1.3 1.3 0 0 0 1.3 1.2h4a1.3 1.3 0 0 0 1.3-1.2l.6-8.3"/><path d="M6.7 6.9v4.6M9.3 6.9v4.6"/></svg>';
+
+/** Ringkasan SEBELUM simpan: apa yang akan dikirim tombol Simpan semua. Dihitung dari crResolusi_ yang sama dengan pengirimnya,
+ *  jadi angka di sini = yang benar-benar dikirim. Baris yang belum benar TIDAK ikut dijumlah, dan disebut nomornya. */
+function crRingkasTulis_(R) {
+  const el = crEl_("cr-ringkas"); if (!el) return;
+  const kg = crKg_(), isi = R.filter(function (r) { return !r.ok && !r.kosong; });
+  if (!isi.length) { el.innerHTML = '<span class="cr-ringkas-sepi">Belum ada baris yang diisi.</span>'; return; }
+  const salah = isi.filter(function (r) { return r.galat.length; }), siap = isi.filter(function (r) { return !r.galat.length; });
+  const roll = {}, selesai = {}, perSize = {};
+  let pcs = 0, pakai = 0, meter = 0, endCut = 0;
+  siap.forEach(function (r) {
+    pcs += r.pcs || 0; pakai += (kg ? r.kg : r.yd) || 0; meter += r.meter || 0;
+    if (r.endCut) endCut++; else { roll[r.kunci] = true; if (r.sisa !== undefined) selesai[r.kunci] = true; }
+    const ss = (r.m && r.m.susunanSize) || {};
+    Object.keys(ss).forEach(function (z) { const n = (Number(ss[z]) || 0) * (r.lapis || 0); if (n) perSize[z] = (perSize[z] || 0) + n; });
+  });
+  const nRoll = Object.keys(roll).length, nSelesai = Object.keys(selesai).length, sz = crSizeKolom_(perSize);
+  let h = "";
+  if (siap.length) {
+    h += '<div class="cr-ringkas-baris"><span><b>' + siap.length + ' baris</b> siap disimpan</span>' +
+      (nRoll ? '<span>' + nRoll + ' roll' + (nSelesai ? ' (' + nSelesai + ' selesai)' : '') + '</span>' : '') +
+      (endCut ? '<span>' + endCut + ' End cut</span>' : '') +
+      '<span><b>' + pcs + ' pcs</b></span>' +
+      '<span>' + crAngka_(crR2_(pakai)) + (kg ? ' kg' : ' yd') + ' <small>(' + crAngka_(crR2_(meter)) + ' m)</small></span></div>';
+    if (sz.length > 1) h += '<div class="cr-ringkas-size">' + sz.map(function (z) { return crEsc_(z) + ' <b>' + perSize[z] + '</b>'; }).join(' &#183; ') + '</div>';
+  }
+  if (salah.length) h += '<div class="cr-ringkas-salah">' + salah.length + ' baris belum benar (baris ' + salah.map(function (r) { return r.i + 1; }).join(", ") +
+    ') &#8212; Simpan semua tidak mengirim apa pun sampai dibetulkan.</div>';
+  h += '<div class="cr-ringkas-ket">' + (CR.drafGagal ? 'Belum dikirim ke server.' : 'Belum dikirim ke server. Isian ini diingat di perangkat ini sampai tersimpan.') + '</div>';
+  el.innerHTML = h;
+}
+
+/** Enter di Panjang / Lapis / Sisa = baris ini selesai, lanjut ke No roll baris berikutnya (baris terakhir: tambah satu baris,
+ *  marker ikut baris ini). No roll sendiri tidak ikut: kotaknya punya daftar pilihan, dan Enter di sana memilih dari daftar itu. */
+function crEnterTurun_(ev) {
+  if (ev.key !== "Enter" || ev.isComposing || CR.menyimpan) return;
+  const el = ev.target, f = el && el.getAttribute ? el.getAttribute("data-f") : null;
+  if (["panjang", "lapis", "sisa"].indexOf(f) === -1) return;
+  ev.preventDefault();
+  const tr = el.closest("tr"), uid = tr ? tr.getAttribute("data-uid") : "";
+  const i = CR.baris.map(function (b) { return String(b.uid); }).indexOf(uid); if (i === -1) return;
+  if (i === CR.baris.length - 1) { crTambahBaris_(1); crRenderForm_(); }
+  const tuju = document.querySelector('#cr-isian-body tr[data-uid="' + CR.baris[i + 1].uid + '"] [data-f="noRoll"]');
+  if (tuju && !tuju.disabled) { tuju.focus(); if (tuju.select) tuju.select(); }
+}
+
+/* ---------- draf isian ----------
+ * Isian tabel yang BELUM disimpan diingat di perangkat (localStorage) per PO . kain . warna: tab tertutup, halaman dimuat ulang,
+ * atau pindah ke kain . warna lain tidak lagi membuangnya. Yang diingat hanya baris yang belum tersimpan dan tidak kosong, plus
+ * Tanggal potong, Kode kain, Catatan. Tidak ada yang dikirim ke server sebelum Simpan semua. Draf dibuang sendiri sesudah 14 hari.
+ * Tanggal baris yang "ikut atas" disimpan sebagai tanggal JADINYA kalau rantainya putus oleh baris yang tidak ikut draf (baris
+ * tersimpan / baris kosong pemisah hari) -- kalau tidak, baris itu pindah hari saat dipulihkan.
+ * Baris yang jawabannya tidak sampai ("mungkin sudah tercatat") dipulihkan DENGAN peringatannya DAN kunci kirimannya
+ * (crDrafKunciBaris_): dikirim ulang tanpa diubah, server mengenalinya sebagai kiriman yang sama. */
+const CR_DRAF_KUNCI = "cr_draf_v1", CR_DRAF_UMUR_HARI = 14;
+function crDrafBaca_() { try { const d = JSON.parse(localStorage.getItem(CR_DRAF_KUNCI) || "{}"); return d && typeof d === "object" ? d : {}; } catch (e) { return {}; } }
+function crDrafTulis_(d) { try { localStorage.setItem(CR_DRAF_KUNCI, JSON.stringify(d)); return true; } catch (e) { return false; } }
+function crDrafId_(kw) { return CR.po + "||" + (kw || CR.kw); }
+/** Tanggal / Kode / Catatan yang dipulihkan dari DRAF adalah milik draf itu. Tanpa ini kepala dibaca dari kotak yang masih
+ *  tampil: tanggal lima hari lalu dan catatan kain A ikut ke kain . warna B yang tidak punya draf, atau ke tabel kosong
+ *  sesudah "Buang isian ini". Kepala yang DIKETIK orang di sesi ini tetap terbawa seperti sebelumnya. */
+function crKepalaLepas_() {
+  if (CR.kepalaDraf || CR.drafKepala) CR.drafKepala = { tanggal: "", kode: "", catatan: "", kosong: true };
+  CR.kepalaDraf = false;
+}
+function crDrafHapus_() { const d = crDrafBaca_(); delete d[crDrafId_()]; crDrafTulis_(d); CR.drafInfo = null; CR.drafKepala = null; crKwLabelSegarkan_(); }
+function crDrafRagu_(b) { return !!b.mengirim || (b.status === "gagal" && String(b.pesan || "").indexOf("MUNGKIN") !== -1); }
+/** Sidik ISIAN baris: hanya yang diketik orang (dan PO . kain . warna-nya). TIDAK memuat apa pun yang diturunkan dari neraca --
+ *  idRoll vs rollBaru berganti sendiri begitu roll lahir, dan itu bukan perubahan isian. */
+function crSidikIsian_(b, p) {
+  const t = function (v) { return String(v === undefined || v === null ? "" : v).trim(); };
+  return JSON.stringify([CR.po, CR.kw, p.tanggalPotong, t(b.noRoll), t(b.panjang), t(b.idMarker), t(b.lapis), t(b.sisa), t(b.lot), p.kodeKain, p.catatan, p.sumber]);
+}
+/** Kunci kiriman baris yang jawabannya tidak sampai hidup di memori halaman (rjdKunciIsian_). Tanpa ikut disimpan di draf, baris
+ *  yang dipulihkan sesudah halaman dimuat ulang dikirim dengan kunci BARU -- dan kalau kiriman pertamanya ternyata sampai, server
+ *  mencatat gelaran itu DUA KALI. Dengan kunci (dan sidik isian) yang sama, server menjawab "sudah tercatat". */
+function crDrafKunciBaris_(b) {
+  const k = (window.RJD_KUNCI_ISIAN || {})[CR_KUNCI + ":" + b.uid];
+  return k && k.kunci ? { sidik: k.sidik, kunci: k.kunci, isian: k.isian || "" } : null;
+}
+/** Dua tab Cutting pada PO . kain . warna yang SAMA berbagi satu draf (tautan "Lanjut di Produksi" dan "Buka Cutting per roll"
+ *  masing-masing membuka tab baru, jadi putarannya nyata). Tab kedua memulihkan baris yang sama; yang satu menyimpan, yang lain
+ *  masih menampilkannya "belum disimpan" dan mencatatnya LAGI dengan kunci lain. Peristiwa storage hanya sampai ke tab LAIN:
+ *  begitu draf PO . kain . warna yang sedang dibuka berubah di luar tab ini, tab ini TERKUNCI (CR.drafLain): berhenti menulis draf,
+ *  berhenti menyimpan, isiannya dimatikan (ketikan di tab terkunci tidak masuk draf dan tidak terkirim -- menerimanya = membuangnya
+ *  diam-diam), ganti satuan ditolak (ia MENGHAPUS draf, yang sekarang milik tab lain). Jalan keluarnya satu dan terlihat: bilah di
+ *  atas tabel bertombol "Muat keadaan terakhir" (crDrafSegarkan_); pindah kain . warna / PO dan muat ulang halaman juga membukanya. */
+const CR_PESAN_TAB_LAIN = "Isian PO ini (kain \u00b7 warna yang sama) baru saja diubah atau disimpan di TAB LAIN. Supaya tidak tercatat dua kali, " +
+  "tab ini berhenti menyimpan -- tekan Muat keadaan terakhir di atas tabel.";
+function crDrafSegarkan_() {
+  if (CR.menyimpan) return;
+  CR.drafLain = false; CR.drafGagal = false; CR.baris = []; CR.pesan = null; crKepalaLepas_(); crRenderForm_();   // tabel kosong -> crDrafPulih_ membaca draf terakhirnya
+}
+function crDrafDariTabLain_(ev) {
+  if (!ev || ev.key !== CR_DRAF_KUNCI || !CR.po || !CR.kw || CR.drafLain) return;
+  let lama = {}, baru = {};
+  try { lama = JSON.parse(ev.oldValue || "{}") || {}; baru = JSON.parse(ev.newValue || "{}") || {}; } catch (e) { return; }
+  const id = crDrafId_();
+  if (JSON.stringify(lama[id] || null) === JSON.stringify(baru[id] || null)) return;   // tab lain mengubah PO / kain . warna LAIN
+  CR.drafLain = true; CR.drafGagal = true; CR.pesan = { teks: CR_PESAN_TAB_LAIN, ok: false };
+  // Digambar ulang: bilah kunci tampil di atas tabel, isian mati, ringkasan berhenti menjanjikan "diingat di perangkat ini".
+  // Di tengah Simpan semua tidak digambar -- ujung simpan menggambarnya sendiri.
+  if (!CR.menyimpan && crEl_("cr-isian-body")) crRenderForm_();
+}
+function crDrafSimpan_(R) {
+  if (!CR.po || !CR.kw || !crEl_("cr-isian-body")) return;
+  if (CR.drafLain) return;   // draf ini sekarang milik tab lain -- menulisnya dari sini menghidupkan lagi baris yang sudah disimpan di sana
+  R = R || crResolusi_();
+  const baris = []; let rantai = crTglBawaan_();
+  R.forEach(function (r) {
+    const b = r.b; if (b.status === "ok" || crBarisKosong_(b)) return;
+    let tgl = b.tanggal || "";
+    if (!b.tglMentah) { if (!tgl && r.tanggal && r.tanggal !== rantai) tgl = r.tanggal; rantai = r.tanggal || rantai; }
+    baris.push({ tanggal: tgl, tglMentah: b.tglMentah || "", noRoll: b.noRoll, panjang: b.panjang, idMarker: b.idMarker, lapis: b.lapis, sisa: b.sisa, lot: b.lot,
+      ragu: crDrafRagu_(b), k: crDrafRagu_(b) ? crDrafKunciBaris_(b) : null });
+  });
+  const d = crDrafBaca_(), id = crDrafId_();
+  if (baris.length) d[id] = { t: Date.now(), satuan: crSatuanKw_(), tanggal: crTglBawaan_(), kode: String((crEl_("cr-kode") && crEl_("cr-kode").value) || ""),
+    catatan: String((crEl_("cr-catatan") && crEl_("cr-catatan").value) || ""), baris: baris };
+  else delete d[id];
+  CR.drafGagal = !crDrafTulis_(d);
+  crKwLabelSegarkan_();
+}
+/** Dipanggil crRenderForm_ saat tabel kosong. Mengisi CR.baris dari draf PO . kain . warna ini (kalau ada) dan menaruh kepala
+ *  drafnya di CR.drafKepala untuk dipakai saat kotak Tanggal / Kode / Catatan digambar. */
+function crDrafPulih_() {
+  CR.drafInfo = null;
+  if (!CR.po || !CR.kw) return;
+  const d = crDrafBaca_(), id = crDrafId_(), x = d[id];
+  if (!x || !x.baris || !x.baris.length) return;
+  if (x.satuan && x.satuan !== crSatuanKw_() && !crSatuanTerkunci_()) CR.satuanPilih[CR.kw] = x.satuan;
+  if (Date.now() - Number(x.t || 0) > CR_DRAF_UMUR_HARI * 864e5 || (x.satuan && x.satuan !== crSatuanKw_())) { delete d[id]; crDrafTulis_(d); return; }
+  CR.baris = x.baris.map(function (b) {
+    const baru = crBarisBaru_({ tanggal: b.tanggal || "", tglMentah: b.tglMentah || "", noRoll: b.noRoll || "", panjang: b.panjang || "", idMarker: b.idMarker || "", lapis: b.lapis || "",
+      sisa: b.sisa || "", lot: b.lot || "", status: b.ragu ? "gagal" : "",
+      pesan: b.ragu ? "Kiriman sebelumnya tidak terjawab -- baris ini MUNGKIN sudah tercatat. Cocokkan dengan neraca di bawah; kalau belum ada, Simpan lagi TANPA mengubahnya." : "" });
+    if (b.ragu && b.k && b.k.kunci) (window.RJD_KUNCI_ISIAN || (window.RJD_KUNCI_ISIAN = {}))[CR_KUNCI + ":" + baru.uid] = { sidik: b.k.sidik, kunci: b.k.kunci, isian: b.k.isian || "" };
+    return baru;
+  });
+  CR.drafInfo = { n: x.baris.length, t: Number(x.t) || 0 };
+  CR.drafKepala = { tanggal: x.tanggal || "", kode: x.kode || "", catatan: x.catatan || "" };
+}
+function crDrafWaktu_(t) {
+  const d = new Date(t), p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return p(d.getDate()) + "/" + p(d.getMonth() + 1) + " pukul " + p(d.getHours()) + "." + p(d.getMinutes());
+}
+function crDrafBilahHtml_() {
+  if (CR.drafLain) return '<div class="cr-draf cr-draf-lain" role="alert"><span><b>Tab ini berhenti menyimpan.</b> ' + crEsc_(CR_PESAN_TAB_LAIN) + '</span>' +
+    '<button class="cr-btn" id="cr-draf-segar" type="button">Muat keadaan terakhir</button></div>';
+  if (!CR.drafInfo) return "";
+  return '<div class="cr-draf" role="status"><span><b>Isian dipulihkan:</b> ' + CR.drafInfo.n + ' baris yang belum disimpan' +
+    (CR.drafInfo.t ? ' (terakhir diubah ' + crDrafWaktu_(CR.drafInfo.t) + ')' : '') + '. Periksa, lalu Simpan semua.</span>' +
+    '<button class="cr-btn cr-draf-buang" id="cr-draf-buang" type="button">Buang isian ini</button></div>';
+}
+function crDrafBuang_() {
+  if (CR.menyimpan || CR.drafLain || !window.confirm("Buang semua baris yang belum disimpan di tabel ini?")) return;   // terkunci: draf itu milik tab lain
+  crDrafHapus_(); crKepalaLepas_(); CR.baris = []; CR.pesan = null; crRenderForm_();
+}
+/** Pilihan kain . warna LAIN yang masih punya isian belum disimpan diberi keterangan -- supaya tidak terlupa sesudah pindah. */
+function crDrafLabel_(k) {
+  if (k === CR.kw) return "";
+  const x = crDrafBaca_()[crDrafId_(k)];
+  return x && x.baris && x.baris.length ? " — " + x.baris.length + " baris belum disimpan" : "";
+}
+function crKwLabelSegarkan_() {
+  const s = crEl_("cr-kw"); if (!s) return;
+  (CR.kwDaftar || []).forEach(function (x) {
+    const o = Array.prototype.filter.call(s.options, function (o) { return o.value === x.k; })[0];
+    if (o) o.textContent = x.kain + " · " + x.warna + crDrafLabel_(x.k);
+  });
+}
+/** Pindah PO / kain . warna: isian tabel gelaran aman (draf). Yang masih bisa hilang hanya isian kartu roll utuh -- itu yang ditanya. */
+function crPindahAman_() {
+  return !crUtuhAdaIsian_() || window.confirm("Isian ROLL UTUH yang belum disimpan akan dibuang (isian tabel gelaran tetap diingat di perangkat ini). Lanjut?");
+}
+
+/** Petunjuk dilipat (pola "Cara mencatat Gelaran" di Produksi): tabelnya naik ke atas layar, petunjuknya satu ketukan. */
+function crCaraHtml_(kg) {
+  const butir = kg ? [
+    "<b>Satu baris</b> = satu marker &#215; lapis dari satu roll.",
+    "<b>Roll dipakai lebih dari satu marker?</b> Tulis beberapa baris dengan No roll yang sama. Berat netto (kg, tanpa plastik / kertas) cukup di baris pertamanya.",
+    "<b>Sisa ditimbang (kg)</b> diisi di baris terakhir roll itu, saat rollnya habis. Tulis 0 kalau tidak bersisa.",
+    "<b>Gelaran dari kumpulan sisa:</b> ketik <b>End cut</b> di No roll.",
+    "<b>Pemakaian</b> dihitung dari marker &#215; lapis &#215; gramasi lot" + (CR.kolomLot ? "; kelompok ini punya beberapa lot, jadi pilih lot di baris pertama tiap roll baru." : "."),
+    "<b>Tanggal abu-abu</b> = ikut baris di atasnya. Ganti di baris pertama tiap hari; kosongkan untuk kembali ikut.",
+    "<b>Enter</b> di Berat, Lapis, atau Sisa = lanjut ke baris berikutnya."
+  ] : [
+    "<b>Satu baris</b> = satu marker &#215; lapis dari satu roll.",
+    "<b>Roll dipakai lebih dari satu marker?</b> Tulis beberapa baris dengan No roll yang sama. Panjang roll cukup di baris pertamanya.",
+    "<b>Sisa dalam METER</b> (hasil meteran) diisi di baris terakhir roll itu, saat rollnya habis. Tulis 0 kalau tidak bersisa.",
+    "<b>Gelaran dari kumpulan sisa:</b> ketik <b>End cut</b> di No roll.",
+    "<b>Tanggal abu-abu</b> = ikut baris di atasnya. Ganti di baris pertama tiap hari; kosongkan untuk kembali ikut.",
+    "<b>Enter</b> di Panjang, Lapis, atau Sisa = lanjut ke baris berikutnya."
+  ];
+  return '<details class="cr-cara"' + (CR.caraBuka ? ' open' : '') + '><summary>Cara mencatat</summary><ul>' +
+    butir.map(function (t) { return '<li>' + t + '</li>'; }).join("") + '</ul></details>';
+}
+
+/** Yang TIDAK dicatat di halaman ini tetap satu ketukan: Hasil Potong (langkah sesudah menggelar) dan Re-cut / Panel klien
+ *  (gelaran yang tidak terhubung roll). Tab baru, PO yang sama -- pola tombol "Buat / ubah marker" (v474).
+ *  Ketiga tab (marker, cutting, gelar) ada di daftar putih SP_TAUTAN_TAB simpro-spk.js -- tab lain mendarat biasa di Orderan. */
+function crTautanProduksi_(tab) { return "/p/produksi.html?po=" + encodeURIComponent(CR.po) + "&tab=" + tab; }
+function crLanjutHtml_() {
+  return '<p class="cr-lanjut"><span>Lanjut di Produksi (tab baru):</span>' +
+    '<a href="' + crEsc_(crTautanProduksi_("cutting")) + '" target="_blank" rel="noopener">Hasil Potong &#8599;</a>' +
+    '<a href="' + crEsc_(crTautanProduksi_("gelar")) + '" target="_blank" rel="noopener">Re-cut / Panel klien &#8599;</a></p>';
+}
+
+/** PO yang dibawa tautan (?po=...), mis. dari tombol "Buka Cutting per roll" di tab Gelaran halaman Produksi. Kosong = tidak ada. */
+function crPoDariTautan_() {
+  try { return String(new URLSearchParams(window.location.search).get("po") || "").trim(); } catch (e) { return ""; }
 }
 
 // ---------- tempel dari Excel ----------
@@ -1109,7 +1366,7 @@ function crTempelMasukkan_() {
   CR.baris = CR.baris.filter(function (b) { return b.status === "ok" || !crBarisKosong_(b); }).concat(baru);
   CR.tempel = null;
   CR.pesan = { teks: baru.length + " baris dari Excel masuk tabel -- periksa (baris merah belum lengkap), lalu Simpan semua.", ok: true };
-  crRenderForm_();
+  crRenderForm_(); crDrafSimpan_();
 }
 
 // ---------- laporan per roll ----------
@@ -1690,7 +1947,7 @@ function crUtuhBarisHtml_(b, i, mati) {
   return '<div class="cr-utuh-baris" data-uid="' + crEsc_(b.uid) + '"><span class="cr-utuh-n cr-nomor">' + (i + 1) + '</span>' +
     '<input class="cr-in cr-utuh-no" data-u="noRoll" type="text" autocomplete="off" spellcheck="false" aria-label="No roll baris ' + (i + 1) + '" value="' + crEsc_(b.noRoll) + '"' + m + '/>' +
     '<input class="cr-in cr-utuh-pj" data-u="panjang" type="text" inputmode="decimal" autocomplete="off" aria-label="Panjang (yd) baris ' + (i + 1) + '" value="' + crEsc_(b.panjang) + '"' + m + '/>' +
-    '<button class="cr-hapus" type="button" data-utuh-hapus="' + crEsc_(b.uid) + '" aria-label="Hapus baris ' + (i + 1) + '" title="Hapus baris"' + m + '>&#215;</button>' +
+    '<button class="cr-hapus" type="button" data-utuh-hapus="' + crEsc_(b.uid) + '" aria-label="Hapus baris ' + (i + 1) + '" title="Hapus baris"' + m + '>' + CR_IKON_HAPUS + '</button>' +
     '<div class="cr-galat cr-utuh-galat"></div></div>';
 }
 /** Kartu roll utuh untuk kain . warna terpilih. Dipanggil dari crRenderForm_ (ganti kain . warna, satuan, muat ulang PO). Terlipat

@@ -2221,7 +2221,6 @@ button.sp-cetak-btn { border: 0; font-family: inherit; cursor: pointer; line-hei
   font-family: inherit; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .sp-mkx-catatan-btn:hover { color: var(--thread); text-decoration: underline; }
 .sp-mkx-tabel .sp-mkx-catatan-isi { width: 150px; font-size: 11px; padding: 5px 7px; }
-.sp-mk-satuan-toggle { margin-top: 4px; border-radius: 9px; border: 1px solid var(--line); }
 .sp-mk-satuan { padding-top: 8px; }
 
 /* ============================================================
@@ -2535,3 +2534,43 @@ h4 .sp-kms-sub { display: inline; margin-left: 6px; }
      isian per-size 14 px dan tabel ringkasan packing susulan 35 px di 360-390 px (uji/jalan192 U1). Hurufnya mono, jadi kapital tidak melebarkan. */
   .sp-tabel th { font-size: 10px; letter-spacing: 0; }
 }
+
+/* ---------- Kode marker per baris (Des 2026) ----------
+   Kotak kode lebih lebar dari kotak angka tabel ini (96px): "Tunik Rasio 1 Motif sama" harus terbaca utuh.
+   Spesifisitas (0,3,1) = di atas aturan lebar .sp-mkx-tabel input[type="text"] (0,2,1). */
+.sp-mkx-tabel .sp-mkx-kode .sp-mkx-kode-isi[type="text"] { width: 250px; }
+/* Kotak isian panel mewarisi huruf selnya; sel kode dulu mono 11,5px untuk TEKS turunan. Sekarang isinya kotak 16px: huruf biasa,
+   supaya kode sepanjang "Tunik Rasio 1 Motif sama" muat (mono 16px terukur 230px di ruang 200px). */
+.sp-mkx-tabel td.sp-mkx-kode { font-family: 'Public Sans', system-ui, sans-serif; }
+.sp-mkx-tabel .sp-mkx-kode.sp-mkx-kembar .sp-mkx-kode-isi { border-color: #B3261E; }
+.sp-mkx label .sp-mkx-sub { display: block; margin-top: 3px; }
+/* Layar sedang (701-1299px): kotak kode 250px mengambil ruang dari kisi Pola/lapis, kisinya membungkus, dan baris jadi lebih
+   tinggi (terukur 900px: 217 -> 353px; 1100px: 90 -> 149px). Kotak 170px + pemilih berkas 130px (dari 190px) mengembalikan
+   tinggi baris PERSIS seperti sebelum perubahan ini di 900/1000/1100/1199/1200px, tanpa penggeser baru. */
+@media (min-width: 701px) and (max-width: 1299px) {
+  .sp-mkx-tabel .sp-mkx-kode .sp-mkx-kode-isi[type="text"] { width: 170px; }
+  .sp-mkx-tabel .sp-mkx-lamp input[type="file"] { max-width: 130px; }
+}
+/* HP: JANGAN width:100% -- di sel tabel itu berarti 100% dari kolom yang sudah diperas (terukur 66px, "Tunik Rasio 3" terbaca "Tunil").
+   Lebar tetap; tabelnya sudah menggulir mendatar di dalam .sp-tabelwrap sejak sebelum perubahan ini. */
+@media (max-width: 700px) {
+  .sp-mkx-tabel .sp-mkx-kode .sp-mkx-kode-isi[type="text"] { width: 190px; }
+}
+
+/* ---------- Tab Gelaran tanpa jenis bawaan (Des 2026) ---------- */
+.sp-gl-pengarah { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 16px;
+  padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--gold, #C8964A) 45%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--gold, #C8964A) 9%, transparent); font-size: 13px; }
+.sp-gl-pengarah > div { flex: 1 1 320px; }
+.sp-gl-pengarah small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.sp-gl-pengarah-btn { flex: 0 0 auto; text-decoration: none; font-weight: 600; }
+.sp-gl-mode-judul { margin: 0 0 8px; }
+.sp-gl-awas-normal { border-left: 3px solid var(--gold, #C8964A); padding-left: 10px; }
+/* .sp-lbl ber-display:block, yang membuang segitiga penanda lipatan: dikembalikan supaya terlihat bisa dibuka. */
+.sp-roll-lipat > summary.sp-lbl { cursor: pointer; display: list-item; margin-left: 16px; }
+/* Des 2026: kolom Marker di Gelaran Tercatat. Bundel Blogger mewariskan overflow-wrap: break-word; kolom tabel yang tepat selebar kata
+   terpanjangnya kalah sepersekian piksel oleh pembulatan, sehingga kode berhubung dipatah DI TENGAH ("MRK-TIDAK" / "-ADA", terukur
+   761 px). Patahan SESUDAH tanda hubung tetap ada -- itu sah. Lebar tabel tidak berubah (753 px sebelum & sesudah). Hanya mode tabel:
+   di mode kartu (<= 760 px) kode panjang harus tetap bisa membungkus. Penjaga: jalan203 L. */
+@media (min-width: 761px) { #sp-gelar-daftar td[data-label="Marker"] { overflow-wrap: normal; } }
+.sp-roll-lipat[open] > summary { margin-bottom: 8px; }
