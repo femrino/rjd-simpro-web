@@ -481,21 +481,25 @@ function crKoreksiBuka_(id) {
   el.innerHTML = '<div class="cr-koreksi" role="dialog" aria-modal="true" aria-labelledby="crk-judul">' +
     '<h3 id="crk-judul">Koreksi &#8212; ' + judul + '</h3>' +
     '<p class="cr-koreksi-ket">Catatan lama tidak dihapus: gelaran lama dibatalkan dan diganti, sisa &amp; data roll lama tersimpan di catatannya. Yang dikirim hanya isian yang kamu ubah.</p>' +
-    '<div class="cr-koreksi-isian">' +
-    '<label class="cr-f">Tanggal potong<input id="crk-tanggal" type="date" value="' + crEsc_(CR.koreksi.awal.tanggal) + '"/></label>' +
-    '<label class="cr-f">Marker<select id="crk-marker">' + marker.map(function (m) { return '<option value="' + crEsc_(m.idMarker) + '"' + (m.idMarker === x.idMarker ? " selected" : "") + '>' +
-      crEsc_(crMarkerNama_(m, marker)) + '</option>'; }).join("") + '</select></label>' +
-    '<label class="cr-f">Lapis<input id="crk-lapis" type="text" inputmode="numeric" value="' + crEsc_(x.lapis) + '"/></label>' +
-    (penutup ? (rollKg ? '<label class="cr-f">Sisa roll (kg, ditimbang)<input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/></label>'
-      : '<label class="cr-f">Sisa roll<span class="cr-koreksi-sisa"><input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/>' +
-      '<select id="crk-satuan"><option value="m"' + (satuanAwal === "m" ? " selected" : "") + '>m</option><option value="yds"' + (satuanAwal === "yds" ? " selected" : "") + '>yd</option></select></span></label>') : '') +
-    (r ? '<label class="cr-f">No roll<input id="crk-noroll" type="text" value="' + crEsc_(r.noRoll || "") + '"/></label>' +
+    // 12 Des 2026 (Femri: "susunannya disamakan dengan form input", susunan B): urutan kotak = kepala tabel isian per roll --
+    // Tanggal, No roll, Panjang / Berat, (Lot), Marker, Lapis, Sisa. Dulu Marker-Lapis-Sisa di atas dan data roll di bawah. Marker
+    // membuka baris kedua (cr-koreksi-mulai) HANYA kalau ada roll: End cut cuma punya Tanggal-Marker-Lapis dan tetap satu baris.
+    // Urutan Tab ikut berubah (urutan DOM); fokus awal tetap di Lapis.
+    '<div class="cr-koreksi-isian' + (rollKg ? ' cr-koreksi-4' : '') + '">' +
+    '<label class="cr-f cr-kf-tgl">Tanggal potong<input id="crk-tanggal" type="date" value="' + crEsc_(CR.koreksi.awal.tanggal) + '"/></label>' +
+    (r ? '<label class="cr-f cr-kf-noroll">No roll<input id="crk-noroll" type="text" value="' + crEsc_(r.noRoll || "") + '"/></label>' +
       // 5 Des 2026: "Kirim (yd)" -> "Panjang roll (yd)" -- satu nama dengan kolom Panjang neraca (usul Femri) dan kotak isiannya;
       // kembaran "Berat roll (kg)" di bawah. id crk-kirim & medan awal.kirim tetap (nama internal, tidak tampil).
-      (kirimYd ? '<label class="cr-f">Panjang roll (yd)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' : '') +
-      (rollKg ? '<label class="cr-f">Berat roll (kg)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' +
-        '<label class="cr-f">Lot (uji gramasi)<select id="crk-lot">' + (lotKoreksi.some(function (u) { return u.idUji === r.idUji; }) ? '' : '<option value="' + crEsc_(r.idUji || "") + '">' + crEsc_((r.lot || r.idUji || "-") + " (lot sekarang)") + '</option>') +
+      (kirimYd ? '<label class="cr-f cr-kf-pj">Panjang roll (yd)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' : '') +
+      (rollKg ? '<label class="cr-f cr-kf-pj">Berat roll (kg)<input id="crk-kirim" type="text" inputmode="decimal" value="' + crEsc_(CR.koreksi.awal.kirim) + '"/></label>' +
+        '<label class="cr-f cr-kf-lot">Lot (uji gramasi)<select id="crk-lot">' + (lotKoreksi.some(function (u) { return u.idUji === r.idUji; }) ? '' : '<option value="' + crEsc_(r.idUji || "") + '">' + crEsc_((r.lot || r.idUji || "-") + " (lot sekarang)") + '</option>') +
         lotKoreksi.map(function (u) { return '<option value="' + crEsc_(u.idUji) + '"' + (u.idUji === r.idUji ? " selected" : "") + '>' + crEsc_(crUjiLabel_(u)) + '</option>'; }).join("") + '</select></label>' : '') : '') +
+    '<label class="cr-f cr-kf-marker' + (r ? ' cr-koreksi-mulai' : '') + '">Marker<select id="crk-marker">' + marker.map(function (m) { return '<option value="' + crEsc_(m.idMarker) + '"' + (m.idMarker === x.idMarker ? " selected" : "") + '>' +
+      crEsc_(crMarkerNama_(m, marker)) + '</option>'; }).join("") + '</select></label>' +
+    '<label class="cr-f cr-kf-lapis">Lapis<input id="crk-lapis" type="text" inputmode="numeric" value="' + crEsc_(x.lapis) + '"/></label>' +
+    (penutup ? (rollKg ? '<label class="cr-f cr-kf-sisa">Sisa roll (kg, ditimbang)<input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/></label>'
+      : '<label class="cr-f cr-kf-sisa">Sisa roll<span class="cr-koreksi-sisa"><input id="crk-sisa" type="text" inputmode="decimal" value="' + crEsc_(sisaAwal) + '"/>' +
+      '<select id="crk-satuan"><option value="m"' + (satuanAwal === "m" ? " selected" : "") + '>m</option><option value="yds"' + (satuanAwal === "yds" ? " selected" : "") + '>yd</option></select></span></label>') : '') +
     '<label class="cr-f cr-koreksi-alasan">Alasan koreksi<input id="crk-alasan" type="text" maxlength="200" placeholder="mis. salah ketik lapis 18 jadi 16"/></label>' +
     '</div><p class="cr-pesan hidden" id="crk-pesan" role="status"></p>' +
     '<div class="cr-aksi"><button class="cr-btn" id="crk-batal" type="button">Batal</button><button class="cr-btn cr-btn-utama" id="crk-simpan" type="button">Simpan koreksi</button></div></div>';

@@ -142,15 +142,29 @@
   border: 1px solid var(--navy-soft, #2A3754); border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134); cursor: pointer; }   /* garis navy 10 Des 2026 */
 @media (hover: hover) { .cr-koreksi-btn:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
 .cr-koreksi-latar { position: fixed; inset: 0; z-index: 1000; background: rgba(23, 33, 52, .38); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.cr-koreksi { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow: auto; padding: 18px 18px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+.cr-koreksi { background: #fff; border-radius: 14px; width: 100%; max-width: 640px; max-height: calc(100vh - 32px); overflow: auto; padding: 18px 18px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
 .cr-koreksi h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy, #172134); }
 .cr-koreksi-ket { margin: 0 0 12px; font-size: 12.5px; color: var(--ink-soft, #6B7280); }
-.cr-koreksi-isian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+/* 12 Des 2026 (jalan209): urutan kotak = form isian per roll. Baris 1 = roll (Tanggal, No roll, Panjang / Berat, Lot), baris 2 =
+   gelaran (Marker, Lapis, Sisa); .cr-koreksi-mulai memaksa Marker ke kolom 1 (perlu untuk roll METER: tanpa kotak Panjang baris
+   rollnya cuma dua kotak). Tiga kolom (empat kalau ada Lot), panel 520 -> 640 px (780 px dengan Lot).
+   780 px WAJIB: empat kolom di panel lebih sempit memotong kotak tanggal & Lot. 640 px KELONGGARAN, bukan keharusan -- terukur di
+   520 px tiga kolom masih muat tetapi pas-pasan (ruang teks Marker 113 px untuk kode 15 huruf selebar 109 px, kotak Sisa 52 px);
+   640 px memberi 153 px dan 72 px. Lebar panel per pita dijaga jalan209 blok C. */
+.cr-koreksi:has(.cr-koreksi-4) { max-width: 780px; }
+.cr-koreksi-isian { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.cr-koreksi-isian.cr-koreksi-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cr-koreksi-mulai { grid-column-start: 1; }
 .cr-koreksi-alasan { grid-column: 1 / -1; }
 .cr-koreksi-sisa { display: flex; gap: 6px; }
 .cr-koreksi-sisa input { flex: 1 1 auto; min-width: 0; }
 .cr-koreksi .cr-aksi { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-@media (max-width: 480px) { .cr-koreksi-isian { grid-template-columns: minmax(0, 1fr); } }
+/* Empat kolom (roll kg ber-Lot) butuh panel 780 px: di bawah 840 px kotak tanggal & Lot terpotong (terukur 621 px: 89 px isi di
+   ruang 83 px) -- di sana dua kolom, urutannya tetap. */
+@media (max-width: 839px) { .cr-koreksi-isian.cr-koreksi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 481-620 px: dua kolom seperti sekarang, tanpa baris paksa (Tanggal|No roll, Panjang|Marker, Lapis|Sisa = tinggi panel tetap). */
+@media (max-width: 620px) { .cr-koreksi-isian { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cr-koreksi-mulai { grid-column-start: auto; } }
+@media (max-width: 480px) { .cr-koreksi-isian, .cr-koreksi-isian.cr-koreksi-4 { grid-template-columns: minmax(0, 1fr); } }
 .cr-st { font-size: 12px; white-space: nowrap; }
 .cr-st-selesai { color: #1F6B48; font-weight: 600; }
 .cr-st-dipakai { color: var(--sky, #3B7BBF); font-weight: 600; }
@@ -398,3 +412,22 @@
 .cr-lanjut { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line, #E5E0D6);
   font-size: 14px; color: var(--ink-soft, #6B7280); }
 .cr-lanjut a { color: var(--navy, #172134); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Susunan B (jalan209): di layar lebar panel melebar dan kotaknya SATU baris, selebar kolom tabel isian. Roll kg ber-Lot punya
+   tujuh kotak (butuh 1.102 px): satu baris baru di >= 1160 px, di bawahnya susunan dua baris. */
+@media (min-width: 1000px) {
+  .cr-koreksi:not(:has(.cr-koreksi-4)) { max-width: 960px; }
+  .cr-koreksi-isian:not(.cr-koreksi-4) { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-f { flex: 0 0 auto; }
+  .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-tgl { width: 168px; } .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-noroll { width: 92px; } .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-pj { width: 128px; } .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-lot { width: 190px; }
+  .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-marker { flex: 1 1 170px; min-width: 170px; } .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-lapis { width: 78px; } .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-kf-sisa { width: 168px; }
+  .cr-koreksi-isian:not(.cr-koreksi-4) > .cr-koreksi-alasan { flex: 1 1 100%; }
+}
+@media (min-width: 1160px) {
+  .cr-koreksi:has(.cr-koreksi-4) { max-width: 1120px; }
+  .cr-koreksi-isian.cr-koreksi-4 { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .cr-koreksi-isian.cr-koreksi-4 > .cr-f { flex: 0 0 auto; }
+  .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-tgl { width: 168px; } .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-noroll { width: 92px; } .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-pj { width: 128px; } .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-lot { width: 190px; }
+  .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-marker { flex: 1 1 170px; min-width: 170px; } .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-lapis { width: 78px; } .cr-koreksi-isian.cr-koreksi-4 > .cr-kf-sisa { width: 168px; }
+  .cr-koreksi-isian.cr-koreksi-4 > .cr-koreksi-alasan { flex: 1 1 100%; }
+}
