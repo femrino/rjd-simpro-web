@@ -75,13 +75,16 @@
    tepi putus-putus "terakhir dipakai" tetap biru saat disorot. JANGAN menambah :not(:disabled) ke .cr-btn:hover (jadi (0,3,0) dan
    mengalahkan tombol aktif) dan JANGAN memindah aturan ini ke ujung berkas. Sorotan dikurung @media (hover: hover): di layar sentuh
    :hover "nyangkut" sesudah diketuk dan tombol tampak tersorot padahal tidak. Cincin fokus keyboard TETAP dari simpro-global.css
-   (:focus-visible 3 px terra) -- jangan outline: none di sini. */
-.cr-btn { font: inherit; font-size: 15px; font-weight: 700; border-radius: 10px; padding: 10px 22px; min-height: 44px; border: 1px solid #8C8578; background: var(--cream-deep, #F0EBE0);
+   (:focus-visible 3 px terra) -- jangan outline: none di sini.
+   GARIS NAVY (Femri 10 Des 2026, "Kas + Cutting"): isi krem tua + garis #8C8578 (v480) diganti isi PUTIH + garis navy-soft #2A3754, supaya
+   Kas dan Cutting memakai SATU aturan (simpro-kas.css .ks-btn; jalan206 A3 menuntut keduanya sama). Garis 11,84 : 1 di kartu putih,
+   11,06 : 1 di latar krem; tulisan navy 16,1 : 1. Hanya nilai warna yang diganti -- urutan aturan, sorotan dan fokus di atas tetap berlaku. */
+.cr-btn { font: inherit; font-size: 15px; font-weight: 700; border-radius: 10px; padding: 10px 22px; min-height: 44px; border: 1px solid var(--navy-soft, #2A3754); background: #FFFFFF;
   color: var(--navy, #172134); box-shadow: 0 1px 2px rgba(23, 33, 52, .16); cursor: pointer; }
 .cr-btn-utama { background: var(--navy, #172134); color: #fff; border-color: var(--navy, #172134); }
 .cr-btn:disabled { opacity: .6; cursor: wait; }
 @media (hover: hover) {
-  .cr-btn:hover { background: #E4DCCB; border-color: var(--navy, #172134); }
+  .cr-btn:hover { background: #EEF1F6; border-color: var(--navy, #172134); }
   .cr-btn-utama:hover { background: var(--navy-soft, #2A3754); border-color: var(--navy-soft, #2A3754); }
 }
 .cr-pesan { font-size: 13.5px; padding: 8px 12px; border-radius: 10px; flex: 1 1 260px; }
@@ -132,8 +135,8 @@
    5 Des 2026: margin mendatar (-4px kanan, 4px kiri: jarak dari teks marker) jadi 0 -- tombolnya kini sendirian di kolomnya; margin
    tegak -7px tetap, itu yang menjaga baris tidak meninggi. */
 .cr-koreksi-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -7px 0; padding: 0; vertical-align: middle;
-  border: 1px solid #8C8578; border-radius: 8px; background: var(--cream-deep, #F0EBE0); color: var(--navy, #172134); cursor: pointer; }
-@media (hover: hover) { .cr-koreksi-btn:hover { background: #E4DCCB; border-color: var(--navy, #172134); } }
+  border: 1px solid var(--navy-soft, #2A3754); border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134); cursor: pointer; }   /* garis navy 10 Des 2026 */
+@media (hover: hover) { .cr-koreksi-btn:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
 .cr-koreksi-latar { position: fixed; inset: 0; z-index: 1000; background: rgba(23, 33, 52, .38); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .cr-koreksi { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow: auto; padding: 18px 18px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
 .cr-koreksi h3 { margin: 0 0 6px; font-size: 16px; color: var(--navy, #172134); }
@@ -227,7 +230,7 @@
    hanya untuk x yang HIDUP: selagi kartu roll utuh menyimpan, x-nya mati, dan x mati yang memerah saat disorot menjanjikan penghapusan
    yang tidak akan terjadi. :not(:disabled) aman DI SINI (tidak di .cr-btn:hover): .cr-hapus tidak punya varian aktif yang bisa
    dikalahkannya. x mati memudar seperti .cr-btn:disabled (dulu x mati tampak sama persis dengan x hidup). */
-.cr-hapus { width: 32px; height: 32px; border: 1px solid #8C8578; border-radius: 8px; background: var(--cream-deep, #F0EBE0); color: var(--navy, #172134);
+.cr-hapus { width: 32px; height: 32px; border: 1px solid var(--navy-soft, #2A3754); border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134);
   box-shadow: 0 1px 2px rgba(23, 33, 52, .16); font-size: 18px; line-height: 1; cursor: pointer; }
 .cr-hapus:disabled { opacity: .6; cursor: wait; }
 @media (hover: hover) { .cr-hapus:not(:disabled):hover { background: #FBEDEB; border-color: var(--terra, #BD4335); color: var(--terra-deep, #9E3528); } }

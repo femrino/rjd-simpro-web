@@ -1752,7 +1752,11 @@ body[data-bagian~="lintas"] .rjd-bagian-lain { display: none; }
 .rjd-beli-awas, .rjd-beli-ringkas .rjd-beli-awas b { color: #8f2c22; }
 .rjd-beli-awas-baris td:nth-child(3) { color: #8f2c22; }
 .rjd-beli-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.rjd-beli-tab { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line, #d9d4c8); background: var(--white, #fff); color: var(--ink-soft); cursor: pointer; }
+/* GARIS NAVY (Femri 10 Des 2026): tab kecil yang tidak aktif dulu putih bergaris var(--line) = 1,32 : 1 di kartu putih. Kelas BERSAMA --
+   tampil di halaman Kas (Kasbon, Laporan keuangan, Pembelian) dan di Produksi fase Beli. Sorotan DI ATAS aturan .active dan tanpa
+   :not(.active): sama spesifiknya, jadi tab aktif menang karena urutan dan tidak berubah saat disorot. Penjaganya jalan206. */
+.rjd-beli-tab { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--navy-soft, #2A3754); background: #FFFFFF; color: var(--navy, #172134); cursor: pointer; }
+@media (hover: hover) { .rjd-beli-tab:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
 .rjd-beli-tab.active { background: var(--ink); border-color: var(--ink); color: var(--white, #fff); }
 .rjd-beli-lencana { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #BD4335; color: #fff; font-size: 11px; text-align: center; }
 .rjd-beli-total { font-size: 14px; }

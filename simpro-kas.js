@@ -1354,10 +1354,10 @@ function ksRenderBuku_() {
       '<td>' + ksEsc_(t.kategori) + (t.pihak ? '<div class="ks-sub">' + ksEsc_(t.pihak) + '</div>' : '') + (t.keterangan ? '<div class="ks-sub">' + ksEsc_(t.keterangan) + '</div>' : '') + '</td>' +
       '<td class="ks-mono ks-td-ref">' + ksEsc_(t.ref) + '</td>' +
       '<td class="ks-td-rp ' + (t.arah === "Masuk" || t.arah === "Saldo Awal" ? "ks-plus" : (t.arah === "Keluar" ? "ks-min" : "")) + '">' + tanda + ksRp(t.jumlah) + '</td>' +
-      // v364: tombol aksi dibungkus .ks-aksi-isi. Di layar <= 1100 px bungkusnya tersembunyi di balik tombol
+      // v364: tombol aksi dibungkus .ks-aksi-isi. Bungkusnya tersembunyi di balik tombol
       // titik-tiga dan, saat dibuka, MENIMPA sisi kanan barisnya sendiri (position:absolute di dalam td) --
-      // bukan menu melayang (terpotong overflow-x:auto kartu) dan bukan baris baru (tabel melompat). Di desktop
-      // tampil langsung seperti dulu. Tombolnya TETAP di DOM & di sel yang sama: hak akses per peran tidak berubah.
+      // bukan menu melayang (terpotong overflow-x:auto kartu) dan bukan baris baru (tabel melompat). Sampai v502 ini
+      // hanya di layar <= 1100 px; sejak Des 2026 (peran + titik tiga) di SEMUA lebar. Tombolnya TETAP di DOM & di sel yang sama: hak akses per peran tidak berubah.
       // Lampiran bukti dan chip 'koreksi dari'/'dibatalkan' di LUAR bungkus -- itu informasi, bukan tindakan.
       '<td class="ks-td-aksi">' + (t.bukti ? '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" title="Lihat bukti" aria-label="Lihat foto bukti">📎</a>' : '') +
         (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-aksi-buka" type="button" onclick="ksAksiBuka(this)" aria-expanded="false" aria-label="Tindakan untuk ' + ksEsc_(t.id) + '"><span aria-hidden="true">&#8943;</span></button><span class="ks-aksi-isi">' : '') +
@@ -1366,7 +1366,7 @@ function ksRenderBuku_() {
         (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-ubah" data-id="' + ksEsc_(t.id) + '" onclick="ksUbahCatatan(this)" type="button" title="Ubah keterangan / pihak / ref" aria-label="Ubah catatan">&#9998;</button>' : '') +
         // @K14 lapis B: Koreksi hanya finance, sama dengan Batalkan -- ia memindahkan uang.
         (KS_DATA.bisaFinance && !batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-koreksi" data-id="' + ksEsc_(t.id) + '" onclick="ksKoreksi(this)" type="button">Koreksi</button>' : '') +
-        (KS_DATA.bisaFinance && !batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-kecil" data-id="' + ksEsc_(t.id) + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : '') +
+        (KS_DATA.bisaFinance && !batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-kecil ks-btn-bahaya" data-id="' + ksEsc_(t.id) + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : '') +
         (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-aksi-tutup" type="button" onclick="ksAksiBuka(this)" aria-label="Tutup tindakan"><span aria-hidden="true">&#10005;</span></button></span>' : '') +
         // @K14: chip pada BARIS SENDIRI (div), bukan menempel di belakang tombol -- terukur di
         // potret 1400px chip-nya menyentuh tepi tabel. Sel aksi ber-nowrap, div memutus barisnya.
@@ -1378,7 +1378,7 @@ function ksRenderBuku_() {
     '<tfoot><tr><td colspan="5">' + (aktif ? 'Tersaring <b>' + trx.length + '</b> dari ' + semua.length + ' &middot; ' : '') + 'Masuk <b>Rp ' + ksRp(masuk) + '</b> · Keluar <b>Rp ' + ksRp(keluar) + '</b> · Bersih <b>Rp ' + ksRp(masuk - keluar) + '</b></td><td colspan="2"></td></tr></tfoot></table></div>';
 }
 
-/** v364: buka/tutup bilah tindakan satu baris (layar sempit). Hanya SATU baris terbuka pada satu waktu. */
+/** v364: buka/tutup bilah tindakan satu baris (semua lebar sejak Des 2026; dulu layar sempit saja). Hanya SATU baris terbuka pada satu waktu. */
 function ksAksiBuka(btn) {
   const tr = btn.closest("tr"); if (!tr) return;
   const buka = !tr.classList.contains("ks-r-buka");
@@ -1825,8 +1825,8 @@ function ksBeliHtmlPB_() {
       '<td>' + b.map(function (o) { return ksEsc_(o["Nama Item"] + " " + o.Qty + " " + o.Satuan) + (o["ID Purchase Order"] ? ' <small>(' + ksEsc_(o["ID Purchase Order"]) + ')</small>' : ''); }).join("<br>") + '</td>' +
       '<td class="ks-td-rp">' + (est ? ksRp(est) : '-') + (besar ? '<br><small class="rjd-beli-awas">> batas, hanya owner</small>' : '') + '</td>' +
       '<td>' + ksEsc_(s.Status) + (s["ID PO Supplier"] ? '<br><span class="ks-mono">' + ksEsc_(s["ID PO Supplier"]) + '</span>' : '') + (s.Alasan ? '<br><small>' + ksEsc_(s.Alasan) + '</small>' : '') + '</td>' +
-      '<td>' + (s.Status === "Diajukan" ? '<button type="button" class="ks-btn-kecil" data-aksi="setuju" data-id="' + ksEsc_(id) + '" onclick="ksBeliPutusPB_(this, \'Disetujui\')"' + (boleh ? '' : ' disabled title="Estimasi melebihi batas -- hanya owner"') + '>Setujui</button> ' +
-        '<button type="button" class="ks-btn-kecil" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksBeliPutusPB_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
+      '<td>' + (s.Status === "Diajukan" ? '<button type="button" class="ks-btn-kecil ks-btn-maju" data-aksi="setuju" data-id="' + ksEsc_(id) + '" onclick="ksBeliPutusPB_(this, \'Disetujui\')"' + (boleh ? '' : ' disabled title="Estimasi melebihi batas -- hanya owner"') + '>Setujui</button> ' +
+        '<button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksBeliPutusPB_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
   }).join("");
   return '<p class="ks-info">Permintaan dari lantai. Yang disetujui bisa dipilih saat menerbitkan PO supplier. Estimasi di atas ' + ksRp(KS_BELI.batasOwnerRp || 0) + ' hanya bisa disetujui owner.</p><span id="ks-beli-pesan" class="rjd-beli-pesan"></span>' +
     '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel" id="ks-beli-pb"><thead><tr><th>ID PB</th><th>Tanggal / pemohon</th><th>Item</th><th class="ks-td-rp">Estimasi</th><th>Status</th><th></th></tr></thead><tbody>' +
@@ -1847,7 +1847,7 @@ function ksBeliBarisPOSHtml_(i) {
   return '<tr class="rjd-beli-item"><td><input type="text" class="rjd-beli-nama" placeholder="nama item" maxlength="80"></td><td><input type="text" class="rjd-beli-kode" list="ks-beli-kain" placeholder="KN-.." maxlength="40"></td>' +
     '<td><input type="text" class="rjd-beli-qty" inputmode="decimal" placeholder="0" oninput="ksBeliHitungPOS_()"></td><td><input type="text" class="rjd-beli-satuan" value="m" maxlength="10"></td>' +
     '<td><input type="text" class="rjd-beli-harga" inputmode="decimal" placeholder="harga satuan" oninput="ksBeliHitungPOS_()"></td><td><input type="text" class="rjd-beli-ppn" inputmode="decimal" value="0" oninput="ksBeliHitungPOS_()"></td>' +
-    '<td class="ks-td-rp rjd-beli-subtotal">-</td><td><button type="button" class="ks-btn-kecil" aria-label="Hapus baris" onclick="var t=this.closest(\'tbody\'); if (t.querySelectorAll(\'tr\').length > 1) { this.closest(\'tr\').remove(); ksBeliHitungPOS_(); }">&times;</button></td></tr>' +
+    '<td class="ks-td-rp rjd-beli-subtotal">-</td><td><button type="button" class="ks-btn-kecil ks-btn-bahaya" aria-label="Hapus baris" onclick="var t=this.closest(\'tbody\'); if (t.querySelectorAll(\'tr\').length > 1) { this.closest(\'tr\').remove(); ksBeliHitungPOS_(); }">&times;</button></td></tr>' +
     (i === 0 ? '<datalist id="ks-beli-kain">' + kain + '</datalist>' : '');
 }
 function ksBeliHtmlPOS_() {
@@ -1858,7 +1858,7 @@ function ksBeliHtmlPOS_() {
     return '<tr data-id="' + ksEsc_(o["ID PO Supplier"]) + '"' + (o.Status === "Batal" ? ' class="rjd-beli-pembalik"' : '') + '><td class="ks-mono">' + ksEsc_(o["ID PO Supplier"]) + '<br><small>' + ksEsc_(o.Tanggal) + '</small></td><td>' + ksEsc_(o["Nama Supplier"]) + '<br><small>termin ' + ksEsc_(o["Termin Hari"]) + ' hari' + (o["ID PB"] ? ', ' + ksEsc_(o["ID PB"]) : '') + '</small></td>' +
       '<td>' + (o.detail || []).map(function (d) { return ksEsc_(d["Nama Item"] + " " + d["Qty Pesan"] + " " + d.Satuan + " @ " + ksRp(d["Harga Satuan"]) + (Number(d["PPN Persen"]) ? " +PPN " + d["PPN Persen"] + "%" : "") + " -- diterima " + (d.qtyTerima || 0)); }).join("<br>") + '</td>' +
       '<td class="ks-td-rp">' + ksRp(o.Total) + '</td><td>' + ksEsc_(o.Status) + (o.tagihan && o.tagihan.length ? '<br><small>' + ksEsc_(o.tagihan.join(", ")) + '</small>' : '') + (o["Alasan Batal"] ? '<br><small>' + ksEsc_(o["Alasan Batal"]) + '</small>' : '') + '</td>' +
-      '<td>' + (bisaBatal ? '<button type="button" class="ks-btn-kecil" data-aksi="batal-pos" data-id="' + ksEsc_(o["ID PO Supplier"]) + '" onclick="ksBeliBatalPOS_(this)">Batalkan</button>' : '') + '</td></tr>';
+      '<td>' + (bisaBatal ? '<button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="batal-pos" data-id="' + ksEsc_(o["ID PO Supplier"]) + '" onclick="ksBeliBatalPOS_(this)">Batalkan</button>' : '') + '</td></tr>';
   }).join("");
   return '<form class="rjd-beli-form" id="ks-pos-form" onsubmit="return false"><h4 class="rjd-beli-sub rjd-beli-lebar">Terbitkan PO supplier</h4>' +
     '<div class="rjd-beli-field"><label for="ks-pos-supplier">Supplier *</label><select id="ks-pos-supplier" onchange="ksBeliGantiSupplier_()">' + ksBeliSupplierOpsi_("") + '</select></div>' +
@@ -1918,8 +1918,8 @@ function ksBeliHtmlTS_() {
   const baris = ts.map(function (t) {
     return '<tr data-id="' + ksEsc_(t["ID TS"]) + '"' + (t.lewatTempo ? ' class="rjd-beli-awas-baris"' : '') + '><td class="ks-mono">' + ksEsc_(t["ID TS"]) + '<br><small>' + ksEsc_(t.Tanggal) + '</small></td><td>' + ksEsc_(t["Nama Supplier"]) + '<br><small>faktur ' + ksEsc_(t["No Faktur"]) + (t["ID PO Supplier"] ? ', ' + ksEsc_(t["ID PO Supplier"]) : '') + '</small>' + (t["Catatan Selisih"] ? '<br><small class="rjd-beli-awas">' + ksEsc_(t["Catatan Selisih"]) + '</small>' : '') + '</td>' +
       '<td>' + ksEsc_(t["Jatuh Tempo"]) + (t.lewatTempo ? '<br><small class="rjd-beli-awas">LEWAT</small>' : '') + '</td><td class="ks-td-rp">' + ksRp(t.Total) + '</td><td class="ks-td-rp">' + ksRp(t.dibayar) + '</td><td class="ks-td-rp"><b>' + ksRp(t.sisa) + '</b></td><td>' + ksEsc_(t.status) + '</td>' +
-      '<td>' + (t.sisa > 0 ? '<button type="button" class="ks-btn-kecil" data-aksi="bayar" data-id="' + ksEsc_(t["ID TS"]) + '" onclick="ksBeliBayar_(this)">Bayar</button> ' : '') +
-      (!t.dibayar ? '<button type="button" class="ks-btn-kecil" data-aksi="batal-ts" data-id="' + ksEsc_(t["ID TS"]) + '" onclick="ksBeliBatalTS_(this)">Batalkan</button>' : '') + '</td></tr>';
+      '<td>' + (t.sisa > 0 ? '<button type="button" class="ks-btn-kecil ks-btn-maju" data-aksi="bayar" data-id="' + ksEsc_(t["ID TS"]) + '" onclick="ksBeliBayar_(this)">Bayar</button> ' : '') +
+      (!t.dibayar ? '<button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="batal-ts" data-id="' + ksEsc_(t["ID TS"]) + '" onclick="ksBeliBatalTS_(this)">Batalkan</button>' : '') + '</td></tr>';
   }).join("");
   return '<form class="rjd-beli-form" id="ks-ts-form" onsubmit="return false"><h4 class="rjd-beli-sub rjd-beli-lebar">Catat tagihan supplier</h4>' +
     '<div class="rjd-beli-field"><label for="ks-ts-supplier">Supplier *</label><select id="ks-ts-supplier">' + ksBeliSupplierOpsi_("") + '</select></div>' +
@@ -2035,7 +2035,7 @@ function ksStokRender_() {
       return '<tr data-id="' + ksEsc_(id) + '"><td class="ks-mono">' + ksEsc_(id) + '<br><small>' + ksEsc_(s.Tanggal) + ' ' + ksEsc_(s["Dicatat Oleh"]) + '</small></td>' +
         '<td>' + b.map(function (o) { return ksEsc_(o["Nama Item"] + " (" + o.Pemilik + "): sistem " + o["Qty Sistem"] + ", hitung " + o["Qty Hitung"] + " -> " + (Number(o.Selisih) > 0 ? "+" : "") + o.Selisih + " " + o.Satuan) + (o.Alasan ? ' <small>' + ksEsc_(o.Alasan) + '</small>' : ''); }).join("<br>") + '</td>' +
         '<td>' + ksEsc_(s.Status) + (s.Catatan ? '<br><small>' + ksEsc_(s.Catatan) + '</small>' : '') + '</td>' +
-        '<td>' + (diajukan ? '<button type="button" class="ks-btn-kecil" data-aksi="setuju" data-id="' + ksEsc_(id) + '" data-baru="' + ksEsc_(baru.map(function (o) { return o["Kode Item"] + "|" + o["Nama Item"]; }).join(";")) + '" onclick="ksStokPutus_(this, \'Disetujui\')">Setujui</button> <button type="button" class="ks-btn-kecil" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksStokPutus_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
+        '<td>' + (diajukan ? '<button type="button" class="ks-btn-kecil ks-btn-maju" data-aksi="setuju" data-id="' + ksEsc_(id) + '" data-baru="' + ksEsc_(baru.map(function (o) { return o["Kode Item"] + "|" + o["Nama Item"]; }).join(";")) + '" onclick="ksStokPutus_(this, \'Disetujui\')">Setujui</button> <button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksStokPutus_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
     }).join("");
     isi = '<p class="ks-info">Opname dari gudang. Item RJD yang BARU (sistem 0) butuh nilai satuan saat disetujui -- diminta lewat kotak isian; tanpa itu nilainya 0 dan persediaan kurang dicatat.</p>' +
       '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel" id="ks-stok-opname"><thead><tr><th>ID</th><th>Item</th><th>Status</th><th></th></tr></thead><tbody>' + (baris || '<tr><td colspan="4" class="rjd-beli-kosong">Belum ada opname.</td></tr>') + '</tbody></table></div>';
@@ -2351,7 +2351,7 @@ function ksLapRender_() {
     const as = d.aset || { aset: [] };
     isi = '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel" id="ks-lap-aset-tabel"><thead><tr><th>Aset</th><th>Kelompok</th><th>Perolehan</th><th class="ks-td-rp">Nilai</th><th class="ks-td-rp">Akumulasi</th><th class="ks-td-rp">Nilai buku</th><th></th></tr></thead><tbody>' +
       (as.aset || []).map(function (a) { return '<tr data-aset="' + ksEsc_(a.idAset) + '"' + (a.aktif ? '' : ' class="ks-lap-nonaktif"') + '><td><b>' + ksEsc_(a.nama) + '</b><div class="ks-sub ks-mono">' + ksEsc_(a.idAset) + '</div></td><td>' + ksEsc_(a.kelompok) + (a.aktif ? '' : ' <span class="ks-sub">nonaktif</span>') + '</td><td>' + ksEsc_(a.tanggalPerolehan) + ' &#183; ' + a.umurBulan + ' bln</td>' +
-        '<td class="ks-td-rp">' + ksLapRp_(a.perolehan) + '</td><td class="ks-td-rp">' + ksLapRp_(a.akumulasi) + '</td><td class="ks-td-rp">' + ksLapRp_(a.nilaiBuku) + '</td><td>' + (a.aktif ? '<button class="ks-btn ks-btn-kecil" type="button" onclick="ksAsetNonaktif(\'' + (typeof rjdAttrJs_ === "function" ? rjdAttrJs_(a.idAset) : ksEsc_(a.idAset)) + '\')"' + (KS_LAP_SIBUK ? ' disabled' : '') + '>Nonaktifkan</button>' : '') + '</td></tr>'; }).join("") +
+        '<td class="ks-td-rp">' + ksLapRp_(a.perolehan) + '</td><td class="ks-td-rp">' + ksLapRp_(a.akumulasi) + '</td><td class="ks-td-rp">' + ksLapRp_(a.nilaiBuku) + '</td><td>' + (a.aktif ? '<button class="ks-btn ks-btn-kecil ks-btn-bahaya" type="button" onclick="ksAsetNonaktif(\'' + (typeof rjdAttrJs_ === "function" ? rjdAttrJs_(a.idAset) : ksEsc_(a.idAset)) + '\')"' + (KS_LAP_SIBUK ? ' disabled' : '') + '>Nonaktifkan</button>' : '') + '</td></tr>'; }).join("") +
       '</tbody></table></div>' + (!(as.aset || []).length ? '<p class="ks-info" id="ks-lap-aset-kosong">Belum ada aset tetap. Catat mesin, kendaraan, atau bangunan di bawah; penyusutannya dihitung garis lurus per bulan dan masuk jurnal otomatis.</p>' : '') +
       '<div class="ks-saring ks-lap-form" id="ks-aset-form"><input id="ks-aset-nama" placeholder="nama aset"><select id="ks-aset-kelompok">' + KS_ASET_KELOMPOK.map(function (k) { return '<option value="' + k + '">' + k + '</option>'; }).join("") + '</select>' +
       '<input id="ks-aset-tanggal" type="date" title="tanggal perolehan"><input id="ks-aset-nilai" inputmode="decimal" placeholder="nilai perolehan"><input id="ks-aset-residu" inputmode="decimal" placeholder="nilai residu (opsional)"><input id="ks-aset-umur" inputmode="numeric" placeholder="umur (bulan)"><input id="ks-aset-catatan" placeholder="catatan">' +
@@ -2642,7 +2642,7 @@ function ksKbPinjamanTabel_(daftar, satuOrang) {
         '<td class="ks-td-rp ks-kb-p-sisa" data-label="sisa"><b>' + ksRp(p.sisa || 0) + '</b></td>' +
         '<td class="ks-td-rp ks-kb-p-cic" data-label="cicilan / gaji">' + (p.cicilan ? ksRp(p.cicilan) : '-') + (p.caraBayar === "Tunai" ? ' <small>tunai</small>' : '') + '</td><td class="ks-kb-p-st">' + ksEsc_(p.status) + '</td>' +
         '<td class="ks-kb-aksi-sel">' + (aktif ? '<button type="button" class="ks-btn-kecil" data-aksi="rencana" data-no="' + ksEsc_(p.no) + '">Ubah cicilan</button>' +
-          (!awal && !(p.terbayar > 0) ? '<button type="button" class="ks-btn-kecil ks-kb-batal" data-aksi="batal" data-no="' + ksEsc_(p.no) + '">Batalkan</button>' : '') : '') + '</td></tr>';
+          (!awal && !(p.terbayar > 0) ? '<button type="button" class="ks-btn-kecil ks-btn-bahaya ks-kb-batal" data-aksi="batal" data-no="' + ksEsc_(p.no) + '">Batalkan</button>' : '') : '') + '</td></tr>';
     }).join("") + '</tbody></table></div>';
 }
 
