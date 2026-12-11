@@ -378,6 +378,17 @@ body { padding-top: 0; }
   color: var(--ink-soft); border: 1px solid var(--line, #E5E0D6); border-radius: 999px; padding: 1px 8px; text-decoration: none; }
 .iv-aksi-link:hover { color: var(--ink); border-color: var(--ink); }
 .iv-aksi-link.iv-aksi-batal:hover { color: #8f2c22; border-color: #8f2c22; }
+/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026, dipilih dari pratinjau sekarang / peran saja / peran + garis navy).
+   Dulu Lihat, Ubah, Batalkan, Koreksi dan Hapus potongan sama-sama abu-abu bergaris pucat (1,2 : 1): tidak terbaca mana yang
+   berbahaya. Sekarang sama dengan Kas: NETRAL tulisan navy, BAHAYA tulisan merah #8f2c22 (Batalkan invoice, Hapus potongan),
+   garis #7A8499 dan isi putih. Tidak ada tombol MAJU kecil di halaman ini. Ukuran & letak tidak berubah.
+   LETAK DISENGAJA: blok ini di ATAS .iv-aksi-bukti -- tautan Bukti potong tetap hijau (ia penanda keadaan, bukan tindakan).
+   Sorotan Batalkan tetap aturan (0,3,0) di atas. jalan208 menjaganya. */
+.iv-cetak-link, .iv-hapus-link, .iv-aksi-link, .iv-pot-hapus { border-color: #7A8499; background: #FFFFFF; color: var(--navy, #172134); }
+.iv-aksi-link.iv-aksi-batal, .iv-pot-hapus { color: #8f2c22; }
+.iv-cetak-link:hover, .iv-hapus-link:hover, .iv-aksi-link:hover { color: var(--navy, #172134); border-color: var(--navy, #172134); }
+.iv-aksi-link.iv-aksi-batal:hover { color: #8f2c22; }
+@media (hover: hover) { .iv-cetak-link:hover, .iv-hapus-link:hover, .iv-aksi-link:hover, .iv-pot-hapus:hover { background: #EEF1F6; } }
 tr.iv-baris-batal .iv-nomor { text-decoration: line-through; color: var(--ink-soft); }
 tr.iv-baris-batal td { color: var(--ink-soft); }
 .iv-batal-info { margin-top: 4px; color: #8f2c22; white-space: normal; }

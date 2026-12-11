@@ -82,6 +82,10 @@
 .cr-btn { font: inherit; font-size: 15px; font-weight: 700; border-radius: 10px; padding: 10px 22px; min-height: 44px; border: 1px solid var(--navy-soft, #2A3754); background: #FFFFFF;
   color: var(--navy, #172134); box-shadow: 0 1px 2px rgba(23, 33, 52, .16); cursor: pointer; }
 .cr-btn-utama { background: var(--navy, #172134); color: #fff; border-color: var(--navy, #172134); }
+/* PERAN (Femri 11 Des 2026; lihat simpro-invoice.css): tindakan yang MEMBUANG catatan bertulisan merah #8f2c22 -- Batalkan uji,
+   Buang isian ini (.cr-btn-bahaya, dipasang simpro-cutting.js) dan x hapus baris (.cr-hapus, di bawah). Garis & isi tidak berubah
+   (sudah navy sejak v503). Tombol utama yang MENGUKUHKAN pembatalan (Batalkan uji di form) tetap berisi navy. jalan208. */
+.cr-btn.cr-btn-bahaya { color: #8f2c22; }
 .cr-btn:disabled { opacity: .6; cursor: wait; }
 @media (hover: hover) {
   .cr-btn:hover { background: #EEF1F6; border-color: var(--navy, #172134); }
@@ -230,7 +234,7 @@
    hanya untuk x yang HIDUP: selagi kartu roll utuh menyimpan, x-nya mati, dan x mati yang memerah saat disorot menjanjikan penghapusan
    yang tidak akan terjadi. :not(:disabled) aman DI SINI (tidak di .cr-btn:hover): .cr-hapus tidak punya varian aktif yang bisa
    dikalahkannya. x mati memudar seperti .cr-btn:disabled (dulu x mati tampak sama persis dengan x hidup). */
-.cr-hapus { width: 32px; height: 32px; border: 1px solid var(--navy-soft, #2A3754); border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134);
+.cr-hapus { width: 32px; height: 32px; border: 1px solid var(--navy-soft, #2A3754); border-radius: 8px; background: #FFFFFF; color: #8f2c22;
   box-shadow: 0 1px 2px rgba(23, 33, 52, .16); font-size: 18px; line-height: 1; cursor: pointer; }
 .cr-hapus:disabled { opacity: .6; cursor: wait; }
 @media (hover: hover) { .cr-hapus:not(:disabled):hover { background: #FBEDEB; border-color: var(--terra, #BD4335); color: var(--terra-deep, #9E3528); } }

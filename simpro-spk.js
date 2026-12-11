@@ -3105,7 +3105,7 @@ function spRenderRiwayatKeluar_() {
           return '<div class="sp-keluar-baris">' +
             '<span>' + rjdEscapeHtml_(x.warna || "-") +
               ' <small>' + rjdEscapeHtml_(per) + '</small></span>' +
-            '<button class="sp-btn-kecil" data-id="' + spEsc_(x.idKeluar) +
+            '<button class="sp-btn-kecil sp-btn-bahaya" data-id="' + spEsc_(x.idKeluar) +
               '" onclick="spBatalKeluar_(this.dataset.id)" type="button">Batalkan</button>' +
           '</div>';
         }).join("") +
@@ -4655,7 +4655,7 @@ function spKonfKartuHtml_(k) {
         '</div>' +
         '<div class="sp-konf-aksi">' +
           '<button class="sp-konf-btn batal" data-i="' + i + '" onclick="spTutupSelisih(this.dataset.i)" type="button">Batal</button>' +
-          '<button class="sp-konf-btn selisih" data-i="' + i + '" onclick="spKonfirmasiSelisih(this.dataset.i)" type="button">Simpan selisih</button>' +
+          '<button class="sp-konf-btn selisih maju" data-i="' + i + '" onclick="spKonfirmasiSelisih(this.dataset.i)" type="button">Simpan selisih</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -5201,7 +5201,7 @@ function spRenderTercatat_(jenis) {
               : terkunci
                 ? '<span class="sp-riw-kunci">sudah dikonfirmasi</span>'
                 : boleh
-                ? '<button class="sp-btn-kecil" type="button" data-jenis="' + spEsc_(jenis) + '" data-i="' + i +
+                ? '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-jenis="' + spEsc_(jenis) + '" data-i="' + i +
                   '" onclick="spBatalTercatat_(this.dataset.jenis, Number(this.dataset.i))">Batalkan</button>'
                 : '<span class="sp-riw-kunci">bukan bagianmu</span>') +
         '</td>' +
@@ -9408,7 +9408,7 @@ function spRenderDaftarGelaran_() {
                     "/p/cetak.html?jenis=sjpotongan&id=" + encodeURIComponent(g.idGelaran),
                     "Surat Jalan Potongan", g.idGelaran) + ' '
                 : '') +
-              '<button class="sp-btn-kecil" onclick="spBatalGelaran(\'' +
+              '<button class="sp-btn-kecil sp-btn-bahaya" onclick="spBatalGelaran(\'' +
               rjdAttrJs_(g.idGelaran) + '\')" type="button">Batalkan</button>')) + '</td>' +
         '</tr>';
       }).join("") +
@@ -9821,7 +9821,7 @@ function spRenderRoll_() {
           '<td data-label="Terpakai">&#8212;</td>' +
           '<td data-label="Sisa terukur">' + (diukur ? kgT(r.sisaTerukur) + ' kg' : '<small class="sp-roll-kg-ket">ditimbang di halaman Cutting per roll</small>') + '</td>' +
           '<td data-label="Kondisi"><span class="sp-roll-kondisi-auto">' + spEsc_(r.kondisiSisa || "-") + '</span></td>' +
-          '<td data-label=""><button class="sp-btn-kecil" onclick="spBatalRoll(\'' + rjdAttrJs_(r.idRoll) + '\')" type="button">Batal</button></td></tr>';
+          '<td data-label=""><button class="sp-btn-kecil sp-btn-bahaya" onclick="spBatalRoll(\'' + rjdAttrJs_(r.idRoll) + '\')" type="button">Batal</button></td></tr>';
       }
       // v204: sisa boleh diukur dalam satuan lain (roll 100 yds, diukur
       // dengan meteran). Terpakai karena itu dihitung di METER, lalu
@@ -9877,7 +9877,7 @@ function spRenderRoll_() {
           '<span class="sp-roll-kondisi-auto">' + spEsc_(spKondisiSisa_(
             (diukur ? r.sisaTerukur : null), satuanSisa, keM(r.panjangAwal, satuanRoll))) +
           '</span></td>' +
-        '<td data-label=""><button class="sp-btn-kecil" onclick="spBatalRoll(\'' +
+        '<td data-label=""><button class="sp-btn-kecil sp-btn-bahaya" onclick="spBatalRoll(\'' +
           rjdAttrJs_(r.idRoll) + '\')" type="button">Batal</button></td></tr>';
     }).join("");
 
@@ -10003,7 +10003,7 @@ function spTambahBarisRoll() {
             ' value="' + u + '">' + u + '</option>';
         }).join("") +
       '</select></td>' +
-      '<td data-label=""><button class="sp-btn-kecil" onclick="this.closest(\'tr\').remove()" ' +
+      '<td data-label=""><button class="sp-btn-kecil sp-btn-bahaya" onclick="this.closest(\'tr\').remove()" ' +
         'type="button">&#10005;</button></td>' +
     '</tr>');
 }
@@ -10554,7 +10554,7 @@ function spRiwayatTahap_(riwayat) {
         (x.dikerjakanOleh ? '<span>' + spEsc_(x.dikerjakanOleh) + '</span>' : '') +
         (x.catatan ? '<i>' + spEsc_(x.catatan) + '</i>' : '') +
         (x.idProgres
-          ? '<button class="sp-btn-kecil" onclick="spBatalTahap(\'' +
+          ? '<button class="sp-btn-kecil sp-btn-bahaya" onclick="spBatalTahap(\'' +
             rjdAttrJs_(x.idProgres) + '\')" type="button">Batalkan</button>' : '') +
       '</div>';
     }).join("") +
@@ -12754,7 +12754,7 @@ function spBeliBarisItemHtml_(i, opsi) {
     '<td><input type="text" class="rjd-beli-satuan" value="' + spBeliE_(opsi.satuan || "pcs") + '" maxlength="10"></td>' +
     (opsi.tanpaEstimasi ? '' : '<td><input type="text" class="rjd-beli-estimasi" inputmode="numeric" placeholder="Rp (opsional)"></td>') +
     (opsi.roll ? '<td><input type="text" class="rjd-beli-roll" placeholder="no roll" maxlength="40"></td>' : '<td><input type="text" class="rjd-beli-ket" placeholder="keterangan" maxlength="200"></td>') +
-    '<td><button type="button" class="sp-btn rjd-beli-hapus" aria-label="Hapus baris" onclick="spBeliHapusBaris_(this)">&times;</button></td></tr>' +
+    '<td><button type="button" class="sp-btn sp-btn-bahaya rjd-beli-hapus" aria-label="Hapus baris" onclick="spBeliHapusBaris_(this)">&times;</button></td></tr>' +
     (i === 0 ? '<datalist id="rjd-beli-kain">' + kain + '</datalist>' : '');
 }
 function spBeliHapusBaris_(btn) { const tb = btn.closest("tbody"); const tr = btn.closest("tr"); if (tb && tb.querySelectorAll("tr.rjd-beli-item").length > 1) tr.remove(); }
@@ -12834,7 +12834,7 @@ function spBeliHtmlTerima_() {
     return '<tr data-id="' + spBeliE_(id) + '"' + (pembalik ? ' class="rjd-beli-pembalik"' : '') + '><td class="rjd-beli-kode-sel">' + spBeliE_(id) + (pembalik ? '<br><small>membatalkan ' + spBeliE_(s.Membatalkan) + '</small>' : '') + '</td><td>' + spBeliE_(s.Tanggal) + '</td>' +
       '<td>' + spBeliE_(s["ID PO Supplier"] || ("milik " + s.Pemilik + (s["ID Klien"] ? " " + s["ID Klien"] : ""))) + '</td>' +
       '<td>' + b.map(function (o) { return spBeliE_(o["Nama Item"] + " " + o["Qty Terima"] + " " + o.Satuan + (o["No Roll"] ? " (" + o["No Roll"] + ")" : "")); }).join("<br>") + '</td>' +
-      '<td>' + spBeliE_(s["Diterima Oleh"]) + '</td><td>' + (boleh && !pembalik && !dibalik[id] ? '<button type="button" class="sp-btn rjd-beli-kecil" data-aksi="batal-gr" data-id="' + spBeliE_(id) + '" onclick="spBeliBatalGR_(this)">Batalkan</button>' : '') + '</td></tr>';
+      '<td>' + spBeliE_(s["Diterima Oleh"]) + '</td><td>' + (boleh && !pembalik && !dibalik[id] ? '<button type="button" class="sp-btn sp-btn-bahaya rjd-beli-kecil" data-aksi="batal-gr" data-id="' + spBeliE_(id) + '" onclick="spBeliBatalGR_(this)">Batalkan</button>' : '') + '</td></tr>';
   }).join("");
   return '<p class="sp-info">Catat barang yang DATANG: pilih PO supplier-nya, isi qty yang benar-benar diterima (boleh sebagian; sisanya bisa diterima lagi nanti). Kain titipan klien tanpa PO: pilih "Tanpa PO".' + (boleh ? '' : ' <b>Bagianmu bukan gudang -- form ini hanya bisa dibaca.</b>') + '</p>' +
     '<form class="rjd-beli-form" id="sp-gr-form" onsubmit="return false">' +
@@ -12971,7 +12971,7 @@ function spGudangRender_() {
 function spGudangBarisOpHtml_(i) {
   return '<tr class="rjd-beli-item"><td><input type="text" class="rjd-beli-nama" list="sp-stok-kain" placeholder="nama item" maxlength="80"></td><td><input type="text" class="rjd-beli-kode" list="sp-stok-kain" maxlength="40"></td>' +
     '<td><select class="rjd-beli-pemilik"><option value="RJD">RJD</option><option value="Klien">Klien</option></select></td><td><input type="text" class="rjd-beli-qty" inputmode="decimal" placeholder="0"></td><td><input type="text" class="rjd-beli-satuan" value="m" maxlength="10"></td>' +
-    '<td><input type="text" class="rjd-beli-ket" maxlength="200" placeholder="mis. hitung bersama Ani"></td><td><button type="button" class="sp-btn rjd-beli-hapus" aria-label="Hapus baris" onclick="spBeliHapusBaris_(this)">&times;</button></td></tr>';
+    '<td><input type="text" class="rjd-beli-ket" maxlength="200" placeholder="mis. hitung bersama Ani"></td><td><button type="button" class="sp-btn sp-btn-bahaya rjd-beli-hapus" aria-label="Hapus baris" onclick="spBeliHapusBaris_(this)">&times;</button></td></tr>';
 }
 function spGudangTambahBaris_() { const tb = document.querySelector("#sp-op-item tbody"); if (tb) tb.insertAdjacentHTML("beforeend", spGudangBarisOpHtml_(tb.querySelectorAll("tr").length)); }
 function spGudangKirimOpname_(btn) {
@@ -13579,7 +13579,7 @@ function spKmsDetailHtml_() {
           '<button class="sp-btn-kecil" type="button" data-kms-aksi="isi-karung" data-id="' + id + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Masukkan</button>' +
           '<label class="sp-kms-f sp-kms-f-angka">Berat kg<input type="text" inputmode="decimal" data-kms-berat="' + id + '"/></label>' +
           '<button class="sp-btn-kecil" type="button" data-kms-aksi="tutup-karung" data-id="' + id + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Tutup karung</button>' +
-          (k.plastik ? '' : '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-karung" data-id="' + id + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Batalkan</button>') + '</span>'
+          (k.plastik ? '' : '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-karung" data-id="' + id + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Batalkan</button>') + '</span>'
         : (k.status === "Tertutup" && draft ? '<button class="sp-btn-kecil" type="button" data-kms-aksi="buka-karung" data-id="' + id + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Buka</button>' : '');
       return '<div class="sp-kms-kr"><span><b>' + no + '</b> <span class="sp-kms-st sp-kms-st-' + esc(k.status.toLowerCase()) + '">' + esc(k.status) + '</span> ' + k.plastik + ' plastik &#183; ' + k.pcs + ' pcs' + (k.beratKg ? ' &#183; ' + spKmsKg_(k.beratKg) + ' kg' : '') + spKmsKondisiHtml_(k) + '</span>' + kanan +
         ((k.set || []).length ? '<div class="sp-kms-krsetwrap">' + k.set.map(spKmsSetBarisHtml_).join("") + '</div>' : '') + '</div>';   // 1E
@@ -13592,7 +13592,7 @@ function spKmsDetailHtml_() {
     rentang.map(function (r) {
       const nom = spKmsNo_(r.awal) + (r.akhir > r.awal ? "–" + spKmsNo_(r.akhir) : ""), n = r.ids.length, kr = r.idKarung ? kodeK[r.idKarung] : null;
       // Sel aksi kosong (rentang di karung TERTUTUP) diberi kelas sendiri: di mode kartu HP ia disembunyikan, bukan jadi baris kosong bergaris.
-      const tombolR = (kr && kr.status === "Tertutup" ? '' : '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-rentang" data-ids="' + esc(r.ids.join(",")) + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Batalkan</button>') +
+      const tombolR = (kr && kr.status === "Tertutup" ? '' : '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-rentang" data-ids="' + esc(r.ids.join(",")) + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Batalkan</button>') +
         (kr && kr.status === "Terbuka" ? ' <button class="sp-btn-kecil" type="button" data-kms-aksi="keluar-rentang" data-ids="' + esc(r.ids.join(",")) + '"' + mati(bolehIsi, "Bukan bagian gudang/packing") + '>Keluarkan</button>' : '');
       const aksi = draft ? (tombolR ? '<td class="sp-td-aksi" data-label="">' + tombolR + '</td>' : '<td class="sp-kms-kosong" data-label=""></td>') : '';
       // 1G: plastik gabung -- nama set + warna·size, anggota di bawahnya; isi dihitung SET, pcs = jumlah semua baris isinya
@@ -13618,20 +13618,20 @@ function spKmsDetailHtml_() {
   const isiPutus = draft
     ? '<label class="sp-kms-f">Diperiksa oleh<input id="sp-kms-diperiksa" type="text" maxlength="60"/></label>' +
       '<button class="sp-simpan-btn" type="button" data-kms-aksi="tutup-packing"' + mati(putus, alasanPutus) + '>' + (susulan ? 'Tutup &amp; tautkan ke ' + esc(susulan.idPengiriman) : 'Tutup packing') + '</button> ' +
-      '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>'
+      '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>'
     : (pk.status === "Ditutup" ? '<button class="sp-btn-kecil" type="button" data-kms-aksi="buka-packing"' + mati(putus, alasanPutus) + '>Buka kembali</button> ' +
-      '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>' + formTerbit
+      '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-packing"' + mati(putus, alasanPutus) + '>Batalkan packing</button>' + formTerbit
     : (pk.status === "Terbit" && pk.idPengiriman ? (susulan
       // D23: packing susulan yang sudah ditautkan -- isinya salah? Buka kembali melepas tautannya; surat jalan & invoicenya tidak tersentuh
       ? '<p class="sp-info">Packing susulan ini sudah <b>ditautkan</b> ke surat jalan <b>' + esc(pk.idPengiriman) + '</b>. Isi packing-nya salah? Buka kembali: tautannya dilepas, packing kembali Draft, ' +
         'surat jalan dan invoicenya tidak berubah.</p><button class="sp-btn-kecil" type="button" data-kms-aksi="buka-packing"' + mati(putus, alasanPutus) + '>Buka kembali (lepas tautan)</button> '
       : '<p class="sp-info">Surat jalan <b>' + esc(pk.idPengiriman) + '</b> sudah terbit. Batalkan hanya kalau surat jalannya salah dan BELUM ditagih: ' +
-      'packing kembali Ditutup, nomornya tidak dipakai ulang.</p>') + '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-sj" data-id="' + esc(pk.idPengiriman) + '"' + mati(putus, alasanPutus) + '>Batalkan surat jalan</button>' +
+      'packing kembali Ditutup, nomornya tidak dipakai ulang.</p>') + '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-sj" data-id="' + esc(pk.idPengiriman) + '"' + mati(putus, alasanPutus) + '>Batalkan surat jalan</button>' +
       spKmsFormTerimaHtml_(dt, hariIni, mati(putus, alasanPutus))
     : (pk.status === "Diterima" ? '<p class="sp-info">Diterima <b>' + rjdLpTgl_(pk.tanggalDiterima) + '</b>' + (pk.diterimaOleh ? ' oleh <b>' + esc(pk.diterimaOleh) + '</b>' : '') +
       (pk.penerimaanDicatatOleh ? ' (dicatat ' + esc(pk.penerimaanDicatatOleh) + ')' : '') + (pk.karungBukanBaik ? ' &#183; <span class="sp-kms-minus">' + pk.karungBukanBaik + ' karung bukan Baik</span>' : '') +
       '. Surat jalan ' + esc(pk.idPengiriman) + ' tidak bisa dibatalkan selama penerimaannya tercatat. Salah catat? Batalkan penerimaan: packing kembali Terbit, isi lama tersimpan di riwayat.</p>' +
-      '<button class="sp-btn-kecil" type="button" data-kms-aksi="batal-terima"' + mati(putus, alasanPutus) + '>Batalkan penerimaan</button>'
+      '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-kms-aksi="batal-terima"' + mati(putus, alasanPutus) + '>Batalkan penerimaan</button>'
     : '<p class="sp-info">Tidak ada keputusan untuk status ' + esc(pk.status) + '.</p>'))) +
     (pk.riwayatPenerimaan ? '<details class="sp-kms-riwayat"><summary>Riwayat penerimaan yang dibatalkan (' + pk.riwayatPenerimaan.split("\n").length + ')</summary><div>' +
       pk.riwayatPenerimaan.split("\n").map(function (x) { return '<p>' + esc(x) + '</p>'; }).join("") + '</div></details>' : '');

@@ -588,7 +588,7 @@ function crUjiKartu_() {
       '<small> uji ' + crEsc_(crTglTeks_(u.tanggal)) + ', ' + crAngka_(u.panjangCm) + ' cm = ' + crAngka_(u.beratG) + ' g' + (u.oleh ? ', oleh ' + crEsc_(u.oleh) : '') +
       (dipakai ? ' &#183; dipakai ' + crEsc_(u.roll.join(", ")) : '') + '</small></span>' +
       '<span class="cr-uji-aksi"><button class="cr-btn" type="button" data-uji-koreksi="' + crEsc_(u.idUji) + '">Koreksi</button>' +
-      '<button class="cr-btn" type="button" data-uji-batal="' + crEsc_(u.idUji) + '"' + (dipakai ? ' disabled title="Dipakai ' + dipakai + ' roll -- pakai Koreksi"' : '') + '>Batalkan</button></span>' +
+      '<button class="cr-btn cr-btn-bahaya" type="button" data-uji-batal="' + crEsc_(u.idUji) + '"' + (dipakai ? ' disabled title="Dipakai ' + dipakai + ' roll -- pakai Koreksi"' : '') + '>Batalkan</button></span>' +
       (dipakai ? '<small class="cr-uji-kunci">Tidak bisa dibatalkan: dipakai ' + dipakai + ' roll. Kalau ukurannya salah, pakai Koreksi.</small>' : '') + '</div>';
   }).join("");
   h += st ? crUjiFormHtml_(st) : '<div class="cr-aksi"><button class="cr-btn' + (aktif.length ? '' : ' cr-btn-utama') + '" type="button" data-uji-baru="1">' + (aktif.length ? '+ Lot baru' : 'Isi uji gramasi') + '</button></div>';
@@ -1224,7 +1224,7 @@ function crDrafBilahHtml_() {
   if (!CR.drafInfo) return "";
   return '<div class="cr-draf" role="status"><span><b>Isian dipulihkan:</b> ' + CR.drafInfo.n + ' baris yang belum disimpan' +
     (CR.drafInfo.t ? ' (terakhir diubah ' + crDrafWaktu_(CR.drafInfo.t) + ')' : '') + '. Periksa, lalu Simpan semua.</span>' +
-    '<button class="cr-btn cr-draf-buang" id="cr-draf-buang" type="button">Buang isian ini</button></div>';
+    '<button class="cr-btn cr-btn-bahaya cr-draf-buang" id="cr-draf-buang" type="button">Buang isian ini</button></div>';
 }
 function crDrafBuang_() {
   if (CR.menyimpan || CR.drafLain || !window.confirm("Buang semua baris yang belum disimpan di tabel ini?")) return;   // terkunci: draf itu milik tab lain

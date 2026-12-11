@@ -710,7 +710,14 @@ body.jm-fokus .jm-wrap{ max-width: none; padding-left: 12px; padding-right: 12px
 .jm-catatan > summary::-webkit-details-marker { display: none; }
 .jm-catatan-lihat::after { content: "lihat"; margin-left: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .jm-catatan[open] .jm-catatan-lihat::after { content: "tutup"; }
-.jm-btn-kecil{ padding: 2px 10px; font-size: 12px; height: auto; margin-left: 6px; vertical-align: middle; }
+.jm-btn-kecil{ padding: 2px 10px; font-size: 12px; height: auto; margin-left: 6px; vertical-align: middle; border-color: #7A8499; }
+/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026; lihat simpro-invoice.css). Dulu Hapus / Hapus semua / Buang / x hapus baris
+   tampil persis seperti Ubah. Sekarang BAHAYA bertulisan merah #8f2c22; yang lain NETRAL (tulisan --ink dari .jm-btn, tidak diubah).
+   Garis #7A8499 hanya untuk tombol KECIL (.jm-btn-kecil, .jm-kal-ubah) -- tombol bilah (.jm-btn polos) tidak disentuh.
+   Spesifisitas (0,1,0) DISENGAJA: sorotan .jm-btn:hover (0,2,0) tetap menggelapkan garisnya. .jm-btn-bahaya dipasang simpro-jadwal.js
+   (Buang di antrean); .jm-btn-hapus-tak dan .jm-rc-hapus sudah berkelas sendiri. jalan208. */
+.jm-btn-hapus-tak, .jm-rc-hapus, .jm-btn-bahaya { color: #8f2c22; }
+@media (hover: hover) { .jm-btn-kecil:hover, .jm-kal-ubah:hover { background: #EEF1F6; } }
 
 /* ---------- v257: item rencana = request cepat dari form jadwal ---------- */
 .jm-tautan-rencana{ font-size: 12px; color: var(--thread, #C2410C); text-decoration: none; align-self: flex-start; margin-top: 2px; }
@@ -1077,7 +1084,7 @@ table.jm-beban td.jm-beban-lebih{ color: #8A2A22; font-weight: 700; background: 
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-soft, #5F6B7A);
 }
 .jm-kal-ubah {
-  border: 1px solid var(--line, #E5E0D6); background: #fff; border-radius: 6px;
+  border: 1px solid #7A8499; background: #fff; border-radius: 6px;
   padding: 1px 6px; font-family: inherit; font-size: 10px; font-weight: 600;
   color: var(--ink, #17212F); cursor: pointer; line-height: 1.5;
 }

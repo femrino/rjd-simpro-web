@@ -195,9 +195,13 @@ body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
 .sp-konf-btn { flex: 1; padding: 11px 0; border-radius: 9px; font-size: 13px; font-weight: 700;
   cursor: pointer; border: 1px solid transparent; transition: opacity .15s; }
 .sp-konf-btn:hover { opacity: .88; }
-.sp-konf-btn.terima { background: #2C6B3F; color: var(--white); }
-.sp-konf-btn.selisih { background: var(--white); color: #8A5D1F; border-color: #E3C388; }
-.sp-konf-btn.batal { background: var(--white); color: var(--ink-soft); border-color: var(--line-soft); }
+/* PERAN (Femri 11 Des 2026): dulu Terima sesuai HIJAU dan Ada selisih kuning tua -- dua warna yang di halaman lain berarti
+   keadaan, bukan tindakan. Sekarang MAJU = isi navy (Terima sesuai, Simpan selisih lewat .maju), NETRAL = putih bergaris
+   #7A8499 bertulisan navy (Ada selisih, Batal). .maju DI BAWAH .selisih: seri (0,2,0) diputus urutan. jalan208. */
+.sp-konf-btn.terima { background: var(--navy, #172134); border-color: var(--navy, #172134); color: var(--white); }
+.sp-konf-btn.selisih { background: var(--white); color: var(--navy, #172134); border-color: #7A8499; }
+.sp-konf-btn.batal { background: var(--white); color: var(--navy, #172134); border-color: #7A8499; }
+.sp-konf-btn.maju { background: var(--navy, #172134); border-color: var(--navy, #172134); color: var(--white); }
 
 .sp-konf-selisih { border-top: 1px solid var(--line-soft); margin-top: 12px; padding-top: 12px; }
 .sp-konf-hint { font-size: 11.5px; color: var(--ink-soft); font-style: italic; margin: 0 0 10px; }
@@ -268,9 +272,10 @@ body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
   background: var(--cream); border-radius: 6px; padding: 4px 10px; }
 .sp-riw-status.batal { background: #FDECEA; color: #8F2C22; }
 .sp-riw-kunci { font-size: 10.5px; color: var(--ink-soft); font-style: italic; }
-.sp-riw-btn { font-size: 12px; font-weight: 700; color: var(--thread); background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 8px; padding: 6px 13px; cursor: pointer; }
-.sp-riw-btn:hover { border-color: var(--thread); }
+/* PERAN: Batalkan di Riwayat = BAHAYA. Dulu merah bata --thread (warna aksen); sekarang merah bahaya #8f2c22, garis #7A8499. */
+.sp-riw-btn { font-size: 12px; font-weight: 700; color: #8f2c22; background: var(--white);
+  border: 1px solid #7A8499; border-radius: 8px; padding: 6px 13px; cursor: pointer; }
+.sp-riw-btn:hover { border-color: #8f2c22; }
 
 /* 5 tab -- di layar sempit harus bisa turun baris, kalau tidak tabnya
    terhimpit sampai tulisannya tidak terbaca. */
@@ -332,10 +337,34 @@ body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
 .sp-chip { display: inline-block; background: var(--white); border: 1px solid var(--line-soft);
   border-radius: 7px; padding: 3px 9px; margin-right: 5px; font-size: 12px; }
 
-.sp-btn-kecil { background: none; border: 1px solid var(--line); border-radius: 7px;
-  padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--ink-soft);
+/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026, dipilih dari pratinjau sekarang / peran saja / peran + garis navy;
+   sama dengan Kas v503). Dulu .sp-btn-kecil abu-abu tanpa isi bergaris --line (1,2 : 1), dan disorot memerah (--thread)
+   apa pun tindakannya -- 'Batalkan packing' tidak bisa dibedakan dari 'Label plastik'. Sekarang:
+     NETRAL (bawaan): isi putih, garis #7A8499, tulisan navy; disorot TIDAK lagi memerah.
+     BAHAYA (.sp-btn-bahaya, tulisan merah #8f2c22): semua Batalkan / Batal catatan dan x hapus baris. Dipasang simpro-spk.js.
+     MAJU: di halaman ini tombol maju adalah tombol besarnya (.sp-simpan-btn, .sp-btn-utama, .sp-konf-btn.terima / .maju).
+   ATURAN DASAR DIUBAH DI TEMPAT, bukan ditimpa di ujung berkas: kelas pendamping di bawahnya (.sp-belumqc-btn, .sp-kms-baca,
+   aturan kedua .sp-btn-kecil di blok 16px) tetap menang seri seperti sebelumnya. Ukuran tidak berubah. jalan208. */
+.sp-btn-kecil { background: #FFFFFF; border: 1px solid #7A8499; border-radius: 7px;
+  padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--navy, #172134);
   cursor: pointer; font-family: inherit; }
-.sp-btn-kecil:hover { border-color: var(--thread); color: var(--thread); }
+.sp-btn-kecil:hover { border-color: var(--navy, #172134); color: var(--navy, #172134); }
+@media (hover: hover) { .sp-btn-kecil:hover { background: #EEF1F6; } }
+.sp-btn-kecil.sp-btn-bahaya, .sp-btn-kecil.sp-btn-bahaya:hover, .sp-btn.sp-btn-bahaya { color: #8f2c22; }
+/* .sp-btn / .sp-btn-utama: dipakai 19 kali oleh fase Beli, Kebutuhan bahan dan Laporan di simpro-spk.js tetapi TIDAK PERNAH
+   didefinisikan (nisan Marker & Gelaran di bawah, dan nisan subtab Packing) -- tombolnya tampil sebagai tombol bawaan browser.
+   Didefinisikan di sini bersama peran: polos = NETRAL, .sp-btn-utama = MAJU (isi navy). Baris kecil pembelian
+   (.rjd-beli-hapus / .rjd-beli-kecil, ukurannya dari simpro-global.css) dipertahankan lewat aturan (0,2,0) -- tanpa itu .sp-btn
+   menang seri karena berkas ini dimuat belakangan dan tombol x di tabel membesar. */
+.sp-btn { background: #FFFFFF; border: 1px solid #7A8499; border-radius: 9px; padding: 8px 14px; font-family: inherit; font-size: 13px;
+  font-weight: 600; line-height: 1.2; color: var(--navy, #172134); cursor: pointer; }
+.sp-btn.sp-btn-utama { background: var(--navy, #172134); border-color: var(--navy, #172134); color: #fff; font-weight: 700; }
+.sp-btn:disabled { opacity: .55; cursor: not-allowed; }
+.sp-btn.rjd-beli-hapus, .sp-btn.rjd-beli-kecil { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+@media (hover: hover) {
+  .sp-btn:not(:disabled):hover { background: #EEF1F6; border-color: var(--navy, #172134); }
+  .sp-btn.sp-btn-utama:not(:disabled):hover { background: var(--navy-soft, #2A3754); border-color: var(--navy-soft, #2A3754); }
+}
 
 /* Penandaan selisih kain. Wajar TIDAK diberi warna sama sekali -- kalau semua
    baris berwarna, yang perlu diperiksa tidak menonjol lagi. */
@@ -1507,10 +1536,12 @@ body.sp-siap #sp-subtabs { visibility: visible; }
 /* v383: tombol Edit order di baris Orderan Berjalan -- bahasa visual .db-po-terbit (order-list): tautan bertepi,
    bukan tombol besar, supaya baris yang sudah bisa diklik tidak punya dua target yang saling berebut. */
 .sp-ord-aksi { margin-top: 5px; }
-.sp-ord-edit { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700; color: var(--thread, #B23A2A);
-  background: var(--white, #fff); border: 1px solid var(--terra-light, #E8A49C); border-radius: 6px; padding: 3px 9px;
+/* PERAN: Edit = NETRAL. Dulu merah bata --thread dan disorot berisi merah -- merah sekarang hanya berarti tindakan berbahaya. */
+.sp-ord-edit { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700; color: var(--navy, #172134);
+  background: var(--white, #fff); border: 1px solid #7A8499; border-radius: 6px; padding: 3px 9px;
   cursor: pointer; line-height: 1.2; transition: background .15s, color .15s; }
-.sp-ord-edit:hover { background: var(--thread, #B23A2A); color: var(--white, #fff); }
+.sp-ord-edit:hover { border-color: var(--navy, #172134); }
+@media (hover: hover) { .sp-ord-edit:hover { background: #EEF1F6; } }
 
 @media (max-width: 760px) {
   /* Bilah alat menumpuk penuh: dropdown setengah lebar bersebelahan lebih
@@ -2395,7 +2426,8 @@ button.sp-cetak-btn { border: 0; font-family: inherit; cursor: pointer; line-hei
    Panel dibuat JS (#sp-panel-kemas). Kotak isian mewarisi aturan luas panel (16px, padding 12/14 -- PF-12);
    di sini cuma LEBAR dan tata letaknya. Tombol aksi baris memakai .sp-btn-kecil dengan kotak sentuh 32px
    (bukan 26px -- temuan PF-7), karena di lantai packing tombolnya ditekan dengan tangan yang memegang barang.
-   Kelas .sp-btn TIDAK dipakai: ia tidak pernah didefinisikan (nisan di atas, Marker & Gelaran).
+   Kelas .sp-btn TIDAK dipakai di sini (saat blok ini ditulis ia belum didefinisikan; sejak peran tombol 11 Des 2026 ia ADA --
+   lihat blok PERAN di dekat .sp-btn-kecil -- tetapi packing tetap memakai .sp-btn-kecil 32px).
    ============================================================ */
 .sp-kms-sub { display: block; font-size: 11.5px; color: var(--ink-soft); font-weight: 400; margin-top: 2px; }
 h4 .sp-kms-sub { display: inline; margin-left: 6px; }

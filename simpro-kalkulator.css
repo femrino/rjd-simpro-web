@@ -177,8 +177,22 @@
 .pj-angka { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pj-mono { font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
 .pj-awas, .pj-awas .kh-sub { color: #8f2c22; }
-.pj-kecil { font-family: inherit; font-size: 12px; padding: 5px 10px; min-height: 30px; border-radius: 8px; border: 1px solid var(--line, #E5E0D6); background: #fff; color: var(--ink, #17212F); cursor: pointer; margin: 2px 4px 2px 0; }
+.pj-kecil { font-family: inherit; font-size: 12px; padding: 5px 10px; min-height: 30px; border-radius: 8px; border: 1px solid #7A8499; background: #fff; color: var(--navy, #172134); cursor: pointer; margin: 2px 4px 2px 0; white-space: nowrap; }
 .pj-kecil:disabled { opacity: .55; cursor: default; }
+/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026; lihat simpro-invoice.css). Dulu Terkirim, Disetujui, Jadikan order, Batal
+   semuanya putih sama rata. Sekarang sama dengan Kas:
+     NETRAL (bawaan, tulisan navy): Muat ulang, Form baru, Ubah, Terkirim, Perpanjang.
+     BAHAYA (.pj-bahaya, tulisan merah): Batal, Nonaktifkan, x hapus warna.
+     MAJU   (.pj-maju, isi navy bertulisan putih): Disetujui, Jadikan order -- paling banyak satu per baris.
+   Kelas peran dipasang simpro-kalkulator.js. Sorotan dikurung @media (hover: hover); sorotan maju memakai :not(:disabled) supaya
+   tombol maju yang MATI (PJ_SIBUK) tidak memutih bertulisan putih -- urutan: sorotan umum dulu, baru aturan peran.
+   white-space: nowrap di aturan dasar: di HP sel aksi cuma 95 px dan 'Jadikan order' terlipat DUA baris (40 px) -- sudah begitu
+   sebelum peran (terukur sama pada huruf 400), baru terlihat mengganggu sesudah tombolnya berisi navy. Tabelnya memang digulir
+   mendatar di HP (.pj-tabelwrap), jadi ongkosnya tabel 670 -> 688 px di dalam penggulir yang sudah ada. jalan208 U5. */
+@media (hover: hover) { .pj-kecil:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
+.pj-kecil.pj-bahaya { color: #8f2c22; }
+.pj-kecil.pj-maju { background: var(--navy, #172134); border-color: var(--navy, #172134); color: #fff; font-weight: 600; }
+@media (hover: hover) { .pj-kecil.pj-maju:not(:disabled):hover { background: var(--navy-soft, #2A3754); border-color: var(--navy-soft, #2A3754); } }
 .pj-aksi-sel { white-space: normal; }
 .pj-ringkas { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; font-size: 13px; }
 .pj-ringkas b { color: var(--ink, #17212F); }

@@ -1126,7 +1126,7 @@ function jmRenderAntrean_() {
         return '<li><span class="jm-antrean-label">' + jmEsc_(x.label || x.action) + '</span> \u2014 ' + jmEsc_(x.alasan || "?") +
           ' <button class="jm-btn jm-btn-kecil" data-id="' + jmEsc_(x.id) + '" onclick="jmAntreanBukaForm_(this.dataset.id)" type="button">Buka di form</button>' +
           ' <button class="jm-btn jm-btn-kecil" data-id="' + jmEsc_(x.id) + '" onclick="jmAntreanCobaLagi_(this.dataset.id)" type="button">Coba lagi</button>' +
-          ' <button class="jm-btn jm-btn-kecil" data-id="' + jmEsc_(x.id) + '" onclick="jmAntreanBuang_(this.dataset.id)" type="button">Buang</button></li>';
+          ' <button class="jm-btn jm-btn-kecil jm-btn-bahaya" data-id="' + jmEsc_(x.id) + '" onclick="jmAntreanBuang_(this.dataset.id)" type="button">Buang</button></li>';
       }).join("") + '</ul></div>';
   }
   el.innerHTML = html;

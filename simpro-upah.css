@@ -234,8 +234,18 @@
 .up-slip-bilah label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft, #5F6B7A); }
 .up-slip-bilah select, .up-slip-bilah input { padding: 8px 10px; border: 1px solid var(--line, #E5E0D6); border-radius: 9px; font-family: inherit; font-size: 13.5px; }
 .up-btn-kecil { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
-.up-btn-putih { background: #fff; color: var(--navy, #17212F); border: 1px solid var(--line, #E5E0D6); }
-.up-btn-putih:hover { background: var(--paper, #FAF7F2); color: var(--navy, #17212F); }
+/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026; lihat simpro-invoice.css).
+     NETRAL (.up-btn-putih, tulisan navy, garis #7A8499): Muat ulang, Muat slip, Coba lagi, Hitung ulang, Lihat slip, Ubah,
+            Salin angka untuk HCM -- yang lima terakhir dulu BERISI navy seperti tombol yang memajukan pekerjaan.
+     BAHAYA (.up-btn-bahaya di atas .up-btn-putih, tulisan merah #8f2c22): Batal slip, Batalkan slip, Batal gajian, Batalkan
+            nominasi, Batalkan penetapan -- dulu tampil persis tombol netral.
+     MAJU   (.up-btn-kecil TANPA .up-btn-putih, isi navy -- rupa lama, tidak diubah): Simpan, Bayar, Impor, Catat nominasi,
+            Tambal sekarang. Bayar tunai / akun beda tetap berwarna sendiri.
+   .up-btn-putih:hover SENGAJA di luar @media (hover): ia yang menahan .up-btn:hover (isi jingga) di layar sentuh.
+   .up-btn.up-btn-bahaya:hover (0,3,0) menahan tulisannya tetap merah saat disorot. jalan208. */
+.up-btn-putih { background: #fff; color: var(--navy, #17212F); border: 1px solid #7A8499; }
+.up-btn-putih:hover { background: #EEF1F6; color: var(--navy, #17212F); border-color: var(--navy, #17212F); }
+.up-btn.up-btn-bahaya, .up-btn.up-btn-bahaya:hover { color: #8f2c22; }
 .up-btn:disabled { opacity: .55; cursor: not-allowed; }
 .up-slip-pesan { font-size: 13px; margin: 8px 0; min-height: 1em; }
 .up-slip-ok { color: #1D6B3A; }

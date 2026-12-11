@@ -671,7 +671,7 @@ function upSlipTabel_() {
       '<td class="up-slip-aksi">' + (sunting
         ? '<button class="up-btn up-btn-kecil" type="button" onclick="event.stopPropagation(); upSlipSimpanEdit(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Simpan</button> <button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipEditBatal()">Batal ubah</button>'
         : (isDraf ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipEdit(\'' + idJs + '\')">Ubah</button> ' : '') +
-          (st !== "Dibatalkan" && !(hcm && st === "Dibayar") ? '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="event.stopPropagation(); upSlipBatal(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Batal</button>' : '')) + '</td></tr>' + rinci;
+          (st !== "Dibatalkan" && !(hcm && st === "Dibayar") ? '<button class="up-btn up-btn-kecil up-btn-putih up-btn-bahaya" type="button" onclick="event.stopPropagation(); upSlipBatal(\'' + idJs + '\')"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Batal</button>' : '')) + '</td></tr>' + rinci;
   }).join("");
   // mode kartu HP (CSS .up-s-kartu) hanya untuk tabel TANPA kolom tambahan: kolom itu tidak punya tempat di kartu dua kolom
   const kartu = !kol.pilih && !kol.pcs && !kol.tunj && !kol.thr && !kol.lain;
@@ -685,11 +685,11 @@ function upSlipRender_() {
   const judul = '<div class="up-slip-judul">Slip gaji</div>';
   const per = UP_SLIP_PERIODE || upSlipPeriode_();
   const rentang = '<label>Dari<input id="up-slip-dari" type="date" value="' + upEsc_(per.dari) + '"></label><label>Sampai<input id="up-slip-sampai" type="date" value="' + upEsc_(per.sampai) + '"></label>' +
-    '<button id="up-slip-muat" class="up-btn up-btn-kecil" type="button" onclick="upSlipGantiRentang()"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Muat slip</button>';
+    '<button id="up-slip-muat" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipGantiRentang()"' + (UP_SLIP_SIBUK ? ' disabled' : '') + '>Muat slip</button>';
   if (UP_SLIP_STATUS) {
     const memuat = UP_SLIP_STATUS === "memuat";
     el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-slip-status">' + upEsc_(memuat ? "Memuat slip gaji " + upTglPendek_(per.dari) + " \u2013 " + upTglPendek_(per.sampai) + "..." : UP_SLIP_STATUS) + '</p>' +
-      (memuat ? '' : '<button class="up-btn up-btn-kecil" type="button" onclick="upSlipMuat()">Coba lagi</button>') + '</div>';
+      (memuat ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upSlipMuat()">Coba lagi</button>') + '</div>';
     return;
   }
   if (!UP_SLIP) {
@@ -1166,7 +1166,7 @@ function upGjRender_() {
   if (UP_GJ_STATUS) {
     const memuat = UP_GJ_STATUS === "memuat";
     el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-gj-status">' + upEsc_(memuat ? "Memuat gajian HCM..." : UP_GJ_STATUS) + '</p>' +
-      (memuat ? '' : '<button class="up-btn up-btn-kecil" type="button" onclick="upGjMuat(' + (UP_GJ ? "'" + upGjJs_(UP_GJ.periode) + "'" : '') + ')">Coba lagi</button>') + '</div>';
+      (memuat ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjMuat(' + (UP_GJ ? "'" + upGjJs_(UP_GJ.periode) + "'" : '') + ')">Coba lagi</button>') + '</div>';
     return;
   }
   if (!UP_GJ) {
@@ -1179,7 +1179,7 @@ function upGjRender_() {
   const pesan = '<div id="up-gj-pesan" class="up-slip-pesan' + (UP_GJ_PESAN ? (UP_GJ_PESAN.galat ? ' up-galat' : ' up-slip-ok') : '') + '">' + (UP_GJ_PESAN ? upEsc_(UP_GJ_PESAN.teks) : '') + '</div>';
   // v451: tombol Batalkan slip di baris yang bermasalah (impor: "berubah"; bayar: "ditolak") -- lihat upGjBatalSlip.
   const tombolBatalSlip = function (o) {
-    return o.idSlip ? '<button class="up-btn up-btn-kecil up-btn-putih up-gj-batal-slip" type="button" onclick="upGjBatalSlip(\'' + upGjJs_(o.idSlip) + '\', \'' + upGjJs_(o.nama) + '\')"' + kunci + '>Batalkan slip</button>' : '';
+    return o.idSlip ? '<button class="up-btn up-btn-kecil up-btn-putih up-btn-bahaya up-gj-batal-slip" type="button" onclick="upGjBatalSlip(\'' + upGjJs_(o.idSlip) + '\', \'' + upGjJs_(o.nama) + '\')"' + kunci + '>Batalkan slip</button>' : '';
   };
   const pilihPeriode = '<label>Periode HCM<select id="up-gj-periode" onchange="upGjMuat(this.value)"' + kunci + '>' + (im.periodeAda || [UP_GJ.periode]).map(function (p) {
     return '<option value="' + upEsc_(p) + '"' + (p === UP_GJ.periode ? ' selected' : '') + '>' + upEsc_(p) + '</option>'; }).join("") + '</select></label>';
@@ -1289,7 +1289,7 @@ function upGjRender_() {
       gajian.map(function (x) {
         const batal = x.status !== "Dibayar";
         return '<tr data-gajian="' + upEsc_(x.idGajian) + '" class="' + (batal ? 'up-slip-batal' : 'up-slip-dibayar') + '"><td><span class="up-rek">' + upEsc_(x.idGajian) + '</span></td><td>' + upEsc_(x.tanggal) + '</td><td>' + upEsc_(x.akun) + '</td><td class="num">' + x.jumlah + '</td><td class="num up-gj-bank">' + rp(x.release - (x.titipan || 0)) + (x.titipan ? '<div class="up-sub up-gj-tabung">ditabung ' + rp(x.titipan) + '</div>' : '') + '</td><td class="num">' + rp(x.potongan) + '</td>' +
-          '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : upGjTautSlip_(x.idGajian, "Cetak slip") + ' <button class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
+          '<td class="up-slip-st">' + upEsc_(x.status) + '</td><td class="up-slip-aksi">' + (batal ? '' : upGjTautSlip_(x.idGajian, "Cetak slip") + ' <button class="up-btn up-btn-kecil up-btn-putih up-btn-bahaya" type="button" onclick="upGjBatal(\'' + upGjJs_(x.idGajian) + '\')"' + kunci + '>Batal gajian</button>') + '</td></tr>';
       }).join("") + '</tbody></table></div>'
     : '<p class="up-info" id="up-gj-gajian-kosong">Belum ada gajian yang dibayar untuk periode ini.</p>') + '</div>';
   const nSlip = (R.sudah || 0) + (R.berubah || 0);
@@ -1427,7 +1427,7 @@ function upKgNomHtml_(D, kunci) {
   const isi = daftar.length ? '<div id="up-kg-nom-daftar">' + daftar.map(function (x) {
     return '<div class="up-kg-nom-baris" data-nominasi="' + upEsc_(x.id) + '" data-gaji="' + upEsc_(x.idGaji) + '"><div class="up-kg-nom-isi"><b>' + upEsc_(x.nama) + '</b> <span class="up-rek">' + upEsc_(x.idGaji) + '</span> <b class="up-kg-nom-jumlah">' + rp(x.jumlah) + '</b>' +
       '<div class="up-sub">' + upEsc_(x.alasan) + ' &#183; ' + upEsc_(x.oleh || "") + (x.waktu ? ', ' + upEsc_(x.waktu) : '') + ' &#183; <span class="up-rek">' + upEsc_(x.id) + '</span></div></div>' +
-      (pn ? '' : '<button class="up-btn up-btn-kecil up-btn-putih up-kg-nom-batal" type="button" onclick="upKgNomBatal(\'' + upGjJs_(x.id) + '\')"' + kunci + '>Batalkan</button>') + '</div>';
+      (pn ? '' : '<button class="up-btn up-btn-kecil up-btn-putih up-btn-bahaya up-kg-nom-batal" type="button" onclick="upKgNomBatal(\'' + upGjJs_(x.id) + '\')"' + kunci + '>Batalkan</button>') + '</div>';
   }).join("") + '</div>' : '<p class="up-info" id="up-kg-nom-kosong">Belum ada nominasi untuk periode ini.</p>';
   let bawah;
   if (pn) bawah = '<p class="up-info" id="up-kg-nom-beku">Periode ini sudah ditetapkan: nominasinya <b>beku</b> dan sudah ada di dalam angka Tambahan. Mengubahnya = batalkan penetapan dulu.</p>';
@@ -1441,7 +1441,7 @@ function upKgNomHtml_(D, kunci) {
       '<button id="up-kg-nom-catat" class="up-btn up-btn-kecil" type="button" onclick="upKgNomCatat()"' + kunci + '>' + (UP_KG_SIBUK ? 'Mengirim...' : 'Catat nominasi') + '</button></div>';
   }
   const basi = UP_KG_BASI ? '<div class="up-waspada" id="up-kg-basi"><b>Nominasi berubah -- angka Tambahan di tabel BELUM memuatnya.</b> Tetapkan dikunci sampai dihitung ulang (bisa sampai satu menit; catat dulu semua nominasinya, baru hitung ulang sekali). ' +
-    '<button id="up-kg-hitung-ulang" class="up-btn up-btn-kecil" type="button" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Hitung ulang</button></div>' : '';
+    '<button id="up-kg-hitung-ulang" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Hitung ulang</button></div>' : '';
   return '<div class="up-kg-nom" id="up-kg-nominasi"><div class="up-gj-subjudul">Nominasi kontribusi</div>' +
     '<p class="up-info up-kg-nom-ket">Tambahan beralasan untuk orang tertentu pada periode ini. Masuk ke kolom Tambahan dan ikut ditetapkan; sesudah ditetapkan tidak bisa diubah.</p>' + plafon + isi + bawah + basi + '</div>';
 }
@@ -1481,7 +1481,7 @@ function upKgRender_() {
     const memuat = UP_KG_STATUS === "memuat";
     el.innerHTML = '<div class="up-kartu">' + judul + '<p class="' + (memuat ? 'up-info' : 'up-galat') + '" id="up-kg-status">' +
       upEsc_(memuat ? "Menghitung komponen gaji dari absensi dan laporan harian -- bisa sampai satu menit..." : UP_KG_STATUS) + '</p>' +
-      (memuat ? '' : '<button class="up-btn up-btn-kecil" type="button" id="up-kg-coba" onclick="upKgMuat(' + (UP_KG_DIMINTA ? "'" + upGjJs_(UP_KG_DIMINTA) + "'" : '') + ')">Coba lagi</button>') + '</div>';
+      (memuat ? '' : '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-kg-coba" onclick="upKgMuat(' + (UP_KG_DIMINTA ? "'" + upGjJs_(UP_KG_DIMINTA) + "'" : '') + ')">Coba lagi</button>') + '</div>';
     return;
   }
   if (!UP_KG) {
@@ -1544,8 +1544,8 @@ function upKgRender_() {
   // ---- tombol
   let tombol;
   if (pn) {
-    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-salin" class="up-btn up-btn-kecil" type="button" onclick="upKgSalin()"' + kunci + '>Salin angka untuk HCM</button>' +
-      '<button id="up-kg-batal" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upKgBatal()"' + kunci + '>' + (UP_KG_SIBUK ? 'Mengirim...' : 'Batalkan penetapan') + '</button></div>' +
+    tombol = '<div class="up-slip-bilah" id="up-kg-bilah-aksi"><button id="up-kg-salin" class="up-btn up-btn-kecil up-btn-putih" type="button" onclick="upKgSalin()"' + kunci + '>Salin angka untuk HCM</button>' +
+      '<button id="up-kg-batal" class="up-btn up-btn-kecil up-btn-putih up-btn-bahaya" type="button" onclick="upKgBatal()"' + kunci + '>' + (UP_KG_SIBUK ? 'Mengirim...' : 'Batalkan penetapan') + '</button></div>' +
       '<p class="up-info" id="up-kg-langkah">Langkah berikutnya: masukkan <b>Penyesuaian</b> dan <b>Tambahan</b> tiap orang ke baris HCM-nya, biarkan HCM menghitung ulang Total, lalu Muat ulang. Sebelum gajian dibayar kolom <b>Di HCM</b> harus <b>cocok</b> semua.</p>';
   } else {
     const sebab = D.sebab || [];

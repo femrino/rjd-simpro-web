@@ -790,7 +790,7 @@ function pjTambahWarna() { const tb = document.querySelector("#pj-warna tbody");
 function pjBarisWarna_(nama, sizeQty) {
   return '<tr class="pj-warna-baris"><td><input class="pj-warna-nama" placeholder="Warna" value="' + pjE_(nama || "") + '"></td>' +
     PJ_SIZE.map(function (s) { return '<td><input data-size="' + s + '" inputmode="numeric" placeholder="' + s + '" value="' + pjE_(sizeQty && sizeQty[s] ? sizeQty[s] : "") + '"></td>'; }).join("") +
-    '<td><button type="button" class="pj-kecil" aria-label="Hapus warna" onclick="this.closest(\'tr\').remove()">&times;</button></td></tr>';
+    '<td><button type="button" class="pj-kecil pj-bahaya" aria-label="Hapus warna" onclick="this.closest(\'tr\').remove()">&times;</button></td></tr>';
 }
 function pjStatusUbah(no, status) {
   const b = (PJ_DATA && PJ_DATA.baris || []).filter(function (x) { return x.noPenawaran === no; })[0] || {};
@@ -886,7 +886,7 @@ function pjRender_() {
             '<td>' + E([b.brand, b.artikel, b.style].filter(Boolean).join(" / ")) + '<div class="kh-sub">' + E(b.jenisOrder) + ' &middot; ' + E((b.warna || []).map(function (w) { return w.warna; }).join(", ")) + '</div></td><td>' + E(b.qty) + '</td>' +
             '<td class="pj-angka">' + E(pjRp_(b.hargaTawar)) + '</td><td class="pj-angka' + (b.perluApprover ? ' pj-awas' : '') + '">' + (b.hargaMinimum ? E(pjRp_(b.hargaMinimum)) + (b.perluApprover ? '<div class="kh-sub">di bawah minimum' + (b.disetujuiOleh ? ' -- disetujui ' + E(b.disetujuiOleh) : '') + '</div>' : '') : '<span class="kh-sub">tanpa pembanding</span>') + '</td>' +
             '<td>' + E(b.berlakuSampai || "-") + '</td><td><span class="pj-badge pj-st-' + E(st.toLowerCase().replace(/\s+/g, "-")) + '">' + E(st) + '</span>' + (b.idOrderRequestHasil ? '<div class="kh-sub pj-mono">' + E(b.idOrderRequestHasil) + '</div>' : '') + '</td>' +
-            '<td class="pj-aksi-sel">' + aksi.map(function (a) { return '<button type="button" class="pj-kecil" data-aksi="' + E(a[0]) + '" onclick="' + a[1] + '"' + (PJ_SIBUK ? ' disabled' : '') + '>' + a[0] + '</button>'; }).join("") + '</td></tr>';
+            '<td class="pj-aksi-sel">' + aksi.map(function (a) { return '<button type="button" class="pj-kecil' + (a[0] === "Batal" ? " pj-bahaya" : (a[0] === "Disetujui" || a[0] === "Jadikan order" ? " pj-maju" : "")) + '" data-aksi="' + E(a[0]) + '" onclick="' + a[1] + '"' + (PJ_SIBUK ? ' disabled' : '') + '>' + a[0] + '</button>'; }).join("") + '</td></tr>';
         }).join("") + '</tbody></table></div>' : '<p class="kh-sub" id="pj-kosong">Belum ada penawaran bernomor' + (PJ_KLIEN_FILTER ? ' untuk klien ini' : '') + '.</p>';
     }
   } else if (PJ_TAB === "harga") {
@@ -907,7 +907,7 @@ function pjRender_() {
       const baris = PJ_HARGA.baris || [];
       isi += baris.length ? '<div class="pj-tabelwrap"><table class="kh-tabel pj-tabel" id="pj-harga-daftar"><thead><tr><th>Klien</th><th>Pekerjaan</th><th>Harga</th><th>Sejak</th><th>Sampai</th><th>Aktif</th><th></th></tr></thead><tbody>' +
         baris.map(function (r) { return '<tr data-id="' + E(r["ID Harga"]) + '"' + (String(r.Aktif).toLowerCase() === "tidak" ? ' class="pj-nonaktif"' : '') + '><td>' + E(r.namaKlien || r["ID Klien"]) + '</td><td>' + E([r.Brand, r.Artikel, r.Style].filter(Boolean).join(" / ")) + (r["Jenis Order"] ? '<div class="kh-sub">' + E(r["Jenis Order"]) + '</div>' : '') + '</td><td class="pj-angka">' + E(pjRp_(r.Harga)) + '</td><td>' + E(String(r["Berlaku Sejak"] || "").slice(0, 10)) + '</td><td>' + E(String(r["Berlaku Sampai"] || "").slice(0, 10) || "-") + '</td><td>' + E(r.Aktif) + '</td>' +
-          '<td class="pj-aksi-sel"><button type="button" class="pj-kecil" onclick="pjIsiFormHarga(\'' + E(r["ID Harga"]) + '\')">Ubah</button>' + (String(r.Aktif).toLowerCase() === "tidak" ? '' : '<button type="button" class="pj-kecil" data-aksi="nonaktif" onclick="pjNonaktifHarga(\'' + E(r["ID Harga"]) + '\')"' + (PJ_SIBUK ? ' disabled' : '') + '>Nonaktifkan</button>') + '</td></tr>'; }).join("") +
+          '<td class="pj-aksi-sel"><button type="button" class="pj-kecil" onclick="pjIsiFormHarga(\'' + E(r["ID Harga"]) + '\')">Ubah</button>' + (String(r.Aktif).toLowerCase() === "tidak" ? '' : '<button type="button" class="pj-kecil pj-bahaya" data-aksi="nonaktif" onclick="pjNonaktifHarga(\'' + E(r["ID Harga"]) + '\')"' + (PJ_SIBUK ? ' disabled' : '') + '>Nonaktifkan</button>') + '</td></tr>'; }).join("") +
         '</tbody></table></div>' : '<p class="kh-sub" id="pj-harga-kosong">Belum ada harga khusus.</p>';
     }
   } else {
