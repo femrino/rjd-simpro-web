@@ -872,23 +872,16 @@ body.sp-siap #sp-hero .lead { display: none; }
   flex-wrap: nowrap;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x proximity;
   gap: 6px;
   background: transparent;
   border-radius: 0;
   padding: 4px 2px 10px;
   margin: 14px 0 6px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line, #E5E0D6) transparent;
 }
-.sp-tabs::-webkit-scrollbar { height: 5px; }
-.sp-tabs::-webkit-scrollbar-thumb { background: var(--line, #E5E0D6); border-radius: 3px; }
-.sp-tabs::-webkit-scrollbar-track { background: transparent; }
 
 .sp-tab,
 .sp-tabs .sp-tab {              /* menang atas flex:1 & flex-basis lama */
   flex: 0 0 auto;
-  scroll-snap-align: start;
   padding: 10px 18px;
   border-radius: 9999px;
   font-size: 13px;
@@ -950,20 +943,29 @@ body.sp-siap #sp-hero .lead { display: none; }
    (78px) & dashboard (68px): tinggi header dihitung tangan, tidak
    otomatis mengikuti. Kalau ukuran header halaman produksi berubah,
    angka ini wajib disesuaikan ulang.
+
+   v510: garis gulirnya dihilangkan (Femri 13 Des 2026), sama dengan kartu
+   tab Kas & Upah. Di bawah +-1.270 px tiga belas tabnya tidak muat, dan di
+   laptop garis itu memakan 10 px tinggi kartu. Yang menggantikannya dipakai
+   bersama dua halaman itu (simpro-global): bayangan di tepi yang masih
+   menyimpan tab, dan roda mouse di atas deret (rjdTabKartuRoda_, dipasang
+   spRenderFase_). scroll-snap v96 IKUT DIBUANG dan jangan dihidupkan lagi:
+   ia menarik balik geseran kecil roda / trackpad ke pil semula.
    ============================================================ */
 .sp-tabs {
   position: sticky;
   top: 72px;
   z-index: 30;
   gap: 4px;
-  background: var(--white);
+  background: var(--rjd-tepi-gulir, none), var(--white);
   border: 1px solid var(--line, #E5E0D6);
   border-radius: 14px;
   padding: 6px;
   margin: 14px 0 20px;
   box-shadow: 0 1px 3px rgba(20, 33, 61, .06);
+  scrollbar-width: none;
 }
-.sp-tabs::-webkit-scrollbar { height: 3px; }
+.sp-tabs::-webkit-scrollbar { display: none; }
 
 .sp-tabs .sp-tab {
   flex: 1;

@@ -7923,13 +7923,24 @@ function rjdTabKartuGeser_(deret) {
  * v509: roda mouse di atas deret tab menggesernya ke samping. Garis gulirnya disembunyikan (Femri: "supaya terlihat bersih"), jadi tanpa ini
  * orang dengan mouse biasa di jendela sempit tidak bisa mencapai tab di luar layar. Layar sentuh, geseran mendatar trackpad dan Shift + roda
  * dibiarkan ke browser; Ctrl + roda = perbesar halaman. Di ujung deret (atau kalau deretnya muat) roda kembali menggulir halaman.
+ *
+ * v510 (Produksi ikut memakainya): selama mouse belum DIGERAKKAN, roda tetap milik halaman (a) sesudah sebuah tab diklik dan (b) sesudah roda
+ * menggulir halaman. Tiga belas tab Produksi lebih lebar daripada jendela laptop, jadi tanpa (a) orang yang mengklik tab lalu menggulir untuk
+ * membaca isinya mendapati 3-5 putaran pertama menggeser deretnya dulu; tanpa (b) hal yang sama terjadi saat kartu yang melekat lewat di
+ * bawah mouse yang diam. Jarak 8 px = goyangan tangan di atas roda.
  */
 function rjdTabKartuRoda_(deret) {
   if (!deret || deret.dataset.roda) return;
   deret.dataset.roda = "1";
+  let titik = null;   // letak mouse terakhir kali roda menjadi urusan halaman
+  const catat = function (e) { titik = [e.clientX, e.clientY]; };
+  deret.addEventListener("click", catat);
+  document.addEventListener("wheel", function (e) { if (!deret.contains(e.target)) catat(e); }, { passive: true, capture: true });
   deret.addEventListener("wheel", function (e) {
     const sisa = deret.scrollWidth - deret.clientWidth;
-    if (sisa <= 0 || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    if (sisa <= 0 || e.ctrlKey || !e.cancelable || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // !cancelable: lanjutan guliran halaman, tidak bisa ditahan lagi; ikut menggeser deret = keduanya bergerak (jalan213 A5)
+    if (titik && Math.abs(e.clientX - titik[0]) <= 8 && Math.abs(e.clientY - titik[1]) <= 8) { catat(e); return; }
+    titik = null;
     const d = e.deltaY * (e.deltaMode ? 30 : 1);   // Firefox bisa menghitung per baris, bukan per piksel
     if (d < 0 ? deret.scrollLeft <= 0 : deret.scrollLeft >= sisa - 1) return;
     e.preventDefault(); deret.scrollLeft += d;

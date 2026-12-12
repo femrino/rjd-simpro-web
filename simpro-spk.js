@@ -1698,6 +1698,7 @@ function spRenderFase_() {
       '" data-fase="' + f[0] + '" onclick="spPilihFase_(\'' + f[0] + '\')" type="button">' +
       f[1] + lencana + '</button>';
   }).join("");
+  if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(w);   // v510: deretnya tanpa garis gulir; sekali per elemen, jadi aman dipanggil tiap gambar ulang
 }
 
 function spRenderSub_() {
