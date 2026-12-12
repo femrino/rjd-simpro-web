@@ -214,6 +214,7 @@ function krMuat(){
       return;
     }
     window.KR_DAFTAR = d.daftar || [];
+    window.KR_SET_GALAT = d.setGalat || "";   // 12 Des 2026: angka set gagal dihitung server -> tabel per potong + kalimat ini (bukan diam)
     KR_SUDAH_SEGAR = true;
     KR_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("pengiriman_daftar", window.KR_DAFTAR);
@@ -290,6 +291,7 @@ function krRender(){
   }
 
   wadah.innerHTML =
+    (window.KR_SET_GALAT ? '<p class="kr-set-galat">' + rjdEscapeHtml_(window.KR_SET_GALAT) + ' &#8212; PO ber-set ditampilkan per potong.</p>' : '') +
     '<div class="kr-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="kr-tabel"><thead><tr>' +
       '<th>PO</th><th>Klien</th><th class="num">Order</th><th class="num">Terkirim</th>' +
       '<th class="num">Sisa</th><th>Progres</th><th>Deadline</th><th>Status</th><th/>' +
@@ -305,12 +307,16 @@ function krRender(){
         '<td><b class="kr-nomor">' + rjdEscapeHtml_(no) + '</b>' +
           (nama ? '<div class="kr-nama">' + rjdEscapeHtml_(nama) + '</div>' : '') + '</td>' +
         '<td class="kr-klien">' + rjdEscapeHtml_(p.namaKlien) + '</td>' +
-        '<td class="num">' + (p.qtyOrder || 0) + '</td>' +
-        '<td class="num">' + (p.terkirim || 0) + '</td>' +
+        // 12 Des 2026 (Femri, MCONX A32; butuh gs set-tampil.js): PO yang SELURUH ordernya set (p.set dari server) dibaca dalam SET,
+        // pcs di baris kecilnya. Status, progres & telat tetap dari pcs. Tanpa p.set = sel lama, byte demi byte.
+        '<td class="num">' + (p.set ? krSetAngka_(p.set.order, p.qtyOrder) : (p.qtyOrder || 0)) + '</td>' +
+        '<td class="num">' + (p.set ? krSetAngka_(p.set.terkirim, p.terkirim, p.set.lepas) : (p.terkirim || 0)) + '</td>' +
         // Sisa NEGATIF berarti terkirim melebihi qty order -- bisa jadi kelebihan
         // kirim atau qty PO belum diperbarui. Ditandai supaya tidak lewat begitu saja.
         '<td class="num ' + (p.sisa > 0 ? 'kurang' : (p.sisa < 0 ? 'lebih' : '')) + '">' +
-          (p.sisa === 0 ? '-' : (p.sisa > 0 ? p.sisa : '+' + Math.abs(p.sisa))) + '</td>' +
+          (p.set ? (p.set.sisa === 0 && p.sisa === 0 ? '-' : (p.set.sisa >= 0 ? p.set.sisa : '+' + Math.abs(p.set.sisa)) + '<span class="kr-sat">set</span>' +
+              '<div class="kr-pcs">' + (p.sisa >= 0 ? p.sisa : '+' + Math.abs(p.sisa)) + ' pcs</div>')
+            : (p.sisa === 0 ? '-' : (p.sisa > 0 ? p.sisa : '+' + Math.abs(p.sisa)))) + '</td>' +
         '<td><div class="kr-bar"><div class="kr-bar-isi ' + kelasStatus + '" style="width:' + p.persen + '%"/></div>' +
           '<div class="kr-persen">' + p.persen + '%</div></td>' +
         '<td class="kr-deadline">' + rjdEscapeHtml_(p.deadline || "-") +
@@ -323,6 +329,11 @@ function krRender(){
       '</td></tr>';
     }).join("") +
     '</tbody></table></div>';
+}
+
+/** Angka dalam SET + pcs-nya di baris kecil (12 Des 2026). lepas = pcs yang terkirim tanpa pasangan. */
+function krSetAngka_(set, pcs, lepas){
+  return (set || 0) + '<span class="kr-sat">set</span><div class="kr-pcs">' + (pcs || 0) + ' pcs' + (lepas ? ' &#183; ' + lepas + ' tanpa pasangan' : '') + '</div>';
 }
 
 /** Rincian pengiriman 1 PO, muncul saat barisnya diklik. */
@@ -363,7 +374,7 @@ function krRincianHtml_(p){
           : '<span class="kr-buat-kosong">tanpa nomor</span>') + '</td>' +
         '<td>' + rjdEscapeHtml_(k.tanggal || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.artikel || "-") + '</td>' +
-        '<td class="num">' + (k.jumlah || 0) + '</td>' +
+        '<td class="num">' + (k.set ? krSetAngka_(k.set.set, k.jumlah, k.set.lepas) : (k.jumlah || 0)) + '</td>' +
         '<td>' + rjdEscapeHtml_(k.jenis || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.metode || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.resi || "-") + '</td>' +

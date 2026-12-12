@@ -653,6 +653,10 @@ body:has(nav) { padding-top: 0; }
    warnanya lebih dari satu tidak jelas angka mana milik siapa. */
 .ck-pro-rincian { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
 .ck-pro-rincian b { color: var(--ink); font-weight: 700; }
+/* 12 Des 2026: baris SET di proforma (PO ber-set). Komposisi "1 set = ..." di antara nama set dan rincian size; angka + satuan
+   ("18 set", "Rp 37.000 / set") tidak boleh terbelah baris. */
+.ck-pro-set .ck-set-isi { margin: 2px 0 1px; }
+.ck-pro-set td.num { white-space: nowrap; }
 
 /* ===== v210: LAPORAN CUTTING ===== */
 .ck-lc { max-width: 1000px; }

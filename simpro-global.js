@@ -511,7 +511,7 @@ function renderOrderList(orders, filter){
     card.innerHTML =
       '<div class="lp-order-head">' +
         '<div><div class="lp-order-code">' + rjdEscapeHtml_(order.kodeOrder) + '</div>' +
-        '<div class="lp-order-produk">' + rjdEscapeHtml_(order.produk) + ' &#183; ' + order.qty + ' pcs</div>' +
+        '<div class="lp-order-produk">' + rjdEscapeHtml_(order.produk) + ' &#183; ' + (order.set ? rjdSetQtyTeks_(order.set.order, order.qty, order.set.lepas) : order.qty + ' pcs') + '</div>' +
         badgeHtml +
         '</div>' +
         '<div class="lp-order-est">Estimasi selesai<br/><b>' + rjdEscapeHtml_(order.estimasi || '-') + '</b></div>' +
@@ -636,7 +636,7 @@ function renderInvoices(invoices, filter){
       card.innerHTML =
         '<div>' +
           '<div class="lp-invoice-code">' + inv.idInvoice + ' &#183; ' + inv.tanggal + '</div>' +
-          '<div class="lp-invoice-order">Order: ' + inv.kodeOrder + (inv.jumlah ? ' &#183; ' + inv.jumlah + ' pcs' : '') + '</div>' +
+          '<div class="lp-invoice-order">Order: ' + inv.kodeOrder + (inv.jumlah ? ' &#183; ' + (inv.set ? rjdSetQtyTeks_(inv.set.set, inv.jumlah, inv.set.lepas) : inv.jumlah + ' pcs') : '') + '</div>' +
           (inv.dp > 0 ? '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px">' + labelPembayaranDiterima_(inv.outstanding) + ': ' + formatRupiah(inv.dp) + '</div>' : '') +
           '<a class="lp-cetak-link" href="/p/cetak.html?jenis=invoice&id=' + encodeURIComponent(inv.idInvoice) + '" target="_blank">&#128424; Cetak Invoice</a>' +
         '</div>' +
@@ -678,7 +678,7 @@ function renderShipments(shipments, filter){
         '<span class="lp-shipment-code">' + rjdEscapeHtml_(s.idPengiriman) + ' &#183; ' + rjdEscapeHtml_(s.tanggal) + '</span>' +
         '<span class="lp-shipment-tag">' + rjdEscapeHtml_(s.jenisPengiriman) + '</span>' +
       '</div>' +
-      '<div class="lp-shipment-meta">Order <b>' + rjdEscapeHtml_(s.kodeOrder) + '</b> &#183; ' + s.jumlah + ' pcs</div>' +
+      '<div class="lp-shipment-meta">Order <b>' + rjdEscapeHtml_(s.kodeOrder) + '</b> &#183; ' + (s.set ? rjdSetQtyTeks_(s.set.set, s.jumlah, s.set.lepas) : s.jumlah + ' pcs') + '</div>' +
       '<div class="lp-shipment-meta">Metode: <b>' + rjdEscapeHtml_(s.metode) + '</b>' + (s.noResi ? ' &#183; Resi: ' + rjdEscapeHtml_(s.noResi) : '') + '</div>' +
       // 4C (butuh gs >= @454; keputusan Femri 12 Nov 2026): SJ dari packing -- isi karung/plastik + status terima. SJ lama: kartu identik.
       (s.idPacking ? '<div class="lp-shipment-meta">Isi: <b>' + (Number(s.totalKarung) || 0) + ' karung</b> &#183; ' + (Number(s.totalPlastik) || 0) + ' plastik</div>' +
@@ -6491,6 +6491,15 @@ function rjdSetPasanganWarna_(warnaPerAnggota){
   return function(i, warna){ return sama.indexOf(warna) !== -1 ? warna : null; };
 }
 
+/**
+ * Qty PO ber-SET untuk Portal klien (12 Des 2026, butuh gs set-tampil.js): "23 set (46 pcs)"; kalau ada potong yang belum
+ * berpasangan: "10 set (21 pcs, 1 tanpa pasangan)". Klien memesan & menerima SET -- pcs tetap disebut supaya cocok dengan
+ * surat jalan. Server hanya mengirim medan `set` untuk PO yang SELURUH ordernya set; tanpa medan itu teks lama ("46 pcs").
+ */
+function rjdSetQtyTeks_(set, pcs, lepas){
+  return (Number(set) || 0) + ' set (' + (Number(pcs) || 0) + ' pcs' + (Number(lepas) ? ', ' + Number(lepas) + ' tanpa pasangan' : '') + ')';
+}
+
 /* ============================================================
  * SET PO -- PANEL & EDITOR BERSAMA (6 Nov 2026, web v420)
  * ============================================================
@@ -6980,15 +6989,30 @@ function rjdLaporanProduksiHtml_(d, opsi) {
     if (!tandaTahap[th] || URUT_TINGKAT[t.tingkat] < URUT_TINGKAT[tandaTahap[th]]) tandaTahap[th] = t.tingkat;
   });
   const KARTU = ["order", "potong", "hasilPotong", "dibagi", "setor", "lolos", "packing", "kirim", "terima", "tagih"].filter(function (t) { return t === "order" || ada[t]; });
+  // 12 Des 2026 (Femri, MCONX A32: "rantai kuantitas dibaca dalam set"; butuh gs set-tampil.js): d.set dari server -- set = jumlah
+  // TERKECIL antaranggota per warna per size, pcs = set x anggota + "tanpa pasangan". Dipakai HANYA kalau SELURUH order PO ada di
+  // dalam set (semuaDalamSet); PO yang sebagian set tetap pcs. Tanpa d.set (gs lama / PO tanpa set) = bentuk lama, byte demi byte.
+  const st = d.set && d.set.semuaDalamSet ? d.set : null;
+  const sT = st ? (st.total || {}) : null, sL = st ? (st.lepas || {}) : {};
+  const setAda = function (t) { return !!st && sT[t] !== undefined && sT[t] !== null; };
   const namaTahap = {}; RJD_LP_TAHAP.forEach(function (x) { namaTahap[x[0]] = x; });
   const kartu = KARTU.map(function (t, i) {
-    const sebelum = i ? KARTU[i - 1] : null, beda = sebelum ? (tot[t] || 0) - (tot[sebelum] || 0) : null;
+    const sebelum = i ? KARTU[i - 1] : null;
+    // selisih antartahap dalam SET hanya kalau KEDUA tahap punya angka set (packing / hasil potong tidak dihitung set oleh server)
+    const pakaiSet = setAda(t) && (!sebelum || setAda(sebelum));
+    const beda = sebelum ? (pakaiSet ? (sT[t] || 0) - (sT[sebelum] || 0) : (tot[t] || 0) - (tot[sebelum] || 0)) : null;
     const tk = tandaTahap[t];
+    const ketSet = setAda(t) ? '<div class="rlp-set-pcs">' + A(tot[t]) + ' pcs' + (t === "order" && st.anggotaPerSet ? ' &#183; ' + st.anggotaPerSet + ' style per set' : '') + '</div>' +
+      (sL[t] ? '<div class="rlp-set-lepas">' + A(sL[t]) + ' pcs tanpa pasangan</div>' : '') : '';
     return '<div class="rlp-kartu' + (tk ? ' rlp-' + tk : '') + '" data-tahap="' + t + '"><div class="lbl">' + E(namaTahap[t][1]) + '</div>' +
-      '<div class="nilai">' + A(tot[t]) + ' <small>pcs</small></div><div class="sub">' + E(namaTahap[t][2]) + '</div>' +
-      (beda === null ? '' : '<div class="rlp-beda">' + (beda ? rjdLpTanda_(beda) + ' dari tahap sebelumnya' : 'sama dengan tahap sebelumnya') + '</div>') + '</div>';
+      '<div class="nilai">' + (setAda(t) ? A(sT[t]) + ' <small>set</small>' : A(tot[t]) + ' <small>pcs</small>') + '</div>' + ketSet + '<div class="sub">' + E(namaTahap[t][2]) + '</div>' +
+      (beda === null ? '' : '<div class="rlp-beda">' + (beda ? rjdLpTanda_(beda) + (pakaiSet ? ' set' : '') + ' dari tahap sebelumnya' : 'sama dengan tahap sebelumnya') + '</div>') + '</div>';
   }).join("");
-  const rantai = '<div class="rlp-rantai">' + kartu + '</div>' +
+  const ketSetRantai = st ? '<p class="rlp-catatan rlp-set-ket"><b>Dihitung dalam set.</b> ' + (st.daftar || []).map(function (S) {
+      return '1 set ' + E(S.nama || "") + ' = ' + (S.anggota || []).map(E).join(" + "); }).join("; ") +
+    '. Set = jumlah terkecil antaranggota per size &#8212; satu style tanpa pasangannya bukan set. Angka pcs di bawahnya = semua style dijumlah.</p>'
+    : (d.setGalat ? '<p class="rlp-catatan rlp-set-galat">' + E(d.setGalat) + ' &#8212; laporan ini ditampilkan per potong.</p>' : '');
+  const rantai = '<div class="rlp-rantai">' + kartu + '</div>' + ketSetRantai +
     '<p class="rlp-catatan">Tiap tahap seharusnya sama dengan tahap sebelumnya, kecuali potong (allowance) dan yang tercatat keluar, afkir, atau masih berjalan. ' +
     'Kartu bertanda = ada temuan di tahap itu.</p>';
 
@@ -7023,7 +7047,31 @@ function rjdLaporanProduksiHtml_(d, opsi) {
       }).join("") : '';
     return '<h3 class="rlp-sub">' + E(b.label) + '</h3><div class="rlp-gulir"><table class="rlp-tabel rlp-matriks"><thead>' + kepalaSz + '</thead><tbody>' + isiBaris + barisDr + '</tbody></table></div>';
   }).join("");
-  const perSize = (tabelBaris || '<p class="rlp-kosong">Belum ada catatan produksi untuk PO ini.</p>') +
+  // dalam SET: satu tabel per baris warna set di ATAS; tabel per style (pcs) dilipat di bawahnya -- terbuka sendiri kalau ada yang
+  // tanpa pasangan (di situlah style mana yang kurang terlihat) dan di cetakan.
+  const adaLepas = st && Object.keys(sL).some(function (t) { return sL[t]; });
+  const tabelSet = !st ? '' : (st.daftar || []).map(function (S) {
+    return (S.warna || []).map(function (W) {
+      const anggota = baris.filter(function (b) { return (W.baris || []).indexOf(b.label) !== -1; });
+      const isi = RJD_LP_TAHAP.filter(function (x) { return (st.tahap || []).indexOf(x[0]) !== -1 && (x[0] === "order" || ada[x[0]]); }).map(function (x) {
+        const v = (W.nilai || {})[x[0]] || {};
+        return '<tr><td><b>' + E(x[1]) + '</b><div class="rlp-kecil">' + E(x[2]) + '</div></td>' + sz.map(function (s) {
+          // tanda sel: tingkat TERBURUK antaranggota, selisihnya yang terbesar (anggota seimbang = sama persis dengan tabel per style)
+          let tn = null;
+          anggota.forEach(function (b) { const c = tandaSel[x[0] + "|" + b.label + "|" + s];
+            if (c && (!tn || URUT_TINGKAT[c.tingkat] < URUT_TINGKAT[tn.tingkat] || (c.tingkat === tn.tingkat && Math.abs(c.n) > Math.abs(tn.n)))) tn = c; });
+          return '<td class="num' + (tn ? ' rlp-sel-' + tn.tingkat : (x[0] === "order" ? ' rlp-redup' : '')) + '"' + (tn ? ' title="' + E(RJD_LP_TINGKAT[tn.tingkat]) + '"' : '') + '>' +
+            A(v[s]) + (tn ? '<span>' + rjdLpTanda_(tn.n) + '</span>' : '') + '</td>';
+        }).join("") + '<td class="num"><b>' + A(jumlah(v)) + '</b></td></tr>';
+      }).join("");
+      return '<h3 class="rlp-sub rlp-set-judul">' + E(W.label || S.nama || "Set") + ' <small>= ' + (S.anggota || []).map(E).join(" + ") + '</small></h3>' +
+        ((W.anggotaKurang || []).length ? '<p class="rlp-catatan rlp-set-lepas">Warna ini tidak dimiliki ' + W.anggotaKurang.map(E).join(", ") + ' &#8212; dihitung 0 set.</p>' : '') +
+        '<div class="rlp-gulir"><table class="rlp-tabel rlp-matriks rlp-set-tabel"><thead>' + kepalaSz + '</thead><tbody>' + isi + '</tbody></table></div>';
+    }).join("");
+  }).join("");
+  const tabelBarisSet = !st ? tabelBaris : tabelSet +
+    '<details class="rlp-set-rinci"' + ((opsi && opsi.cetak) || adaLepas ? ' open' : '') + '><summary>Rincian per style (pcs): ' + baris.map(function (b) { return E(b.label); }).join(" &#183; ") + '</summary>' + tabelBaris + '</details>';
+  const perSize = (tabelBarisSet || '<p class="rlp-kosong">Belum ada catatan produksi untuk PO ini.</p>') +
     '<p class="rlp-catatan"><span class="rlp-kotak rlp-sel-merah"></span> harus diperbaiki &#183; <span class="rlp-kotak rlp-sel-kuning"></span> perlu ditelusuri &#183; ' +
     '<span class="rlp-kotak rlp-sel-proses"></span> masih berjalan. Angka kecil = selisihnya terhadap tahap sebelumnya.</p>';
 
@@ -7067,12 +7115,14 @@ function rjdLaporanProduksiHtml_(d, opsi) {
 
   // ---------- 6. kirim & tagih ----------
   const kirim = d.kirim || [];
+  // surat jalan / invoice dalam SET (st.kirim / st.invoice dari server): "N set" + pcs tanpa pasangan kalau ada
+  const setDok = function (peta, id) { const x = (peta || {})[id]; return x ? '<div class="rlp-kecil rlp-set-sj">' + A(x.set) + ' set' + (x.lepas ? ' + ' + A(x.lepas) + ' pcs tanpa pasangan' : '') + '</div>' : ''; };
   const ambilSz = function (daftar, label, s) { return (daftar || []).filter(function (x) { return x.baris === label && x.size === s; }).reduce(function (a, x) { return a + x.n; }, 0); };
   const blokKirim = (kirim.length ? '<div class="rlp-gulir"><table class="rlp-tabel"><thead><tr><th>Surat jalan</th><th>Tanggal</th>' + (baris.length > 1 ? '<th>Warna</th>' : '') +
     sz.map(function (s) { return '<th class="num">' + E(s) + '</th>'; }).join("") + '<th class="num">Total</th></tr></thead><tbody>' +
     kirim.map(function (p) {
       return baris.filter(function (b) { return sz.some(function (s) { return ambilSz(p.perSize, b.label, s); }); }).map(function (b, j) {
-        return '<tr><td>' + (j ? '' : '<b>' + E(p.idPengiriman) + '</b>') + '</td><td>' + (j ? '' : rjdLpTgl_(p.tanggal)) + '</td>' + (baris.length > 1 ? '<td>' + E(b.label) + '</td>' : '') +
+        return '<tr><td>' + (j ? '' : '<b>' + E(p.idPengiriman) + '</b>' + setDok((st || {}).kirim, p.idPengiriman)) + '</td><td>' + (j ? '' : rjdLpTgl_(p.tanggal)) + '</td>' + (baris.length > 1 ? '<td>' + E(b.label) + '</td>' : '') +
           sz.map(function (s) { return '<td class="num">' + A(ambilSz(p.perSize, b.label, s)) + '</td>'; }).join("") +
           '<td class="num"><b>' + A(sz.reduce(function (a, s) { return a + ambilSz(p.perSize, b.label, s); }, 0)) + '</b></td></tr>';
       }).join("");
@@ -7084,8 +7134,9 @@ function rjdLaporanProduksiHtml_(d, opsi) {
         sz.map(function (s) { const x = (lol[s] || 0) - (kir[s] || 0); return '<td class="num' + (x ? ' rlp-sel-' + (d.tuntas ? 'kuning' : 'proses') : '') + '">' + A(x) + '</td>'; }).join("") +
         '<td class="num">' + A(jumlah(lol) - jumlah(kir)) + '</td></tr>';
     }).join("") + '</tbody></table></div>' : '<p class="rlp-kosong">Belum ada surat jalan.</p>') +
-    '<p class="rlp-catatan">Invoice: ' + ((d.invoice || []).length ? d.invoice.map(function (v) { return E(v.idInvoice) + ' ' + A(v.total) + ' pcs'; }).join(" &#183; ") : 'belum ada') +
-    '. Terkirim ' + A(tot.kirim) + ' dari order ' + A(tot.order) + ' pcs.</p>' + rjdLpPackingHtml_(d);
+    '<p class="rlp-catatan">Invoice: ' + ((d.invoice || []).length ? d.invoice.map(function (v) { const x = st && (st.invoice || {})[v.idInvoice];
+      return E(v.idInvoice) + ' ' + (x ? A(x.set) + ' set (' + A(v.total) + ' pcs' + (x.lepas ? ', ' + A(x.lepas) + ' tanpa pasangan' : '') + ')' : A(v.total) + ' pcs'); }).join(" &#183; ") : 'belum ada') +
+    '. Terkirim ' + (setAda("kirim") && setAda("order") ? A(sT.kirim) + ' dari order ' + A(sT.order) + ' set (' + A(tot.kirim) + ' dari ' + A(tot.order) + ' pcs)' : A(tot.kirim) + ' dari order ' + A(tot.order) + ' pcs') + '.</p>' + rjdLpPackingHtml_(d);
 
   // ---------- 7. daily report & waktu ----------
   const dr = d.dailyReport || [], w = d.waktu || {};

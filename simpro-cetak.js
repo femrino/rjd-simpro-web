@@ -2850,10 +2850,83 @@ window.onload = function(){
  *   - ADA masa berlaku, termin, dan DP yang diminta
  *   - ADA watermark + kalimat penyangkal: ini BUKAN invoice final
  */
+/**
+ * PROFORMA PER SET (12 Des 2026, permintaan Femri "ikutkan portal klien dan proforma"; butuh gs set-tampil.js: item membawa
+ * setId/setAnggota + perSize [{size, qty}], payload membawa `set`). Klien membeli per set -- baris anggota set digabung jadi baris
+ * "N set x harga per set" dengan aturan yang SAMA dengan cetakan invoice: item dipecah per size lalu masuk ckSetGabung_ (set =
+ * TERKECIL antaranggota per warna per size; blok per HARGA SET; kelebihan tetap per potong dan disebut di Catatan set).
+ * PRESENTASI SAJA, dan dijaga dua INVARIAN: jumlah pcs (set x anggota + sisa) dan jumlah subtotal harus sama dengan baris aslinya.
+ * Kalau tidak sama -- atau item tidak membawa perSize yang menjumlah ke qty & subtotalnya -- kembali null = proforma dicetak
+ * seperti biasa. Nilai Order, DP dan termin TIDAK disentuh.
+ * Kembali null atau { gab, baris: [item yang tetap per potong], set, pcsSet, pcsLain }.  FUNGSI MURNI.
+ */
+function ckProformaSet_(d){
+  const items = (d && d.items) || [];
+  if(!d || !Array.isArray(d.set) || !d.set.length) return null;
+  const semu = [], pakai = {};
+  items.forEach(function(it, i){
+    if(!it || !it.setId || !Array.isArray(it.perSize) || !it.perSize.length) return;
+    const h = Number(it.hargaSatuan) || 0;
+    let q = 0;
+    it.perSize.forEach(function(e){ q += Number(e && e.qty) || 0; });
+    if(q !== (Number(it.jumlah) || 0) || Math.abs(q * h - (Number(it.subtotal) || 0)) > 0.5) return;
+    pakai[i] = true;
+    it.perSize.forEach(function(e){
+      const n = Number(e && e.qty) || 0;
+      if(n > 0) semu.push({ setId: it.setId, setAnggota: it.setAnggota, warna: it.warna, size: e.size, jumlah: n,
+        hargaSatuan: h, subtotal: n * h, _asal: i });
+    });
+  });
+  if(!semu.length) return null;
+  const gab = ckSetGabung_(semu, d.set, true);
+  if(!gab.blok.length) return null;
+  const sisa = {};
+  gab.sisa.forEach(function(x){
+    const s = sisa[x._asal] || (sisa[x._asal] = { jumlah: 0, subtotal: 0, size: [] });
+    s.jumlah += Number(x.jumlah) || 0;
+    s.subtotal += Number(x.subtotal) || 0;
+    s.size.push(ckSetTeks_(x.size) + " " + (Number(x.jumlah) || 0));
+  });
+  let set = 0, pcsSet = 0, subSet = 0, pcsLain = 0, subLain = 0, pcsAsli = 0, subAsli = 0;
+  gab.blok.forEach(function(b){ set += b.totalSet; pcsSet += b.totalSet * b.jumlahAnggota; subSet += b.totalSub; });
+  const baris = [];
+  items.forEach(function(it, i){
+    pcsAsli += Number(it && it.jumlah) || 0; subAsli += Number(it && it.subtotal) || 0;
+    if(!pakai[i]){ baris.push(it); pcsLain += Number(it && it.jumlah) || 0; subLain += Number(it && it.subtotal) || 0; return; }
+    const s = sisa[i];
+    if(!s || !s.jumlah) return;
+    // sisa = seluruh baris -> baris ASLI apa adanya; sebagian -> qty, subtotal & rincian size sisanya saja
+    baris.push(s.jumlah === (Number(it.jumlah) || 0) ? it
+      : Object.assign({}, it, { jumlah: s.jumlah, subtotal: s.subtotal, rincianSize: s.size.join(" " + String.fromCharCode(183) + " ") }));
+    pcsLain += s.jumlah; subLain += s.subtotal;
+  });
+  if(pcsSet + pcsLain !== pcsAsli || Math.abs(subSet + subLain - subAsli) > 0.5) return null;
+  return { gab: gab, baris: baris, set: set, pcsSet: pcsSet, pcsLain: pcsLain };
+}
+
+/** Baris tabel proforma untuk satu blok set: satu baris per warna -- "N set", harga per set, subtotal. Komposisi di baris pertama. */
+function ckProformaSetBaris_(b){
+  return b.baris.map(function(w, j){
+    let qw = 0;
+    const rinci = b.size.map(function(sz){
+      const q = b.sel[w + "||" + sz] || 0;
+      qw += q;
+      return q ? rjdEscapeHtml_(sz) + ' ' + q : '';
+    }).filter(Boolean).join(' &#183; ');
+    return '<tr class="ck-pro-set">' +
+      '<td>' + rjdEscapeHtml_(b.nama) + (j ? '' : '<div class="ck-set-isi">' + ckSetIsi_(b) + '</div>') +
+        '<div class="ck-pro-rincian">' + (w && w !== "-" ? '<b>' + rjdEscapeHtml_(w) + '</b> &#8212; ' : '') + rinci + '</div></td>' +
+      '<td class="num">' + qw + ' set</td>' +
+      '<td class="num">' + formatRupiah(b.harga) + ' / set</td>' +
+      '<td class="num">' + formatRupiah(b.sub[w] || 0) + '</td>' +
+    '</tr>';
+  }).join("");
+}
+
 function ckRenderProforma(d){
   const t = d.termin || {};
 
-  const barisItem = d.items.map(function(it){
+  const barisBiasa = function(it){
     // Rincian size ditaruh sebagai baris kecil di bawah deskripsi, BUKAN kolom
     // sendiri. Bagian keuangan klien membaca dokumen ini untuk menyetujui
     // nominal, bukan memeriksa kurva ukuran -- tapi menghilangkannya sama
@@ -2879,11 +2952,16 @@ function ckRenderProforma(d){
       '<td class="num">' + formatRupiah(it.hargaSatuan) + '</td>' +
       '<td class="num">' + formatRupiah(it.subtotal) + '</td>' +
     '</tr>';
-  }).join("");
+  };
+  // 12 Des 2026: PO ber-set -> baris set di atas, sisanya (bukan anggota / tanpa pasangan) tetap per potong. pset null = cetakan lama.
+  const pset = ckProformaSet_(d);
+  const barisItem = pset ? pset.gab.blok.map(ckProformaSetBaris_).join("") + pset.baris.map(barisBiasa).join("")
+    : d.items.map(barisBiasa).join("");
 
   // ---------- Kotak ringkasan ----------
   const ringkasan = [];
-  ringkasan.push('<div class="ck-dok-ringkasan-row"><span>Total Qty</span><span>' + d.jumlah + ' pcs</span></div>');
+  ringkasan.push('<div class="ck-dok-ringkasan-row"><span>Total Qty</span><span>' +
+    (pset ? pset.set + ' set' + (pset.pcsLain ? ' + ' + pset.pcsLain + ' pcs' : '') + ' (' + d.jumlah + ' pcs)' : d.jumlah + ' pcs') + '</span></div>');
   ringkasan.push('<div class="ck-dok-ringkasan-row"><span>Subtotal</span><span>' + formatRupiah(d.subtotal) + '</span></div>');
   ringkasan.push('<div class="ck-dok-ringkasan-row total"><span>Nilai Order</span><span>' + formatRupiah(d.totalTagihan) + '</span></div>');
   if(t.nilaiDP > 0){
@@ -2950,6 +3028,7 @@ function ckRenderProforma(d){
       '<div class="ck-sj-gulir ck-gulir-lepas"><table class="ck-dok-tabel"><thead><tr>' +
         '<th>Deskripsi</th><th class="num">Qty</th><th class="num">Harga Satuan</th><th class="num">Subtotal</th>' +
       '</tr></thead><tbody>' + barisItem + '</tbody></table></div>' +
+      ((pset && pset.gab.catatan.length) || d.setGalat ? ckSetCatatanHtml_(pset ? pset.gab : { catatan: [] }, d.setGalat) : '') +
       '<div class="ck-dok-ringkasan">' +
         // Rekening SELALU tampil di proforma -- sama seperti Konfirmasi Order,
         // beda dari invoice. Dokumen ini justru diterbitkan UNTUK meminta DP;
