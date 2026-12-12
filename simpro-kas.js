@@ -366,8 +366,8 @@ function ksTabPasangBilah_() {
     // Penanda posisi ALAMI bilah: bilah melekat (sticky), jadi getBoundingClientRect-nya sendiri melaporkan posisi menempel,
     // bukan tempat ia berada di aliran -- ksPilihTab memakai penanda ini untuk tahu apakah halaman perlu digulir balik.
     const jangkar = document.createElement("div"); jangkar.id = "ks-tabjangkar";
-    bilah = document.createElement("div"); bilah.id = "ks-tabbilah"; bilah.className = "ks-tabbilah";
-    bilah.innerHTML = '<div class="ks-tabs" id="ks-tabs" role="tablist" aria-label="Bagian halaman kas"></div>';
+    bilah = document.createElement("div"); bilah.id = "ks-tabbilah"; bilah.className = "ks-tabbilah rjd-tabkartu";   // rupa: simpro-global.css (v509)
+    bilah.innerHTML = '<div class="ks-tabs rjd-tabkartu-deret" id="ks-tabs" role="tablist" aria-label="Bagian halaman kas"></div>';
     const per = document.getElementById("ks-peringatan");
     const sesudah = (per && per.parentNode === isi) ? per.nextSibling : isi.firstChild;
     isi.insertBefore(jangkar, sesudah); isi.insertBefore(bilah, sesudah);
@@ -393,14 +393,7 @@ function ksTerapkanTab_() {
     deret.dataset.kunci = kunci;
   }
   deret.classList.toggle("hidden", boleh.length < 2);
-  // Deret yang tergeser (lebar tanggung, di atas kisi HP): tab aktif digeser masuk layar. Hitungan kotak, BUKAN scrollIntoView --
-  // yang terakhir ikut menggulir HALAMAN ke bilah tab, dan fungsi ini dipanggil tiap ksRender (simpan, ganti bulan) di posisi mana pun.
-  const akt = deret.querySelector(".ks-tab.active");
-  if (akt && deret.scrollWidth > deret.clientWidth) {
-    const rd = deret.getBoundingClientRect(), ra = akt.getBoundingClientRect();
-    if (ra.left < rd.left) deret.scrollLeft -= (rd.left - ra.left) + 8;
-    else if (ra.right > rd.right) deret.scrollLeft += (ra.right - rd.right) + 8;
-  }
+  if (typeof rjdTabKartuGeser_ === "function") rjdTabKartuGeser_(deret);   // layar sempit: deretnya digeser, tab aktif dibawa ke tengah (v509, bersama halaman Upah)
   KS_TAB_PETA.forEach(function (t) {
     t[2].forEach(function (id) { const el = document.getElementById(id); if (el) el.classList.toggle("ks-tab-luar", t[0] !== KS_TAB); });
   });
@@ -981,10 +974,17 @@ function ksKirimKoreksi_(data) {
     });
 }
 
+/** v509: judul bulan di kartu tab. Teksnya nama utuh (dibaca kode lain & pembaca layar); data-pendek ("Des 2026") ditampilkan CSS hanya di
+ *  lebar tanggung, supaya pemilih bulan tetap sebaris dengan tab (simpro-kas.css, @container ks-tabkartu). */
+function ksTulisJudulBulan_(b) {
+  const el = document.getElementById("ks-bulan-judul"); if (!el) return;
+  const p = b.split("-"); el.textContent = ksNamaBulan(b); el.setAttribute("data-pendek", KS_BULAN_PENDEK[Number(p[1]) - 1] + " " + p[0]);
+}
+
 function ksRenderBulan_() {
   KS_BULAN_TUJU = null;
   KS_MEMUAT_WADAH.forEach(function (id) { const x = document.getElementById(id); if (x) x.classList.remove("ks-memuat"); });
-  const el = document.getElementById("ks-bulan-judul"); if (el) el.textContent = ksNamaBulan(KS_BULAN);
+  ksTulisJudulBulan_(KS_BULAN);
   const badge = document.getElementById("ks-bulan-status");
   if (badge) { badge.textContent = KS_DATA.tertutup ? "Ditutup" : "Terbuka"; badge.classList.toggle("ks-badge-tutup", !!KS_DATA.tertutup); badge.classList.remove("ks-badge-muat"); }
   ksPasangPilihBulan_();
@@ -1030,7 +1030,7 @@ function ksPasangPilihBulan_() {
 /** v406: tanda "bulan ini sedang dimuat". segar=true: isi bulan itu sudah tampil dari ingatan, hanya disegarkan (tanpa redup). */
 function ksTandaMemuat_(bulan, segar) {
   KS_BULAN_TUJU = bulan;
-  const el = document.getElementById("ks-bulan-judul"); if (el) el.textContent = ksNamaBulan(bulan);
+  ksTulisJudulBulan_(bulan);
   ksPasangPilihBulan_();
   const badge = document.getElementById("ks-bulan-status");
   if (badge) { badge.textContent = segar ? "Memperbarui..." : "Memuat..."; badge.classList.remove("ks-badge-tutup"); badge.classList.add("ks-badge-muat"); }

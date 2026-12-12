@@ -363,47 +363,50 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
 @media print { .ks-bulan-pilih::after { content: none; } .ks-bulan-pilih select { display: none; } }
 
 /* ============================================================
- * v448 -- TAB HALAMAN KAS (Femri 28 Nov 2026). Bahasa visual = bilah fase halaman produksi (.sp-tabs v98: pil putih bertepi,
- * yang aktif pil tinta terangkat, satu baris yang bisa digeser di layar sempit) -- sengaja sama supaya tidak ada pola baru.
- * Bilah melekat di bawah .db-header: tingginya DIKUNCI 68 px di simpro-global.css, dan #db-section-tabs dashboard memakai
- * angka yang sama (top: 68px). Latar meniru header (krem tembus + blur) supaya tabel yang lewat di bawahnya tidak menembus.
- * Di <= 640 px TIDAK melekat: bilah + pemilih bulan dua baris (~100 px) memakan seperdelapan layar HP sepanjang tabel buku.
+ * TAB HALAMAN KAS (v448 Femri 28 Nov 2026; rupanya diganti v509, Femri 12 Des 2026: "dibuat sama" dengan tab Produksi).
+ * Rupa kartu & pil ada di SATU tempat, .rjd-tabkartu di simpro-global.css (dipakai juga halaman Upah) -- jangan menulis warna, huruf
+ * atau jarak pil di sini lagi; salinan per halaman itulah yang membuat tabnya sempat berbeda-beda. Garis navy tab Kas (10 Des 2026)
+ * ikut pergi dengan bentuk lamanya; tombol halaman Kas yang lain tetap bergaris navy (jalan206).
+ *
+ * Yang tinggal di sini: PEMILIH BULAN yang menumpang di kartu tab. Permintaan Femri: "tetap satu baris dengan tab, atau kalau dua
+ * baris rata kiri". Pemisahnya bukan ambang layar melainkan flex-wrap + space-between di kartunya: selama muat ia sebaris di ujung
+ * kanan, begitu tidak muat ia turun dan -- sendirian di barisnya -- rata kiri. Peran dengan tab lebih sedikit otomatis tetap sebaris
+ * di layar yang lebih sempit.
+ * - Judul bulan dan status berlebar TETAP (cukup untuk "September 2026" dan "Memperbarui..."): tombol mundur / maju tidak lari dari
+ *   bawah mouse saat bulan atau statusnya berganti, dan kartunya tidak bolak-balik satu-dua baris karena panjang tulisannya.
+ * - Pita tanggung (kartu selebar isi 713-916 px) dengan lima tab: bentuk RINGKAS -- nama bulan disingkat ("Des 2026", data-pendek yang
+ *   ditulis ksTulisJudulBulan_) dan statusnya pindah ke bawahnya. Tanpa ini pemilih bulan sudah turun ke baris kedua di jendela
+ *   970 px; dengannya ia bertahan sebaris sampai 767 px.
+ * - HP sempit (isi kartu di bawah 336 px, layar 360 px): nama bulan juga disingkat -- nama utuh + status terpotong 3 px di tepi kartu.
+ * Kedua angka pita = lebar ISI kartu, terukur: lima tab 569 px + jarak + pemilih bulan. Dijaga jalan213 B & C di kedua sisi batas.
  * ============================================================ */
 .ks-tab-luar { display: none !important; }
-.ks-tabbilah {
-  position: sticky; top: 68px; z-index: 20;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
-  margin: 0 -8px 14px; padding: 8px 8px 10px;
-  background: rgba(249, 247, 242, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line, #E5E0D6);
+.ks-tabbilah { container: ks-tabkartu / inline-size; }
+.ks-tabbilah .ks-bulan { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; margin: 0; }
+.ks-tabbilah .ks-bulan-pilih { justify-content: center; min-width: 162px; }
+.ks-tabbilah .ks-bulan > .ks-badge { min-width: 88px; padding-left: 4px; padding-right: 4px; text-align: center; }
+@container ks-tabkartu (min-width: 713px) and (max-width: 916px) {
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan { display: grid; grid-template: "mundur judul maju" auto "mundur status maju" auto / 24px 80px 24px; gap: 0 4px; align-items: center; margin-left: -4px; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-btn { grid-area: mundur; height: 34px; padding: 0; border-radius: 7px; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-btn ~ .ks-btn { grid-area: maju; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-bulan-pilih { grid-area: judul; min-width: 0; padding: 0; gap: 4px; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan .ks-bulan-judul[data-pendek] { font-size: 0; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan .ks-bulan-judul[data-pendek]::before { content: attr(data-pendek); font-size: 14px; line-height: 18px; white-space: nowrap; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-bulan-pilih::after { font-size: 10px; line-height: 18px; }
+  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-badge { grid-area: status; min-width: 0; padding: 0; font-size: 10px; line-height: 15px; }
 }
-.ks-tabs {
-  display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; flex: 0 1 auto;
-  overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--line, #E5E0D6) transparent;
-  padding: 2px;
+@container ks-tabkartu (max-width: 335px) {
+  .ks-tabbilah .ks-bulan-pilih { min-width: 102px; }
+  .ks-tabbilah .ks-bulan-judul[data-pendek] { font-size: 0; }
+  .ks-tabbilah .ks-bulan-judul[data-pendek]::before { content: attr(data-pendek); font-size: 16px; white-space: nowrap; }
 }
-.ks-tabs::-webkit-scrollbar { height: 5px; }
-.ks-tabs::-webkit-scrollbar-thumb { background: var(--line, #E5E0D6); border-radius: 3px; }
-.ks-tab {
-  flex: 0 0 auto; min-height: 40px; padding: 9px 18px; border-radius: 9999px;
-  font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
-  color: var(--navy, #172134); background: #FFFFFF; border: 1px solid var(--navy-soft, #2A3754); box-shadow: 0 1px 2px rgba(23, 33, 52, .16);   /* garis navy, lihat nisan di atas .ks-btn */
-}
-@media (hover: hover) { .ks-tab:hover { background: #EEF1F6; color: var(--navy, #17212F); border-color: var(--navy, #17212F); } }
-.ks-tab.active { background: var(--ink, #172134); color: var(--white, #FFFFFF); border-color: var(--ink, #172134); box-shadow: 0 2px 8px rgba(23, 33, 52, .25); }
-.ks-tab:focus-visible { outline: 2px solid var(--terra, #B4532A); outline-offset: 2px; }
-.ks-tabbilah .ks-bulan { margin: 0; }
-/* <= 640 px: KISI 2x2, bukan deret geser. Terukur pratinjau 390 px: deret geser memotong tab keempat jadi "Pembe" di tepi kanan --
-   tab yang baru terlihat sesudah digeser adalah tab yang tidak diketahui ada. Empat tab muat utuh dalam dua baris (~86 px). */
-@media (max-width: 640px) {
-  .ks-tabbilah { position: static; margin: 0 0 12px; padding: 4px 0 8px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .ks-tabs { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
-  .ks-tab { padding: 8px 10px; font-size: 12.5px; text-align: center; }
-}
+/* cetak: tombolnya tidak dicetak, jadi lebar tetap tidak menjaga apa pun -- nama bulan utuh, rata kiri; kertas A4 jatuh di pita tanggung */
 @media print {
-  .ks-tabs { display: none !important; }
-  .ks-tabbilah { position: static; border: 0; background: none; backdrop-filter: none; margin: 0 0 8px; padding: 0; }
+  .ks-tabbilah { container-type: normal; }
+  .ks-tabbilah .ks-bulan-pilih { min-width: 0; padding: 0; }
+  .ks-tabbilah .ks-bulan > .ks-badge { min-width: 0; padding: 3px 9px; }
 }
+
 
 /* v448 -- ANGKA UBIN KPI TIDAK DIPECAH DI TENGAH. "Rp 275.765.631,06" terukur 157 px pada 20 px, isi ubin 149 px di 1024-1400 px
    (117 px di HP 360), dan overflow-wrap:anywhere memecahnya jadi "275.765.631,0" / "6". Font SEMUA ubin tidak dikecilkan
@@ -580,12 +583,7 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
   .ks-kb-usulan td:empty { display: none; }
   .ks-kb-usulan td[data-label]::before { content: attr(data-label) " "; font-family: 'Public Sans', sans-serif; }
 }
-@media (max-width: 640px) {
-  /* lima tab (peran Finance): 3 + 2 dalam kisi 6 kolom -- dua baris, bukan tiga dengan tab kelima sendirian */
-  .ks-tabs:has(> .ks-tab:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .ks-tabs:has(> .ks-tab:nth-child(5):last-child) > .ks-tab { grid-column: span 2; padding: 8px 6px; }
-  .ks-tabs:has(> .ks-tab:nth-child(5):last-child) > .ks-tab:nth-child(n+4) { grid-column: span 3; }
-}
+/* [DIHAPUS v509] kisi 3 + 2 untuk lima tab di HP: deretnya kini satu baris yang digeser, sama dengan Produksi (.rjd-tabkartu-deret). */
 
 /* Saldo awal & pendaftaran (migrasi Buku Kasbon). Kelas panel = ks-kb-awal-PANEL: .ks-kb-awal sudah dipakai lencana 'saldo awal'
    (white-space:nowrap) -- memakainya untuk panel membuat seluruh teks panel tidak terlipat dan meluber (terukur jalan165 G). */

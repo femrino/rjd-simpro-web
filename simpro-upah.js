@@ -375,8 +375,8 @@ function upTabPasang_() {
   let bilah = document.getElementById("up-tabbilah");
   if (!bilah) {
     const jangkar = document.createElement("div"); jangkar.id = "up-tabjangkar";   // posisi ALAMI bilah (bilahnya sendiri melekat)
-    bilah = document.createElement("div"); bilah.id = "up-tabbilah"; bilah.className = "up-tabbilah";
-    bilah.innerHTML = '<div class="up-tabs" id="up-tabs" role="tablist" aria-label="Bagian halaman upah"></div>';
+    bilah = document.createElement("div"); bilah.id = "up-tabbilah"; bilah.className = "up-tabbilah rjd-tabkartu";   // rupa: simpro-global.css (v509)
+    bilah.innerHTML = '<div class="up-tabs rjd-tabkartu-deret" id="up-tabs" role="tablist" aria-label="Bagian halaman upah"></div>';
     isi.insertBefore(bilah, isi.firstChild); isi.insertBefore(jangkar, bilah);
     if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("hashchange", function () { const t = upTabDariAlamat_(); if (t && t !== UP_TAB) upPilihTab(t); });
   }
@@ -403,6 +403,7 @@ function upTerapkanTab_() {
     deret.dataset.kunci = kunci;
   }
   bilah.classList.toggle("hidden", boleh.length < 2);
+  if (typeof rjdTabKartuGeser_ === "function") rjdTabKartuGeser_(deret);   // layar sempit: tab aktif dibawa ke tengah deret (v509)
   const penuh = boleh.length > 1;
   const peta = { gajian: [penuh ? upGjWadah_() : document.getElementById("up-gajian")], slip: [penuh ? upSlipWadah_() : document.getElementById("up-slip")],
     komponen: [penuh ? upKgWadah_() : document.getElementById("up-komponen")],

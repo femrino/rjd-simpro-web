@@ -2006,3 +2006,66 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
 }
 .rjd-cari-kabar.rjd-cari-kabar-galat { background: var(--terra-deep); }
 .rjd-cari-sorot { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
+
+/* ============================================================
+ * KARTU TAB BERSAMA (v509) -- halaman Kas & Upah, SAMA dengan bilah fase halaman Produksi
+ * ============================================================
+ * Femri 12 Des 2026: "bagaimana kalau dibuat sama" (Kas dan Upah saja; Produksi tidak disentuh). Nilai-nilainya = .sp-tabs dan
+ * .sp-tabs .sp-tab v102 di simpro-spk.css, angka demi angka.
+ *
+ * Kenapa di sini, bukan disalin ke tiap halaman: tab Kas (v448) menyalin gaya Produksi v98 yang waktu itu SUDAH ditimpa v102, lalu
+ * tab Upah (v451) menyalin Kas. Tiga salinan jadi tiga bentuk. Sekarang Kas & Upah satu aturan, dan kesamaannya dengan Produksi
+ * dijaga jalan213 A (getComputedStyle kartu, pil, pil aktif, pil disorot -- properti demi properti). Mengubah tab Produksi = ubah
+ * juga di sini, atau jalan213 merah.
+ *
+ * Tiga hal yang SENGAJA berbeda dari Produksi:
+ * 1. Pil selebar isinya (flex 0 0 auto), bukan flex:1. Di Produksi flex:1 tidak terlihat bekerja karena tiga belas tabnya selalu
+ *    memenuhi kartu; dengan empat-lima tab ia melar jadi pil 200-330 px, dan di Kas pilnya bergeser tiap pemilih bulan disembunyikan.
+ * 2. Sorotan dikurung @media (hover: hover): di layar sentuh :hover nyangkut sesudah diketuk (aturan "garis navy", jalan206).
+ * 3. Garis gulirnya DISEMBUNYIKAN (Femri 12 Des 2026: "garis gulir dihilangkan supaya terlihat bersih"). Gantinya dua: bayangan di tepi
+ *    yang terpotong, dan roda mouse di atas deret menggesernya ke samping (rjdTabKartuRoda_, simpro-global.js) -- tanpa yang kedua,
+ *    mouse biasa di jendela sempit tidak punya cara mencapai tab di luar layar. Karena roda itu pula TANPA scroll-snap (Produksi
+ *    memakainya): geseran kecil trackpad ditarik balik snap ke pil semula, jadi deretnya diam dan halamannya ikut tertahan.
+ *
+ * Deretnya pembungkus gulir TERSENDIRI di dalam kartu (di Produksi kartunya sendiri yang menggulir) karena kartu Kas juga memuat
+ * pemilih bulan. margin -6px + padding 6px membuat kotak gulirnya selebar kartu, jadi pil terpotong tepat di tepi kartu dan
+ * bayangan / garis fokusnya tidak terpangkas -- sama seperti Produksi. Sudut bulatnya dipotong kartunya (overflow: clip, bukan hidden:
+ * hidden menjadikan kartu kotak gulir yang ikut bergeser saat sebuah pil menerima fokus).
+ * top: 72px = kepala halaman 68 px + 4 px napas, angka yang sama dengan .sp-navwrap. */
+.rjd-tabkartu {
+  position: sticky; top: 72px; z-index: 30;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  margin: 14px 0 20px; padding: 6px; overflow: clip;
+  background: var(--white); border: 1px solid var(--line, #E5E0D6); border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(20, 33, 61, .06);
+}
+.rjd-tabkartu-deret {
+  flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; gap: 4px;
+  margin: -6px; padding: 6px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  /* Tanda "masih ada tab di luar layar": bayangan tipis di tepi yang terpotong. Dua lapis pertama (putih, local) ikut tergulung dan
+     menutup bayangan begitu ujungnya tercapai; deret yang muat seluruhnya tidak bertanda apa-apa. Tanpa ini tepi layar bisa
+     memotong deret TEPAT di antara dua pil -- terukur di Upah 390 px: tab keempat tidak meninggalkan jejak sama sekali.
+     Lapis bayangannya masuk 1 px dari tepi kotak: pas di tepi, piksel setengah-tertutupnya bocor jadi garis samar di tengah kartu. */
+  background:
+    linear-gradient(to right, var(--white) 55%, rgba(255, 255, 255, 0)) 0 0 / 30px 100% no-repeat local,
+    linear-gradient(to left, var(--white) 55%, rgba(255, 255, 255, 0)) 100% 0 / 30px 100% no-repeat local,
+    linear-gradient(to right, rgba(23, 33, 52, .18), rgba(23, 33, 52, 0)) 1px 1px / 14px calc(100% - 2px) no-repeat scroll,
+    linear-gradient(to left, rgba(23, 33, 52, .18), rgba(23, 33, 52, 0)) calc(100% - 1px) 1px / 14px calc(100% - 2px) no-repeat scroll;
+}
+.rjd-tabkartu-deret::-webkit-scrollbar { display: none; }
+.rjd-tabkartu-deret > button {
+  flex: 0 0 auto;
+  padding: 10px 18px; border: none; border-radius: 10px; background: transparent; color: var(--ink-soft);
+  font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: all .25s cubic-bezier(.4, 0, .2, 1);
+}
+@media (hover: hover) { .rjd-tabkartu-deret > button:hover { color: var(--navy); background: var(--line-soft, #EFEAE0); } }
+/* sesudah sorotan: spesifisitasnya seri, jadi urutan inilah yang menjaga pil aktif tidak memucat saat disorot */
+.rjd-tabkartu-deret > button.active { background: var(--navy); color: var(--cream); box-shadow: 0 2px 8px rgba(23, 33, 52, .2); }
+/* HP: kartunya ikut tergulung (tidak melekat) -- dengan pemilih bulan tingginya +-90 px, seperdelapan layar sepanjang tabel buku (v448) */
+@media (max-width: 640px) { .rjd-tabkartu { position: static; } }
+@media print {
+  .rjd-tabkartu { position: static; margin: 0 0 8px; padding: 0; border: 0; background: none; box-shadow: none; }
+  .rjd-tabkartu-deret { display: none !important; }
+}

@@ -7899,3 +7899,39 @@ function rjdCariPasang_() {
   rjdCariAmbilTitipan_();
 }
 rjdSaatDomSiap_(rjdCariPasang_);
+
+/**
+ * v509 -- KARTU TAB BERSAMA (.rjd-tabkartu-deret, halaman Kas & Upah): kalau deretnya lebih lebar daripada kartunya, tab aktif
+ * dibawa ke TENGAH deret -- sama dengan Produksi (inline: "center"), supaya tab di kiri dan kanannya ikut terlihat.
+ * Yang digeser deretnya saja (scrollTo pada elemennya), BUKAN scrollIntoView: yang terakhir ikut menggulir HALAMAN, dan fungsi ini
+ * dipanggil tiap halaman digambar ulang (simpan, ganti bulan) di posisi gulir mana pun.
+ * Sekali per tab aktif (data-geser): sesudah itu deretnya milik orang yang menggesernya, gambar ulang tidak menariknya kembali.
+ * Deret yang belum terlihat (lebar nol) tidak ditandai, jadi ia tetap dibawa ke tengah saat nanti terlihat.
+ */
+function rjdTabKartuGeser_(deret) {
+  rjdTabKartuRoda_(deret);
+  const akt = deret && deret.querySelector(".active"); if (!akt || !deret.clientWidth) return;
+  const kunci = (akt.getAttribute("data-tab") || "") + "|" + deret.clientWidth;
+  if (deret.dataset.geser === kunci) return;
+  deret.dataset.geser = kunci;
+  if (deret.scrollWidth <= deret.clientWidth) return;
+  const rd = deret.getBoundingClientRect(), ra = akt.getBoundingClientRect();
+  const tuju = deret.scrollLeft + (ra.left + ra.width / 2) - (rd.left + rd.width / 2);
+  try { deret.scrollTo({ left: tuju, behavior: "smooth" }); } catch (e) { deret.scrollLeft = tuju; }
+}
+/**
+ * v509: roda mouse di atas deret tab menggesernya ke samping. Garis gulirnya disembunyikan (Femri: "supaya terlihat bersih"), jadi tanpa ini
+ * orang dengan mouse biasa di jendela sempit tidak bisa mencapai tab di luar layar. Layar sentuh, geseran mendatar trackpad dan Shift + roda
+ * dibiarkan ke browser; Ctrl + roda = perbesar halaman. Di ujung deret (atau kalau deretnya muat) roda kembali menggulir halaman.
+ */
+function rjdTabKartuRoda_(deret) {
+  if (!deret || deret.dataset.roda) return;
+  deret.dataset.roda = "1";
+  deret.addEventListener("wheel", function (e) {
+    const sisa = deret.scrollWidth - deret.clientWidth;
+    if (sisa <= 0 || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const d = e.deltaY * (e.deltaMode ? 30 : 1);   // Firefox bisa menghitung per baris, bukan per piksel
+    if (d < 0 ? deret.scrollLeft <= 0 : deret.scrollLeft >= sisa - 1) return;
+    e.preventDefault(); deret.scrollLeft += d;
+  }, { passive: false });
+}

@@ -279,27 +279,11 @@
 
 /* ============================================================
  * v451 (Femri 29 Nov 2026) -- TAB HALAMAN UPAH + tabel slip ringkas + penjaga akun gajian.
- * Bahasa visual tab = halaman Kas v448 (.ks-tab*): pil putih bertepi, yang aktif pil tinta; bilah melekat di bawah .db-header
- * (tinggi dikunci 68 px di simpro-global.css). <= 640 px: tab jadi kisi (tiga kolom sampai v455; DUA kolom sejak v456, empat tab) dan bilah TIDAK melekat.
+ * Rupa tab (v509, Femri 12 Des 2026 "dibuat sama"): kartu bersama .rjd-tabkartu di simpro-global.css, sama dengan Produksi dan halaman Kas.
+ * Di berkas ini tinggal yang milik Upah: kelas penyembunyi isi tab dan deret yang hilang untuk lingkup satu tab.
  * ============================================================ */
 .up-tab-luar { display: none !important; }
-.up-tabbilah {
-  position: sticky; top: 68px; z-index: 20;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
-  margin: 0 -8px 14px; padding: 8px 8px 10px;
-  background: rgba(249, 247, 242, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line, #E5E0D6);
-}
 .up-tabbilah.hidden { display: none; }
-.up-tabs { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; padding: 2px; }
-.up-tab {
-  flex: 0 0 auto; min-height: 40px; padding: 9px 18px; border-radius: 9999px;
-  font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
-  color: var(--ink-soft, #6B7280); background: var(--white, #FFFFFF); border: 1px solid var(--line, #E5E0D6);
-}
-.up-tab:hover { color: var(--navy, #17212F); border-color: var(--navy, #17212F); }
-.up-tab.active { background: var(--ink, #172134); color: var(--white, #FFFFFF); border-color: var(--ink, #172134); box-shadow: 0 2px 8px rgba(23, 33, 52, .25); }
-.up-tab:focus-visible { outline: 2px solid var(--terra, #B4532A); outline-offset: 2px; }
 
 /* ---------- tabel slip ringkas: satu baris per slip, rincian dibuka dengan klik ---------- */
 .up-slip-tabel td { padding: 8px 10px; vertical-align: middle; }
@@ -433,11 +417,6 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
 .up-gj-sebab { min-width: 220px; }
 
 @media (max-width: 640px) {
-  .up-tabbilah { position: static; margin: 0 0 12px; padding: 4px 0 8px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  /* v456: EMPAT tab (+ Komponen gaji) -> kisi 2x2, pola halaman Kas (v448): tiga kolom memeras 'Komponen gaji' & 'Upah borongan' sampai terpotong,
-     deret geser menyembunyikan tab keempat di luar layar. Dua baris utuh (~86 px). */
-  .up-tabs { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .up-tab { padding: 8px 4px; font-size: 12.5px; text-align: center; }
   .up-saring-cari { max-width: none; flex-basis: 100%; font-size: 16px; }   /* 16 px: iOS tidak nge-zoom saat kotaknya diketuk */
   /* Slip jadi KARTU dua kolom (nama + netto; bagian + status; potongan + aksi) kalau tabelnya tanpa kolom tambahan -- tabel 7 kolom
      tidak muat di 390 px dan menggulir mendatar menyembunyikan Netto, angka yang justru dicari. Hadir & bruto ada di rincian. */
@@ -467,10 +446,7 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
    900 px 19 px. Di bawah 900 px sel nama hanya membawa panah kecil (.up-o-jenis-sempit); jumlah jenisnya terlihat saat rincian dibuka. */
 .up-o-jenis-sempit { display: none; font-size: 11.5px; color: var(--ink-soft, #5F6B7A); }
 @media (max-width: 899px) { .up-o-jenis { display: none; } .up-o-jenis-sempit { display: inline; } }
-@media print {
-  .up-tabs { display: none !important; }
-  .up-tabbilah { position: static; border: 0; background: none; backdrop-filter: none; margin: 0 0 8px; padding: 0; }
-}
+/* [DIHAPUS v509] cetak: deret tab disembunyikan .rjd-tabkartu-deret di simpro-global.css */
 
 /* ============================================================================================================================
    v493 -- halaman Upah bergaya tabel Laporan SPT (.lo-tabel di simpro-omset.css) + animasi masuk seluruh isi (perintah Femri 8 Des
