@@ -1908,3 +1908,101 @@ body:not([data-peran]) .rjd-menu-panel a[href='/p/cutting.html'] { display: none
   [data-rjd-masuk="kartu"] { animation: rjdMasukKartu 0.7s cubic-bezier(.34,1.56,.64,1) backwards; }
   [data-rjd-masuk="baris"] { animation: rjdMasukBaris 0.35s ease-out backwards; }
 }
+
+/* ============================================================
+ * PENCARIAN TUJUAN (tombol Cari + Ctrl+K) -- mesinnya di simpro-global.js, blok "PENCARIAN TUJUAN".
+ *
+ * Tombol di kepala halaman disisipkan JS sebelum hamburger. Tampilnya digerbangi PENANDA PERAN di body, bukan gerbang
+ * hamburger di skin template (yang didaftar tangan per halaman): staf yang perannya sudah diketahui melihatnya, klien dan
+ * pengunjung (data-peran "publik" atau belum ada) tidak. [data-cari-awal] = peran yang diingat browser, dipakai hanya SAMPAI data-peran
+ * tiba (server menjawab 1-3 detik): tanpa itu tombolnya muncul belakangan dan menggeser deret kepala.
+ * Sampai lebar 640 px tombolnya ikon saja -- kepala halaman di HP sudah memuat logo + muat ulang + Keluar + hamburger, dan teks "Cari"
+ * di sana mendorong salah satunya ke baris kedua.
+ * Isian 16 px: di bawah itu iOS memperbesar halaman saat kotaknya difokus (aturan yang sama dengan PF-12).
+ * ============================================================ */
+.rjd-cari-tombol { display: none; }
+body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])) .rjd-cari-tombol {
+  position: static; right: auto; top: auto; transform: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px; padding: 0 12px 0 10px; border-radius: 9999px; flex: 0 0 auto;
+  border: 1px solid var(--line); background: rgba(255,255,255,.6);
+  color: var(--ink-soft); cursor: pointer; transition: color .2s, border-color .2s, background .2s;
+  font: 600 12.5px/1 'Inter', 'Public Sans', sans-serif; letter-spacing: .01em; white-space: nowrap;
+}
+body[data-cari-keluar] .rjd-cari-tombol { display: none !important; }   /* baru menekan Keluar (rjdCariPantauSesi_) */
+body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])) .rjd-cari-tombol:hover { color: var(--navy); border-color: rgba(23,33,52,.15); background: var(--white); }
+.rjd-cari-tombol:focus-visible, .rjd-cari-semat:focus-visible, .rjd-cari-tutup:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.rjd-cari-tombol svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+@media (max-width: 640px) {
+  body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])) .rjd-cari-tombol { width: 34px; padding: 0; gap: 0; }
+  .rjd-cari-tombol-teks { display: none; }
+}
+/* Laporan SPT di HP: deret kepalanya sudah penuh SEBELUM tombol Cari ada (terukur 360 px: "Cetak / Simpan PDF" tiga baris, ikon export
+ * terjepit 18 px, kepala 91 px); tombol keempat mematahkan tulisannya di tengah kata dan menambah tinggi kepala 30 px. Selama tombol Cari
+ * memang tampil, tombol cetaknya jadi ikon printer: 4 x 34 px muat di 360 px dan kepalanya 66 px; celahnya dirapatkan 8 -> 4 px untuk
+ * layar 340-352 px (tanpa itu halaman meluber 10 px). Tulisannya tetap ada di DOM, jadi nama tombolnya bagi pembaca layar tidak berubah. */
+@media (max-width: 480px) {
+  body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])) .lo-nav-actions { gap: 4px; }
+  body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])) #lo-print-btn {
+    flex: 0 0 auto; width: 34px; height: 34px; padding: 0; font-size: 0;
+    background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V2h12v7'/%3E%3Cpath d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/%3E%3Cpath d='M6 14h12v8H6z'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  }
+}
+@media print { .rjd-cari-tombol, .rjd-cari, .rjd-cari-kabar { display: none !important; } }
+
+.rjd-cari {   /* kotak & kabar disembunyikan kelas .hidden bersama (display:none !important di awal berkas ini) */
+  position: fixed; inset: 0; z-index: 100000;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: min(var(--rjd-cari-t, 100vh) * .12, 96px) 12px 12px; background: rgba(15,22,35,.42);   /* --rjd-cari-t = tinggi layar yang TERLIHAT (tanpa papan ketik), dari rjdCariUkurLayar_ */
+}
+.rjd-cari-kotak {
+  width: 100%; max-width: 580px; max-height: min(var(--rjd-cari-t, 100vh) * .74, 620px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--white); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg);
+  font-family: 'Inter', 'Public Sans', sans-serif; color: var(--ink); text-align: left;
+}
+.rjd-cari-kepala { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+.rjd-cari-kepala svg { width: 18px; height: 18px; fill: none; stroke: var(--ink-soft); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.rjd-cari .rjd-cari-isian {
+  flex: 1 1 auto; min-width: 0; height: 36px; margin: 0; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent;
+  font: 400 16px/1.3 'Inter', 'Public Sans', sans-serif; color: var(--ink); border-radius: 0; width: auto; text-overflow: ellipsis;
+}
+.rjd-cari .rjd-cari-isian::placeholder { color: var(--ink-soft); opacity: .8; }
+.rjd-cari .rjd-cari-tutup {
+  flex: 0 0 auto; height: 30px; padding: 0 10px; margin: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--cream);
+  font: 600 12px/1 'Inter', 'Public Sans', sans-serif; color: var(--ink-soft); cursor: pointer; width: auto;
+}
+.rjd-cari-daftar { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+.rjd-cari-judul { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.rjd-cari-baris { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 4px 4px 10px; border-radius: 9px; cursor: pointer; }
+.rjd-cari-baris:hover { background: var(--cream); }
+.rjd-cari-baris.rjd-cari-pilih { background: var(--cream-deep); box-shadow: inset 3px 0 0 var(--terra); }
+.rjd-cari-label { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: break-word; word-break: normal; }
+.rjd-cari-jalur { color: var(--ink-soft); }
+.rjd-cari-daun { font-weight: 650; color: var(--navy); }
+.rjd-cari .rjd-cari-semat {
+  flex: 0 0 auto; width: 32px; height: 32px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: var(--ink-soft);
+}
+.rjd-cari .rjd-cari-semat:hover { background: var(--white); color: var(--navy); }
+.rjd-cari-semat svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.rjd-cari-semat.rjd-cari-semat-aktif { color: var(--gold); }
+.rjd-cari-semat.rjd-cari-semat-aktif svg { fill: currentColor; }
+.rjd-cari-kosong { margin: 0; padding: 18px 12px; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+.rjd-cari-kaki { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--cream); font-size: 11.5px; color: var(--ink-soft); }
+.rjd-cari-kaki-kanan { margin-left: auto; }
+@media (max-width: 640px) {
+  .rjd-cari { padding-top: 10px; }
+  .rjd-cari-kotak { max-height: calc(var(--rjd-cari-t, 100vh) - 20px); }
+  .rjd-cari-kaki span:not(.rjd-cari-kaki-kanan) { display: none; }   /* petunjuk papan ketik tak berarti di layar sentuh */
+  .rjd-cari-kaki-kanan { margin-left: 0; }
+}
+
+.rjd-cari-kabar {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 99990;
+  max-width: min(560px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 10px;
+  background: var(--navy); color: var(--white); box-shadow: var(--shadow-md);
+  font: 500 13.5px/1.45 'Inter', 'Public Sans', sans-serif; text-align: left;
+}
+.rjd-cari-kabar.rjd-cari-kabar-galat { background: var(--terra-deep); }
+.rjd-cari-sorot { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }

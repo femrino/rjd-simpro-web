@@ -354,7 +354,10 @@ let UP_TAB = null, UP_UPAH_DIMINTA = false, UP_GJ_BASI = false;
 function upPenuh_() {
   if (window.UP_DATA && window.UP_DATA.lingkup) return window.UP_DATA.lingkup.penuh !== false;
   const p = typeof rjdPeranBaca_ === "function" ? rjdPeranBaca_() : null;
-  return !!(p && (p.peran === "full" || p.peran === "finance"));
+  // Ingatan peran browser berumur 60 menit. Halaman yang dibiarkan terbuka lebih lama memakai penanda yang dipasang saat halaman ini dimuat:
+  // dulu sesudah sejam klik tab Slip gaji / Komponen gaji diabaikan tanpa kabar (terukur 12 Des 2026). Server tetap penegaknya.
+  const peran = p ? p.peran : (document.body.getAttribute("data-peran") || "");
+  return peran === "full" || peran === "finance";
 }
 function upTabAda_(t) { return UP_TAB_DAFTAR.some(function (x) { return x[0] === t; }); }
 function upTabBoleh_(t) { return t === "upah" || (upTabAda_(t) && upPenuh_()); }

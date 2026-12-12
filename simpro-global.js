@@ -4111,6 +4111,16 @@ function rjdTandaiPeranSelesai_(peran, area) {
 function rjdTerapkanPeranKeMenu() {
   var api = rjdApiUrlMenu_();
   var token = rjdBacaTokenStaff_();
+  // ---------- JS HALAMAN BELUM TIBA (12 Des 2026) ----------
+  // Alamat API tinggal di JS halamannya, dan berkas ini bisa jalan lebih dulu: kalau ia sudah tersimpan di browser, DOMContentLoaded datang
+  // saat JS halaman baru mulai diunduh (terukur di situs hidup: 3 dari 15 pemuatan). Dulu keadaan itu jatuh ke jalur "belum ada token" di
+  // bawah, jadi staf yang SUDAH masuk ditandai "publik" (Upah, Form Order, Portal Klien) atau tidak ditandai sama sekali (Laporan SPT:
+  // sebagian tautan menunya tetap tersembunyi sampai dimuat ulang). Sekarang ditunggu simpro:siap -- urutan yang sama dengan kalau berkas
+  // ini tiba belakangan. JS halaman yang gagal diunduh tetap memancarkan simpro:siap, jadi ini tidak pernah menunggu selamanya.
+  if (!api && token && window.SIMPRO_VERSI && !window.SIMPRO_VERSI.siap) {
+    document.addEventListener("simpro:siap", rjdTerapkanPeranKeMenu, { once: true });
+    return;
+  }
   if (!api || !token) {
     // ---------- BELUM ADA TOKEN ----------
     // BUG YANG DIPERBAIKI 6 Agustus 2026 (dilaporkan dari lapangan): fungsi ini
@@ -7227,3 +7237,665 @@ function rjdMasuk_(akar, peta) {
   }, 1600);
   return kena.length;
 }
+
+/* ============================================================
+ * PENCARIAN TUJUAN -- tombol "Cari" di kepala halaman + Ctrl+K (permintaan Femri 12 Des 2026).
+ *
+ * SIMPRO sudah 16 halaman dengan tab, subtab dan kartu di dalamnya; orang harus MENGINGAT di halaman dan tab mana sebuah
+ * pekerjaan tinggal. Kotak ini menjawab "di mana X?": ketik topik (kasbon, opname, slip gaji, surat jalan) -> daftar TUJUAN
+ * (mis. "Upah Borongan > Slip gaji") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
+ * menampilkan yang DISEMATKAN, lima yang TERAKHIR DIBUKA (lewat kotak ini maupun klik tab biasa), lalu daftar halaman.
+ *
+ * YANG SENGAJA TIDAK DIKERJAKAN DI SINI (tahap berikutnya, butuh rute server): mencari DATA -- nomor PO, invoice, surat jalan,
+ * nama klien. Kotak ini hanya mengenal TEMPAT. Tempat yang baru berarti sesudah sebuah PO/klien dipilih (bagian di dalam tab
+ * produksi, halaman Cutting per roll per kain, tab Portal Klien) juga tidak didaftarkan: membukanya tanpa PO = layar kosong.
+ *
+ * CARA KERJA
+ *  - RJD_CARI_TUJUAN = daftar [id, path, label, kata kunci, langkah, syarat]. Langkah: ["f", namaFungsi, argumen...] memanggil
+ *    fungsi GLOBAL halaman itu (pengganti tab yang sama dengan yang dipanggil tombolnya -- bukan tiruan), ["g", selektor]
+ *    menggulir ke elemen, ["k", selektor] mengekliknya. "g" dan "k" MENUNGGU elemennya ada (kartu yang dimuat malas).
+ *  - Langkah baru dijalankan sesudah halaman SIAP (RJD_CARI_SIAP per path). Tanpa itu pendaratan halaman menimpa tab yang baru
+ *    dibuka (produksi: SP_SUDAH_MENDARAT) atau pengganti tabnya diam-diam menolak (kas: ksTabBoleh_ membaca KS_DATA).
+ *    KS_DATA dkk. adalah let tingkat atas -- BUKAN properti window; dibaca dengan nama polos di balik typeof.
+ *  - Tujuan di halaman LAIN: id-nya dititipkan di sessionStorage, halaman dibuka, dan saat dimuat titipannya dijalankan.
+ *    Titipan berumur pendek dan dihapus SEBELUM dijalankan (muat ulang tidak mengulanginya).
+ *  - Menunggu selalu berbatas waktu, dan habisnya waktu DIKATAKAN (kabar di bawah layar), bukan diam.
+ *  - Disaring peran dari penanda yang sudah dipasang rjdPasangMenuPeran_ di body (data-peran / data-area / data-bagian) --
+ *    sumber yang sama dengan menu, jadi kotak ini tidak pernah menawarkan tujuan yang menunya sendiri sembunyikan. Klien dan
+ *    pengunjung (data-peran "publik" atau belum ada) tidak mendapat tombol maupun pintasan. Sebelum server menjawab dipakai peran yang
+ *    diingat browser (body[data-cari-awal]), supaya tombolnya muncul bersama halamannya; sesudah Keluar ia hilang (body[data-cari-keluar]).
+ *  - Tombol disisipkan JS tepat sebelum details.rjd-menu (satu-satunya elemen yang seragam di semua kepala halaman), jadi
+ *    TANPA tempel template. Tampilnya digerbangi penanda peran sendiri, BUKAN gerbang hamburger di skin template.
+ *  - Escape ditelan (capture + stopPropagation) selama kotak terbuka, supaya tidak ikut menutup modal / mode fokus di bawahnya.
+ *
+ * PENJAGA: uji/jalan212.py membuka SETIAP tujuan di halaman berdata dan mencocokkan tab yang terbuka serta tulisan di tombolnya
+ * dengan label di sini -- jadi tab yang dipindah atau diganti namanya memerahkan gerbang, bukan meninggalkan tautan mati.
+ * Menambah tab/kartu baru = tambah satu baris di RJD_CARI_TUJUAN (tab utama halaman baru: juga RJD_CARI_SIAP dan RJD_CARI_KINI).
+ * ============================================================ */
+var RJD_CARI_TUJUAN = [
+  ["hal-beranda", "/", "Beranda", "home, awal", []],
+  ["hal-dashboard", "/p/dashboard.html", "Dashboard", "operasional, ringkasan, kondisi hari ini", []],
+  ["hal-orderlist", "/p/order-list.html", "Orderan", "daftar po, purchase order, edit po, proforma, ubah po, ubah order, po, harga po, status po, tandai selesai, cetak proforma, ubah deadline", []],
+  ["hal-produksi", "/p/produksi.html", "Produksi", "lantai produksi, spk", []],
+  ["hal-cutting", "/p/cutting.html", "Cutting per roll", "gelaran, neraca kain, sisa roll, koreksi cutting, sisa kain, isi per roll, ukur sisa, tempel excel", []],
+  ["hal-jadwal", "/p/jadwal.html", "Jadwal Produksi", "matriks, kalender, rencana, kapasitas line, beban line", []],
+  ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", []],
+  ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
+  ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
+  ["hal-omset", "/p/laporan-omset.html", "Laporan SPT", "omset, pajak, pph, spt tahunan", []],
+  ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
+  ["hal-upah", "/p/upah.html", "Upah Borongan", "gaji, gajian, slip, penggajian, payroll", []],
+  ["hal-kalkulator", "/p/kalkulator-harga.html", "Kalkulator Harga", "harga jual, hpp, penawaran", []],
+  ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
+  ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
+  ["produksi-sop-tab", "/p/produksi.html", "Produksi \u203A SOP", "panduan kerja, alur, aturan tahap, skenario", [["f", "spSwitchTab", "sop"]]],
+  ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Masuk", "order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
+  ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Berjalan", "daftar po, po aktif, deadline, pilih po, po", [["f", "spSwitchTab", "orderan"]]],
+  ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Orderan \u203A Detail Order", "spk, rincian po, size, warna, artikel, po", [["f", "spSwitchTab", "detailorder"]]],
+  ["produksi-polamarker-pola", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Pola", "pecah pola, durasi pola, layout marker", [["f", "spSwitchTab", "pola"]]],
+  ["produksi-polamarker-marker", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Marker", "panjang marker, kode marker, susunan size, plt", [["f", "spSwitchTab", "marker"]]],
+  ["produksi-sampel-tab", "/p/produksi.html", "Produksi \u203A Sampel \u203A Sampel", "contoh, sample, durasi sampel", [["f", "spSwitchTab", "sampel"]]],
+  ["produksi-sampel-approval", "/p/produksi.html", "Produksi \u203A Sampel \u203A Approval", "persetujuan sampel, acc klien", [["f", "spSwitchTab", "approval"]]],
+  ["produksi-cutting-gelar", "/p/produksi.html", "Produksi \u203A Cutting \u203A Gelaran", "gelar kain, lapis, roll kain, re-cut, panel klien, rekap kain", [["f", "spSwitchTab", "gelar"]]],
+  ["produksi-cutting-tab", "/p/produksi.html", "Produksi \u203A Cutting \u203A Hasil Potong", "overcut, catat hasil potong, hasil cutting", [["f", "spSwitchTab", "cutting"]]],
+  ["produksi-cutting-qcpot", "/p/produksi.html", "Produksi \u203A Cutting \u203A QC Potong", "cacat potong, inspeksi potong", [["f", "spSwitchTab", "qcpot"]]],
+  ["produksi-loading-bagi", "/p/produksi.html", "Produksi \u203A Loading \u203A Bagi ke Line", "distribusi, jatah line, pembagian", [["f", "spSwitchTab", "bagi"]]],
+  ["produksi-loading-keluar", "/p/produksi.html", "Produksi \u203A Loading \u203A Potongan Keluar", "keluar ke klien, lepas potongan", [["f", "spSwitchTab", "keluar"]]],
+  ["produksi-loading-siapkan", "/p/produksi.html", "Produksi \u203A Loading \u203A Siapkan Potongan", "tandai sudah disiapkan, batch loading", [["f", "spSwitchTab", "siapkan"]]],
+  ["produksi-loading-spkrekap", "/p/produksi.html", "Produksi \u203A Loading \u203A SPK & Rekap", "rekap line, cetak spk", [["f", "spSwitchTab", "spkrekap"]]],
+  ["produksi-sewing-konfpot", "/p/produksi.html", "Produksi \u203A Sewing \u203A Konfirmasi Potongan", "terima potongan, serah terima, selisih", [["f", "spSwitchTab", "konfpot"]]],
+  ["produksi-sewing-qcjahit", "/p/produksi.html", "Produksi \u203A Sewing \u203A QC Jahit", "cacat jahit, inspeksi jahit", [["f", "spSwitchTab", "qcjahit"]]],
+  ["produksi-sewing-setor", "/p/produksi.html", "Produksi \u203A Sewing \u203A Setoran ke Finishing", "setor ke finishing, hasil jahit, pengembalian, kembalikan potongan, dikembalikan", [["f", "spSwitchTab", "setor"]]],
+  ["produksi-finishing-konfset", "/p/produksi.html", "Produksi \u203A Finishing \u203A Konfirmasi Setoran", "terima setoran, serah terima finishing", [["f", "spSwitchTab", "konfset"]]],
+  ["produksi-finishing-qc", "/p/produksi.html", "Produksi \u203A Finishing \u203A QC Finishing", "inspeksi, lolos qc, ditahan, cacat, noda, reject, barang cacat", [["f", "spSwitchTab", "qc"]]],
+  ["produksi-finishing-qcring", "/p/produksi.html", "Produksi \u203A Finishing \u203A Ringkasan QC", "dashboard qc, riwayat qc, operator cacat", [["f", "spSwitchTab", "qcring"]]],
+  ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Stok Siap Kirim", "barang jadi", [["f", "spSwitchTab", "stok"]]],
+  ["produksi-packing-kemas", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Packing", "kemas, karung, plastik, packing list, koli, karton, dus", [["f", "spSwitchTab", "kemas"]]],
+  ["produksi-packing-terkirim", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Terkirim", "sudah dikirim, riwayat kirim", [["f", "spSwitchTab", "terkirim"]]],
+  ["produksi-laporan-lprpo", "/p/produksi.html", "Produksi \u203A Laporan \u203A Laporan per PO", "laporan produksi, rantai produksi, progres po, progress po, status po", [["f", "spSwitchTab", "lprpo"]]],
+  ["produksi-laporan-lprselisih", "/p/produksi.html", "Produksi \u203A Laporan \u203A Daftar Selisih", "po tidak seimbang, selisih rantai", [["f", "spSwitchTab", "lprselisih"]]],
+  ["produksi-riw-tab", "/p/produksi.html", "Produksi \u203A Riwayat", "catatan, batalkan catatan, koreksi", [["f", "spSwitchTab", "riw"]]],
+  ["produksi-master-mwarna", "/p/produksi.html", "Produksi \u203A Master \u203A Warna", "master warna, kode warna, alias warna", [["f", "spSwitchTab", "mwarna"]]],
+  ["produksi-master-msize", "/p/produksi.html", "Produksi \u203A Master \u203A Size", "master size, ukuran, ganti nama size", [["f", "spSwitchTab", "msize"]]],
+  ["produksi-master-mkain", "/p/produksi.html", "Produksi \u203A Master \u203A Kain", "master kain, kode kain, jenis kain", [["f", "spSwitchTab", "mkain"]]],
+  ["produksi-beli-pbeli", "/p/produksi.html", "Produksi \u203A Beli \u203A Permintaan Beli", "pb, minta beli, belanja bahan", [["f", "spSwitchTab", "pbeli"]]],
+  ["produksi-beli-terima", "/p/produksi.html", "Produksi \u203A Beli \u203A Terima Barang", "gr, barang datang, penerimaan", [["f", "spSwitchTab", "terima"]]],
+  ["produksi-beli-gudang", "/p/produksi.html", "Produksi \u203A Beli \u203A Stok & Opname", "saldo gudang, mutasi stok, gudang, persediaan, stok kain, stok aksesoris, accessories", [["f", "spSwitchTab", "gudang"]]],
+  ["produksi-beli-mrp", "/p/produksi.html", "Produksi \u203A Beli \u203A Kebutuhan Bahan", "mrp, kurang bahan, saran beli, janji, kurang kain, kebutuhan kain", [["f", "spSwitchTab", "mrp"]]],
+  ["produksi-riw-cutting", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Hasil Cutting", "riwayat hasil cutting, batalkan cutting, koreksi cutting", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "cutting"]]],
+  ["produksi-riw-distribusi", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Loading", "riwayat loading, batalkan distribusi", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "distribusi"]]],
+  ["produksi-riw-setoran", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Setoran Hasil", "riwayat setoran hasil, batalkan setoran", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "setoran"]]],
+  ["kas-tab-buku", "/p/kas.html", "Buku Kas \u203A Buku kas", "transaksi, saldo, catat kas, uang masuk, uang keluar, kas kecil, kas tunai", [["f", "ksPilihTab", "buku"]]],
+  ["kas-tab-kasbon", "/p/kas.html", "Buku Kas \u203A Kasbon", "pinjaman karyawan, potongan kasbon, titipan gaji, utang karyawan, pinjam", [["f", "ksPilihTab", "kasbon"]], {"p": "full|finance"}],
+  ["kas-tab-tutup", "/p/kas.html", "Buku Kas \u203A Tutup bulan", "rekonsiliasi, jurnal, laporan keuangan, tutup periode, tutup buku", [["f", "ksPilihTab", "tutup"]], {"p": "full|finance"}],
+  ["kas-tab-laporan", "/p/kas.html", "Buku Kas \u203A Laporan & KPI", "arus kas, margin, biaya po", [["f", "ksPilihTab", "laporan"]]],
+  ["kas-tab-beli", "/p/kas.html", "Buku Kas \u203A Pembelian & stok", "supplier, utang, persediaan", [["f", "ksPilihTab", "beli"]], {"p": "full|finance"}],
+  ["kas-saldo", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Saldo per akun", "saldo bank, saldo kas", [["f", "ksPilihTab", "buku"], ["g", "#ks-saldo"]]],
+  ["kas-catat", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Catat transaksi", "uang masuk, uang keluar, pindah akun, kategori, foto bukti", [["f", "ksPilihTab", "buku"], ["g", "#ks-form-wrap"]]],
+  ["kas-saring", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Saring buku kas", "cari transaksi, filter kas, kategori, rentang tanggal", [["f", "ksPilihTab", "buku"], ["g", "#ks-saring"]]],
+  ["kas-tabel-buku", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Tabel buku kas", "daftar transaksi, koreksi, batalkan transaksi", [["f", "ksPilihTab", "buku"], ["g", "#ks-buku"]]],
+  ["kas-kasbon-buku", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Buku kasbon karyawan", "sisa kasbon, catat kasbon baru, saldo awal kasbon", [["f", "ksPilihTab", "kasbon"], ["g", "#ks-kasbon"]], {"p": "full|finance"}],
+  ["kas-kasbon-sub-orang", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Buku kasbon karyawan \u203A Per orang", "kasbon per orang", [["f", "ksPilihTab", "kasbon"], ["k", "#ks-kasbon [data-aksi=\"sub\"][data-sub=\"orang\"]"]], {"p": "full|finance"}],
+  ["kas-kasbon-sub-pinjaman", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Buku kasbon karyawan \u203A Daftar pinjaman", "kasbon daftar pinjaman", [["f", "ksPilihTab", "kasbon"], ["k", "#ks-kasbon [data-aksi=\"sub\"][data-sub=\"pinjaman\"]"]], {"p": "full|finance"}],
+  ["kas-kasbon-sub-usulan", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Buku kasbon karyawan \u203A Usulan potongan", "kasbon usulan potongan", [["f", "ksPilihTab", "kasbon"], ["k", "#ks-kasbon [data-aksi=\"sub\"][data-sub=\"usulan\"]"]], {"p": "full|finance"}],
+  ["kas-titipan-gaji", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Titipan gaji", "gaji ditabung, tabungan karyawan", [["f", "ksPilihTab", "kasbon"], ["g", "#ks-tt-ringkas"]], {"p": "full|finance"}],
+  ["kas-rekon", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Rekonsiliasi", "cocokkan saldo bank, selisih, mutasi bank", [["f", "ksPilihTab", "tutup"], ["g", "#ks-rekon"]], {"p": "full|finance"}],
+  ["kas-jurnal", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Jurnal turunan", "neraca saldo, double entry, predikat", [["f", "ksPilihTab", "tutup"], ["f", "ksJurnalMuat"], ["g", "#ks-jurnal"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode", "neraca, laba rugi, laporan bulanan", [["f", "ksPilihTab", "tutup"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-neraca", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A Neraca", "aset, kewajiban", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "neraca"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-lr", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A Laba rugi", "pendapatan, beban", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "lr"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-arus", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A Arus kas", "laporan arus kas", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "arus"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-pph", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A PPh Final", "pajak", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "pph"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-syarat", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A Syarat tutup", "", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "syarat"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-laporan-keuangan-aset", "/p/kas.html", "Buku Kas \u203A Tutup bulan \u203A Laporan keuangan & tutup periode \u203A Aset tetap", "penyusutan", [["f", "ksPilihTab", "tutup"], ["f", "ksLapTab", "aset"], ["f", "ksLapMuat"], ["g", "#ks-laporan"]], {"p": "full|finance"}],
+  ["kas-kpi", "/p/kas.html", "Buku Kas \u203A Laporan & KPI \u203A KPI owner", "tepat waktu, lead time, piutang lewat tempo, target", [["f", "ksPilihTab", "laporan"], ["g", "#ks-kpi"]], {"p": "full|finance"}],
+  ["kas-arus", "/p/kas.html", "Buku Kas \u203A Laporan & KPI \u203A Arus kas 6 bulan", "masuk keluar per bulan", [["f", "ksPilihTab", "laporan"], ["g", "#ks-arus-judul"]]],
+  ["kas-biaya", "/p/kas.html", "Buku Kas \u203A Laporan & KPI \u203A Biaya & margin per PO", "biaya po, margin kontribusi, biaya aktual, rekap biaya", [["f", "ksPilihTab", "laporan"], ["f", "ksBiayaMuat"], ["g", "#ks-biaya"]], {"p": "full|finance"}],
+  ["kas-biaya-po", "/p/kas.html", "Buku Kas \u203A Laporan & KPI \u203A Biaya & margin per PO \u203A Per PO", "", [["f", "ksPilihTab", "laporan"], ["f", "ksBiayaTab", "po"], ["f", "ksBiayaMuat"], ["g", "#ks-biaya"]], {"p": "full|finance"}],
+  ["kas-biaya-klien", "/p/kas.html", "Buku Kas \u203A Laporan & KPI \u203A Biaya & margin per PO \u203A Per klien", "margin per klien", [["f", "ksPilihTab", "laporan"], ["f", "ksBiayaTab", "klien"], ["f", "ksBiayaMuat"], ["g", "#ks-biaya"]], {"p": "full|finance"}],
+  ["kas-master-supplier", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Master supplier", "pemasok, rekening supplier, termin bayar", [["f", "ksPilihTab", "beli"], ["f", "ksMasterSupplierBuka"], ["g", "#ks-master-supplier"]], {"p": "full|finance"}],
+  ["kas-pembelian", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Pembelian & utang supplier", "tagihan supplier, po supplier, jatuh tempo, hutang", [["f", "ksPilihTab", "beli"], ["f", "ksBeliMuat"], ["g", "#ks-beli"]], {"p": "full|finance"}],
+  ["kas-pembelian-pb", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Pembelian & utang supplier \u203A Permintaan", "permintaan pembelian", [["f", "ksPilihTab", "beli"], ["f", "ksBeliTab", "pb"], ["f", "ksBeliMuat"], ["g", "#ks-beli"]], {"p": "full|finance"}],
+  ["kas-pembelian-pos", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Pembelian & utang supplier \u203A PO supplier", "po supplier pembelian", [["f", "ksPilihTab", "beli"], ["f", "ksBeliTab", "pos"], ["f", "ksBeliMuat"], ["g", "#ks-beli"]], {"p": "full|finance"}],
+  ["kas-pembelian-ts", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Pembelian & utang supplier \u203A Tagihan", "tagihan pembelian", [["f", "ksPilihTab", "beli"], ["f", "ksBeliTab", "ts"], ["f", "ksBeliMuat"], ["g", "#ks-beli"]], {"p": "full|finance"}],
+  ["kas-stok", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan", "opname, nilai stok, mutasi, gudang, stok kain, stok aksesoris, accessories", [["f", "ksPilihTab", "beli"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
+  ["kas-stok-opname", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Opname", "stok opname", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "opname"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
+  ["kas-stok-saldo", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Saldo", "stok saldo", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "saldo"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
+  ["kas-stok-mutasi", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Mutasi", "stok mutasi", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "mutasi"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
+  ["upah-tab-gajian", "/p/upah.html", "Upah Borongan \u203A Gajian HCM", "bayar gaji, release, kasbon gajian, penggajian, payroll, gaji tunai, transfer gaji", [["f", "upPilihTab", "gajian"]], {"p": "full|finance"}],
+  ["upah-tab-komponen", "/p/upah.html", "Upah Borongan \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
+  ["upah-tab-slip", "/p/upah.html", "Upah Borongan \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
+  ["upah-tab-upah", "/p/upah.html", "Upah Borongan \u203A Upah borongan", "tarif, per operator, periode upah, upah operator, upah jahit", [["f", "upPilihTab", "upah"]]],
+  ["dashboard-perhatian", "/p/dashboard.html", "Dashboard \u203A Perlu Perhatian", "terlambat, order telat, deadline", [["f", "dbGoToTab", "perhatian"]]],
+  ["dashboard-kontrol", "/p/dashboard.html", "Dashboard \u203A Kontrol Data", "po tanpa pengiriman, po tanpa invoice, gap qty", [["f", "dbGoToTab", "kontrol"]]],
+  ["dashboard-klien", "/p/dashboard.html", "Dashboard \u203A Ringkasan Klien", "outstanding, per klien", [["f", "dbGoToTab", "klien"]]],
+  ["dashboard-aging", "/p/dashboard.html", "Dashboard \u203A Aging Piutang", "umur piutang, belum lunas, piutang klien, invoice belum lunas, belum bayar", [["f", "dbGoToTab", "aging"]]],
+  ["dashboard-omset", "/p/dashboard.html", "Dashboard \u203A Omset", "tren order, omset invoice, omset produksi", [["f", "dbGoToTab", "omset"]]],
+  ["dashboard-kinerja", "/p/dashboard.html", "Dashboard \u203A Kinerja Tim", "operator, divisi, output", [["f", "dbGoToTab", "kinerja"]]],
+  ["dashboard-jadwal", "/p/dashboard.html", "Dashboard \u203A Estimasi Selesai", "jadwal produksi, perkiraan selesai", [["f", "dbGoToTab", "jadwal"]]],
+  ["dashboard-kontrol-semua", "/p/dashboard.html", "Dashboard \u203A Kontrol Data \u203A Total PO", "kontrol total po", [["f", "dbGoToTab", "kontrol"], ["f", "dbSelectKontrolSubtab", "semua"]]],
+  ["dashboard-kontrol-pengiriman", "/p/dashboard.html", "Dashboard \u203A Kontrol Data \u203A PO Tanpa Pengiriman", "kontrol po tanpa pengiriman", [["f", "dbGoToTab", "kontrol"], ["f", "dbSelectKontrolSubtab", "pengiriman"]]],
+  ["dashboard-kontrol-invoice", "/p/dashboard.html", "Dashboard \u203A Kontrol Data \u203A PO Tanpa Invoice", "kontrol po tanpa invoice", [["f", "dbGoToTab", "kontrol"], ["f", "dbSelectKontrolSubtab", "invoice"]]],
+  ["dashboard-kontrol-gap", "/p/dashboard.html", "Dashboard \u203A Kontrol Data \u203A Gap Qty PO/Kirim/Invoice", "kontrol gap qty", [["f", "dbGoToTab", "kontrol"], ["f", "dbSelectKontrolSubtab", "gap"]]],
+  ["invoice-daftar", "/p/invoice.html", "Invoice \u203A Daftar Invoice", "tagihan, piutang, status lunas, cetak invoice, invoice belum lunas, batalkan invoice, belum bayar", [["f", "ivSwitchTab", "daftar"]]],
+  ["invoice-buat", "/p/invoice.html", "Invoice \u203A Buat Invoice", "terbitkan invoice, pengiriman belum ditagih, invoice baru, bikin invoice", [["f", "ivSwitchTab", "buat"]]],
+  ["invoice-bayar", "/p/invoice.html", "Invoice \u203A Pembayaran", "catat pembayaran, pelunasan, dp, uang muka, potongan, lunas, denda klien, klaim, ongkir dipotong klien", [["f", "ivSwitchTab", "bayar"]]],
+  ["invoice-bayar-invoice", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Bayar Invoice", "pelunasan", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "invoice"]]],
+  ["invoice-bayar-order", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Uang Muka Order", "dp, proforma", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "order"]]],
+  ["invoice-bayar-split", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Split Transfer", "satu transfer banyak invoice, bagi transfer", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "split"]]],
+  ["pengiriman-daftar", "/p/pengiriman.html", "Pengiriman \u203A Status Kirim", "daftar pengiriman, surat jalan, resi, sudah dikirim, sj, cetak surat jalan, batalkan surat jalan, sisa kirim, belum dikirim", [["f", "krSwitchTab", "daftar"]]],
+  ["pengiriman-buat", "/p/pengiriman.html", "Pengiriman \u203A Buat Surat Jalan", "sj baru, kirim barang, kurir, sj", [["f", "krSwitchTab", "buat"]], {"b": "gudang"}],
+  ["omset-spt", "/p/laporan-omset.html", "Laporan SPT \u203A Laporan SPT", "omset pajak, pph final, export csv, cetak laporan, excel, ekspor", [["f", "loGantiTab", "spt"]]],
+  ["omset-hpp", "/p/laporan-omset.html", "Laporan SPT \u203A HPP & Harga", "harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
+  ["omset-kalk", "/p/laporan-omset.html", "Laporan SPT \u203A Kalkulator Harga", "simulasi harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
+  ["omset-oo", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi", "omset per menit, smv, lokasi divisi, subkon", [["f", "loGantiTab", "oo"]]],
+  ["omset-gv", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3", "peta tarif, komponen v3", [["f", "loGantiTab", "gv"]]],
+  ["omset-oo-lokasi", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Lokasi & divisi", "omset lokasi & divisi", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "lokasi"]]],
+  ["omset-oo-orang", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per orang", "omset per orang", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "orang"]]],
+  ["omset-oo-style", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per style", "omset per style", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "style"]]],
+  ["omset-oo-mutu", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Mutu data", "omset mutu data", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "mutu"]]],
+  ["omset-oo-subkon", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Subkon", "omset subkon", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "subkon"]]],
+  ["omset-gv-ringkasan", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Ringkasan", "simulasi gaji ringkasan", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "ringkasan"]]],
+  ["omset-gv-komponen", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Komponen v3", "simulasi gaji komponen v3", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "komponen"]]],
+  ["omset-gv-sewing", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Sewing per lokasi", "simulasi gaji sewing per lokasi", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "sewing"]]],
+  ["omset-gv-orang", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Per orang", "simulasi gaji per orang", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "orang"]]],
+  ["omset-gv-peta", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Peta Tarif", "simulasi gaji peta tarif", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "peta"]]],
+  ["omset-gv-borongan", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Dua cara borongan", "simulasi gaji dua cara borongan", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "borongan"]]],
+  ["omset-gv-tren", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Tren", "simulasi gaji tren", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "tren"]]],
+  ["omset-gv-mutu", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Mutu data", "simulasi gaji mutu data", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "mutu"]]],
+  ["jadwal-artikel", "/p/jadwal.html", "Jadwal Produksi \u203A Per artikel", "jadwal per artikel, matriks, jadwal po", [["f", "jmGantiMode", "artikel"]]],
+  ["jadwal-tahap", "/p/jadwal.html", "Jadwal Produksi \u203A Per tahap", "jadwal per tahap, tabrakan, beban tahap", [["f", "jmGantiMode", "tahap"]]],
+  ["jadwal-bulan", "/p/jadwal.html", "Jadwal Produksi \u203A Bulan", "kalender bulan, bulanan", [["f", "jmGantiMode", "bulan"]]],
+  ["jadwal-minggu", "/p/jadwal.html", "Jadwal Produksi \u203A Minggu", "kalender minggu, mingguan", [["f", "jmGantiMode", "minggu"]]],
+  ["jadwal-harian", "/p/jadwal.html", "Jadwal Produksi \u203A Per hari", "jadwal hari ini, harian, pekerjaan hari ini", [["f", "jmGantiMode", "harian"]]],
+  ["kalkulator-form", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Kalkulator", "hitung harga, harga jual, margin, overhead, upah", [["g", ".kh-grid"]]],
+  ["kalkulator-penjualan-penawaran", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Penawaran", "quote, qt, harga tawar, konversi order, quotation", [["f", "pjTab", "penawaran"], ["g", "#pj-wadah"]]],
+  ["kalkulator-penjualan-harga", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Harga klien", "harga khusus, berlaku sejak", [["f", "pjTab", "harga"], ["g", "#pj-wadah"]]],
+  ["kalkulator-penjualan-kredit", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Kredit klien", "batas kredit, piutang klien, cek kredit", [["f", "pjTab", "kredit"], ["g", "#pj-wadah"]]],
+  ["sop-polamarker", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Pola & Marker", "sop pola & marker, aturan pola & marker", [["g", "section#sop-polamarker"]]],
+  ["sop-sampel", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Sampel", "sop sampel, aturan sampel", [["g", "section#sop-sampel"]]],
+  ["sop-cutting", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Cutting", "sop cutting, aturan cutting", [["g", "section#sop-cutting"]]],
+  ["sop-loading", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Loading", "sop loading, aturan loading", [["g", "section#sop-loading"]]],
+  ["sop-sewing", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Sewing", "sop sewing, aturan sewing", [["g", "section#sop-sewing"]]],
+  ["sop-finishing", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Finishing", "sop finishing, aturan finishing", [["g", "section#sop-finishing"]]],
+  ["sop-packing", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Packing & Kirim", "sop packing & kirim, aturan packing & kirim", [["g", "section#sop-packing"]]],
+  ["sop-rantai-tab", "/p/sop.html", "SOP Produksi \u203A Rantai utama", "siapa mencatat apa, di tab mana", [["g", "#sop-rantai-tab"]]],
+  ["sop-skenario-blok", "/p/sop.html", "SOP Produksi \u203A Skenario & penanganannya", "", [["g", "#sop-skenario-blok"]]],
+  ["sop-cek-mingguan", "/p/sop.html", "SOP Produksi \u203A Tanda buku sehat (cek mingguan)", "", [["g", "#sop-cek-mingguan"]]]
+];
+
+/**
+ * Kapan langkah sebuah halaman aman dijalankan. Halaman tanpa entri = cukup DOM-nya ada.
+ *
+ * Penanda HARUS sesuatu yang baru ada karena JS halaman itu sudah masuk dan memuat -- bukan yang sudah ada di markup template. Mesin ini
+ * jalan begitu simpro-global.js termuat, SEBELUM JS halamannya (loader) dan sebelum window.onload membaca sesi login. #iv-isi dan #kr-isi
+ * tampak sejak template, jadi penanda "isinya tampak" saja membuat tujuan Invoice / Pengiriman dijalankan terlalu dini: fungsinya belum ada
+ * (kabar galat), atau pembayarannya diminta tanpa token. IV_DAFTAR / KR_DAFTAR baru terdefinisi (null lalu daftar) sesudah satpam lolos,
+ * dan tetap null kalau daftarnya gagal dimuat -- tab lain halaman itu tetap bisa dituju.
+ * Upah: halamannya tidak dijaga satpam, jadi bilah tabnya bisa ada SEBELUM perannya diketahui (peran tersimpan berumur 1 jam) -- dan
+ * upPilihTab menolak tab selain "upah" tanpa kabar sampai upPenuh_ benar. Yang ditunggu perannya, bukan cuma bilahnya.
+ */
+var RJD_CARI_SIAP = {
+  "/p/produksi.html":         function () { return window.SP_SUDAH_MENDARAT === true; },
+  "/p/kas.html":              function () { return typeof KS_DATA !== "undefined" && !!KS_DATA && !!document.getElementById("ks-tabbilah"); },
+  "/p/upah.html":             function () { return !!document.getElementById("up-tabbilah") && (upPenuh_() || !!window.UP_DATA); },
+  "/p/dashboard.html":        function () { return rjdCariTampak_("#db-results"); },
+  "/p/invoice.html":          function () { return window.IV_DAFTAR !== undefined && rjdCariTampak_("#iv-isi"); },
+  "/p/pengiriman.html":       function () { return window.KR_DAFTAR !== undefined && rjdCariTampak_("#kr-isi"); },
+  "/p/laporan-omset.html":    function () { return rjdCariTampak_("#lo-isi"); },
+  "/p/jadwal.html":           function () { return !!document.getElementById("jm-sumbu"); },
+  "/p/kalkulator-harga.html": function () { return !!document.getElementById("pj-wadah"); },
+  "/p/sop.html":              function () { var e = document.getElementById("sop-isi"); return !!e && e.children.length > 0; }
+};
+/**
+ * Tab yang SEDANG terbuka, ditulis seperti langkahnya: [fungsi, argumen]. Dipakai mencatat "Terakhir dibuka" untuk tab yang
+ * dibuka dengan KLIK BIASA -- tanpa ini daftar itu hanya berisi yang dibuka lewat kotak Cari, dan judulnya berbohong.
+ */
+var RJD_CARI_KINI = {
+  "/p/produksi.html":      function () { return ["spSwitchTab", window.SP_TAB]; },
+  "/p/kas.html":           function () { return ["ksPilihTab", KS_TAB]; },
+  "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
+  "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
+  "/p/dashboard.html":     function () { return ["dbGoToTab", document.querySelector("#db-section-tabs .lp-section-tab.active").dataset.section]; },
+  "/p/invoice.html":       function () { return ["ivSwitchTab", document.querySelector(".iv-tab.active").dataset.tab]; },
+  "/p/pengiriman.html":    function () { return ["krSwitchTab", document.querySelector(".kr-tab.active").dataset.tab]; },
+  "/p/laporan-omset.html": function () { return ["loGantiTab", document.querySelector("[id^='lo-tab-'].aktif").id.replace("lo-tab-", "")]; }
+};
+var RJD_CARI_KUNCI_TERAKHIR = "rjd_cari_terakhir", RJD_CARI_KUNCI_SEMAT = "rjd_cari_semat", RJD_CARI_KUNCI_TITIP = "rjd_cari_titip";
+var RJD_CARI_TUNGGU_SIAP_MS = 25000;   // halaman baru: login + data pertama dari Apps Script bisa belasan detik
+var RJD_CARI_TUNGGU_ELEMEN_MS = 12000; // kartu yang dimuat malas
+var RJD_CARI_UMUR_TITIP_MS = 90000;
+var RJD_CARI_MAKS_HASIL = 14, RJD_CARI_MAKS_TERAKHIR = 5;
+var RJD_CARI = { buka: false, hasil: [], pilih: 0, fokusLama: null, urutJalan: 0 };
+
+function rjdCariEsc_(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+/** Huruf kecil, tanpa tanda baca -- "Packing & Kirim" dan "packing kirim" harus bertemu. */
+function rjdCariNorm_(s) {
+  return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function rjdCariTampak_(sel) {
+  var e = document.querySelector(sel);
+  return !!e && e.getClientRects().length > 0;
+}
+function rjdCariObjek_(t) { return { id: t[0], path: t[1], label: t[2], kunci: t[3] || "", langkah: t[4] || [], syarat: t[5] || {} }; }
+function rjdCariAmbil_(id) {
+  for (var i = 0; i < RJD_CARI_TUJUAN.length; i++) if (RJD_CARI_TUJUAN[i][0] === id) return rjdCariObjek_(RJD_CARI_TUJUAN[i]);
+  return null;
+}
+/** Siapa pemakainya. Sebelum server menjawab: peran yang diingat browser (<= 60 menit) -- keputusan yang sama yang dipakai satpam halaman. */
+function rjdCariPeran_() {
+  var b = document.body, kini = b.getAttribute("data-peran");
+  if (!kini || kini === "tidak-diketahui") {   // "tidak-diketahui" = server belum menjawab dalam 6 detik (rjdTerapkanPeranKeMenu)
+    var d = rjdPeranBaca_(), bagian = (d && d.bagian) || [];
+    if (d && d.peran) return { peran: d.peran, area: d.area || [], bagian: d.lintasBagian || !bagian.length ? bagian.concat("lintas") : bagian };
+  }
+  var pisah = function (n) { return (b.getAttribute(n) || "").split(/\s+/).filter(function (x) { return x; }); };
+  return { peran: b.getAttribute("data-peran") || "", area: pisah("data-area"), bagian: pisah("data-bagian") };
+}
+/** Staf yang perannya sudah disebut server atau masih diingat browser. Klien, pengunjung, dan yang perannya belum diketahui: tidak. */
+function rjdCariStaf_() {
+  var p = rjdCariPeran_().peran;
+  return !!p && p !== "publik";
+}
+function rjdCariBolehPakai_() { return rjdCariStaf_() && !document.body.hasAttribute("data-cari-keluar"); }
+/** Dijalankan sesudah tiap klik: tombol Keluar baru ditekan? (Keluar = db_session dihapus, satu pola di semua halaman staf.) Penanda peran di
+ *  body baru hilang saat halaman dimuat ulang, jadi dicatat sendiri; server menjawab peran lagi (masuk kembali) -> dilepas, rjdCariPasang_.
+ *  Kotak masuk halaman BUKAN patokan: Portal Klien, Form Order dan Laporan SPT menampilkannya juga untuk staf yang sesinya masih hidup. */
+function rjdCariPantauSesi_() {
+  var ada; try { ada = localStorage.getItem("db_session") !== null; } catch (e) { return; }
+  if (RJD_CARI.sesi && !ada) { document.body.setAttribute("data-cari-keluar", ""); rjdCariTutup_(); }
+  RJD_CARI.sesi = ada;
+}
+/** Syarat satu tujuan: area halamannya (sumber yang sama dengan menu & satpam) + syarat tambahan a / p / b. */
+function rjdCariBoleh_(t, siapa) {
+  var s = t.syarat || {}, area = RJD_AREA_HALAMAN[t.path] || RJD_JAGA_HALAMAN[t.path] || "";
+  if (area && siapa.area.indexOf(area) === -1) return false;
+  if (s.a && siapa.area.indexOf(s.a) === -1) return false;
+  if (s.p && s.p.split("|").indexOf(siapa.peran) === -1) return false;
+  if (s.b && siapa.bagian.indexOf(s.b) === -1 && siapa.bagian.indexOf("lintas") === -1) return false;
+  return true;
+}
+function rjdCariDaftarBoleh_() {
+  var siapa = rjdCariPeran_(), out = [];
+  for (var i = 0; i < RJD_CARI_TUJUAN.length; i++) { var t = rjdCariObjek_(RJD_CARI_TUJUAN[i]); if (rjdCariBoleh_(t, siapa)) out.push(t); }
+  return out;
+}
+function rjdCariBacaDaftar_(kunci) {
+  try { var a = JSON.parse(localStorage.getItem(kunci) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; }
+  catch (e) { return []; }
+}
+function rjdCariTulisDaftar_(kunci, a) {
+  try { localStorage.setItem(kunci, JSON.stringify(a)); } catch (e) { /* penyimpanan diblokir: tidak diingat, pencarian tetap jalan */ }
+}
+function rjdCariCatatTerakhir_(id) {
+  var a = rjdCariBacaDaftar_(RJD_CARI_KUNCI_TERAKHIR).filter(function (x) { return x !== id; });
+  a.unshift(id);
+  rjdCariTulisDaftar_(RJD_CARI_KUNCI_TERAKHIR, a.slice(0, 12));
+}
+/** id tujuan untuk tab yang sedang terbuka; "" kalau halaman ini tidak bertab atau tabnya bukan tujuan. */
+function rjdCariKini_() {
+  var baca = RJD_CARI_KINI[rjdCariPathIni_()], kini = null;
+  if (!baca) return "";
+  try { kini = baca(); } catch (e) { return ""; }   // tab belum dirender / variabel halamannya belum ada
+  for (var i = 0; i < RJD_CARI_TUJUAN.length; i++) {
+    var t = rjdCariObjek_(RJD_CARI_TUJUAN[i]), l = t.langkah[0];
+    if (t.langkah.length === 1 && t.path === rjdCariPathIni_() && l[0] === "f" && l[1] === kini[0] && l[2] === kini[1]) return t.id;
+  }
+  return "";
+}
+/**
+ * Klik SUNGGUHAN di halaman yang memindah tab: dicatat, dan tujuan Cari yang masih menunggu dibatalkan (orangnya sudah pergi
+ * ke tempat lain -- tanpa ini 12 detik kemudian muncul kabar galat untuk kartu yang tidak lagi ia cari). Yang dibandingkan
+ * keadaan sebelum vs sesudah klik itu, jadi tab tempat halaman mendarat sendiri tidak pernah tercatat. Klik di dalam kotak
+ * Cari dilewati: rjdCariPilih_ mencatatnya dengan tujuan yang lebih tepat (sub-kartu, bukan cuma tabnya).
+ */
+function rjdCariPantauKlik_(e) {
+  if (!e.isTrusted || !rjdCariBolehPakai_()) return;
+  if (e.target && e.target.closest && e.target.closest("#rjd-cari")) return;
+  var sebelum = rjdCariKini_();
+  setTimeout(function () {   // sesudah penangan klik halaman selesai; pengganti tabnya semua sinkron
+    var kini = rjdCariKini_();
+    if (kini === sebelum) return;
+    RJD_CARI.urutJalan++; rjdCariKabar_("");
+    if (kini) rjdCariCatatTerakhir_(kini);
+  }, 0);
+}
+function rjdCariTersemat_(id) { return rjdCariBacaDaftar_(RJD_CARI_KUNCI_SEMAT).indexOf(id) !== -1; }
+function rjdCariGantiSemat_(id) {
+  var a = rjdCariBacaDaftar_(RJD_CARI_KUNCI_SEMAT);
+  if (a.indexOf(id) === -1) a.push(id); else a = a.filter(function (x) { return x !== id; });
+  rjdCariTulisDaftar_(RJD_CARI_KUNCI_SEMAT, a);
+}
+
+/**
+ * Cocokkan ketikan dengan daftar -> { isi, mendekati }. SEMUA kata harus ketemu (di label atau kata kunci); urutannya: kata yang
+ * mengawali NAMA tujuan itu sendiri > ada di tengah namanya > mengawali kata di jalurnya > mengawali kata kuncinya > potongan kata di
+ * jalur / kata kunci ("jual" di dalam "Penjualan"). Seri diputus kedalaman (halaman dulu, lalu tab).
+ * Kekecualian: SINGKATAN satu-dua huruf (po, dp, sj) yang persis sebuah kata kunci didahulukan -- tanpa itu "po" menaruh Portal Klien
+ * dan Pola di atas Orderan. SENGAJA tidak untuk kata panjang: dicoba, 67 dari 499 kata berpindah dan kebanyakan memburuk ("margin",
+ * "spk", "upah" jatuh ke tujuan yang cuma menyebutnya sebagai kata kunci, bukan yang bernama itu).
+ * Kalau tidak ada yang memuat semua kata ("lihat sisa kasbon karyawan", "input hasil potong"), yang dikembalikan tujuan dengan
+ * kata cocok TERBANYAK dan mendekati = true -- orang mengetik kalimat, bukan nama menu. Di jalur itu hanya kata berhuruf >= 3
+ * yang mengawali sebuah kata yang dihitung, supaya "di" / "ke" tidak mencocokkan apa saja.
+ */
+function rjdCariSaring_(ketik, daftar) {
+  var frasa = rjdCariNorm_(ketik), kata = frasa.split(" ").filter(function (x) { return x; }), lengkap = [], sebagian = [];
+  daftar.forEach(function (t, urut) {
+    var ruas = t.label.split(" \u203A "), daun = " " + rjdCariNorm_(ruas[ruas.length - 1]), jalur = " " + rjdCariNorm_(t.label), kunci = " " + rjdCariNorm_(t.kunci);
+    var nilai = 0, kena = 0, awal = 0, persis = frasa.length < 3 && t.kunci.split(",").some(function (k) { return rjdCariNorm_(k) === frasa; });
+    kata.forEach(function (k) {
+      var n = daun.indexOf(" " + k) !== -1 ? 0 : daun.indexOf(k) !== -1 ? 1 : jalur.indexOf(" " + k) !== -1 ? 2 : kunci.indexOf(" " + k) !== -1 ? 3 :
+        jalur.indexOf(k) !== -1 ? 4 : kunci.indexOf(k) !== -1 ? 5 : -1;
+      if (n === -1) return;
+      kena++; nilai += n;
+      if (n !== 1 && n < 4 && k.length >= 3) awal++;
+    });
+    var x = { t: t, awal: awal, nilai: (persis ? 0 : 10000) + nilai * 100 + ruas.length * 10, urut: urut };
+    if (kata.length && kena === kata.length) lengkap.push(x); else if (awal) sebagian.push(x);
+  });
+  var banyak = 0;
+  if (!lengkap.length) { sebagian.forEach(function (x) { banyak = Math.max(banyak, x.awal); }); sebagian = sebagian.filter(function (x) { return x.awal === banyak; }); }
+  var out = lengkap.length ? lengkap : sebagian;
+  out.sort(function (a, b) { return a.nilai - b.nilai || a.urut - b.urut; });
+  return { isi: out.slice(0, RJD_CARI_MAKS_HASIL).map(function (x) { return x.t; }), mendekati: !lengkap.length && out.length > 0 };
+}
+
+/** Isi kotak kosong: disematkan, terakhir dibuka, lalu halaman. Tiap tujuan muncul sekali. */
+function rjdCariAwal_(daftar) {
+  var peta = {}, sudah = {}, kelompok = [];
+  daftar.forEach(function (t) { peta[t.id] = t; });
+  var ambil = function (ids, batas) {
+    var a = [];
+    ids.forEach(function (id) { if (peta[id] && !sudah[id] && a.length < batas) { sudah[id] = 1; a.push(peta[id]); } });
+    return a;
+  };
+  var semat = ambil(rjdCariBacaDaftar_(RJD_CARI_KUNCI_SEMAT), 99);
+  if (semat.length) kelompok.push({ judul: "Disematkan", isi: semat });
+  var kini = rjdCariKini_();   // tab yang sedang terbuka tidak ditawarkan: baris pertama = tempat SEBELUM ini
+  var akhir = ambil(rjdCariBacaDaftar_(RJD_CARI_KUNCI_TERAKHIR).filter(function (id) { return id !== kini; }), RJD_CARI_MAKS_TERAKHIR);
+  if (akhir.length) kelompok.push({ judul: "Terakhir dibuka", isi: akhir });
+  var hal = ambil(daftar.filter(function (t) { return !t.langkah.length; }).map(function (t) { return t.id; }), 99);
+  if (hal.length) kelompok.push({ judul: "Halaman", isi: hal });
+  return kelompok;
+}
+
+function rjdCariBarisHtml_(t, indeks) {
+  var ruas = t.label.split(" \u203A "), daun = ruas.pop(), semat = rjdCariTersemat_(t.id);
+  return '<div class="rjd-cari-baris' + (indeks === RJD_CARI.pilih ? " rjd-cari-pilih" : "") + '" role="option" data-indeks="' + indeks + '" data-id="' + rjdCariEsc_(t.id) + '"' +
+    (indeks === RJD_CARI.pilih ? ' aria-selected="true"' : "") + ">" +
+    '<span class="rjd-cari-label">' + (ruas.length ? '<span class="rjd-cari-jalur">' + ruas.map(rjdCariEsc_).join("&nbsp;\u203A ") + "&nbsp;\u203A </span>" : "") +   // &nbsp;: di HP tanda \u203A tidak jatuh ke awal baris berikutnya
+    '<b class="rjd-cari-daun">' + rjdCariEsc_(daun) + "</b></span>" +
+    '<button type="button" class="rjd-cari-semat' + (semat ? " rjd-cari-semat-aktif" : "") + '" data-semat="' + rjdCariEsc_(t.id) + '" aria-pressed="' + (semat ? "true" : "false") +
+    '" aria-label="' + (semat ? "Lepas sematan " : "Sematkan ") + rjdCariEsc_(daun) + '" title="' + (semat ? "Lepas sematan" : "Sematkan di kotak Cari") + '">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.1 6.6 20l1.1-6.1-4.5-4.3 6.1-.8z"/></svg></button></div>';
+}
+function rjdCariRender_() {
+  var wadah = document.getElementById("rjd-cari-daftar"), isian = document.getElementById("rjd-cari-isian");
+  if (!wadah || !isian) return;
+  var daftar = rjdCariDaftarBoleh_(), ketik = isian.value, html = "";
+  RJD_CARI.hasil = [];
+  if (rjdCariNorm_(ketik)) {
+    var ketemu = rjdCariSaring_(ketik, daftar);
+    RJD_CARI.hasil = ketemu.isi;
+    if (RJD_CARI.pilih >= RJD_CARI.hasil.length) RJD_CARI.pilih = 0;
+    html = RJD_CARI.hasil.length
+      ? (ketemu.mendekati ? '<div class="rjd-cari-judul">Tidak ada yang persis \u2014 yang mendekati</div>' : "") + RJD_CARI.hasil.map(function (t, i) { return rjdCariBarisHtml_(t, i); }).join("")
+      : '<p class="rjd-cari-kosong" id="rjd-cari-kosong">Tidak ada tujuan yang cocok dengan \u201C' + rjdCariEsc_(ketik.trim()) + '\u201D. Coba kata lain \u2014 kotak ini mencari halaman dan tab, belum nomor PO atau invoice.</p>';
+  } else {
+    var kelompok = rjdCariAwal_(daftar);
+    kelompok.forEach(function (k) { k.isi.forEach(function (t) { RJD_CARI.hasil.push(t); }); });
+    if (RJD_CARI.pilih >= RJD_CARI.hasil.length) RJD_CARI.pilih = 0;
+    var n = 0;
+    html = kelompok.map(function (k) {
+      return '<div class="rjd-cari-judul">' + rjdCariEsc_(k.judul) + "</div>" + k.isi.map(function (t) { return rjdCariBarisHtml_(t, n++); }).join("");
+    }).join("");
+  }
+  wadah.innerHTML = html;
+  var terpilih = wadah.querySelector(".rjd-cari-pilih");
+  if (terpilih && terpilih.scrollIntoView) terpilih.scrollIntoView({ block: "nearest" });
+}
+
+function rjdCariBangun_() {
+  var el = document.getElementById("rjd-cari");
+  if (el) return el;
+  el = document.createElement("div");
+  el.id = "rjd-cari"; el.className = "rjd-cari hidden";
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Cari tujuan");
+  el.innerHTML = '<div class="rjd-cari-kotak">' +
+    '<div class="rjd-cari-kepala"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
+    '<input id="rjd-cari-isian" class="rjd-cari-isian" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Cari halaman atau tab \u2014 mis. kasbon, opname, slip gaji" aria-label="Cari halaman atau tab" aria-controls="rjd-cari-daftar"/>' +
+    '<button type="button" class="rjd-cari-tutup" id="rjd-cari-tutup" aria-label="Tutup pencarian">Tutup</button></div>' +
+    '<div id="rjd-cari-daftar" class="rjd-cari-daftar" role="listbox" aria-label="Tujuan"></div>' +
+    '<div class="rjd-cari-kaki"><span>\u2191 \u2193 pilih</span><span>Enter buka</span><span>Esc tutup</span><span class="rjd-cari-kaki-kanan">Bintang = sematkan</span></div></div>';
+  document.body.appendChild(el);
+  if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, rjdCariUkurLayar_); });
+  el.addEventListener("mousedown", function (e) { if (e.target === el) rjdCariTutup_(); });
+  document.getElementById("rjd-cari-tutup").addEventListener("click", function () { rjdCariTutup_(); });
+  document.getElementById("rjd-cari-isian").addEventListener("input", function () { RJD_CARI.pilih = 0; rjdCariRender_(); });
+  document.getElementById("rjd-cari-daftar").addEventListener("click", function (e) {
+    var semat = e.target.closest ? e.target.closest("[data-semat]") : null;
+    if (semat) {
+      e.stopPropagation();
+      rjdCariGantiSemat_(semat.getAttribute("data-semat"));
+      rjdCariRender_();
+      var isian = document.getElementById("rjd-cari-isian"); if (isian) isian.focus();
+      return;
+    }
+    var baris = e.target.closest ? e.target.closest(".rjd-cari-baris") : null;
+    if (baris) rjdCariPilih_(Number(baris.getAttribute("data-indeks")));
+  });
+  return el;
+}
+/**
+ * Papan ketik HP menutup bagian bawah layar TANPA mengubah tinggi halaman: tanpa ini separuh daftar hasil ada di baliknya dan tidak bisa
+ * digulir ke atas. Kotaknya mengikuti bagian layar yang benar-benar terlihat; browser tanpa visualViewport memakai cadangan di CSS.
+ */
+function rjdCariUkurLayar_() {
+  var v = window.visualViewport, el = document.getElementById("rjd-cari");
+  if (!v || !el || !RJD_CARI.buka) return;
+  el.style.setProperty("--rjd-cari-t", Math.round(v.height) + "px");
+  el.style.top = Math.round(v.offsetTop) + "px";
+}
+function rjdCariBuka() {
+  if (!rjdCariBolehPakai_()) return;
+  var el = rjdCariBangun_(), isian = document.getElementById("rjd-cari-isian");
+  RJD_CARI.fokusLama = document.activeElement;
+  RJD_CARI.buka = true; RJD_CARI.pilih = 0;
+  isian.value = "";
+  el.classList.remove("hidden");
+  rjdCariUkurLayar_();
+  rjdCariRender_();
+  isian.focus();
+}
+function rjdCariTutup_() {
+  var el = document.getElementById("rjd-cari");
+  RJD_CARI.buka = false;
+  if (el) el.classList.add("hidden");
+  var lama = RJD_CARI.fokusLama; RJD_CARI.fokusLama = null;
+  try { if (lama && lama.focus && document.body.contains(lama)) lama.focus(); } catch (e) { /* elemen lama sudah tidak bisa difokus */ }
+}
+function rjdCariTombolKetik_(e) {
+  var k = e.key || "";
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "k" || k === "K")) {
+    if (!rjdCariBolehPakai_()) return;   // klien / pengunjung: Ctrl+K tetap milik browser
+    e.preventDefault(); e.stopPropagation();
+    if (RJD_CARI.buka) rjdCariTutup_(); else rjdCariBuka();
+    return;
+  }
+  if (!RJD_CARI.buka) return;
+  if (k === "Escape" || k === "Esc") { e.preventDefault(); e.stopPropagation(); rjdCariTutup_(); return; }
+  if (k === "ArrowDown" || k === "ArrowUp") {
+    e.preventDefault(); e.stopPropagation();
+    var n = RJD_CARI.hasil.length; if (!n) return;
+    RJD_CARI.pilih = (RJD_CARI.pilih + (k === "ArrowDown" ? 1 : n - 1)) % n;
+    rjdCariRender_();
+    return;
+  }
+  if (k === "Tab") {   // aria-modal: fokus berputar di dalam kotak, tidak lari ke halaman di belakangnya
+    var isi = document.querySelectorAll("#rjd-cari input, #rjd-cari button"), awal = isi[0], akhir = isi[isi.length - 1], kini = document.activeElement;
+    var diLuar = !kini || !kini.closest || !kini.closest("#rjd-cari");
+    if (diLuar || (e.shiftKey && kini === awal) || (!e.shiftKey && kini === akhir)) { e.preventDefault(); (e.shiftKey && !diLuar ? akhir : awal).focus(); }
+    return;
+  }
+  if (k === "Enter") {
+    if (e.target && e.target.closest && e.target.closest(".rjd-cari-semat, .rjd-cari-tutup")) return;   // Enter pada tombolnya sendiri = klik tombol itu
+    e.preventDefault(); e.stopPropagation();
+    rjdCariPilih_(RJD_CARI.pilih);
+  }
+}
+function rjdCariPilih_(indeks) {
+  var t = RJD_CARI.hasil[indeks];
+  if (!t) return;
+  rjdCariCatatTerakhir_(t.id);
+  RJD_CARI.fokusLama = null;   // fokus tidak dikembalikan ke tombol Cari: tujuannya yang sekarang penting
+  rjdCariTutup_();
+  rjdCariKe_(t);
+}
+function rjdCariPathIni_() { return (location.pathname || "/").replace(/\/+$/, "") || "/"; }
+/** Buka tujuan: di halaman ini langsung dijalankan, di halaman lain dititipkan lalu halamannya dibuka. */
+function rjdCariKe_(t) {
+  if (rjdCariPathIni_() === t.path) { rjdCariJalankan_(t, RJD_CARI_TUNGGU_ELEMEN_MS); return; }
+  if (t.langkah.length) {
+    try { sessionStorage.setItem(RJD_CARI_KUNCI_TITIP, JSON.stringify({ id: t.id, t: Date.now() })); }
+    catch (e) { /* tanpa sessionStorage: halamannya tetap dibuka, hanya tabnya yang tidak dipilihkan */ }
+  }
+  rjdCariPindah_(t.path);
+}
+/** Dipisah supaya bisa dicegat uji; di produksi = pindah halaman biasa. */
+function rjdCariPindah_(path) { location.href = path; }
+
+function rjdCariKabar_(teks, galat) {
+  var el = document.getElementById("rjd-cari-kabar");
+  if (!el) {
+    el = document.createElement("div"); el.id = "rjd-cari-kabar"; el.className = "rjd-cari-kabar hidden";
+    el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+  }
+  clearTimeout(el.__rjdTutup);
+  if (!teks) { el.classList.add("hidden"); return; }
+  el.textContent = teks;
+  el.classList.toggle("rjd-cari-kabar-galat", !!galat);
+  el.classList.remove("hidden");
+  if (galat) el.__rjdTutup = setTimeout(function () { el.classList.add("hidden"); }, 9000);
+}
+/** Tunggu sampai uji() benar, paling lama batasMs. selesai(true|false). */
+function rjdCariTunggu_(uji, batasMs, selesai) {
+  var mulai = Date.now();
+  (function putar() {
+    var ya = false;
+    try { ya = !!uji(); } catch (e) { ya = false; }
+    if (ya) { selesai(true); return; }
+    if (Date.now() - mulai >= batasMs) { selesai(false); return; }
+    setTimeout(putar, 150);
+  })();
+}
+/**
+ * Berapa px puncak el tertutup bilah yang melekat di ATAS layar (kepala halaman, bilah tab); 0 = terlihat. Dibaca dari layar, bukan dari
+ * daftar nama bilah. Yang melekat di bawah (kabar "Membuka ...") tidak dihitung: digulir demi dia, kartu terakhir halaman justru keluar layar.
+ */
+function rjdCariTertutup_(el) {
+  var r = el.getBoundingClientRect(), atas = document.elementFromPoint(r.left + Math.min(r.width / 2, 200), Math.max(0, r.top + 4));
+  if (!atas || el.contains(atas) || atas.contains(el)) return 0;
+  for (; atas && atas !== document.body; atas = atas.parentElement) {
+    var p = getComputedStyle(atas).position;
+    if (p === "sticky" || p === "fixed") { var b = atas.getBoundingClientRect().bottom; return b < window.innerHeight / 2 ? Math.max(0, b - r.top) : 0; }
+  }
+  return 0;
+}
+function rjdCariGulir_(el) {
+  var ke = function (y) { y = Math.max(0, y); try { window.scrollTo({ top: y, left: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, y); } };
+  var taruh = function () {
+    ke(el.getBoundingClientRect().top + (window.scrollY || 0) - 12);
+    for (var i = 0; i < 4; i++) { var t = rjdCariTertutup_(el); if (!t) break; ke((window.scrollY || 0) - t - 12); }
+  };
+  taruh();
+  // Kartu di atasnya dimuat malas dan tumbuh SESUDAH digulir: ditaruh ulang sebentar, berhenti begitu orangnya menyentuh halaman atau memilih tujuan lain.
+  var urut = RJD_CARI.urutJalan, henti = false;
+  ["wheel", "touchstart", "mousedown", "keydown"].forEach(function (n) { window.addEventListener(n, function () { henti = true; }, { passive: true, once: true }); });
+  [250, 700, 1500].forEach(function (ms) { setTimeout(function () { if (!henti && urut === RJD_CARI.urutJalan && document.body.contains(el)) taruh(); }, ms); });
+  el.classList.add("rjd-cari-sorot");
+  setTimeout(function () { el.classList.remove("rjd-cari-sorot"); }, 1800);
+}
+/**
+ * Jalankan langkah tujuan sesudah halamannya siap. Tiap kegagalan DIKATAKAN: halaman tidak siap dalam batas waktu (belum
+ * login, server lambat), fungsi tabnya tidak ada lagi, atau kartu yang dituju tidak muncul.
+ */
+function rjdCariJalankan_(t, batasSiapMs) {
+  var urut = ++RJD_CARI.urutJalan, nama = t.label;
+  var siap = RJD_CARI_SIAP[t.path] || function () { return true; };
+  if (!t.langkah.length) { try { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, 0); } return; }
+  var sudahSiap = false;
+  try { sudahSiap = !!siap(); } catch (e) { sudahSiap = false; }
+  if (!sudahSiap) rjdCariKabar_("Membuka " + nama + " \u2026");
+  rjdCariTunggu_(siap, batasSiapMs, function (ya) {
+    if (urut !== RJD_CARI.urutJalan) return;   // tujuan lain dipilih sementara ini menunggu
+    if (!ya) { rjdCariKabar_("Halaman ini belum siap, jadi \u201C" + nama + "\u201D belum bisa dibuka. Masuk dulu atau tunggu datanya tampil, lalu pilih lagi lewat Cari.", true); return; }
+    var i = 0;
+    (function lanjut() {
+      if (urut !== RJD_CARI.urutJalan) return;
+      if (i >= t.langkah.length) { rjdCariKabar_(""); return; }
+      var l = t.langkah[i++];
+      if (l[0] === "f") {
+        var fn = window[l[1]];
+        if (typeof fn !== "function") { rjdCariKabar_("Tujuan \u201C" + nama + "\u201D tidak dikenali halaman ini (" + l[1] + "). Laporkan ke admin SIMPRO.", true); return; }
+        try { fn.apply(window, l.slice(2)); }
+        catch (e) { rjdCariKabar_("Gagal membuka \u201C" + nama + "\u201D: " + (e && e.message || e), true); return; }
+        lanjut();
+        return;
+      }
+      rjdCariTunggu_(function () { return rjdCariTampak_(l[1]); }, RJD_CARI_TUNGGU_ELEMEN_MS, function (ada) {
+        if (urut !== RJD_CARI.urutJalan) return;
+        var el = ada ? document.querySelector(l[1]) : null;
+        if (!el) { rjdCariKabar_("Tabnya sudah terbuka, tapi bagian \u201C" + nama.split(" \u203A ").pop() + "\u201D tidak tampil \u2014 datanya belum ada atau akun ini tidak melihatnya.", true); return; }
+        if (l[0] === "k") el.click(); else rjdCariGulir_(el);
+        lanjut();
+      });
+    })();
+  });
+}
+/** Saat halaman dimuat: jalankan tujuan yang dititipkan halaman sebelumnya (sekali, dan hanya kalau masih segar). */
+function rjdCariAmbilTitipan_() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(RJD_CARI_KUNCI_TITIP); if (raw) sessionStorage.removeItem(RJD_CARI_KUNCI_TITIP); } catch (e) { return; }
+  if (!raw) return;
+  var o = null;
+  try { o = JSON.parse(raw); } catch (e) { return; }
+  if (!o || typeof o.id !== "string" || !(Date.now() - Number(o.t) < RJD_CARI_UMUR_TITIP_MS)) return;
+  var t = rjdCariAmbil_(o.id);
+  if (!t || t.path !== rjdCariPathIni_()) return;
+  rjdCariJalankan_(t, RJD_CARI_TUNGGU_SIAP_MS);
+}
+/** Tombol di kepala halaman, tepat sebelum hamburger. Idempoten; kepala yang disusun belakangan (cutting) dikejar ulang. */
+function rjdCariPasangTombol_() {
+  var ada = 0;
+  try {
+    document.querySelectorAll("details.rjd-menu").forEach(function (menu) {
+      ada++;
+      var sebelum = menu.previousElementSibling;
+      if (sebelum && sebelum.classList && sebelum.classList.contains("rjd-cari-tombol")) return;
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "rjd-cari-tombol";
+      b.setAttribute("aria-label", "Cari halaman atau tab"); b.title = "Cari halaman atau tab (Ctrl+K)";
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="rjd-cari-tombol-teks">Cari</span>';
+      b.addEventListener("click", function () { rjdCariBuka(); });
+      menu.parentNode.insertBefore(b, menu);
+    });
+  } catch (e) { /* kepala tanpa tombol Cari lebih ringan daripada halaman yang jatuh; Ctrl+K tetap ada */ }
+  return ada;
+}
+function rjdCariPasang_() {
+  if (window.__rjdCariTerpasang) { rjdCariPasangTombol_(); return; }
+  window.__rjdCariTerpasang = true;
+  document.addEventListener("keydown", rjdCariTombolKetik_, true);
+  document.addEventListener("click", rjdCariPantauKlik_, true);
+  document.addEventListener("click", function () { setTimeout(rjdCariPantauSesi_, 0); }, true); rjdCariPantauSesi_();
+  new MutationObserver(function () { document.body.removeAttribute("data-cari-keluar"); }).observe(document.body, { attributes: true, attributeFilter: ["data-peran"] });
+  // Server butuh 1-3 detik untuk menjawab peran; sampai itu tombolnya digerbangi peran yang diingat, lalu data-peran mengambil alih (CSS).
+  if (!document.body.hasAttribute("data-peran") && rjdCariStaf_()) document.body.setAttribute("data-cari-awal", "");
+  var coba = 0;
+  (function kejar() { if (!rjdCariPasangTombol_() && ++coba < 20) setTimeout(kejar, 500); })();
+  rjdCariAmbilTitipan_();
+}
+rjdSaatDomSiap_(rjdCariPasang_);
