@@ -76,6 +76,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* ============ ANIMATED BACKGROUND ============
    Dipindah ke simpro-global.css sebagai master (.bg-canvas/.float-shape/
    .particle), dipakai bersama semua halaman. Blok lokal .tk-bg* dihapus. */
+/* v507: latar master itu DIAM secara bawaan (alasannya di simpro-global.css); halaman klien menyalakannya di sini. */
+:root { --gerak-hiasan: running; }
 
 /* ============ HEADER ============ */
 .tk-header {

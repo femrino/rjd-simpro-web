@@ -34,6 +34,8 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 /* ============ LATAR BERANIMASI ============
    Dipindah ke simpro-global.css sebagai master (.bg-canvas/.float-shape/
    .particle), dipakai bersama semua halaman. Blok lokal .of-bg* dihapus. */
+/* v507: latar master itu DIAM secara bawaan (alasannya di simpro-global.css); halaman klien menyalakannya di sini. */
+:root { --gerak-hiasan: running; }
 
 /* ============ HEADER STICKY ============ */
 .of-header {

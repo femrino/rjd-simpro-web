@@ -68,6 +68,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
    Dipindah ke simpro-global.css sebagai master (.bg-canvas/.bg-gradient/
    .float-shape/.particle) -- dipakai bersama SEMUA halaman, bukan cuma
    Home. Home.css tidak lagi mendefinisikannya sendiri. */
+/* v507: latar master itu DIAM secara bawaan (alasannya di simpro-global.css); halaman klien menyalakannya di sini. */
+:root { --gerak-hiasan: running; }
 
 /* ============ MAIN CONTAINER ============ */
 .landing-wrap {

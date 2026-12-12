@@ -74,12 +74,8 @@ body {
   width: 52px; height: 52px; margin: 0 auto 18px; border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
   background: var(--cream-deep); color: var(--terra);
-  animation: dbIconFloat 3s ease-in-out infinite;
 }
-@keyframes dbIconFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
+/* v507: ayunan dbIconFloat dihapus -- hiasan halaman staf diam (LATAR BERANIMASI, simpro-global.css). */
 .db-login-icon svg { width: 24px; height: 24px; }
 .db-login-title { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 19px; color: var(--navy); margin-bottom: 6px; }
 .db-login-sub { font-size: 13px; color: var(--ink-soft); margin-bottom: 22px; }

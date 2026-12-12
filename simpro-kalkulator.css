@@ -27,8 +27,8 @@
 .kh-header .logo{font-family:'Archivo',sans-serif;font-weight:900;font-size:18px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;text-decoration:none;position:static;transform:none}
 .kh-header .logo .navy{color:var(--navy)}
 .kh-header .logo .terra{color:var(--terra);margin-left:4px}
-.kh-header .logo .dot{width:6px;height:6px;border-radius:50%;background:var(--terra);animation:khPulse 2s ease-in-out infinite}
-@keyframes khPulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(189,67,53,.4)}50%{opacity:.5;box-shadow:0 0 0 5px rgba(189,67,53,0)}}
+.kh-header .logo .dot{width:6px;height:6px;border-radius:50%;background:var(--terra)}
+/* v507: kedip khPulse dihapus -- alasannya di .db-header .logo .dot (simpro-global.css). */
 
 /* Reset per-PROPERTI, bukan per-blok: aturan global position:absolute pada
    kelas nav lama tidak otomatis batal cuma karena selector lokal menang. */

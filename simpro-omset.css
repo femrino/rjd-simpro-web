@@ -72,12 +72,8 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 .lo-header .logo .dot {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--terra);
-  animation: loPulse 2s ease-in-out infinite;
 }
-@keyframes loPulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(189,67,53,.4); }
-  50% { opacity: 0.5; box-shadow: 0 0 0 5px rgba(189,67,53,0); }
-}
+/* v507: kedip loPulse dihapus -- alasannya di .db-header .logo .dot (simpro-global.css). */
 
 /* Prefiks unik: JANGAN pakai nama nav-actions / nav-cta / nav-icon-btn,
    ketiganya sudah dipakai CSS global sistem lama DENGAN position:absolute. */
@@ -140,12 +136,8 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
   background: var(--cream-deep); color: var(--terra);
-  animation: loIconFloat 3s ease-in-out infinite;
 }
-@keyframes loIconFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
+/* v507: ayunan loIconFloat dihapus -- hiasan halaman staf diam (LATAR BERANIMASI, simpro-global.css). */
 .lo-login-icon svg { width: 24px; height: 24px; }
 .lo-login-title {
   font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 19px;
