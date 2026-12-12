@@ -2007,6 +2007,43 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
 .rjd-cari-kabar.rjd-cari-kabar-galat { background: var(--terra-deep); }
 .rjd-cari-sorot { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
 
+/* ---- Tahap 2: nomor order, invoice, surat jalan, dan klien di kotak yang sama (blok "PENCARIAN DATA" di simpro-global.js) ----
+ * Baris barang dua lapis (nomor, lalu artikel / klien) dengan status di kanan; baris tempat di kartu "mau dibuka di mana" satu lapis dan lebih
+ * rapat. Yang tidak bisa dibuka tetap tampil dengan alasannya -- redup lewat WARNA, bukan opacity, supaya alasannya tetap terbaca. */
+.rjd-cari-barang, .rjd-cari-tempat, .rjd-cari-lagi { display: flex; border-radius: 9px; }
+.rjd-cari-barang { align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; }
+.rjd-cari-tempat { align-items: center; gap: 8px; min-height: 36px; padding: 7px 10px; }
+.rjd-cari-lagi { align-items: center; min-height: 34px; padding: 5px 10px; }
+.rjd-cari-lagi .rjd-cari-daun { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.rjd-cari-atas { display: block; font-weight: 650; color: var(--navy); }
+.rjd-cari-atas > span { font-weight: 400; color: var(--ink-soft); }
+.rjd-cari-bawah { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.rjd-cari-ket { margin-left: 4px; font-size: 12.5px; color: var(--ink-soft); }
+/* baris terpilih berlatar krem tua: abu-abu biasa di atasnya hanya 4,1:1 */
+.rjd-cari-pilih .rjd-cari-bawah, .rjd-cari-pilih .rjd-cari-ket, .rjd-cari-pilih .rjd-cari-jalur, .rjd-cari-pilih .rjd-cari-atas > span, .rjd-cari-pilih.rjd-cari-lagi .rjd-cari-daun { color: var(--navy-soft); }
+.rjd-cari-mati { cursor: default; }
+.rjd-cari-mati .rjd-cari-daun, .rjd-cari-mati .rjd-cari-atas { font-weight: 500; color: var(--ink-soft); }
+.rjd-cari-chip {
+  flex: 0 0 auto; padding: 3px 9px; border: 1px solid var(--line); border-radius: 9999px; background: var(--white);
+  font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--ink-soft); white-space: nowrap;
+}
+.rjd-cari-chip-jalan { color: var(--navy); border-color: rgba(23,33,52,.28); }
+.rjd-cari-chip-belum { color: var(--terra-deep); border-color: rgba(158,53,40,.35); }
+.rjd-cari-kartu { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 16px 10px 8px; border-bottom: 1px solid var(--line); }
+.rjd-cari .rjd-cari-balik {
+  flex: 0 0 auto; width: 34px; height: 34px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--navy); cursor: pointer;
+}
+.rjd-cari .rjd-cari-balik:hover { background: var(--cream); }
+.rjd-cari-balik svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.rjd-cari-petunjuk { margin: 0; padding: 8px 10px 10px; font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); }
+.rjd-cari .rjd-cari-perbarui {
+  display: inline; width: auto; margin: -6px -4px; padding: 6px 4px; border: 0; background: transparent; cursor: pointer;   /* bidang sentuh lebih besar daripada tulisannya */
+  font: inherit; font-weight: 650; color: var(--navy); text-decoration: underline; text-underline-offset: 2px;
+}
+.rjd-cari-balik:focus-visible, .rjd-cari-perbarui:focus-visible { outline: 2px solid var(--sky); outline-offset: 1px; }
+@media (max-width: 1024px) { .rjd-cari-tempat, .rjd-cari-lagi { min-height: 40px; } }   /* HP & tablet: disentuh, bukan diklik */
+
 /* ============================================================
  * KARTU TAB BERSAMA (v509) -- halaman Kas & Upah, SAMA dengan bilah fase halaman Produksi
  * ============================================================

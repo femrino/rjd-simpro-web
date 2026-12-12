@@ -4937,6 +4937,11 @@ function rjdJamPendek_(d) { return String(d.getHours()).padStart(2, "0") + "." +
     const apiKita = rjdDaftarApi_().indexOf(alamatAwal) !== -1;
     const aksi = apiKita ? rjdAksiDariBody_(opts) : "";
     const bacaSaja = /^(get|cek|diagnosa|hitung|ambil|cari)/i.test(aksi);
+    // Aksi tulis apa pun bisa mengubah daftar nomor kotak Cari (blok PENCARIAN DATA): ditandai saat dikirim dan saat dijawab.
+    const tulis = aksi !== "" && !bacaSaja && aksi !== "buatSesiLogin" && aksi !== "akhiriSesiLogin";
+    // opts.rjdDiam = permintaan latar yang tidak diminta orangnya (daftar nomor kotak Cari): sesi yang habis dijelaskan peminta sendiri,
+    // bukan lewat lapisan penuh layar di atas isian yang belum disimpan. Permintaan halaman berikutnya tetap menampilkan lapisan itu.
+    const diam = !!(opts && opts.rjdDiam);
 
     // v404 SESI PERANGKAT (kepala berkas): halaman yang memegang login Google sejak sebelum penukaran tetap mengirim token
     // Google -- diganti di sini dengan sesi kelas halaman ini; belum ada sesi -> ditukar sekali (tidak ditunggu). Aksi KOSONG
@@ -4952,6 +4957,7 @@ function rjdJamPendek_(d) { return String(d.getHours()).padStart(2, "0") + "." +
     const kirim = function () { return fetchAsli(url, optsKirim); };
 
     let p = kirim();
+    if (tulis) { rjdCariTandaiBasi_(); p.then(rjdCariTandaiBasi_, rjdCariTandaiBasi_); }
     if (apiKita && bacaSaja) {
       // Hanya TypeError (jaringan/CORS) yang diulang. Jawaban HTTP apa pun,
       // termasuk error, sudah sampai -- tidak ada gunanya diulang.
@@ -4971,6 +4977,7 @@ function rjdJamPendek_(d) { return String(d.getHours()).padStart(2, "0") + "." +
         if (!r || typeof r.clone !== "function") return r;
         return r.clone().json().then(function (d) {
           if (d && d.sesiHabis) {
+            if (diam) return r;
             rjdSesiBuangToken_(tokenSesi);
             window.rjdSesiHabis_({ judul: "Sesi perangkat berakhir", teks: String(d.error || "Sesi perangkat ini tidak berlaku lagi.") });
             return r;
@@ -4990,7 +4997,7 @@ function rjdJamPendek_(d) { return String(d.getHours()).padStart(2, "0") + "." +
           try {
             if (r && typeof r.clone === "function") {
               r.clone().json().then(function (d) {
-                if (d && d.error && /login gagal diverifikasi/i.test(String(d.error))) {
+                if (!diam && d && d.error && /login gagal diverifikasi/i.test(String(d.error))) {
                   window.rjdSesiHabis_();
                 }
               }).catch(function () { /* bukan json -- biarkan */ });
@@ -7246,14 +7253,15 @@ function rjdMasuk_(akar, peta) {
  * (mis. "Upah Borongan > Slip gaji") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
  * menampilkan yang DISEMATKAN, lima yang TERAKHIR DIBUKA (lewat kotak ini maupun klik tab biasa), lalu daftar halaman.
  *
- * YANG SENGAJA TIDAK DIKERJAKAN DI SINI (tahap berikutnya, butuh rute server): mencari DATA -- nomor PO, invoice, surat jalan,
- * nama klien. Kotak ini hanya mengenal TEMPAT. Tempat yang baru berarti sesudah sebuah PO/klien dipilih (bagian di dalam tab
- * produksi, halaman Cutting per roll per kain, tab Portal Klien) juga tidak didaftarkan: membukanya tanpa PO = layar kosong.
+ * Daftar di bawah hanya mengenal TEMPAT. DATA (nomor PO, invoice, surat jalan, klien) dicari di kotak yang sama lewat blok PENCARIAN DATA.
+ * Tempat yang baru berarti sesudah sebuah PO / klien dipilih tidak didaftarkan di sini -- membukanya tanpa PO = layar kosong -- melainkan di
+ * RJD_CARI_TEMPAT, dan ditawarkan sesudah order atau kliennya dipilih.
  *
  * CARA KERJA
  *  - RJD_CARI_TUJUAN = daftar [id, path, label, kata kunci, langkah, syarat]. Langkah: ["f", namaFungsi, argumen...] memanggil
  *    fungsi GLOBAL halaman itu (pengganti tab yang sama dengan yang dipanggil tombolnya -- bukan tiruan), ["g", selektor]
  *    menggulir ke elemen, ["k", selektor] mengekliknya. "g" dan "k" MENUNGGU elemennya ada (kartu yang dimuat malas).
+ *    ["t", namaFungsi, argumen...] = pembuka data: dipanggil berulang sampai mengembalikan true, teks = sebab tidak bisa dibuka.
  *  - Langkah baru dijalankan sesudah halaman SIAP (RJD_CARI_SIAP per path). Tanpa itu pendaratan halaman menimpa tab yang baru
  *    dibuka (produksi: SP_SUDAH_MENDARAT) atau pengganti tabnya diam-diam menolak (kas: ksTabBoleh_ membaca KS_DATA).
  *    KS_DATA dkk. adalah let tingkat atas -- BUKAN properti window; dibaca dengan nama polos di balik typeof.
@@ -7270,7 +7278,8 @@ function rjdMasuk_(akar, peta) {
  *
  * PENJAGA: uji/jalan212.py membuka SETIAP tujuan di halaman berdata dan mencocokkan tab yang terbuka serta tulisan di tombolnya
  * dengan label di sini -- jadi tab yang dipindah atau diganti namanya memerahkan gerbang, bukan meninggalkan tautan mati.
- * Menambah tab/kartu baru = tambah satu baris di RJD_CARI_TUJUAN (tab utama halaman baru: juga RJD_CARI_SIAP dan RJD_CARI_KINI).
+ * Menambah tab/kartu baru = tambah satu baris di RJD_CARI_TUJUAN (tab utama halaman baru: juga RJD_CARI_SIAP dan RJD_CARI_KINI;
+ * tab yang isinya per PO: juga RJD_CARI_TEMPAT).
  * ============================================================ */
 var RJD_CARI_TUJUAN = [
   ["hal-beranda", "/", "Beranda", "home, awal", []],
@@ -7466,7 +7475,11 @@ var RJD_CARI_TUNGGU_SIAP_MS = 25000;   // halaman baru: login + data pertama dar
 var RJD_CARI_TUNGGU_ELEMEN_MS = 12000; // kartu yang dimuat malas
 var RJD_CARI_UMUR_TITIP_MS = 90000;
 var RJD_CARI_MAKS_HASIL = 14, RJD_CARI_MAKS_TERAKHIR = 5;
-var RJD_CARI = { buka: false, hasil: [], pilih: 0, fokusLama: null, urutJalan: 0 };
+/**
+ * kartu = order / klien yang sedang ditanya "mau dibuka di mana"; lebih = "Tampilkan N lainnya" per kelompok; pegang, cap = lihat rjdCariDataTampil_;
+ * tunggu = langkah "t" yang sedang berjalan: sejak kapan, dan kapan halamannya diminta memuat ulang (0 = belum), lihat rjdCariSiapkan_.
+ */
+var RJD_CARI = { buka: false, hasil: [], pilih: 0, fokusLama: null, urutJalan: 0, kartu: null, lebih: {}, pegang: "", cap: "", tunggu: { mulai: 0, ulang: 0 } };
 
 function rjdCariEsc_(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -7636,13 +7649,14 @@ function rjdCariRender_() {
   if (!wadah || !isian) return;
   var daftar = rjdCariDaftarBoleh_(), ketik = isian.value, html = "";
   RJD_CARI.hasil = [];
+  if (rjdCariDataRender_(wadah, ketik, daftar)) return;   // ada nomor / klien yang cocok, atau kartu "mau dibuka di mana" terbuka
   if (rjdCariNorm_(ketik)) {
     var ketemu = rjdCariSaring_(ketik, daftar);
     RJD_CARI.hasil = ketemu.isi;
     if (RJD_CARI.pilih >= RJD_CARI.hasil.length) RJD_CARI.pilih = 0;
     html = RJD_CARI.hasil.length
       ? (ketemu.mendekati ? '<div class="rjd-cari-judul">Tidak ada yang persis \u2014 yang mendekati</div>' : "") + RJD_CARI.hasil.map(function (t, i) { return rjdCariBarisHtml_(t, i); }).join("")
-      : '<p class="rjd-cari-kosong" id="rjd-cari-kosong">Tidak ada tujuan yang cocok dengan \u201C' + rjdCariEsc_(ketik.trim()) + '\u201D. Coba kata lain \u2014 kotak ini mencari halaman dan tab, belum nomor PO atau invoice.</p>';
+      : rjdCariKosongHtml_(ketik);
   } else {
     var kelompok = rjdCariAwal_(daftar);
     kelompok.forEach(function (k) { k.isi.forEach(function (t) { RJD_CARI.hasil.push(t); }); });
@@ -7665,15 +7679,23 @@ function rjdCariBangun_() {
   el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Cari tujuan");
   el.innerHTML = '<div class="rjd-cari-kotak">' +
     '<div class="rjd-cari-kepala"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
-    '<input id="rjd-cari-isian" class="rjd-cari-isian" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Cari halaman atau tab \u2014 mis. kasbon, opname, slip gaji" aria-label="Cari halaman atau tab" aria-controls="rjd-cari-daftar"/>' +
+    '<input id="rjd-cari-isian" class="rjd-cari-isian" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-controls="rjd-cari-daftar"/>' +   // petunjuknya: rjdCariPetunjukIsian_
     '<button type="button" class="rjd-cari-tutup" id="rjd-cari-tutup" aria-label="Tutup pencarian">Tutup</button></div>' +
-    '<div id="rjd-cari-daftar" class="rjd-cari-daftar" role="listbox" aria-label="Tujuan"></div>' +
-    '<div class="rjd-cari-kaki"><span>\u2191 \u2193 pilih</span><span>Enter buka</span><span>Esc tutup</span><span class="rjd-cari-kaki-kanan">Bintang = sematkan</span></div></div>';
+    '<div id="rjd-cari-kartu" class="rjd-cari-kartu hidden"></div>' +
+    '<div id="rjd-cari-daftar" class="rjd-cari-daftar" role="listbox" aria-label="Hasil"></div>' +
+    '<div class="rjd-cari-kaki"><span>\u2191 \u2193 pilih</span><span>Enter buka</span><span>Esc tutup</span><span class="rjd-cari-kaki-kanan" id="rjd-cari-kaki-kanan"></span></div></div>';
   document.body.appendChild(el);
   if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, rjdCariUkurLayar_); });
   el.addEventListener("mousedown", function (e) { if (e.target === el) rjdCariTutup_(); });
   document.getElementById("rjd-cari-tutup").addEventListener("click", function () { rjdCariTutup_(); });
-  document.getElementById("rjd-cari-isian").addEventListener("input", function () { RJD_CARI.pilih = 0; rjdCariRender_(); });
+  document.getElementById("rjd-cari-isian").addEventListener("input", function () { RJD_CARI.pilih = 0; RJD_CARI.lebih = {}; rjdCariRender_(); });
+  el.addEventListener("click", function (e) {   // dua tombol yang digambar ulang: kembali dari kartu, dan perbarui daftar nomor
+    var b = e.target.closest ? e.target.closest(".rjd-cari-balik, .rjd-cari-perbarui") : null;
+    if (!b) return;
+    if (b.classList.contains("rjd-cari-balik")) rjdCariKartuTutup_(); else { rjdCariDataAmbil_(true); rjdCariFokusIsian_(); }
+  });
+  // Kembali dari tab browser lain selagi kotak ini terbuka: yang disimpan atau diambil di sana ikut diperhitungkan.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && RJD_CARI.buka) { rjdCariDataBuka_(); rjdCariDataTampil_(); } });
   document.getElementById("rjd-cari-daftar").addEventListener("click", function (e) {
     var semat = e.target.closest ? e.target.closest("[data-semat]") : null;
     if (semat) {
@@ -7702,8 +7724,9 @@ function rjdCariBuka() {
   if (!rjdCariBolehPakai_()) return;
   var el = rjdCariBangun_(), isian = document.getElementById("rjd-cari-isian");
   RJD_CARI.fokusLama = document.activeElement;
-  RJD_CARI.buka = true; RJD_CARI.pilih = 0;
+  RJD_CARI.buka = true; RJD_CARI.pilih = 0; RJD_CARI.kartu = null; RJD_CARI.lebih = {};
   isian.value = "";
+  rjdCariDataBuka_(); rjdCariPetunjukIsian_(); rjdCariKakiNomor_();
   el.classList.remove("hidden");
   rjdCariUkurLayar_();
   rjdCariRender_();
@@ -7713,6 +7736,7 @@ function rjdCariTutup_() {
   var el = document.getElementById("rjd-cari");
   RJD_CARI.buka = false;
   if (el) el.classList.add("hidden");
+  clearTimeout(RJD_CARI_DATA.tunda);
   var lama = RJD_CARI.fokusLama; RJD_CARI.fokusLama = null;
   try { if (lama && lama.focus && document.body.contains(lama)) lama.focus(); } catch (e) { /* elemen lama sudah tidak bisa difokus */ }
 }
@@ -7725,6 +7749,7 @@ function rjdCariTombolKetik_(e) {
     return;
   }
   if (!RJD_CARI.buka) return;
+  if (rjdCariKartuTombol_(e, k)) return;   // kartu "mau dibuka di mana": Esc mundur ke hasil dulu, belum menutup kotak
   if (k === "Escape" || k === "Esc") { e.preventDefault(); e.stopPropagation(); rjdCariTutup_(); return; }
   if (k === "ArrowDown" || k === "ArrowUp") {
     e.preventDefault(); e.stopPropagation();
@@ -7740,7 +7765,7 @@ function rjdCariTombolKetik_(e) {
     return;
   }
   if (k === "Enter") {
-    if (e.target && e.target.closest && e.target.closest(".rjd-cari-semat, .rjd-cari-tutup")) return;   // Enter pada tombolnya sendiri = klik tombol itu
+    if (e.target && e.target.closest && e.target.closest(".rjd-cari-semat, .rjd-cari-tutup, .rjd-cari-balik, .rjd-cari-perbarui")) return;   // Enter pada tombolnya sendiri = klik tombol itu
     e.preventDefault(); e.stopPropagation();
     rjdCariPilih_(RJD_CARI.pilih);
   }
@@ -7748,6 +7773,7 @@ function rjdCariTombolKetik_(e) {
 function rjdCariPilih_(indeks) {
   var t = RJD_CARI.hasil[indeks];
   if (!t) return;
+  if (t.aksi) { rjdCariDataPilih_(t); return; }   // order, klien, invoice, surat jalan, tempat di kartu
   rjdCariCatatTerakhir_(t.id);
   RJD_CARI.fokusLama = null;   // fokus tidak dikembalikan ke tombol Cari: tujuannya yang sekarang penting
   rjdCariTutup_();
@@ -7756,9 +7782,11 @@ function rjdCariPilih_(indeks) {
 function rjdCariPathIni_() { return (location.pathname || "/").replace(/\/+$/, "") || "/"; }
 /** Buka tujuan: di halaman ini langsung dijalankan, di halaman lain dititipkan lalu halamannya dibuka. */
 function rjdCariKe_(t) {
+  // Halaman yang membaca nomornya dari alamat -- kecuali halamannya sendiri yang sedang terbuka dan punya pembuka (t.disini): memuatnya ulang membuang isiannya.
+  if (t.url && !(t.disini && rjdCariPathIni_() === t.path)) { if (t.baru) rjdCariTabBaru_(t.url); else rjdCariPindah_(t.url); return; }
   if (rjdCariPathIni_() === t.path) { rjdCariJalankan_(t, RJD_CARI_TUNGGU_ELEMEN_MS); return; }
   if (t.langkah.length) {
-    try { sessionStorage.setItem(RJD_CARI_KUNCI_TITIP, JSON.stringify({ id: t.id, t: Date.now() })); }
+    try { sessionStorage.setItem(RJD_CARI_KUNCI_TITIP, JSON.stringify(Object.assign({ t: Date.now() }, t.titip || { id: t.id }))); }
     catch (e) { /* tanpa sessionStorage: halamannya tetap dibuka, hanya tabnya yang tidak dipilihkan */ }
   }
   rjdCariPindah_(t.path);
@@ -7766,7 +7794,7 @@ function rjdCariKe_(t) {
 /** Dipisah supaya bisa dicegat uji; di produksi = pindah halaman biasa. */
 function rjdCariPindah_(path) { location.href = path; }
 
-function rjdCariKabar_(teks, galat) {
+function rjdCariKabar_(teks, galat, lamaMs) {
   var el = document.getElementById("rjd-cari-kabar");
   if (!el) {
     el = document.createElement("div"); el.id = "rjd-cari-kabar"; el.className = "rjd-cari-kabar hidden";
@@ -7778,7 +7806,7 @@ function rjdCariKabar_(teks, galat) {
   el.textContent = teks;
   el.classList.toggle("rjd-cari-kabar-galat", !!galat);
   el.classList.remove("hidden");
-  if (galat) el.__rjdTutup = setTimeout(function () { el.classList.add("hidden"); }, 9000);
+  if (galat || lamaMs) el.__rjdTutup = setTimeout(function () { el.classList.add("hidden"); }, lamaMs || 9000);
 }
 /** Tunggu sampai uji() benar, paling lama batasMs. selesai(true|false). */
 function rjdCariTunggu_(uji, batasMs, selesai) {
@@ -7787,7 +7815,7 @@ function rjdCariTunggu_(uji, batasMs, selesai) {
     var ya = false;
     try { ya = !!uji(); } catch (e) { ya = false; }
     if (ya) { selesai(true); return; }
-    if (Date.now() - mulai >= batasMs) { selesai(false); return; }
+    if (Date.now() - mulai >= (typeof batasMs === "function" ? batasMs() : batasMs)) { selesai(false); return; }
     setTimeout(putar, 150);
   })();
 }
@@ -7845,6 +7873,25 @@ function rjdCariJalankan_(t, batasSiapMs) {
         lanjut();
         return;
       }
+      if (l[0] === "t") {   // pembuka data: dicoba lagi sampai barangnya ada di daftar halaman ini
+        var buka = window[l[1]], jawab = false, kabar = false, ketik = false, w = RJD_CARI.tunggu = { mulai: Date.now(), ulang: 0 };
+        // Orangnya mulai mengetik di halaman ini selagi ditunggu: pembukanya mengisi kotak saring halaman, jadi ketikannya yang menang.
+        var dengar = function (e) { if (e.isTrusted && !(e.target.closest && e.target.closest("#rjd-cari"))) ketik = true; };
+        document.addEventListener("input", dengar, true);
+        rjdCariTunggu_(function () {
+          if (urut !== RJD_CARI.urutJalan || ketik) return true;
+          try { jawab = buka.apply(window, l.slice(2)); } catch (e) { jawab = "Gagal membuka \u201C" + nama + "\u201D: " + (e && e.message || e); }
+          if (!jawab && !kabar) { kabar = true; rjdCariKabar_("Membuka " + nama + " \u2026"); }
+          return jawab;
+        }, function () { return (w.ulang ? w.ulang - w.mulai : 0) + RJD_CARI_TUNGGU_SIAP_MS; }, function () {   // dimuat ulang = dihitung dari sana lagi
+          document.removeEventListener("input", dengar, true);
+          if (urut !== RJD_CARI.urutJalan) return;
+          if (ketik) { rjdCariKabar_("Anda mulai mengetik di halaman ini, jadi \u201C" + nama + "\u201D tidak dibuka. Pilih lagi lewat Cari kalau masih perlu.", false, 7000); return; }
+          if (jawab !== true) { rjdCariKabar_(jawab || "\u201C" + nama + "\u201D belum bisa ditampilkan: data halaman ini belum selesai dimuat. Tunggu sebentar, lalu pilih lagi lewat Cari.", true); return; }
+          lanjut();
+        });
+        return;
+      }
       rjdCariTunggu_(function () { return rjdCariTampak_(l[1]); }, RJD_CARI_TUNGGU_ELEMEN_MS, function (ada) {
         if (urut !== RJD_CARI.urutJalan) return;
         var el = ada ? document.querySelector(l[1]) : null;
@@ -7862,11 +7909,837 @@ function rjdCariAmbilTitipan_() {
   if (!raw) return;
   var o = null;
   try { o = JSON.parse(raw); } catch (e) { return; }
-  if (!o || typeof o.id !== "string" || !(Date.now() - Number(o.t) < RJD_CARI_UMUR_TITIP_MS)) return;
-  var t = rjdCariAmbil_(o.id);
+  if (!o || (typeof o.id !== "string" && typeof o.n !== "string") || !(Date.now() - Number(o.t) < RJD_CARI_UMUR_TITIP_MS)) return;
+  var t = typeof o.id === "string" ? rjdCariAmbil_(o.id) : rjdCariDataTujuan_(o);   // barang: langkahnya disusun ulang dari nomornya
   if (!t || t.path !== rjdCariPathIni_()) return;
   rjdCariJalankan_(t, RJD_CARI_TUNGGU_SIAP_MS);
 }
+/* ============================================================
+ * PENCARIAN DATA -- tahap 2 kotak Cari (permintaan Femri 12 Des 2026): nomor order / PO, invoice, surat jalan, nama klien.
+ *
+ * Ketik nomor, artikel, atau klien -> barangnya tampil, dikelompokkan, order yang masih berjalan paling atas. Order atau klien dipilih ->
+ * kartu "mau dibuka di mana", tempat yang terakhir dipakai terpilih lebih dulu. "inara packing" langsung menawarkan order itu di
+ * Packing. Invoice dan surat jalan langsung terbuka.
+ *
+ * CARA KERJA
+ *  - Daftar nomornya SATU jawaban server (getIndeksCari, butuh gs indeks-cari.js): tanpa rupiah, dan hanya jenis yang halamannya boleh
+ *    dibuka peran ini. Disimpan di snapshot browser per email, dicari di sini tiap ketukan. Kotak dibuka = daftar tersimpan dipakai
+ *    seketika, yang baru diambil di latar. Server gagal / belum punya rutenya / peran tanpa satu jenis pun = kotak bekerja seperti tahap 1.
+ *  - Daftar yang mungkin BASI tidak pernah dipakai untuk berkata "tidak ada": diambil ulang dulu (paling sering sekali semenit).
+ *    Sesudah ada yang disimpan dari SIMPRO di browser ini (ditandai penjaga fetch) atau Perbarui ditekan, STATUS disembunyikan sampai
+ *    data segar tiba: nomornya tetap bisa dibuka, statusnya belum tentu benar. Jenis yang gagal dibaca server tetap tanpa status.
+ *    "Belum ada invoice", "order sudah Selesai", dan sejenisnya lebih ketat lagi (rjdCariPasti_): hanya dari daftar yang baru tiba dan utuh.
+ *  - Beberapa tab browser berbagi satu simpanan: kotak dibuka atau tabnya dilihat lagi = simpanan yang lebih baru dipakai, dan jawaban
+ *    server yang lebih TUA daripada yang dipegang tidak menggantikannya.
+ *  - RJD_CARI_TEMPAT = ke mana sebuah order / klien bisa dibuka. Nama, kata kunci, dan IZIN tiap tempat diambil dari tujuan padanannya di
+ *    RJD_CARI_TUJUAN: tab yang ganti nama atau ganti area tidak perlu diubah di dua tempat.
+ *  - Pindah halaman: yang dititipkan hanya jenis, id tempat, dan nomornya; langkahnya disusun ulang dari tabel di sini. Langkah "t"
+ *    memanggil pembuka (rjdCariBuka...) berulang sampai barangnya ada di daftar halaman itu, dan MENGATAKAN kalau tidak ketemu.
+ *  - Daftar di halaman yang lama terbuka bisa lebih tua daripada daftar di sini, dan sesudah menyimpan ia dikosongkan tanpa dimuat lagi:
+ *    pembukanya menjalankan Refresh halaman itu sendiri, sekali per pilihan, sebelum berkata "tidak ada" (rjdCariSiapkan_).
+ *
+ * PENJAGA: uji/jalan214.py membuka tiap tempat di halaman berdata dan mencocokkan barang yang benar-benar tampil.
+ * ============================================================ */
+
+/** hal = tujuan halaman asalnya; salah satu boleh dibuka = jenisnya boleh dicari (sama dengan INDEKS_CARI_RUTE di server, penjaga sebenarnya). */
+var RJD_CARI_JENIS = {
+  po:    { judul: "Order",       batas: 5, sebut: "nomor order", kata: "order orderan po pesanan",   hal: ["hal-orderlist", "hal-produksi", "hal-invoice"] },
+  klien: { judul: "Klien",       batas: 3, sebut: "klien",       kata: "klien pelanggan customer",   hal: ["hal-orderlist", "hal-produksi", "hal-invoice"] },
+  inv:   { judul: "Invoice",     batas: 4, sebut: "invoice",     kata: "invoice inv tagihan faktur", hal: ["hal-invoice"] },
+  sj:    { judul: "Surat jalan", batas: 4, sebut: "surat jalan", kata: "surat jalan sj",             hal: ["hal-pengiriman"] }
+};
+var RJD_CARI_URUT_JENIS = ["po", "klien", "inv", "sj"];
+var RJD_CARI_KATA_SAMBUNG = " di ke dari untuk yang dan no nomor nomer ";
+/**
+ * "Mau dibuka di mana": [id, tujuan padanan, kelompok, keterangan, kata kunci tambahan, nama kalau bukan nama tujuannya].
+ * Kelompok kosong = tidak ditampilkan sampai diketik (kartunya jadi daftar 26 baris kalau semuanya tampil).
+ * Yang tidak ada di sini memang tidak per order: Riwayat, SOP, Orderan Masuk, Master, Beli, Daftar Selisih.
+ */
+var RJD_CARI_TEMPAT = {
+  po: [
+    ["lprpo", "produksi-laporan-lprpo", "Produksi", "potong, line, setor, QC, kirim"],
+    ["detail", "produksi-orderan-detailorder", "Produksi", "rincian warna & size"],
+    ["marker", "produksi-polamarker-marker", "Produksi"],
+    ["cutting", "hal-cutting", "Produksi"],
+    ["bagi", "produksi-loading-bagi", "Produksi"],
+    ["qc", "produksi-finishing-qc", "Produksi"],
+    ["kemas", "produksi-packing-kemas", "Produksi"],
+    ["kirim", "pengiriman-daftar", "Kirim & tagih"],
+    ["sjbaru", "pengiriman-buat", "Kirim & tagih", "", "surat jalan baru"],
+    ["invoice", "invoice-daftar", "Kirim & tagih", "", "tagihan, faktur, piutang, pembayaran, lunas, cetak invoice", "Invoice PO ini"],
+    ["spk", "hal-produksi", "Cetak", "", "cetak spk, print", "SPK"],
+    ["orderan", "hal-orderlist", "", "edit PO, proforma"],
+    ["pola", "produksi-polamarker-pola", ""],
+    ["sampel", "produksi-sampel-tab", ""],
+    ["approval", "produksi-sampel-approval", ""],
+    ["gelar", "produksi-cutting-gelar", ""],
+    ["potong", "produksi-cutting-tab", ""],
+    ["qcpotong", "produksi-cutting-qcpot", ""],
+    ["siapkan", "produksi-loading-siapkan", ""],
+    ["keluar", "produksi-loading-keluar", ""],
+    ["rekap", "produksi-loading-spkrekap", ""],
+    ["konfpot", "produksi-sewing-konfpot", ""],
+    ["qcjahit", "produksi-sewing-qcjahit", ""],
+    ["setor", "produksi-sewing-setor", ""],
+    ["konfset", "produksi-finishing-konfset", ""],
+    ["qcring", "produksi-finishing-qcring", ""],
+    ["stok", "produksi-packing-stok", ""],
+    ["terkirim", "produksi-packing-terkirim", ""],
+    ["biaya", "kas-biaya", ""]
+  ],
+  klien: [
+    ["orderan", "hal-orderlist", "Buka untuk klien ini"],
+    ["invoice", "invoice-daftar", "Buka untuk klien ini", "", "tagihan, faktur, piutang, pembayaran, lunas", "Invoice"],
+    ["kirim", "pengiriman-daftar", "Buka untuk klien ini"],
+    ["portal", "hal-tracking", "Buka untuk klien ini", "yang dilihat klien"]
+  ]
+};
+var RJD_CARI_KUNCI_BASI = "rjd_cari_basi", RJD_CARI_KUNCI_TEMPAT = "rjd_cari_tempat", RJD_CARI_NAMA_SNAP = "cari_nomor";
+var RJD_CARI_JEDA_AMBIL_MS = 60000;      // kotak dibuka berulang: daftar semuda ini tidak diminta lagi
+var RJD_CARI_PERIKSA_TUNDA_MS = 600;     // "tidak ketemu" diperiksa ke server sesudah orangnya berhenti mengetik
+var RJD_CARI_PERIKSA_LAGI_MS = 60000;
+var RJD_CARI_PASTI_MS = 300000;          // "belum ada ..." hanya dari daftar yang tiba kurang dari lima menit lalu
+var RJD_CARI_ULANG_MS = 12000;           // daftar halaman tujuan belum juga tiba: diminta sekali lagi
+/** keadaan: "" hidup | "mati" (belum login, peran tanpa jenis, atau server belum punya rutenya). isi = jawaban server, indeks = olahannya. */
+var RJD_CARI_DATA = { keadaan: "mati", email: "", isi: null, indeks: null, mentah: "", versi: 0, waktu: 0, galat: null, tiba: 0, periksa: 0, jalan: false, segar: false, pesan: "", sesiHabis: false, urut: 0, tunda: 0 };
+
+/* ---------- daftar nomor: ambil, simpan, tandai basi ---------- */
+
+/** Jenis yang boleh dicari peran ini, urut tampil. */
+function rjdCariDataJenis_() {
+  var siapa = rjdCariPeran_(), tahu = {};
+  var boleh = function (id) { if (!(id in tahu)) { var t = rjdCariAmbil_(id); tahu[id] = !!t && rjdCariBoleh_(t, siapa); } return tahu[id]; };
+  return RJD_CARI_URUT_JENIS.filter(function (j) { return RJD_CARI_JENIS[j].hal.some(boleh); });
+}
+/**
+ * Dipanggil penjaga fetch untuk SETIAP aksi tulis: saat dikirim (halamannya bisa ditutup sebelum jawabannya tiba) dan sekali lagi saat
+ * dijawab (daftar yang diambil di antaranya belum memuatnya). Tanpa daftar nama aksi -- daftar seperti itu selalu kurang satu.
+ */
+function rjdCariTandaiBasi_() {
+  try { localStorage.setItem(RJD_CARI_KUNCI_BASI, String(Date.now())); } catch (e) { /* private mode: "tidak ada" tetap diperiksa ulang ke server */ }
+}
+function rjdCariBasi_() { try { return localStorage.getItem(RJD_CARI_KUNCI_BASI) || ""; } catch (e) { return ""; } }
+/**
+ * Status (berjalan / selesai / lunas) jenis ini di daftar yang tampil belum tentu benar: ada yang baru disimpan, Perbarui sedang berjalan, atau server
+ * gagal membaca jenisnya (yang tampil = daftar sebelumnya).
+ */
+function rjdCariStatusRagu_(j) { var D = RJD_CARI_DATA; return rjdCariBasi_() !== "" || (D.jalan && D.segar) || !!(D.galat && D.galat[j]); }
+/** Boleh berkata "belum ada ..." atau "order sudah Selesai": daftar jenis ini baru tiba, utuh, dan tidak ada yang menggantikannya. Selain itu diam. */
+function rjdCariPasti_(j) {
+  var D = RJD_CARI_DATA;
+  return !!D.isi && !!D.isi[j] && !rjdCariStatusRagu_(j) && !D.jalan && !D.pesan && Math.abs(Date.now() - D.tiba) < RJD_CARI_PASTI_MS;
+}
+
+/** Kotak dibuka: pakai yang tersimpan, ambil yang baru di latar. */
+function rjdCariDataBuka_() {
+  var D = RJD_CARI_DATA, email = rjdEmailLogin_();
+  if (D.email !== email) { D.email = email; D.isi = D.indeks = D.galat = null; D.mentah = ""; D.waktu = D.tiba = D.periksa = 0; D.pesan = ""; D.sesiHabis = false; D.tanpaRute = false; D.urut++; D.jalan = false; }
+  D.keadaan = !D.tanpaRute && email && rjdApiUrlMenu_() && rjdCariDataJenis_().length ? "" : "mati";
+  if (D.keadaan === "mati") return;
+  // Simpanan browser dilihat tiap kali: tab lain bisa sudah mengambil yang lebih baru (dan menghapus tanda basinya).
+  var s = rjdSnapshotBaca_(RJD_CARI_NAMA_SNAP, 14 * 24 * 60);
+  try { if (s && s.data && (!D.indeks || Number(s.data.waktu) > D.waktu) && rjdCariDataTerima_(s.data)) D.tiba = s.waktu.getTime(); }
+  catch (e) { /* simpanan rusak / bentuk rilis lama: yang dipegang tetap dipakai, atau diambil di bawah; kotaknya tetap terbuka */ }
+  var basi = rjdCariBasi_() !== "";
+  if (D.jalan && (D.segar || !basi)) return;
+  if (basi || !D.indeks || !(Math.abs(Date.now() - D.tiba) < RJD_CARI_JEDA_AMBIL_MS)) rjdCariDataAmbil_(basi);
+}
+/** segar = server membuang simpanannya dulu (5 menit). Permintaan yang lebih baru membatalkan jawaban yang lebih lama. */
+function rjdCariDataAmbil_(segar) {
+  var D = RJD_CARI_DATA, urut = ++D.urut, tanda = rjdCariBasi_();
+  clearTimeout(D.tunda);
+  D.jalan = true; D.segar = segar; D.pesan = ""; D.sesiHabis = false;
+  rjdCariDataTampil_();
+  // rjdDiam: permintaan latar. Sesi yang habis dikatakan di kaki kotak ini, bukan lapisan penuh layar di atas isian yang belum disimpan.
+  fetch(rjdApiUrlMenu_(), { method: "POST", rjdDiam: true, body: JSON.stringify({ idToken: rjdBacaTokenStaff_(), action: "getIndeksCari", payload: { segar: segar } }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { return { d: d || {} }; }, function (e) { return { e: e }; })   // hanya galat jaringan / jawaban bukan JSON; galat tampilan di bawah tidak ikut tertangkap
+    .then(function (h) {
+      if (urut !== D.urut) return;
+      D.jalan = false;
+      if (segar) D.periksa = Date.now();
+      var d = h.d, galat = d ? String(d.error || "") : "";
+      if (d && d.success && rjdCariDataTerima_(d, segar)) {
+        D.tiba = Date.now();
+        rjdSnapshotSimpan_(RJD_CARI_NAMA_SNAP, { po: D.isi.po, klien: D.isi.klien, inv: D.isi.inv, sj: D.isi.sj, waktu: D.waktu, galat: D.galat });
+        // tanda yang dibaca SEBELUM mengambil sudah terpenuhi; yang lebih baru (ada yang menyimpan lagi sementara itu) dibiarkan
+        if (segar && rjdCariBasi_() === tanda) { try { localStorage.removeItem(RJD_CARI_KUNCI_BASI); } catch (e) { /* private mode */ } }
+      } else if (d && d.success) { D.tanpaRute = true; D.keadaan = "mati"; D.isi = D.indeks = null; }   // server lama: aksinya dijawab rute lain
+      else if (d && (d.sesiHabis || /login gagal diverifikasi|belum login/i.test(galat))) { D.sesiHabis = true; D.pesan = "Sesi login berakhir — muat ulang halaman, lalu masuk lagi"; }
+      else D.pesan = "Daftar nomor gagal " + (D.indeks ? "diperbarui" : "diambil") + (d ? ": " + (galat || "jawaban server kosong").slice(0, 140) : h.e instanceof SyntaxError ? " — jawaban server tidak terbaca" : " — sambungan ke server terputus");
+      rjdCariDataTampil_();
+    });
+}
+/** Jawaban server (atau snapshot) -> indeks. false = bentuknya bukan daftar nomor. Jenis yang gagal dibaca server memakai yang lama. */
+function rjdCariDataTerima_(d, segar) {
+  var D = RJD_CARI_DATA, isi = {}, ada = false;
+  if (!(Number(d.waktu) > 0)) return false;
+  RJD_CARI_URUT_JENIS.forEach(function (j) {
+    if (Array.isArray(d[j])) { isi[j] = d[j]; ada = true; }
+    else if (d.galat && d.galat[j] && D.isi && D.isi[j]) isi[j] = D.isi[j];
+  });
+  if (!ada) return false;
+  // Simpanan bersama di server bisa lebih TUA daripada yang dipegang (dibaca untuk orang lain lebih dulu, tersimpan belakangan): yang baru dipertahankan.
+  // Yang diminta segar selalu dipakai -- itu juga jalan keluar kalau jam di simpanan browser ternyata ngawur.
+  if (!segar && D.indeks && Number(d.waktu) < D.waktu && RJD_CARI_URUT_JENIS.every(function (j) { return !D.isi[j] === !isi[j]; })) return true;
+  var mentah = JSON.stringify(isi), indeks = D.indeks && mentah === D.mentah ? D.indeks : rjdCariIndeksOlah_(isi);   // bentuk yang rusak melempar DI SINI, sebelum satu pun dipakai
+  if (indeks !== D.indeks) D.versi++;
+  D.waktu = Number(d.waktu); D.galat = d.galat || null; D.isi = isi; D.mentah = mentah; D.indeks = indeks;
+  return true;
+}
+/** Sesudah daftar berubah / mulai diambil: kaki selalu, hasil hanya kalau isinya memang lain (gulir dan sorot orangnya tidak diganggu). */
+function rjdCariDataTampil_() {
+  rjdCariKakiNomor_(); rjdCariPetunjukIsian_();
+  var isian = document.getElementById("rjd-cari-isian"), wadah = document.getElementById("rjd-cari-daftar");
+  if (!RJD_CARI.buka || !isian || RJD_CARI.cap === rjdCariCap_()) return;
+  if (!RJD_CARI.kartu && rjdCariNorm_(isian.value).length < 2) return;   // daftar awal tidak memuat nomor
+  var b = RJD_CARI.hasil[RJD_CARI.pilih], gulir = wadah.scrollTop;
+  RJD_CARI.pegang = RJD_CARI.pilih > 0 && b ? rjdCariKunciBaris_(b) : "";   // sudah digeser: tetap di baris itu; belum: yang teratas
+  rjdCariRender_();
+  wadah.scrollTop = gulir;
+}
+function rjdCariCap_() {
+  var D = RJD_CARI_DATA;
+  return [D.keadaan, D.versi, D.indeks ? 1 : 0, RJD_CARI_URUT_JENIS.map(function (j) { return rjdCariStatusRagu_(j) ? 1 : 0; }).join(""), D.jalan ? 1 : 0, D.pesan ? 1 : 0].join("|");
+}
+
+/* ---------- indeks dan pencocokan ---------- */
+
+function rjdCariTeks_(s) { return String(s == null ? "" : s).trim(); }
+/** Satu medan yang dicari. nomor = INV-2609.011 juga ketemu lewat "2609011", "inv2609011", dan "11". label = disebut di baris kalau cocoknya hanya di sini. */
+function rjdCariMedan_(s, nomor, label) {
+  var t = rjdCariNorm_(s), inti = nomor ? t.replace(/^(inv|sj|po) /, "") : t;
+  var tanpaNol = nomor ? inti.split(" ").filter(function (k) { return /^0+[1-9]/.test(k); }).map(function (k) { return k.replace(/^0+/, ""); }) : [];
+  return { teks: " " + [inti].concat(tanpaNol).join(" ") + " ", rapat: nomor ? [t.replace(/ /g, ""), inti.replace(/ /g, "")] : [], label: label || "" };
+}
+/**
+ * Jawaban server -> barang yang siap dicari. petaPO berkunci ID apa adanya (kartu), petaNomor berkunci nomor terpangkas (invoice & surat jalan menyebut
+ * ordernya begitu). poAkhir, sjAkhir = baris terakhir milik satu klien di sheet: bukti yang dicari pembuka di halaman tujuan (rjdCariSiapkan_).
+ */
+function rjdCariIndeksOlah_(isi) {
+  var o = { po: [], klien: [], inv: [], sj: [], petaPO: Object.create(null), petaNomor: Object.create(null), petaKlien: Object.create(null) }, teks = rjdCariTeks_;
+  (isi.klien || []).forEach(function (r, i) {
+    var nama = teks(r[1]) || teks(r[0]);
+    var x = { j: "klien", id: teks(r[0]), nomor: nama, urut: i, tgl: "", peringkat: 0, tanda: " ", order: 0, berjalan: 0, inv: 0, belum: 0, poAkhir: "", sjAkhir: "", medan: [rjdCariMedan_(nama), rjdCariMedan_(r[0], false, "ID " + teks(r[0]))] };
+    o.klien.push(x); o.petaKlien[x.id] = x;
+  });
+  var namaKlien = function (id) { return o.petaKlien[id] ? o.petaKlien[id].nomor : id; };
+  (isi.po || []).forEach(function (r, i) {
+    var status = teks(r[4]), batal = /cancel|batal/i.test(status), tutup = batal || /selesai/i.test(status), klien = teks(r[2]), nk = namaKlien(klien);
+    // id = APA ADANYA dari sheet (halaman tujuan mengirimnya balik ke server); nomor = yang ditampilkan
+    var x = { j: "po", id: String(r[0]), nomor: teks(r[0]), klien: klien, nk: nk, artikel: teks(r[3]), status: status, tutup: tutup, tgl: teks(r[5]), urut: i, peringkat: batal ? 2 : tutup ? 1 : 0,
+      tanda: " " + rjdCariNorm_(status) + (batal ? " batal cancel dibatalkan " : tutup ? " " : " berjalan aktif "), inv: [], invLain: [], invBatal: 0, sj: 0, sjs: [],
+      medan: [rjdCariMedan_(r[0], true), rjdCariMedan_(r[3]), Object.assign(rjdCariMedan_(nk), { klien: true }), rjdCariMedan_(r[1], true, "No Pesanan " + teks(r[1]))] };
+    o.po.push(x); o.petaPO[x.id] = x;
+    if (!o.petaNomor[x.nomor] || x.id === x.nomor) o.petaNomor[x.nomor] = x;   // dua ID yang cuma beda spasi: yang ditulis persis menang
+    var k = o.petaKlien[klien]; if (k) { k.order++; k.poAkhir = x.nomor; if (!tutup) k.berjalan++; }
+  });
+  (isi.inv || []).forEach(function (r, i) {
+    var id = teks(r[0]), po = teks(r[1]), klien = teks(r[2]), s = r[4], artikel = teks(r[3]), nk = namaKlien(klien), p = o.petaNomor[po], k = o.petaKlien[klien];
+    var lain = (Array.isArray(r[6]) ? r[6] : []).map(teks);   // order lain yang ikut ditagih: halaman Invoice hanya menampilkan order kepalanya
+    o.inv.push({ j: "inv", id: id, nomor: id, po: po, lain: lain, klien: klien, nk: nk, status: s, tgl: teks(r[5]), urut: i, peringkat: s === "X" ? 2 : s === "L" ? 1 : 0,
+      medan: [rjdCariMedan_(r[0], true), rjdCariMedan_(po, true), rjdCariMedan_(nk), rjdCariMedan_(artikel, false, artikel.slice(0, 60))].concat(lain.map(function (q) { return rjdCariMedan_(q, true, "juga menagih " + q); })) });
+    if (p) { if (s === "X") p.invBatal++; else p.inv.push(id); }
+    if (s === "X") return;
+    lain.forEach(function (q) { if (o.petaNomor[q]) o.petaNomor[q].invLain.push(id); });
+    if (k) { k.inv++; if (s !== "L") k.belum++; }
+  });
+  (isi.sj || []).forEach(function (r, i) {
+    var po = teks(r[1]), p = o.petaNomor[po], batal = !!r[3];
+    o.sj.push({ j: "sj", id: teks(r[0]), nomor: teks(r[0]), po: po, adaPO: !!p, status: batal ? "X" : "", tgl: teks(r[2]), urut: i, peringkat: batal ? 1 : 0,
+      medan: [rjdCariMedan_(r[0], true), rjdCariMedan_(po, true)].concat(p ? [rjdCariMedan_(p.nk, false, p.nk), rjdCariMedan_(p.artikel, false, p.artikel.slice(0, 60))] : []) });
+    if (!p) return;
+    p.sjs.push(teks(r[0])); if (!batal) p.sj++;
+    if (o.petaKlien[p.klien]) o.petaKlien[p.klien].sjAkhir = teks(r[0]);
+  });
+  return o;
+}
+/** Satu kata terhadap teks " a b c ": 0 kata utuh, 1 awal kata, 2 potongan di tengah (>= 3 huruf), -1 tidak ada. */
+function rjdCariMutu_(teks, k) {
+  if (teks.indexOf(" " + k + " ") !== -1) return 0;
+  if (teks.indexOf(" " + k) !== -1) return 1;
+  return k.length >= 3 && teks.indexOf(k) !== -1 ? 2 : -1;
+}
+/** Kata status yang dikenali satu barang. "lunas" tanpa "belum" = hanya yang lunas. */
+function rjdCariTanda_(x, kata) {
+  if (x.j === "po" || x.j === "klien") return x.tanda;
+  if (x.status === "X") return " batal dibatalkan ";
+  if (x.j === "sj") return " ";
+  var belum = kata.some(function (k) { return k.length >= 3 && "belum".indexOf(k) === 0; });
+  return x.status === "L" ? (belum ? " " : " lunas dibayar ") : (belum ? " belum lunas dibayar bayar " : " ");
+}
+/**
+ * Nilai satu barang terhadap kata-kata ketikan. Kata IDENTITAS (nomor, No Pesanan, artikel, klien) yang menentukan barangnya; kata jenis
+ * ("invoice", "sj"), kata status ("lunas", "selesai"), dan kata sambung cuma pelengkap -- sendirian tidak menghasilkan apa-apa (null).
+ * mutu = yang terburuk dari kata identitasnya (inti); sisa = kata yang tidak dikenali barang ini; kena = kata berarti yang cocok; lewat = medan tak
+ * terlihat yang membuatnya cocok (disebut di barisnya, supaya alasan sebuah hasil selalu terbaca); sendiri = semua katanya cocok dengan
+ * barangnya sendiri, tidak ada yang cuma cocok dengan nama kliennya.
+ */
+function rjdCariNilai_(x, kata) {
+  var h = { mutu: 0, inti: [], sisa: [], kena: 0, lewat: "", jenis: false, sendiri: true }, panjang = false, tanda = rjdCariTanda_(x, kata), jenis = " " + RJD_CARI_JENIS[x.j].kata + " ";
+  var pelengkap = function (teks, k) { var m = rjdCariMutu_(teks, k); return m === 0 || (m === 1 && k.length >= 3); };
+  kata.forEach(function (k) {
+    var angka = /[0-9]/.test(k), terbaik = -1, label = "", lewatKlien = false;
+    x.medan.forEach(function (md) {
+      var m = rjdCariMutu_(md.teks, k);
+      if (m !== 0 && angka && k.length >= 4) md.rapat.forEach(function (r) { var n = r === k ? 0 : r.indexOf(k) === 0 ? 1 : -1; if (n !== -1 && (m === -1 || n < m)) m = n; });
+      if (m === -1) return;
+      if (terbaik === -1 || m < terbaik || (label && !md.label && m === terbaik)) { terbaik = m; label = md.label; lewatKlien = !!md.klien; }
+    });
+    if (terbaik !== -1) {
+      h.inti.push(k); h.mutu = Math.max(h.mutu, terbaik); if (k.length >= 2) panjang = true;
+      if (label && !h.lewat) h.lewat = label;
+      if (lewatKlien) h.sendiri = false;
+      if (terbaik < 2 && (angka || k.length >= 3)) h.kena++;
+      return;
+    }
+    if (pelengkap(jenis, k)) { h.jenis = true; h.kena++; return; }
+    if (pelengkap(tanda, k)) { h.kena++; return; }
+    if (RJD_CARI_KATA_SAMBUNG.indexOf(" " + k + " ") !== -1) return;
+    h.sisa.push(k);
+  });
+  return h.inti.length && (panjang || h.jenis) ? h : null;
+}
+/** Kata identitasnya, dan hanya itu, menyebut nomor atau nama barang ini dengan lengkap: "261204/Inara packing" persis untuk 261204/Inara, bukan untuk 261204/Inara (2). */
+function rjdCariPersis_(h) {
+  var inti = " " + h.inti.join(" ") + " ", rapat = h.inti.join("");
+  return h.x.medan.some(function (m) { return (m.rapat.length > 0 || h.x.j === "klien") && (m.teks === inti || (rapat.length >= 4 && m.rapat.indexOf(rapat) !== -1)); });
+}
+/** Persis dulu, lalu yang masih berjalan / belum lunas, lalu kata utuh sebelum awal kata, lalu yang terbaru. Klien: abjad. */
+function rjdCariUrutData_(a, b) {
+  var awal = (b.persis - a.persis) || (a.x.peringkat - b.x.peringkat) || (a.mutu - b.mutu);
+  if (awal) return awal;
+  if (a.x.j === "klien") return (a.x.nomor.toLowerCase() < b.x.nomor.toLowerCase() ? -1 : 1);
+  return (a.x.tgl < b.x.tgl ? 1 : a.x.tgl > b.x.tgl ? -1 : 0) || b.x.urut - a.x.urut;
+}
+
+/* ---------- tempat sebuah order / klien bisa dibuka ---------- */
+
+/** Tempat yang boleh dibuka peran ini. Bentuknya sama dengan tujuan (label, kunci), jadi rjdCariSaring_ bisa menyaringnya. */
+function rjdCariTempatBoleh_(jenis) {
+  var siapa = rjdCariPeran_(), out = [];
+  RJD_CARI_TEMPAT[jenis].forEach(function (b) {
+    var t = rjdCariAmbil_(b[1]); if (!t || !rjdCariBoleh_(t, siapa)) return;
+    out.push({ id: b[0], nama: b[5] || t.label.split(" › ").pop(), label: b[5] || t.label, kelompok: b[2], ket: b[3] || "", kunci: (b[5] ? "" : t.kunci + ", ") + (b[4] || "") });
+  });
+  return out;
+}
+/**
+ * Keterangan satu tempat untuk satu barang; mati = alasan kenapa tidak bisa dibuka (barisnya tampil redup, tidak hilang diam-diam); tiada = keterangannya
+ * "belum ada ...": tempatnya tetap bisa dibuka. Keduanya hanya dari daftar yang pasti (rjdCariPasti_) -- kalau tidak, barisnya tanpa keterangan.
+ */
+function rjdCariTempatKet_(x, id) {
+  var punya = function (j) { return !!RJD_CARI_DATA.isi[j]; };
+  if (x.j === "klien") {
+    if (id === "orderan") return { ket: rjdCariOrderKlien_(x) };
+    if (id === "invoice" && punya("inv") && (x.inv || rjdCariPasti_("inv"))) return { ket: x.inv ? x.inv + " invoice" + (x.belum && !rjdCariStatusRagu_("inv") ? ", " + x.belum + " belum lunas" : "") : "belum ada invoice" };
+    return {};
+  }
+  if ((id === "sjbaru" || id === "cutting") && x.tutup && rjdCariPasti_("po")) return { mati: "order sudah " + x.status };
+  if (id === "kirim" && punya("sj")) return x.sj ? { ket: x.sj + " surat jalan" } : rjdCariPasti_("sj") ? { ket: "belum ada surat jalan", tiada: true } : {};
+  if (id === "invoice" && punya("inv")) {
+    var lain = x.invLain.length ? "di " + x.invLain.join(", ") + " bersama order lain" : "";
+    if (x.inv.length || lain) return { ket: (x.inv.length ? x.inv.length + " invoice" + (lain ? ", dan " : "") : "") + lain };
+    return rjdCariPasti_("inv") ? { ket: "belum ada invoice" + (x.invBatal ? " (" + x.invBatal + " dibatalkan)" : ""), tiada: true } : {};
+  }
+  return {};
+}
+function rjdCariOrderKlien_(x) {
+  return !x.order ? (rjdCariPasti_("po") ? "belum ada order" : "") : x.order + " order" + (rjdCariStatusRagu_("po") || !x.berjalan ? "" : x.berjalan === x.order ? ", masih berjalan" : ", " + x.berjalan + " masih berjalan");
+}
+/** Tempat yang memuat SEMUA kata sisa. Yang cocok di NAMA-nya mengalahkan yang cuma cocok di jalur atau kata kuncinya. */
+function rjdCariTempatCocok_(semua, sisa) {
+  var terbaik = 9;
+  var nilai = semua.map(function (t) {
+    var nama = " " + rjdCariNorm_(t.nama) + " ", teks = " " + rjdCariNorm_(t.label + " " + t.kunci) + " ", n = 0;
+    sisa.forEach(function (k) {
+      var a = rjdCariMutu_(nama, k), b = rjdCariMutu_(teks, k);
+      if (a !== 0 && a !== 1) n = Math.max(n, b === 0 || b === 1 ? 1 : 9);
+    });
+    terbaik = Math.min(terbaik, n);
+    return n;
+  });
+  return terbaik === 9 ? [] : semua.filter(function (t, i) { return nilai[i] === terbaik; });
+}
+/** Tempat terakhir yang dipakai orang di browser ini, per jenis barang. */
+function rjdCariTempatAkhir_(jenis, simpan) {
+  var o = {};
+  try { o = JSON.parse(localStorage.getItem(RJD_CARI_KUNCI_TEMPAT) || "{}") || {}; } catch (e) { o = {}; }
+  if (simpan) { o[jenis] = simpan; try { localStorage.setItem(RJD_CARI_KUNCI_TEMPAT, JSON.stringify(o)); } catch (e) { /* private mode: tidak diingat */ } }
+  return typeof o[jenis] === "string" ? o[jenis] : "";
+}
+/**
+ * Tujuan yang bisa dijalankan rjdCariKe_ untuk satu barang. o = { d: jenis, x: id tempat, n: nomor / id apa adanya, m: teks pendamping, b: bukti }. Hanya
+ * dari teks, karena di halaman berikutnya daftar nomornya belum tentu ada. m: klien = namanya; invoice order = satu-satunya invoice; sj = PO-nya.
+ * b = nomor yang diketahui kotak ini dan semestinya sudah termuat di sana (kalau belum, daftar halamannya lebih tua: rjdCariSiapkan_).
+ * Tabnya dibuka dengan langkah tujuan padanannya sendiri; yang ditambahkan di sini hanya pembuka barangnya.
+ */
+function rjdCariDataTujuan_(o) {
+  if (RJD_CARI_URUT_JENIS.indexOf(o.d) === -1) return null;
+  var id = String(o.n == null ? "" : o.n), nomor = id.trim(), lain = rjdCariTeks_(o.m), bukti = (Array.isArray(o.b) ? o.b : []).map(rjdCariTeks_).filter(Boolean), b = { inv: ["", "invoice-daftar"], sj: ["", "pengiriman-daftar"] }[o.d] || null;
+  (RJD_CARI_TEMPAT[o.d] || []).forEach(function (r) { if (r[0] === o.x) b = r; });
+  var t = b && nomor ? rjdCariAmbil_(b[1]) : null;
+  if (!t) return null;
+  var kunci = o.d + ":" + b[0], url = {   // halaman yang membaca nomornya dari alamat
+    "po:cutting": "/p/cutting.html?po=" + encodeURIComponent(nomor),
+    "po:spk": "/p/cetak.html?jenis=spk&id=" + encodeURIComponent(id),
+    "klien:portal": "/p/tracking.html?klien=" + encodeURIComponent(nomor),
+    "sj:": lain ? "" : "/p/cetak.html?jenis=suratjalan&id=" + encodeURIComponent(nomor)   // order-nya sudah tidak ada: Status Kirim tidak memuatnya, cetakannya masih
+  }[kunci] || "";
+  var pembuka = {
+    "inv:": [["t", "rjdCariBukaInvoice_", nomor, nomor]],
+    "sj:": [["t", "rjdCariBukaKirim_", lain, lain, nomor]],
+    "po:orderan": [["t", "rjdCariBukaOrderan_", nomor, nomor]],
+    "po:invoice": [["t", "rjdCariBukaInvoice_", nomor, lain, bukti]],
+    "po:kirim": [["t", "rjdCariBukaKirim_", nomor, nomor, "", bukti]],
+    "po:cutting": [["t", "rjdCariBukaCutting_", id]],
+    "po:sjbaru": [["f", "krPilihPO", id]],
+    "po:biaya": [["t", "rjdCariBukaBiaya_", id], ["g", "#ks-biaya-rinci"]],
+    "klien:orderan": [["t", "rjdCariBukaOrderan_", lain, "", bukti]],
+    "klien:invoice": [["t", "rjdCariBukaInvoice_", lain, "", bukti]],
+    "klien:kirim": [["t", "rjdCariBukaKirim_", lain, "", "", bukti]]
+  }[kunci];
+  var tab = t.langkah.filter(function (l) { return l[0] === "f"; }), langkah = tab.concat(pembuka || []);
+  if (!pembuka && tab.length === 1 && tab[0][1] === "spSwitchTab") langkah = [["f", "spPilihPO", id, tab[0][2]]];   // tab Produksi: order dipilih dan tabnya dibuka sekaligus
+  return { id: t.id, path: t.path, label: b[0] ? (o.d === "klien" ? lain || nomor : nomor) + " › " + rjdCariNamaTempat_(b[5] || t.label.split(" › ").pop()) : nomor,
+    langkah: langkah, url: url, baru: url.indexOf("/p/cetak.html") === 0, disini: kunci === "po:cutting", titip: { d: o.d, x: b[0], n: id, m: lain, b: bukti } };
+}
+function rjdCariNamaTempat_(nama) { return nama.replace(/ PO ini$/, ""); }   // "Invoice PO ini" di kartu; di belakang nomor ordernya cukup "Invoice"
+
+/* ---------- menyusun baris ---------- */
+
+var RJD_CARI_BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function rjdCariTgl_(iso) { var p = String(iso || "").split("-"); return p.length === 3 && RJD_CARI_BULAN[p[1] - 1] ? Number(p[2]) + " " + RJD_CARI_BULAN[p[1] - 1] + " " + p[0] : ""; }
+function rjdCariChip_(x) {
+  if (rjdCariStatusRagu_(x.j)) return null;
+  if (x.j === "po") return x.status ? { teks: x.status, kelas: x.tutup ? "" : " rjd-cari-chip-jalan" } : null;
+  if (x.j === "inv") return x.status === "X" ? { teks: "Batal", kelas: "" } : x.status === "L" ? { teks: "Lunas", kelas: "" } : { teks: "Belum lunas", kelas: " rjd-cari-chip-belum" };
+  return x.j === "sj" && x.status === "X" ? { teks: "Batal", kelas: "" } : null;
+}
+/** Order dengan banyak artikel: yang cocok dengan ketikannya didahulukan, selebihnya dihitung saja -- nama kliennya tidak boleh terdorong keluar. */
+function rjdCariArtikel_(artikel, kata) {
+  var isi = artikel.split(", "); if (artikel.length <= 60 || isi.length < 2) return artikel;
+  var cocok = function (s) { var teks = " " + rjdCariNorm_(s) + " "; return (kata || []).some(function (k) { return rjdCariMutu_(teks, k) !== -1; }); };
+  isi = isi.filter(cocok).concat(isi.filter(function (s) { return !cocok(s); }));
+  for (var n = 1; n < isi.length && isi.slice(0, n + 1).join(", ").length <= 44; n++);
+  return isi.slice(0, n).join(", ") + (n < isi.length ? ", +" + (isi.length - n) + " artikel" : "");
+}
+function rjdCariBawah_(x, lewat, kata) {
+  var lain = x.j === "inv" ? x.lain.filter(function (q) { return lewat !== "juga menagih " + q; }).length : 0;   // order lain yang belum disebut di depan
+  var isi = x.j === "po" ? [rjdCariArtikel_(x.artikel, kata), x.nk] : x.j === "klien" ? [rjdCariOrderKlien_(x)] : x.j === "inv" ? [x.po + (lain ? " + " + lain + " order lain" : ""), x.nk] : [x.po || "tanpa order", rjdCariTgl_(x.tgl)];
+  return [lewat].concat(isi).filter(Boolean).join(" · ");
+}
+function rjdCariBaris_(b) {
+  var x = b.x, o = { kunci: x.j + ":" + x.id, atas: x.nomor, bawah: rjdCariBawah_(x, b.lewat, b.kata), chip: rjdCariChip_(x), aksi: "kartu", j: x.j, id: x.id };
+  if (x.j === "inv" || x.j === "sj") { o.aksi = "buka"; o.ke = rjdCariDataTujuan_({ d: x.j, n: x.id, m: x.j === "sj" ? (x.adaPO ? x.po : "") : "" }); }
+  return o;
+}
+/** Nomor invoice terbaru yang memenuhi syarat (daftarnya sendiri urut menurut lunas / belum, bukan tanggal). */
+function rjdCariInvTerbaru_(syarat) {
+  return RJD_CARI_DATA.indeks.inv.filter(syarat).sort(function (a, b) { return a.tgl + a.id < b.tgl + b.id ? 1 : -1; }).map(function (x) { return x.id; })[0] || "";
+}
+/**
+ * Barang + tempatnya. Teks pendamping yang ikut dititipkan: nama klien, atau nomor invoice kalau order itu hanya punya satu (atau hanya ditagih bersama order
+ * lain: halaman Invoice tidak mengenalnya lewat nomor order ini, jadi invoicenya yang dibuka). Bukti: lihat rjdCariDataTujuan_.
+ */
+function rjdCariBarisTempat_(x, t) {
+  var k = rjdCariTempatKet_(x, t.id), m = "", b = [];
+  if (x.j === "klien") { m = x.nomor; b = t.id === "orderan" ? [x.poAkhir] : t.id === "kirim" ? [x.sjAkhir] : t.id === "invoice" ? [rjdCariInvTerbaru_(function (i) { return i.klien === x.id && i.status !== "X"; })] : []; }
+  else if (t.id === "invoice") { m = x.inv.length ? (x.inv.length + x.invLain.length === 1 ? x.inv[0] : "") : rjdCariInvTerbaru_(function (i) { return x.invLain.indexOf(i.id) !== -1; }); b = x.inv; }
+  else if (t.id === "kirim") b = x.sjs;
+  return { kunci: x.j + ":" + x.id + "|" + t.id, aksi: "buka", j: x.j, tempat: t.id, nama: t.nama, ket: k.ket || t.ket, tiada: k.tiada ? k.ket : "", mati: k.mati || "",
+    ke: rjdCariDataTujuan_({ d: x.j, x: t.id, n: x.id, m: m, b: b }) };
+}
+/** jadi = perakit baris: dipanggil sesudah dipotong, jadi ketikan yang cocok dengan ratusan barang hanya merakit yang tampil. */
+function rjdCariPotong_(isi, kunci, batas, jadi) {
+  batas += RJD_CARI.lebih[kunci] || 0;
+  var semua = isi.length <= batas + 1;   // "Tampilkan 1 lainnya" memakan tempat yang sama dengan baris itu sendiri
+  var baris = (semua ? isi : isi.slice(0, batas)).map(function (x) { return jadi ? jadi(x) : x; });
+  return semua ? baris : baris.concat({ aksi: "lebih", kunci: "lebih:" + kunci, lebih: kunci, nama: "Tampilkan " + (isi.length - batas) + " lainnya" });
+}
+/** Berapa kata berarti yang mengawali kata di tujuan ini -- pembanding "yang mendekati" antara tujuan dan barang. */
+function rjdCariKenaTempat_(t, kata) {
+  var teks = " " + rjdCariNorm_(t.label + " " + t.kunci) + " ";
+  return kata.filter(function (k) { var m = rjdCariMutu_(teks, k); return k.length >= 3 && (m === 0 || m === 1); }).length;
+}
+
+/**
+ * Susunan hasil satu ketikan: [{ judul, baris, kaki }]; null = biarkan tampilan tahap 1 (tidak ada barang, atau daftarnya belum / tidak ada).
+ *
+ * Urutan: gabungan ("inara packing") > barang per jenis > halaman. Order mendahului klien, kecuali yang diketik memang nama atau ID kliennya dan
+ * tidak ada order yang cocok sebaik itu dengan dirinya sendiri: "nusa raya" = PT Nusa Raya, lalu order-ordernya, yang berjalan lebih dulu. Nomor
+ * atau ID yang cocok persis tidak ditafsirkan sebagai barang + tempat ("KL-NUS" bukan "order Nusa di Approval Klien").
+ * Gabungan langsung terbuka dengan Enter, jadi pilihannya sempit: kalau ada yang nomornya diketik lengkap, hanya itu yang ditawarkan ("261029/Daster Ayu
+ * packing" tidak pernah membuka 261029/Daster Ayu (2), juga kalau yang diketik sudah selesai); selain itu hanya yang kecocokannya terbaik ("a3" bukan A33).
+ * Tujuan halaman didahulukan hanya kalau kecocokannya sama baik atau lebih baik
+ * daripada barangnya: "kasbon" + Enter tetap membuka Kasbon walau suatu hari ada artikel bernama itu, sedangkan "mas" menaruh klien yang
+ * namanya memuat kata MAS di atas Orderan Masuk (kata utuh mengalahkan awal kata).
+ */
+function rjdCariSusun_(ketik, daftar) {
+  var D = RJD_CARI_DATA, kata = rjdCariNorm_(ketik).split(" ");
+  var tempat = rjdCariSaring_(ketik, daftar), penuh = tempat.isi.length > 0 && !tempat.mendekati;
+  if (!D.indeks) {
+    if (!D.jalan || penuh) return null;
+    return [{ judul: "Mengambil daftar nomor …", baris: tempat.isi, kaki: tempat.isi.length ? "" : '<p class="rjd-cari-kosong" id="rjd-cari-kosong">Sebentar, “' + rjdCariEsc_(ketik.trim()) + '” dicari di daftar nomor PO, invoice, surat jalan, dan klien.</p>' }];
+  }
+  var data = {}, calon = { po: [], klien: [] }, dekat = [], langsungJenis = false, mutuData = 9, persis = false;
+  var jenis = rjdCariDataJenis_().filter(function (j) { return D.isi[j]; });
+  jenis.forEach(function (j) {
+    data[j] = [];
+    D.indeks[j].forEach(function (x) {
+      var h = rjdCariNilai_(x, kata); if (!h) return;
+      h.x = x; h.kata = kata; h.persis = rjdCariPersis_(h);
+      if (h.sisa.length) { if (calon[j]) calon[j].push(h); if (h.kena) dekat.push(h); return; }
+      data[j].push(h); mutuData = Math.min(mutuData, h.mutu);
+      if (h.jenis) langsungJenis = true;
+      if (h.persis) persis = true;
+    });
+    data[j].sort(rjdCariUrutData_);
+  });
+
+  // Gabungan: kata yang tidak dikenali barangnya = tempatnya. "inara invoice" yang sudah menghasilkan invoice-nya tidak mengulanginya lewat order,
+  // kecuali Buat Surat Jalan: itu membuat yang baru, jadi ditaruh SESUDAH yang sudah ada ("sj 2612" + Enter membuka surat jalannya).
+  var gabung = [], buatBaru = [], sisaPakai = "";
+  ["klien", "po"].forEach(function (j) {
+    if (!data[j] || (persis && !langsungJenis)) return;
+    var semua = rjdCariTempatBoleh_(j).filter(function (t) { return !(j === "po" && langsungJenis) || t.id === "sjbaru"; }), tahu = Object.create(null), kuat = calon[j].some(function (h) { return h.mutu < 2; });
+    var pas = calon[j].filter(function (h) {
+      if (kuat && h.mutu > 1) return false;
+      var s = h.sisa.join(" "); if (!tahu[s]) tahu[s] = rjdCariTempatCocok_(semua, h.sisa);
+      h.tempat = tahu[s];
+      return h.tempat.length > 0;
+    });
+    var tepat = pas.some(function (h) { return h.persis; }), mutu = Math.min.apply(null, pas.map(function (h) { return h.mutu; }));
+    pas = pas.filter(function (h) { return tepat ? h.persis : h.mutu === mutu; }).sort(rjdCariUrutData_).slice(0, j === "po" ? 3 : 2);
+    pas.forEach(function (h) {
+      mutuData = Math.min(mutuData, h.mutu); sisaPakai = sisaPakai || h.sisa.join(" ");
+      h.tempat.slice(0, pas.length === 1 ? 5 : pas.length === 2 ? 3 : 2).forEach(function (t) {
+        var b = rjdCariBarisTempat_(h.x, t); b.asal = h;
+        b.atas = h.x.nomor; b.ekor = rjdCariNamaTempat_(t.nama); b.chip = rjdCariChip_(h.x);
+        b.bawah = b.mati ? b.mati.charAt(0).toUpperCase() + b.mati.slice(1) : j === "klien" && b.ket ? [h.lewat, b.ket].filter(Boolean).join(" · ")   // "melati invoice": jumlah invoicenya, bukan jumlah ordernya
+          : rjdCariBawah_(h.x, [b.tiada, h.lewat].filter(Boolean).join(" · "), kata);
+        if (j !== "po" || !langsungJenis) gabung.push(b); else if (!b.mati) buatBaru.push(b);
+      });
+    });
+  });
+
+  var ada = jenis.filter(function (j) { return data[j].length; });
+  if (!gabung.length && !ada.length) {   // buatBaru hanya ada kalau ada data
+    if (penuh) return null;
+    var periksa = rjdCariPeriksa_();   // daftar terbaru dilihat dulu sebelum berkata "tidak ada"
+    var kenaT = tempat.isi.length ? rjdCariKenaTempat_(tempat.isi[0], kata) : 0, kenaD = 0;
+    dekat.forEach(function (h) { kenaD = Math.max(kenaD, h.kena); });
+    var barisDekat = kenaD >= kenaT ? rjdCariPotong_(dekat.filter(function (h) { return h.kena === kenaD; }).sort(function (a, b) {   // "inara navy": order-ordernya dulu, invoice dan surat jalannya di belakang
+      return RJD_CARI_URUT_JENIS.indexOf(a.x.j) - RJD_CARI_URUT_JENIS.indexOf(b.x.j) || rjdCariUrutData_(a, b);
+    }), "dekat", 5, rjdCariBaris_) : [];
+    var semuaDekat = (kenaT >= kenaD ? tempat.isi : []).concat(barisDekat);
+    if (!periksa && !semuaDekat.length) return null;   // rjdCariKosongHtml_
+    if (!semuaDekat.length) return [{ judul: "", baris: [], kaki: '<p class="rjd-cari-kosong" id="rjd-cari-kosong">“' + rjdCariEsc_(ketik.trim()) + "” belum ketemu — memeriksa daftar nomor terbaru …</p>" }];
+    return [{ judul: periksa ? "Belum ketemu — memeriksa daftar terbaru …" : "Tidak ada yang persis — yang mendekati", baris: semuaDekat }];
+  }
+
+  var kelompok = gabung.length ? [{ judul: "", baris: gabung }] : [];
+  // Tempat yang diketik tidak bisa dibuka untuk barangnya: yang ditawarkan barangnya sendiri (kartunya), bukan halaman itu tanpa nomor -- Cutting
+  // tanpa nomor membuka order TERAKHIR, dan itu terbaca seperti order yang diketik.
+  var buntu = gabung.length > 0 && !ada.length && gabung.every(function (b) { return b.mati; });
+  if (buntu) kelompok.push({ judul: RJD_CARI_JENIS.po.judul, baris: gabung.map(function (b) { return b.asal; }).filter(function (h, i, semua) { return semua.indexOf(h) === i; }).map(rjdCariBaris_) });
+  var mutuPO = Math.min.apply(null, [2].concat((data.po || []).filter(function (h) { return h.sendiri; }).map(function (h) { return h.mutu; })));
+  var dulu = data.klien && data.klien.length && data.klien[0].mutu < mutuPO ? "klien" : "";
+  ada.sort(function (a, b) { return (b === dulu) - (a === dulu) || (data[a][0].mutu > 1) - (data[b][0].mutu > 1) || RJD_CARI_URUT_JENIS.indexOf(a) - RJD_CARI_URUT_JENIS.indexOf(b); });
+  ada.forEach(function (j) { kelompok.push({ judul: RJD_CARI_JENIS[j].judul, baris: rjdCariPotong_(data[j], j, RJD_CARI_JENIS[j].batas, rjdCariBaris_) }); });
+  if (buatBaru.length) kelompok.push({ judul: "Buat yang baru", baris: buatBaru });
+  var isiHal = penuh ? rjdCariPotong_(tempat.isi, "tempat", 5) : [];
+  if (!penuh && sisaPakai && !buntu) { var s = rjdCariSaring_(sisaPakai, daftar); if (!s.mendekati) isiHal = s.isi.slice(0, 3); }
+  if (isiHal.length) {
+    var mutuHal = penuh ? Math.min.apply(null, tempat.isi.map(function (t) { return rjdCariMutuTujuan_(t, kata); })) : 9;
+    kelompok[mutuHal < 2 && mutuHal <= mutuData ? "unshift" : "push"]({ judul: "Halaman", baris: isiHal });
+  }
+  return kelompok;
+}
+function rjdCariMutuTujuan_(t, kata) {
+  var teks = " " + rjdCariNorm_(t.label + " " + t.kunci) + " ", n = 0;
+  kata.forEach(function (k) { var m = rjdCariMutu_(teks, k); n = Math.max(n, m === -1 ? 2 : m); });
+  return n;
+}
+/** true = jawabannya masih ditunggu. Permintaannya ditunda sebentar supaya orang yang masih mengetik tidak memicu satu per huruf. */
+function rjdCariPeriksa_() {
+  var D = RJD_CARI_DATA;
+  if (D.sesiHabis) return false;
+  if (D.jalan && D.segar) return true;
+  if (D.periksa && Math.abs(Date.now() - D.periksa) < RJD_CARI_PERIKSA_LAGI_MS) return false;
+  D.tunda = setTimeout(function () { if (RJD_CARI.buka) rjdCariDataAmbil_(true); }, RJD_CARI_PERIKSA_TUNDA_MS);
+  return true;
+}
+/** Kalimat "tidak ada" -- dipakai tampilan tahap 1 juga. Selalu menyebut apa yang TIDAK ikut dicari. */
+function rjdCariKosongHtml_(ketik) {
+  var D = RJD_CARI_DATA, q = "“" + rjdCariEsc_(ketik.trim()) + "”", teks;
+  if (D.keadaan === "mati") teks = "Tidak ada tujuan yang cocok dengan " + q + ". Coba kata lain — yang dicari di sini halaman dan tab, bukan nomor PO atau invoice.";
+  else if (rjdCariNorm_(ketik).length < 2) teks = "Ketik satu huruf atau angka lagi untuk mencari nomor dan klien.";   // nomor belum dicari: "tidak ada" di sini bohong
+  else {
+    var sebut = function (j) { return RJD_CARI_JENIS[j].sebut + (j === "po" ? " (PO)" : ""); }, rusak = function (j) { return !!(D.galat && D.galat[j]); };
+    var ikut = rjdCariDataJenis_().filter(function (j) { return (!D.isi || D.isi[j]) && !rusak(j); }).map(sebut).join(", "), luput = rjdCariDataJenis_().filter(rusak).map(sebut).join(", ");
+    teks = D.indeks ? "Tidak ada yang cocok dengan " + q + " — sudah dicari di halaman, " + ikut + (D.pesan ? ", tapi daftar nomornya gagal diperbarui." : ".") + (luput ? " Daftar " + luput + " gagal dibaca server, jadi di sana belum tentu tidak ada." : "")
+      : "Tidak ada tujuan yang cocok dengan " + q + ". Yang dicari baru halaman dan tab, karena daftar " + ikut + " belum bisa diambil.";
+  }
+  return '<p class="rjd-cari-kosong" id="rjd-cari-kosong">' + teks + "</p>";
+}
+
+/* ---------- menggambar ---------- */
+
+/** Dipanggil rjdCariRender_ lebih dulu. true = sudah digambar di sini. */
+function rjdCariDataRender_(wadah, ketik, daftar) {
+  var D = RJD_CARI_DATA, kelompok = null;
+  clearTimeout(D.tunda);
+  rjdCariKartuKepala_();
+  if (RJD_CARI.kartu) kelompok = rjdCariKartuSusun_(ketik);
+  else if (D.keadaan !== "mati" && rjdCariNorm_(ketik).length >= 2) kelompok = rjdCariSusun_(ketik, daftar);
+  RJD_CARI.cap = rjdCariCap_();
+  if (!kelompok) { RJD_CARI.pegang = ""; return false; }
+  var hasil = [], n = 0;
+  kelompok.forEach(function (g) { g.baris.forEach(function (b) { if (!b.mati) hasil.push(b); }); });
+  RJD_CARI.hasil = hasil;
+  if (RJD_CARI.pegang) { var i = hasil.map(rjdCariKunciBaris_).indexOf(RJD_CARI.pegang); RJD_CARI.pilih = i === -1 ? 0 : i; RJD_CARI.pegang = ""; }
+  if (RJD_CARI.pilih >= hasil.length) RJD_CARI.pilih = 0;
+  wadah.innerHTML = kelompok.map(function (g) {
+    return (g.judul ? '<div class="rjd-cari-judul">' + rjdCariEsc_(g.judul) + "</div>" : "") + g.baris.map(function (b) { return rjdCariDataBarisHtml_(b, b.mati ? -1 : n++); }).join("") + (g.kaki || "");
+  }).join("");
+  var terpilih = wadah.querySelector(".rjd-cari-pilih");
+  if (terpilih) terpilih.scrollIntoView({ block: "nearest" });
+  if (RJD_CARI.pilih === 0) wadah.scrollTop = 0;   // judul kelompok pertama ikut terlihat
+  return true;
+}
+function rjdCariKunciBaris_(b) { return b.kunci && b.aksi ? b.kunci : "t:" + b.id; }
+/** Satu baris hasil. Yang mati TIDAK memakai kelas rjd-cari-baris: tidak bisa diklik dan dilewati panah. */
+function rjdCariDataBarisHtml_(b, i) {
+  if (!b.aksi) return rjdCariBarisHtml_(b, i);   // tujuan tahap 1
+  var pilih = i === RJD_CARI.pilih, isi;
+  if (b.atas) isi = '<span class="rjd-cari-label"><span class="rjd-cari-atas">' + rjdCariEsc_(b.atas) + (b.ekor ? "<span>&nbsp;› " + rjdCariEsc_(b.ekor) + "</span>" : "") + "</span>" +
+    (b.bawah ? '<span class="rjd-cari-bawah">' + rjdCariEsc_(b.bawah) + "</span>" : "") + "</span>" + (b.chip ? '<span class="rjd-cari-chip' + b.chip.kelas + '">' + rjdCariEsc_(b.chip.teks) + "</span>" : "");
+  else isi = '<span class="rjd-cari-label"><b class="rjd-cari-daun">' + rjdCariEsc_(b.nama) + "</b>" + (b.mati || b.ket ? ' <span class="rjd-cari-ket">' + rjdCariEsc_(b.mati || b.ket) + "</span>" : "") + "</span>";
+  var kelas = b.atas ? "rjd-cari-barang" : b.aksi === "lebih" ? "rjd-cari-lagi" : "rjd-cari-tempat";
+  if (b.mati) return '<div class="' + kelas + ' rjd-cari-mati" role="option" aria-disabled="true">' + isi + "</div>";
+  return '<div class="rjd-cari-baris ' + kelas + (pilih ? " rjd-cari-pilih" : "") + '" role="option" data-indeks="' + i + '" data-kunci="' + rjdCariEsc_(b.kunci) + '"' + (pilih ? ' aria-selected="true"' : "") + ">" + isi + "</div>";
+}
+
+/* ---------- kartu "mau dibuka di mana" ---------- */
+
+/** Sesudah memilih: isian siap diketik lagi -- kecuali di layar sentuh, karena papan ketiknya menutup separuh daftar yang baru saja dibuka. */
+function rjdCariFokusIsian_() {
+  var isian = document.getElementById("rjd-cari-isian"), sentuh = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  if (sentuh) isian.blur(); else isian.focus();
+}
+function rjdCariKartuBuka_(jenis, id) {
+  var isian = document.getElementById("rjd-cari-isian");
+  RJD_CARI.kartu = { j: jenis, id: id, ketik: isian.value, lebih: RJD_CARI.lebih };
+  RJD_CARI.pilih = 0; isian.value = "";
+  rjdCariPetunjukIsian_(); rjdCariRender_(); rjdCariFokusIsian_();
+}
+/** Kembali ke hasil semula: ketikannya pulih, dan yang terpilih barang tadi -- barangnya, bukan urutannya: daftar baru bisa tiba selagi kartu terbuka. */
+function rjdCariKartuTutup_() {
+  var k = RJD_CARI.kartu, isian = document.getElementById("rjd-cari-isian");
+  if (!k) return;
+  RJD_CARI.kartu = null; RJD_CARI.pilih = 0; RJD_CARI.pegang = k.j + ":" + k.id; RJD_CARI.lebih = k.lebih; isian.value = k.ketik;
+  rjdCariPetunjukIsian_(); rjdCariRender_(); rjdCariFokusIsian_();
+}
+/** Esc, atau Backspace selagi isiannya kosong = mundur satu langkah. true = sudah ditangani. */
+function rjdCariKartuTombol_(e, k) {
+  if (!RJD_CARI.kartu) return false;
+  var isian = document.getElementById("rjd-cari-isian");
+  if (k !== "Escape" && k !== "Esc" && !(k === "Backspace" && e.target === isian && isian.value === "")) return false;
+  e.preventDefault(); e.stopPropagation();
+  rjdCariKartuTutup_();
+  return true;
+}
+function rjdCariKartuBarang_() {
+  var k = RJD_CARI.kartu, I = RJD_CARI_DATA.indeks;
+  return k && I ? (k.j === "po" ? I.petaPO : I.petaKlien)[k.id] || null : null;
+}
+/** Kepala kartu di luar daftar yang bergulir: nomornya tetap terlihat. Tanpa kartu = kosong (tidak ada tombol tersembunyi di putaran Tab). */
+function rjdCariKartuKepala_() {
+  var el = document.getElementById("rjd-cari-kartu"); if (!el) return;
+  var x = rjdCariKartuBarang_();
+  el.classList.toggle("hidden", !RJD_CARI.kartu);
+  if (!RJD_CARI.kartu) { el.innerHTML = ""; return; }
+  var chip = x ? rjdCariChip_(x) : null;
+  el.innerHTML = '<button type="button" class="rjd-cari-balik" id="rjd-cari-balik" aria-label="Kembali ke hasil pencarian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+    '<span class="rjd-cari-label"><span class="rjd-cari-atas">' + rjdCariEsc_(x ? x.nomor : RJD_CARI.kartu.id) + "</span>" + (x ? '<span class="rjd-cari-bawah">' + rjdCariEsc_(rjdCariBawah_(x, "")) + "</span>" : "") + "</span>" +
+    (chip ? '<span class="rjd-cari-chip' + chip.kelas + '">' + rjdCariEsc_(chip.teks) + "</span>" : "");
+}
+function rjdCariKartuSusun_(ketik) {
+  var x = rjdCariKartuBarang_(), kosong = function (t) { return [{ judul: "", baris: [], kaki: '<p class="rjd-cari-kosong" id="rjd-cari-kosong">' + t + "</p>" }]; };
+  if (!x) return kosong("Nomor ini tidak ada lagi di daftar terbaru. Kembali, lalu cari lagi.");
+  var semua = rjdCariTempatBoleh_(x.j), jadi = function (t) { return rjdCariBarisTempat_(x, t); };
+  if (rjdCariNorm_(ketik)) {
+    var s = rjdCariSaring_(ketik, semua);
+    if (!s.isi.length) return kosong("Tidak ada tempat yang cocok dengan “" + rjdCariEsc_(ketik.trim()) + "” untuk " + (x.j === "po" ? "order" : "klien") + " ini.");
+    return [{ judul: s.mendekati ? "Tidak ada yang persis — yang mendekati" : "", baris: s.isi.map(jadi) }];
+  }
+  var kelompok = [], akhir = rjdCariTempatAkhir_(x.j), hilang = [];
+  var terakhir = semua.filter(function (t) { return t.id === akhir; }).map(jadi).filter(function (b) { return !b.mati; });
+  if (terakhir.length) kelompok.push({ judul: "Terakhir Anda pakai", baris: terakhir });
+  semua.forEach(function (t) {
+    if (terakhir.length && t.id === akhir) return;
+    if (!t.kelompok) { hilang.push(t.nama); return; }
+    var g = kelompok.filter(function (k) { return k.judul === t.kelompok; })[0];
+    if (!g) { g = { judul: t.kelompok, baris: [] }; kelompok.push(g); }
+    g.baris.push(jadi(t));
+  });
+  if (!kelompok.length) return kosong("Peran Anda tidak punya halaman yang membuka " + (x.j === "po" ? "order" : "klien") + " ini.");
+  if (hilang.length) kelompok[kelompok.length - 1].kaki = '<p class="rjd-cari-petunjuk">Ketik untuk tempat lain: ' + rjdCariEsc_(hilang.slice(0, 3).join(", ")) + (hilang.length > 3 ? ", dan " + (hilang.length - 3) + " lainnya" : "") + ".</p>";
+  return kelompok;
+}
+
+/* ---------- memilih ---------- */
+
+function rjdCariDataPilih_(b) {
+  if (b.aksi === "lebih") { RJD_CARI.lebih[b.lebih] = (RJD_CARI.lebih[b.lebih] || 0) + 20; rjdCariRender_(); rjdCariFokusIsian_(); return; }
+  if (b.aksi === "kartu") { rjdCariKartuBuka_(b.j, b.id); return; }
+  if (!b.ke) return;
+  if (b.tempat) rjdCariTempatAkhir_(b.j, b.tempat);
+  if (!b.ke.url) rjdCariCatatTerakhir_(b.ke.id);
+  if (!b.ke.baru) RJD_CARI.fokusLama = null;
+  rjdCariTutup_();
+  rjdCariKe_(b.ke);
+}
+/** Dokumen cetak di tab baru, seperti tautan cetak di halaman lain. Dipisah supaya bisa dicegat uji. */
+function rjdCariTabBaru_(url) {
+  var a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener"; a.style.display = "none";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+/** Isian: petunjuk sesuai keadaan -- tujuan saja, tujuan + nomor yang boleh dicari peran ini, atau penyaring tempat. */
+function rjdCariPetunjukIsian_() {
+  var isian = document.getElementById("rjd-cari-isian"); if (!isian) return;
+  var jenis = RJD_CARI_DATA.keadaan === "mati" ? [] : rjdCariDataJenis_(), sempit = window.innerWidth <= 640, teks;
+  if (RJD_CARI.kartu) teks = "Mau dibuka di mana?" + (sempit ? "" : " Ketik untuk menyaring");
+  else if (!jenis.length) teks = "Cari halaman atau tab" + (sempit ? "" : " — mis. kasbon, opname, slip gaji");
+  else teks = "Cari halaman, " + (sempit ? "PO, klien" : ["po", "inv", "sj", "klien"].filter(function (j) { return jenis.indexOf(j) !== -1 && !(j === "sj" && jenis.indexOf("inv") !== -1); }).map(function (j) { return RJD_CARI_JENIS[j].sebut; }).join(", "));
+  isian.placeholder = teks; isian.setAttribute("aria-label", RJD_CARI.kartu ? "Saring tempat" : teks.split(" — ")[0]);
+}
+/** Kaki kotak: umur daftar nomor + Perbarui. Satu-satunya bagian kaki yang tampil di HP. */
+function rjdCariKakiNomor_() {
+  var el = document.getElementById("rjd-cari-kaki-kanan"), D = RJD_CARI_DATA; if (!el) return;
+  var tombol = function (t) { return ' · <button type="button" class="rjd-cari-perbarui" id="rjd-cari-perbarui">' + t + "</button>"; }, html;
+  if (D.keadaan === "mati") html = "Bintang = sematkan";
+  else if (D.jalan) html = D.indeks ? "Daftar nomor " + rjdCariJam_(D.waktu) + " · memperbarui …" : "Mengambil daftar nomor …";
+  else if (D.pesan) html = rjdCariEsc_(D.pesan) + (D.indeks ? " (yang tampil: " + rjdCariJam_(D.waktu) + ")" : "") + (D.sesiHabis ? "" : tombol("Coba lagi"));
+  else if (!D.indeks) html = "Daftar nomor belum diambil" + tombol("Ambil");
+  else html = "Daftar nomor diperbarui " + rjdCariJam_(D.waktu) + (D.galat ? ", kecuali " + rjdCariEsc_(Object.keys(D.galat).map(function (j) { return RJD_CARI_JENIS[j] ? RJD_CARI_JENIS[j].sebut : j; }).join(", ")) : "") + tombol("Perbarui");
+  el.innerHTML = html;
+}
+function rjdCariJam_(ms) {
+  var d = new Date(ms), kini = new Date();
+  return (d.toDateString() === kini.toDateString() ? "" : d.getDate() + " " + RJD_CARI_BULAN[d.getMonth()] + " ") + rjdJamPendek_(d);
+}
+
+/* ---------- pembuka di halaman tujuan (langkah "t") ----------
+ * true = sudah terbuka, false = datanya belum ada (dipanggil lagi), teks = sebab kenapa tidak bisa. Kotak saring halamannya yang DIISI, bukan
+ * daftar tersendiri: orangnya melihat kenapa yang tampil hanya itu, dan mengosongkannya sendiri untuk kembali ke daftar penuh. Nomor yang
+ * belum ada di data tersimpan halaman itu ditunggu sampai data segarnya tiba sebelum dinyatakan tidak ada. */
+/**
+ * Daftar halaman tujuan sudah bisa dipakai? "" = ya, "tunggu", atau "tidak ada" = sudah dilihat di daftar TERBARU halaman itu.
+ *
+ * daftar = isinya: undefined = belum masuk (jangan minta apa pun), null = belum tiba ATAU dikosongkan sesudah menyimpan -- halamannya baru memuatnya lagi
+ * kalau Refresh ditekan. segar = pernah tiba dari server; itu bisa berjam-jam lalu. wajib(daftar) = barangnya ada. lengkap(daftar) = yang diketahui kotak
+ * Cari juga sudah termuat; kalau belum, daftarnya lebih tua daripada kotak ini. Untuk semua keadaan itu obatnya sama: Refresh milik halaman itu sendiri,
+ * paling banyak SEKALI per pilihan. Sesudah itu yang tampil dipakai apa adanya.
+ */
+function rjdCariSiapkan_(daftar, segar, refresh, wajib, lengkap) {
+  var w = RJD_CARI.tunggu, lama = Date.now() - w.mulai > RJD_CARI_ULANG_MS;
+  var ulang = function () { if (w.ulang || typeof refresh !== "function") return false; w.ulang = Date.now(); refresh(); return true; };
+  if (daftar === undefined) return "tunggu";
+  if (!Array.isArray(daftar)) { if (segar || lama) ulang(); return "tunggu"; }
+  if (wajib(daftar)) return segar && !lengkap(daftar) && ulang() ? "tunggu" : "";
+  if (!segar) { if (lama) ulang(); return "tunggu"; }
+  return ulang() ? "tunggu" : "tidak ada";
+}
+function rjdCariIsiSaring_(nilai) { Object.keys(nilai).forEach(function (id) { var e = document.getElementById(id); if (e) e.value = nilai[id]; }); }
+function rjdCariPunyaPO_(daftar, idPO) { return daftar.filter(function (p) { return rjdCariTeks_(p.idPurchaseOrder) === idPO; })[0] || null; }
+/** Baris tabel yang nomornya (nomor di atas, nama di bawahnya) = id. */
+function rjdCariBarisTabel_(wadah, nomor, nama, id) {
+  var cari = rjdCariNorm_(id);
+  return Array.prototype.slice.call(document.querySelectorAll(wadah + " " + nomor)).map(function (e) { return e.closest("tr"); }).filter(function (tr) {
+    var b = tr && tr.querySelector(nama);
+    return !!tr && rjdCariNorm_(tr.querySelector(nomor).textContent + " " + (b ? b.textContent : "")) === cari;
+  })[0] || null;
+}
+function rjdCariBukaOrderan_(teks, idPO, bukti) {
+  if (typeof dbRenderDaftarPO !== "function" || !document.getElementById("db-po-cari")) return false;
+  var k = rjdCariSiapkan_(window.OL_DAFTAR_PO, window.OL_SUDAH_SEGAR === true, window.olRefresh, function (d) { return !idPO || !!rjdCariPunyaPO_(d, idPO); },
+    function (d) { return (bukti || []).every(function (id) { return !!rjdCariPunyaPO_(d, id); }); });
+  if (k) return k === "tunggu" ? false : "Order " + idPO + " tidak ada di daftar Orderan.";
+  rjdCariIsiSaring_({ "db-po-cari": teks, "db-po-status": "", "db-po-sumber": "" });
+  dbRenderDaftarPO();
+  var el = idPO ? rjdCariBarisTabel_("#db-po-isi", ".db-po-nomor", ".db-po-nama", idPO) : document.getElementById("db-po-isi");
+  if (el) rjdCariGulir_(el);
+  return true;
+}
+function rjdCariBukaInvoice_(teks, idInv, bukti) {
+  if (typeof ivRender !== "function") return false;
+  var k = rjdCariSiapkan_(window.IV_DAFTAR, window.IV_SUDAH_SEGAR === true, window.ivRefresh, function () { return !idInv || !!ivInvoiceDariId_(idInv); },
+    function () { return (bukti || []).every(function (id) { return !!ivInvoiceDariId_(id); }); });
+  if (k) return k === "tunggu" ? false : "Invoice " + idInv + " tidak ada di daftar Invoice.";
+  var inv = idInv ? ivInvoiceDariId_(idInv) : null;
+  // order ini ditagih bersama order lain: daftar Invoice hanya mengenal order kepalanya, jadi yang disaring nomor invoicenya
+  if (inv && [inv.idInvoice, inv.idPurchaseOrder, inv.namaKlien].join(" ").toLowerCase().indexOf(teks.toLowerCase()) === -1) teks = rjdCariTeks_(inv.idInvoice);
+  ivRender();   // pilihan "Dibatalkan" di saring status baru ada sesudah render pertama
+  rjdCariIsiSaring_({ "iv-cari": teks, "iv-status": inv && inv.batal ? "batal" : "" });
+  ivRender();
+  if (inv) ivLihatInvoice(inv.idInvoice); else rjdCariGulir_(document.getElementById("iv-tabel"));
+  return true;
+}
+function rjdCariBukaKirim_(teks, idPO, idSJ, bukti) {
+  if (typeof krRender !== "function") return false;
+  var punya = function (p, id) { return !!p && (p.rincian || []).some(function (r) { return rjdCariTeks_(r.idPengiriman) === id; }); };
+  var k = rjdCariSiapkan_(window.KR_DAFTAR, window.KR_SUDAH_SEGAR === true, window.krRefresh, function (d) { var p = rjdCariPunyaPO_(d, idPO); return !idPO || (!!p && (!idSJ || punya(p, idSJ))); },
+    function (d) { return (bukti || []).every(function (id) { return d.some(function (p) { return punya(p, id); }); }); });
+  if (k) return k === "tunggu" ? false : rjdCariPunyaPO_(window.KR_DAFTAR, idPO) ? "Surat jalan " + idSJ + " tidak ada di order " + idPO + "." : "Order " + idPO + " tidak ada di Status Kirim.";
+  rjdCariIsiSaring_({ "kr-cari": teks, "kr-status": "" });
+  krRender();
+  if (!idPO) { rjdCariGulir_(document.getElementById("kr-tabel")); return true; }
+  // daftar yang tiba belakangan menggambar ulang tabelnya dan menutup rinciannya: dibuka lagi
+  var baris = rjdCariBukaRincianKirim_(idPO, idSJ);
+  if (baris) rjdCariSusul_(function () { return !baris.isConnected; }, function () { rjdCariBukaRincianKirim_(idPO, idSJ); });
+  return true;
+}
+/** Halaman tujuan akan menggambar ulang bagiannya begitu datanya tiba: ulangi sekali, kecuali orangnya sudah menyentuh halaman atau memilih tujuan lain. */
+function rjdCariSusul_(tiba, ulangi) {
+  var henti = false, urut = RJD_CARI.urutJalan;
+  ["wheel", "touchstart", "mousedown", "keydown"].forEach(function (n) { window.addEventListener(n, function () { henti = true; }, { passive: true, once: true }); });
+  rjdCariTunggu_(function () { return henti || tiba(); }, 60000, function (ya) { if (ya && !henti && urut === RJD_CARI.urutJalan) ulangi(); });
+}
+function rjdCariBukaRincianKirim_(idPO, idSJ) {
+  var tr = rjdCariBarisTabel_("#kr-tabel", ".kr-nomor", ".kr-nama", idPO), r = tr ? tr.nextElementSibling : null; if (!tr) return null;
+  if (r && r.classList.contains("kr-rincian")) r.classList.remove("hidden");
+  var sj = idSJ && r ? Array.prototype.slice.call(r.querySelectorAll(".kr-sj-nomor")).filter(function (b) { return rjdCariTeks_(b.textContent) === idSJ; })[0] : null;
+  rjdCariGulir_(sj ? sj.closest("tr") : tr);
+  return tr;
+}
+/**
+ * Halaman Cutting sedang terbuka: order dipilih lewat pemilihnya sendiri, yang bertanya dulu kalau isian roll utuh belum disimpan -- membuka alamatnya lagi
+ * memuat ulang halaman dan membuang isian itu tanpa bertanya. Order yang belum ada di pemilihnya (halamannya dibuka sebelum order itu dibuat) memang perlu
+ * dimuat ulang: pertanyaan yang sama diajukan dulu.
+ */
+function rjdCariBukaCutting_(id) {
+  if (typeof crPoPilih_ !== "function" || typeof CR === "undefined" || !Array.isArray(CR.daftarPO)) return false;
+  if (crSibuk_()) return "Halaman ini sedang menyimpan. Tunggu sampai selesai, lalu pilih lagi lewat Cari.";
+  var p = rjdCariPunyaPO_(CR.daftarPO, rjdCariTeks_(id));
+  if (p) crPoPilih_(p.idPurchaseOrder);
+  else if (crPindahAman_()) rjdCariPindah_("/p/cutting.html?po=" + encodeURIComponent(rjdCariTeks_(id)));
+  return true;
+}
+function rjdCariBukaBiaya_(id) {
+  if (typeof ksBiayaRinci !== "function" || KS_BIAYA_STATUS === "memuat") return false;
+  if (KS_BIAYA_STATUS) return String(KS_BIAYA_STATUS);
+  if (!KS_BIAYA) return false;
+  if (!KS_BIAYA.adaCache) return "Rekap biaya belum pernah dihitung. Tekan “Hitung sekarang” di kartu Biaya & margin per PO, lalu pilih lagi lewat Cari.";
+  ksBiayaRinci(id);
+  // kartunya digambar dua kali: "Menghitung rincian ...", lalu isinya (server menghitungnya segar, bisa belasan detik)
+  var rinci = function () { return KS_BIAYA_RINCI && KS_BIAYA_RINCI.id === id ? KS_BIAYA_RINCI : null; };
+  rjdCariSusul_(function () { return !rinci() || rinci().status !== "memuat"; }, function () { if (rinci()) rjdCariGulir_(document.getElementById("ks-biaya-rinci")); });
+  return true;
+}
+
 /** Tombol di kepala halaman, tepat sebelum hamburger. Idempoten; kepala yang disusun belakangan (cutting) dikejar ulang. */
 function rjdCariPasangTombol_() {
   var ada = 0;
@@ -7877,7 +8750,7 @@ function rjdCariPasangTombol_() {
       if (sebelum && sebelum.classList && sebelum.classList.contains("rjd-cari-tombol")) return;
       var b = document.createElement("button");
       b.type = "button"; b.className = "rjd-cari-tombol";
-      b.setAttribute("aria-label", "Cari halaman atau tab"); b.title = "Cari halaman atau tab (Ctrl+K)";
+      b.setAttribute("aria-label", "Cari halaman atau nomor order"); b.title = "Cari halaman atau nomor order (Ctrl+K)";
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="rjd-cari-tombol-teks">Cari</span>';
       b.addEventListener("click", function () { rjdCariBuka(); });
       menu.parentNode.insertBefore(b, menu);
