@@ -220,6 +220,9 @@ function rjdAttrJs_(v){
     .replace(/\r?\n|\r|\u2028|\u2029/g, " "));
 }
 
+/** Atribut href untuk alamat yang disimpan dari kiriman klien: di-escape, dan hanya http(s) yang bisa diklik. */
+function rjdHrefAman_(u){ return /^https?:[/][/]/i.test(u) ? ' href="' + rjdEscapeHtml_(u) + '"' : ""; }
+
 function rjdDriveFileId_(url){
   if(!url) return "";
   const s = String(url);
@@ -247,9 +250,9 @@ function rjdBuildThumbHtml_(urlGabungan, ikon, labelDasar){
     const label = labelDasar + (urls.length > 1 ? " " + (i + 1) : "");
     const id = rjdDriveFileId_(u);
     if(!id){
-      return '<a class="rjd-thumb-teks" href="' + u + '" rel="noopener" target="_blank">' + ikon + ' ' + label + '</a>';
+      return '<a class="rjd-thumb-teks"' + rjdHrefAman_(u) + ' rel="noopener" target="_blank">' + ikon + ' ' + label + '</a>';
     }
-    return '<a class="rjd-thumb" href="' + u + '" rel="noopener" target="_blank" title="' + label + '">' +
+    return '<a class="rjd-thumb"' + rjdHrefAman_(u) + ' rel="noopener" target="_blank" title="' + label + '">' +
       '<img alt="' + label + '" loading="lazy" src="https://drive.google.com/thumbnail?id=' + id + '&amp;sz=w200"' +
         ' onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-block\'"/>' +
       '<span class="rjd-thumb-fallback">' + ikon + ' ' + label + '</span>' +
@@ -356,7 +359,7 @@ function buildWarnaSizeSectionHtml(order){
   const pillsHtml = divisiList.length > 1
     ? '<div class="lp-toggle-row lp-matrix-divisi-pills">' +
         divisiList.map(function(d, i){
-          return '<button type="button" class="lp-toggle lp-matrix-divisi-btn' + (i === divisiList.length - 1 ? ' active' : '') + '" data-divisi-idx="' + i + '">' + d + '</button>';
+          return '<button type="button" class="lp-toggle lp-matrix-divisi-btn' + (i === divisiList.length - 1 ? ' active' : '') + '" data-divisi-idx="' + i + '">' + rjdEscapeHtml_(d) + '</button>';
         }).join('') +
       '</div>'
     : '';
@@ -387,7 +390,7 @@ function buildWarnaSizeSectionHtml(order){
     const sizeSetSemua = {};
     g.matrix.forEach(function(cell){ sizeSetSemua[cell.size] = true; });
     const sizeList = sortSizeLabels(Object.keys(sizeSetSemua));
-    const headRow = '<tr><th></th>' + sizeList.map(function(s){ return '<th>' + s + '</th>'; }).join('') + '</tr>';
+    const headRow = '<tr><th></th>' + sizeList.map(function(s){ return '<th>' + rjdEscapeHtml_(s) + '</th>'; }).join('') + '</tr>';
 
     const bodyRows = urutanStyle.map(function(st){
       const cellsStyle = perStyle[st];
@@ -402,7 +405,7 @@ function buildWarnaSizeSectionHtml(order){
       cellsStyle.forEach(function(cell){ cellMap[cell.warna + "|" + cell.size] = cell; });
 
       const headerStyleHtml = tampilkanHeaderStyle
-        ? '<tr class="lp-matrix-style-row"><th colspan="' + (sizeList.length + 1) + '">' + st + '</th></tr>'
+        ? '<tr class="lp-matrix-style-row"><th colspan="' + (sizeList.length + 1) + '">' + rjdEscapeHtml_(st) + '</th></tr>'
         : '';
 
       const barisWarna = warnaList.map(function(w){
@@ -422,14 +425,14 @@ function buildWarnaSizeSectionHtml(order){
           // hilang dari pandangan.
           const persenTampil = (cell.persen === null) ? null : Math.min(100, cell.persen);
           const persenHtml = (persenTampil === null) ? '' : '<div class="lp-matrix-persen">' + persenTampil + '%</div>';
-          const judul = (st ? st + ' &#183; ' : '') + w + ' &#183; Size ' + s +
+          const judul = (st ? rjdEscapeHtml_(st) + ' &#183; ' : '') + rjdEscapeHtml_(w) + ' &#183; Size ' + rjdEscapeHtml_(s) +
             ((cell.persen !== null && cell.persen > 100) ? (' &#183; tercatat ' + cell.persen + '%') : '');
           return '<td class="' + matrixCellClass(persenTampil) + '" title="' + judul + '">' +
             '<div class="lp-matrix-out">' + cell.output + (cell.qtyTarget ? ('/' + cell.qtyTarget) : '') + '</div>' +
             persenHtml +
             '</td>';
         }).join('');
-        return '<tr><th>' + w + '</th>' + cells + '</tr>';
+        return '<tr><th>' + rjdEscapeHtml_(w) + '</th>' + cells + '</tr>';
       }).join('');
 
       return headerStyleHtml + barisWarna;
@@ -487,8 +490,9 @@ function renderOrderList(orders, filter){
     .sort(function(a, b){ return String(b.kodeOrder).localeCompare(String(a.kodeOrder)); }); // terbaru di atas -- kodeOrder diawali tanggal (yyMMdd/...), jadi sortable langsung
 
   if(!filtered.length){
-    const pesan = (filter === "aktif")
-      ? "Tidak ada order aktif saat ini — semua order sudah selesai & lunas."
+    const periode = lpDiPeriode_();
+    const pesan = periode ? "Tidak ada order" + (filter === "aktif" ? " aktif" : "") + periode + "."
+      : (filter === "aktif") ? "Tidak ada order aktif saat ini — semua order sudah selesai & lunas."
       : "Belum ada order tercatat.";
     list.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">' + pesan + '</p>';
     return;
@@ -617,7 +621,7 @@ function renderInvoices(invoices, filter){
 
   if(!invoices.length){
     summaryEl.innerHTML = "";
-    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">Belum ada invoice tercatat.</p>';
+    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">' + (lpDiPeriode_() ? "Tidak ada invoice" + lpDiPeriode_() : "Belum ada invoice tercatat") + '.</p>';
     return;
   }
 
@@ -635,13 +639,13 @@ function renderInvoices(invoices, filter){
       card.className = "lp-invoice-card";
       card.innerHTML =
         '<div>' +
-          '<div class="lp-invoice-code">' + inv.idInvoice + ' &#183; ' + inv.tanggal + '</div>' +
-          '<div class="lp-invoice-order">Order: ' + inv.kodeOrder + (inv.jumlah ? ' &#183; ' + (inv.set ? rjdSetQtyTeks_(inv.set.set, inv.jumlah, inv.set.lepas) : inv.jumlah + ' pcs') : '') + '</div>' +
+          '<div class="lp-invoice-code">' + rjdEscapeHtml_(inv.idInvoice) + ' &#183; ' + rjdEscapeHtml_(inv.tanggal) + '</div>' +
+          '<div class="lp-invoice-order">Order: ' + rjdEscapeHtml_(inv.kodeOrder) + (inv.jumlah ? ' &#183; ' + (inv.set ? rjdSetQtyTeks_(inv.set.set, inv.jumlah, inv.set.lepas) : inv.jumlah + ' pcs') : '') + '</div>' +
           (inv.dp > 0 ? '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px">' + labelPembayaranDiterima_(inv.outstanding) + ': ' + formatRupiah(inv.dp) + '</div>' : '') +
           '<a class="lp-cetak-link" href="/p/cetak.html?jenis=invoice&id=' + encodeURIComponent(inv.idInvoice) + '" target="_blank">&#128424; Cetak Invoice</a>' +
         '</div>' +
         '<div style="text-align:right">' +
-          '<span class="lp-badge ' + badgeClassFor(inv.status) + '">' + inv.status + '</span>' +
+          '<span class="lp-badge ' + badgeClassFor(inv.status) + '">' + rjdEscapeHtml_(inv.status) + '</span>' +
           '<div class="lp-invoice-amount">' + formatRupiah(inv.totalTagihan) + '</div>' +
           (inv.outstanding > 0 ? '<div class="lp-invoice-outstanding" style="color:var(--thread)">Outstanding: ' + formatRupiah(inv.outstanding) + '</div>' : '') +
         '</div>';
@@ -653,7 +657,7 @@ function renderInvoices(invoices, filter){
   const totalOutstanding = invoices.reduce(function(sum, inv){ return sum + (inv.outstanding || 0); }, 0);
   summaryEl.className = "lp-invoice-summary";
   summaryEl.innerHTML =
-    '<div><div class="lbl">Total Outstanding</div></div>' +
+    '<div><div class="lbl">Total Outstanding' + lpDiPeriode_() + '</div></div>' +
     '<div class="val ' + (totalOutstanding > 0 ? "owed" : "zero") + '">' + formatRupiah(totalOutstanding) + '</div>';
 }
 
@@ -666,7 +670,7 @@ function renderShipments(shipments, filter){
     .sort(function(a, b){ return String(b.idPengiriman).localeCompare(String(a.idPengiriman)); }); // terbaru di atas -- format SJ-{YYMM}.{counter}, sortable langsung
 
   if(!filtered.length){
-    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">Tidak ada data pengiriman untuk filter ini.</p>';
+    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">' + (filter === "semua" && lpDiPeriode_() ? "Tidak ada pengiriman" + lpDiPeriode_() : "Tidak ada data pengiriman untuk filter ini") + '.</p>';
     return;
   }
 
@@ -729,15 +733,7 @@ function switchSectionTab(sectionName){
   document.querySelectorAll(".lp-detail-panel").forEach(function(panel){
     panel.style.display = (panel.dataset.panel === sectionName) ? "" : "none";
   });
-  // Filter periode nggak relevan di tab Profil (data profil nggak punya tanggal),
-  // jadi disembunyikan di situ biar nggak bikin bingung. window.LP_ADA_PERIODE
-  // diisi lpSetupFilterPeriode -- kalau klien memang nggak punya data berperiode
-  // sama sekali, filter tetap disembunyikan di SEMUA tab.
-  var wrapFilter = document.getElementById("lp-filter-periode");
-  if(wrapFilter){
-    var bolehTampil = (sectionName !== "profil") && (window.LP_ADA_PERIODE === true);
-    wrapFilter.style.display = bolehTampil ? "" : "none";
-  }
+  lpTampilkanPeriode_();
 }
 
 /**
@@ -757,53 +753,117 @@ function switchSectionTab(sectionName){
 var RJD_BULAN_NAMA = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
 /**
- * Isi dropdown Tahun (dinamis, ikut data yang benar-benar ada) & Bulan (statis 1-12),
- * lalu pasang listener. Dipanggil tiap data klien selesai dimuat -- pilihan
- * di-reset ke "Semua" tiap ganti klien, biar nggak kebawa filter klien sebelumnya.
+ * Saringan periode: satu tombol di kartu tab, dan kartu pilihan yang melayang di bawahnya (Femri 13 Des 2026: "sejajar dengan tab", lalu
+ * "ketika diklik nanti akan muncul pilihan melayang"). Menggantikan dua kotak Tahun dan Bulan. Yang dipilih ada di LP_PERIODE: "semua",
+ * "2026", atau "2026-12".
+ *
+ * Dipanggil tiap data klien selesai dimuat, lalu sekali lagi saat Order Request (fetch terpisah) tiba. Pilihan yang aktif dipertahankan selama
+ * datanya masih ada; staf yang berganti klien mulai lagi dari "Semua periode".
  */
 function lpSetupFilterPeriode(data){
+  var berganti = !!window.LP_KLIEN_DATA_RAW && lpKunciKlien_(window.LP_KLIEN_DATA_RAW) !== lpKunciKlien_(data);
+  if(berganti) window.LP_ORDERAN = null;   // bulan milik klien sebelumnya tidak ikut ditawarkan
   window.LP_KLIEN_DATA_RAW = data;
-  var tahunSet = {};
-  (data.orders || []).forEach(function(o){ if(o.tahun) tahunSet[o.tahun] = true; });
-  (data.invoices || []).forEach(function(inv){ if(inv.tahun) tahunSet[inv.tahun] = true; });
-  (data.shipments || []).forEach(function(sh){ if(sh.tahun) tahunSet[sh.tahun] = true; });
-  // Order Request ikut menyumbang pilihan tahun. Datanya datang dari fetch
-  // TERPISAH (window.LP_ORDERAN), bukan bagian dari data klien -- itu sebabnya
-  // dulu tab Orderan sama sekali nggak kena filter.
-  (window.LP_ORDERAN || []).forEach(function(g){
-    var t = lpPeriodeOrderRequest_(g).tahun;
-    if(t) tahunSet[t] = true;
-  });
-  var tahunList = Object.keys(tahunSet).map(Number).sort(function(a,b){ return b - a; });
+  var ada = {};   // { 2026: { 12: true, 11: true } }
+  function catat(x){
+    var t = x ? Number(x.tahun) : 0;
+    if(t) (ada[t] = ada[t] || {})[Number(x.bulan)] = true;
+  }
+  (data.orders || []).forEach(catat);
+  (data.invoices || []).forEach(catat);
+  (data.shipments || []).forEach(catat);
+  (window.LP_ORDERAN || []).forEach(function(g){ catat(lpPeriodeOrderRequest_(g)); });
+  window.LP_PERIODE_BERDATA = ada;
 
+  var p = lpPeriodeAktif_();
+  if(berganti || !ada[p.tahun] || (p.bulan && !ada[p.tahun][p.bulan])) window.LP_PERIODE = "semua";
+  lpTampilkanPeriode_();
+}
+
+/** Penanda klien yang datanya sedang tampil. Nama ikut dipakai: klien biasa datang tanpa id, dan satu peramban bisa dipakai dua akun bergantian. */
+function lpKunciKlien_(data){ return (data.klienIdAktif || "") + "|" + (data.klienNama || ""); }
+
+/** Periode yang sedang dipilih, sebagai teks; kosong = tidak disaring. */
+function lpPeriodeAktif_(){
+  var p = (window.LP_PERIODE && window.LP_PERIODE !== "semua" ? window.LP_PERIODE : "").split("-");
+  return { tahun: p[0] || "", bulan: p[1] || "" };
+}
+function lpCocokPeriode_(tahun, bulan){
+  var p = lpPeriodeAktif_();
+  return (!p.tahun || String(tahun) === p.tahun) && (!p.bulan || String(bulan) === p.bulan);
+}
+/** "Oktober 2026" / "2026"; kosong = tidak disaring. */
+function lpNamaPeriode_(){
+  var p = lpPeriodeAktif_();
+  return (p.bulan ? RJD_BULAN_NAMA[p.bulan - 1] + " " : "") + p.tahun;
+}
+/** " di Oktober 2026". Dipakai daftar yang kosong dan jumlah tunggakan: keduanya hanya benar untuk periode itu. */
+function lpDiPeriode_(){ var n = lpNamaPeriode_(); return n ? " di " + n : ""; }
+
+/**
+ * Samakan tombol dan kartu pilihannya dengan data dan periode yang sedang dipilih. Profil tidak bertanggal: di sana tombolnya DIMATIKAN di tempat,
+ * bukan dihilangkan -- kalau hilang, kelima tab melebar dan bergeser dari bawah kursor tiap kali Profil dibuka. Klien tanpa data bertanggal tidak
+ * melihat tombol ini sama sekali.
+ */
+function lpTampilkanPeriode_(){
   var wrap = document.getElementById("lp-filter-periode");
-  var tahunEl = document.getElementById("lp-filter-tahun");
-  var bulanEl = document.getElementById("lp-filter-bulan");
-  if(!wrap || !tahunEl || !bulanEl) return;
+  if(!wrap) return;
+  if(!document.getElementById("lp-periode-tombol")) lpPasangPeriode_(wrap);
+  var tombol = document.getElementById("lp-periode-tombol"), kartu = document.getElementById("lp-periode-kartu");
+  var tab = document.querySelector(".lp-detail-tab.active"), diProfil = !!tab && tab.dataset.section === "profil";
+  var ada = window.LP_PERIODE_BERDATA || {}, tahunan = Object.keys(ada).sort().reverse(), p = lpPeriodeAktif_(), nama = lpNamaPeriode_() || "Semua periode";
+  wrap.style.display = tahunan.length ? "" : "none";
+  tombol.disabled = diProfil;
+  tombol.title = diProfil ? "Periode tidak berlaku di tab Profil" : "";
+  tombol.classList.toggle("aktif", !!p.tahun);
+  tombol.setAttribute("aria-label", "Periode: " + nama);
+  tombol.querySelector(".lp-periode-nama").textContent = nama;
+  // di HP tombolnya bulat: gambar kalender, atau singkatan periodenya
+  tombol.querySelector(".lp-periode-singkat").innerHTML = p.bulan ? "<b>" + RJD_BULAN_NAMA[p.bulan - 1].slice(0, 3) + "</b>" + p.tahun : "<b>" + p.tahun + "</b>";
 
-  // Kalau datanya cuma dari 1 tahun DAN sedikit, filter cuma jadi kekacauan visual.
-  // Disembunyikan kalau nggak ada data periode sama sekali.
-  window.LP_ADA_PERIODE = tahunList.length > 0;
-  if(!tahunList.length){ wrap.style.display = "none"; return; }
-  // Tampil/tidaknya diatur switchSectionTab (disembunyikan di tab Profil).
-  var tabAktif = document.querySelector(".lp-detail-tab.active");
-  wrap.style.display = (tabAktif && tabAktif.dataset.section === "profil") ? "none" : "";
+  function opsi(nilai, teks, kosong, sebut){
+    return '<button aria-pressed="' + ((window.LP_PERIODE || "semua") === nilai) + '" data-periode="' + nilai + '"' + (kosong ? " disabled" : "") +
+      (sebut ? ' aria-label="' + sebut + '"' : "") + ' type="button">' + teks + "</button>";
+  }
+  kartu.innerHTML = opsi("semua", "Semua periode") + tahunan.map(function(t){
+    // satu tahun saja: "Setahun" sama dengan "Semua periode", jadi tidak ditawarkan
+    return '<div class="lp-periode-tahun"><span>' + t + "</span>" + (tahunan.length > 1 ? opsi(t, "Setahun", false, "Semua " + t) : "") + "</div>" +
+      '<div class="lp-periode-bulan">' + RJD_BULAN_NAMA.map(function(n, i){ return opsi(t + "-" + (i + 1), n.slice(0, 3), !ada[t][i + 1], n + " " + t); }).join("") + "</div>";
+  }).join("");
+}
 
-  // Pilihan yang sedang aktif DIPERTAHANKAN kalau masih valid -- fungsi ini bisa
-  // dipanggil ULANG saat daftar Order Request selesai dimuat (fetch terpisah),
-  // dan pilihan filter user nggak boleh ke-reset gara-gara itu.
-  var tahunSebelum = tahunEl.value || "semua";
-  var bulanSebelum = bulanEl.value || "semua";
-
-  tahunEl.innerHTML = '<option value="semua">Semua Tahun</option>' +
-    tahunList.map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join("");
-  tahunEl.value = (tahunSebelum === "semua" || tahunList.indexOf(Number(tahunSebelum)) !== -1) ? tahunSebelum : "semua";
-  tahunEl.onchange = lpApplyFilterPeriode;
-
-  bulanEl.innerHTML = '<option value="semua">Semua Bulan</option>' +
-    RJD_BULAN_NAMA.map(function(nama, idx){ return '<option value="' + (idx+1) + '">' + nama + '</option>'; }).join("");
-  bulanEl.value = bulanSebelum;
-  bulanEl.onchange = lpApplyFilterPeriode;
+/** Sekali saja: isi #lp-filter-periode dari template (tulisan "Periode" dan dua kotak lama) diganti tombol + kartu pilihan. */
+function lpPasangPeriode_(wrap){
+  wrap.innerHTML =
+    '<button aria-controls="lp-periode-kartu" aria-expanded="false" id="lp-periode-tombol" type="button">' +
+      '<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">' +
+        '<rect height="17" rx="2.5" width="18" x="3" y="4.5"></rect><path d="M3 10h18M8 2.5v4M16 2.5v4"></path></svg>' +
+      '<span class="lp-periode-nama"></span><span aria-hidden="true" class="lp-periode-singkat"></span></button>' +
+    '<div aria-label="Pilih periode" class="hidden" id="lp-periode-kartu" role="group"></div>';
+  var tombol = wrap.firstChild, kartu = wrap.lastChild;
+  function buka(ya){
+    wrap.classList.toggle("buka", ya);
+    kartu.classList.toggle("hidden", !ya);
+    tombol.setAttribute("aria-expanded", String(ya));
+  }
+  wrap.onclick = function(e){
+    var pilihan = e.target.closest("[data-periode]");
+    if(tombol.contains(e.target)) buka(!wrap.classList.contains("buka"));
+    else if(pilihan){
+      window.LP_PERIODE = pilihan.dataset.periode;
+      buka(false);
+      tombol.focus({ preventScroll: true });
+      lpApplyFilterPeriode();
+      if(typeof lpKeAwalTab_ === "function") lpKeAwalTab_();   // kotaknya ikut melekat: periode bisa diganti dari tengah daftar yang lalu memendek
+    }
+    else if(e.target === wrap) buka(false);   // alas sehalaman di belakang kartu (CSS ::after): ketukan di luar hanya menutup, tidak ikut membuka order di bawahnya
+  };
+  wrap.addEventListener("focusout", function(e){ if(e.relatedTarget && !wrap.contains(e.relatedTarget)) buka(false); });
+  wrap.addEventListener("keydown", function(e){
+    if(e.key !== "Escape" || !wrap.classList.contains("buka")) return;
+    buka(false);
+    tombol.focus({ preventScroll: true });
+  });
 }
 
 /**
@@ -820,37 +880,50 @@ function lpPeriodeOrderRequest_(g){
   return { tahun: d.getFullYear(), bulan: d.getMonth() + 1 };
 }
 
-/** Terapkan filter ke SEMUA sub-tab sekaligus, dari data mentah di memori. */
+/** Salinan data klien yang order, tagihan, dan kirimannya tinggal yang cocok dengan periode yang sedang dipilih. */
+function lpSaringPeriode_(data){
+  function cocok(x){ return lpCocokPeriode_(x.tahun, x.bulan); }
+  return Object.assign({}, data, {
+    orders: (data.orders || []).filter(cocok),
+    invoices: (data.invoices || []).filter(cocok),
+    shipments: (data.shipments || []).filter(cocok)
+  });
+}
+
+/** Terapkan periode ke SEMUA sub-tab sekaligus, dari data mentah di memori. */
 function lpApplyFilterPeriode(){
-  var raw = window.LP_KLIEN_DATA_RAW;
-  if(!raw) return;
-  var filterTahun = document.getElementById("lp-filter-tahun").value;
-  var filterBulan = document.getElementById("lp-filter-bulan").value;
+  if(!window.LP_KLIEN_DATA_RAW) return;
+  lpRenderKlienData(lpSaringPeriode_(window.LP_KLIEN_DATA_RAW), { tetap: true, tanpaAmbil: true });
+  lpTampilkanOrderan_();
+  lpTampilkanPeriode_();
+}
 
-  function cocok(tahun, bulan){
-    if(filterTahun !== "semua" && String(tahun) !== filterTahun) return false;
-    if(filterBulan !== "semua" && String(bulan) !== filterBulan) return false;
-    return true;
-  }
-  function cocokPeriode(item){ return cocok(item.tahun, item.bulan); }
-
-  var filtered = Object.assign({}, raw, {
-    orders: (raw.orders || []).filter(cocokPeriode),
-    invoices: (raw.invoices || []).filter(cocokPeriode),
-    shipments: (raw.shipments || []).filter(cocokPeriode)
-  });
-  // pertahankanTab: jangan lempar user balik ke tab Produksi tiap ganti filter.
-  lpRenderKlienData(filtered, { pertahankanTab: true });
-
-  // Tab ORDERAN dirender dari sumber terpisah, jadi disaring & dirender sendiri.
-  // Filter status (Semua/Pending/Disetujui/Ditolak) yang sedang aktif dipertahankan.
-  var orderanSemua = window.LP_ORDERAN || [];
-  var orderanTersaring = orderanSemua.filter(function(g){
+/**
+ * Daftar tab Orderan menurut tombol status DAN periode yang sedang dipilih. Satu-satunya jalan menggambarnya: dulu tiga pemanggil menyaring
+ * sendiri-sendiri, jadi tombol status mengabaikan periode dan jawaban server yang tiba belakangan menampilkan semuanya lagi.
+ */
+function lpTampilkanOrderan_(){
+  if(!window.LP_ORDERAN) return;   // masih dimuat, atau gagal: kabarnya dibiarkan, bukan ditimpa "tidak ada order"
+  var tombol = document.querySelector("#lp-orderan-toggles .lp-toggle.active");
+  renderOrderanList(window.LP_ORDERAN.filter(function(g){
     var p = lpPeriodeOrderRequest_(g);
-    return cocok(p.tahun, p.bulan);
-  });
-  var tombolAktif = document.querySelector("#lp-orderan-toggles .lp-toggle.active");
-  renderOrderanList(orderanTersaring, tombolAktif ? tombolAktif.dataset.filter : "semua");
+    return lpCocokPeriode_(p.tahun, p.bulan);
+  }), tombol ? tombol.dataset.filter : "semua");
+}
+
+/** Order yang baru diajukan harus langsung terlihat, bukan tersembunyi di balik bulan atau tombol status yang sedang menyaring. */
+function lpLepasSaringanOrderan_(){
+  var semua = document.querySelector("#lp-orderan-toggles .lp-toggle[data-filter='semua']");
+  if(semua) semua.click();
+  if(!lpPeriodeAktif_().tahun) return;
+  window.LP_PERIODE = "semua";
+  lpApplyFilterPeriode();
+}
+
+/** Tulisan "5 order" / "2 order pending" di kiri tombol Ajukan Order Baru (hanya tampil di HP). Kosong selama daftarnya belum ada. */
+function lpJumlahOrder_(teks){
+  var el = document.getElementById("lp-orderan-jumlah");
+  if(el) el.textContent = teks;
 }
 
 function lpRenderKlienData(data, opsi){
@@ -864,27 +937,34 @@ function lpRenderKlienData(data, opsi){
     tabTagihan.style.display = bisaLihatInvoice ? "" : "none";
   }
 
-  // Mulai dari tab "Produksi" tiap kali DATA BARU dimuat (misal abis ganti klien).
-  // TAPI JANGAN saat cuma me-render ulang karena filter periode diubah -- dulu
-  // ini bikin user yang lagi di tab Tagihan/Pengiriman terlempar balik ke Produksi
-  // tiap kali ganti filter, sehingga filternya SEOLAH-OLAH cuma bekerja di Produksi.
-  if(!(opsi && opsi.pertahankanTab)) switchSectionTab("produksi");
+  // Klien yang baru dibuka mulai dari tab "Produksi" dan tombol saringan bawaan. opsi.tetap = klien yang sama digambar ulang (Refresh, periode
+  // berganti): tab dan tombol saringan yang sedang dipakai dipertahankan. opsi.tanpaAmbil = hanya periode yang berganti: Profil & Orderan tidak
+  // diambil ulang dari server -- dulu diambil, dan isian Profil yang belum disimpan tertimpa begitu orang mengganti bulan.
+  const tetap = !!(opsi && opsi.tetap);
+  if(!tetap || (!bisaLihatInvoice && tabTagihan && tabTagihan.classList.contains("active"))) switchSectionTab("produksi");
+  const saringan = function(id, bawaan){
+    const b = tetap && document.querySelector("#" + id + " .lp-toggle.active");
+    return b ? b.dataset.filter : bawaan;
+  };
 
   window.LP_ROLE = data.role || "klien";
   window.LP_ORDERS = data.orders || [];
   window.LP_TAHAP_PRODUKSI = data.tahapProduksi || [];
-  renderOrderList(window.LP_ORDERS, "aktif");
+  renderOrderList(window.LP_ORDERS, saringan("lp-order-toggles", "aktif"));
 
   window.LP_INVOICES = data.invoices || [];
-  renderInvoices(window.LP_INVOICES, "semua");
+  renderInvoices(window.LP_INVOICES, saringan("lp-invoice-toggles", "semua"));
   window.LP_SHIPMENTS = data.shipments || [];
-  renderShipments(window.LP_SHIPMENTS, "semua");
+  renderShipments(window.LP_SHIPMENTS, saringan("lp-shipment-toggles", "semua"));
+  if(opsi && opsi.tanpaAmbil) return;
+  window.LP_KLIEN_KINI = lpKunciKlien_(data);
 
   // Profil & Orderan -- FETCH TERPISAH (bukan bagian dari payload dashboard/tracking
   // utama), sama pola kayak dbRenderOrderMasuk() di Dashboard. idKlien dikirim
   // cuma kalau role internal (staff milih klien lewat dropdown) -- klien biasa
   // nggak perlu kirim apa-apa, di-resolve otomatis dari email login-nya sendiri.
   lpFetchProfilDanOrderan(data.role === "internal" ? data.klienIdAktif : null);
+  if(tetap) return;
 
   // Reset toggle visual ke pilihan default ("Aktif" utk order, "Semua" utk pengiriman/invoice)
   // -- perlu di-reset manual soalnya toggle sebelumnya (dari klien lain) bisa aja masih
@@ -936,6 +1016,30 @@ function lpFetchProfilDanOrderan(idKlienUntukFetch){
   const apiUrl = lpApiUrlUniversal_();
   const idToken = lpIdTokenUniversal_();
   const bodyIdKlien = idKlienUntukFetch ? { idKlien: idKlienUntukFetch } : {};
+  const elProfil = document.getElementById("lp-profil-form"), elOrderan = document.getElementById("lp-orderan-list");
+  const kabar = function(el, teks){
+    el.innerHTML = '<p class="lp-kabar">' + rjdEscapeHtml_(teks) + '</p>';
+    if(el === elOrderan) lpJumlahOrder_("");
+  };
+
+  // Pertama kali, atau staf berganti klien: isi klien sebelumnya tidak boleh tertinggal di layar selama jawaban barunya belum tiba.
+  if(window.LP_KLIEN_DIMUAT !== window.LP_KLIEN_KINI){
+    window.LP_KLIEN_DIMUAT = window.LP_KLIEN_KINI;
+    window.LP_ORDERAN = null;   // belum diketahui, bukan "tidak ada"
+    window.LP_PROFIL_KOTOR = window.LP_PROFIL_TERSIMPAN = false;
+    // Di sini juga, bukan hanya saat profilnya tiba: order yang diajukan staf tercatat atas nama id ini, dan sebelum profil klien yang baru tiba
+    // (atau kalau gagal dimuat) isinya masih klien sebelumnya.
+    window.LP_PROFIL_ID_KLIEN_SAAT_INI = idKlienUntukFetch || "";
+    kabar(elProfil, "Memuat profil...");
+    kabar(elOrderan, "Memuat riwayat order...");
+  }
+  // Hanya jawaban permintaan TERAKHIR yang dipakai: yang lebih lama bisa milik klien yang sudah ditinggalkan, atau profil sebelum disimpan.
+  const urut = window.LP_MUAT_KE = (window.LP_MUAT_KE || 0) + 1;
+  const basi = function(){ return window.LP_MUAT_KE !== urut; };
+  const profilGagal = function(sebab){
+    kabar(elProfil, (window.LP_PROFIL_TERSIMPAN ? "Perubahan tersimpan, tapi profil" : "Profil") + " gagal dimuat. " + sebab);
+    window.LP_PROFIL_TERSIMPAN = false;
+  };
 
   fetch(apiUrl, {
     method: "POST",
@@ -943,12 +1047,11 @@ function lpFetchProfilDanOrderan(idKlienUntukFetch){
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    if(basi() || window.LP_PROFIL_KOTOR) return;   // Refresh tidak menimpa isian yang belum disimpan
     if(data.success) renderProfil(data.data);
-    else document.getElementById("lp-profil-form").innerHTML = '<p style="color:var(--ink-soft);font-size:13px">' + (data.error || "Gagal memuat profil.") + '</p>';
+    else profilGagal(data.error || "Tekan tombol Refresh di atas.");
   })
-  .catch(function(){
-    document.getElementById("lp-profil-form").innerHTML = '<p style="color:var(--ink-soft);font-size:13px">Gagal menghubungi server.</p>';
-  });
+  .catch(function(){ if(!basi() && !window.LP_PROFIL_KOTOR) profilGagal("Periksa sambungan, lalu tekan tombol Refresh di atas."); });
 
   fetch(apiUrl, {
     method: "POST",
@@ -956,85 +1059,114 @@ function lpFetchProfilDanOrderan(idKlienUntukFetch){
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    if(basi()) return;
     if(data.success){
       window.LP_ORDERAN = data.daftar || [];
-      renderOrderanList(window.LP_ORDERAN, "semua");
-      // Order Request baru saja tersedia -> daftar tahun di filter periode
-      // disegarkan supaya tahun yang cuma ada di data ini ikut muncul.
-      // Pilihan filter yang sedang aktif dipertahankan (lihat lpSetupFilterPeriode).
+      // Order Request baru saja tersedia -> bulan yang cuma ada di data ini ikut ditawarkan. Pilihan yang sedang aktif dipertahankan, kecuali
+      // bulannya sudah tidak punya data sama sekali (order itu dihapus admin): kembali ke semua periode, di keempat daftar.
+      const periode = window.LP_PERIODE;
       if(window.LP_KLIEN_DATA_RAW) lpSetupFilterPeriode(window.LP_KLIEN_DATA_RAW);
-    } else {
-      document.getElementById("lp-orderan-list").innerHTML = '<p style="color:var(--ink-soft);font-size:13px">' + (data.error || "Gagal memuat riwayat order.") + '</p>';
-    }
+      if(window.LP_PERIODE === periode) lpTampilkanOrderan_();
+      else lpApplyFilterPeriode();
+    } else kabar(elOrderan, data.error || "Gagal memuat riwayat order.");
   })
-  .catch(function(){
-    document.getElementById("lp-orderan-list").innerHTML = '<p style="color:var(--ink-soft);font-size:13px">Gagal menghubungi server.</p>';
-  });
+  .catch(function(){ if(!basi()) kabar(elOrderan, "Gagal menghubungi server."); });
 }
 
+/**
+ * Tab Profil (ditata ulang 13 Des 2026): satu lembar, kiri judul bagian dan gunanya, kanan isiannya. Namanya tampil sebagai label jahit -- bukan
+ * kotak isian yang dimatikan -- karena memang bukan isian. ID elemennya tetap yang lama: dibaca lpSimpanProfil dan fungsi-fungsi di bawahnya.
+ *
+ * SEMUA nilai lewat rjdEscapeHtml_: alamat, kontak, telepon, dan email diketik klien lalu dibuka staf di mode internal. Dulu ditulis mentah,
+ * jadi tanda kutip di alamat memotong isiannya, dan markup yang ditulis klien berjalan di sesi staf.
+ */
 function renderProfil(p){
   window.LP_PROFIL_ID_KLIEN_SAAT_INI = p.id;
-  const adaEmail2 = !!(p.email2 && p.email2.trim());
-  const adaEmail3 = !!(p.email3 && p.email3.trim());
-  const peringatanLogin = '<p style="font-size:11px;color:var(--thread);margin:-8px 0 16px">&#9888; Email ini bisa dipakai buat login — kalau diubah, pastikan sudah benar sebelum simpan.</p>';
+  window.LP_PROFIL_KOTOR = false;
+  const bagian = function(judul, ket, isi, kelas){
+    return '<div class="lp-prf-bagian"><div class="lp-prf-judul"><h3>' + judul + '</h3><p>' + ket + '</p></div>' +
+      '<div class="lp-prf-isi' + (kelas ? " " + kelas : "") + '">' + isi + '</div></div>';
+  };
+  const medan = function(id, label, nilai, atribut){
+    return '<label class="lp-prf-medan">' + label + '<input id="' + id + '" value="' + rjdEscapeHtml_(nilai || "") + '" ' + atribut + '/></label>';
+  };
+  // Email 2 dan 3 tersembunyi sampai dibutuhkan; tombol tambahnya selalu milik slot berikutnya yang masih kosong.
+  const ada2 = !!String(p.email2 || "").trim(), ada3 = !!String(p.email3 || "").trim();
+  const slot = function(n, ada, nilai){
+    return '<div id="lp-profil-email' + n + '-wrap" class="' + (ada ? "" : "hidden") + '">' + medan("lp-profil-email" + n, "Email " + n, nilai, 'type="email"') + '</div>';
+  };
+  const tambah = function(n, tampil){
+    return '<button class="lp-prf-tambah' + (tampil ? "" : " hidden") + '" id="lp-profil-tambah-email' + n + '-btn" onclick="lpTampilkanEmailSlot(' + n + ')" type="button">+ Tambah email</button>';
+  };
 
-  document.getElementById("lp-profil-form").innerHTML =
-    '<div class="lp-profil-card">' +
-      '<label class="lp-profil-label">Nama Perusahaan/Brand<input disabled type="text" value="' + (p.nama || "") + '"/></label>' +
-      '<p style="font-size:11.5px;color:var(--ink-soft);margin:-8px 0 16px">Nama ini dipakai sebagai identitas utama di sistem kami — hubungi admin RJD Apparel kalau perlu diubah.</p>' +
-      '<label class="lp-profil-label">Alamat<textarea id="lp-profil-alamat" rows="2">' + (p.alamat || "") + '</textarea></label>' +
-      '<label class="lp-profil-label">Kontak Person<input id="lp-profil-kontak" type="text" value="' + (p.kontakPerson || "") + '"/></label>' +
-      '<label class="lp-profil-label">No Telepon/WA<input id="lp-profil-telepon" type="text" value="' + (p.telepon || "") + '"/></label>' +
-      '<p style="font-size:12.5px;font-weight:700;color:var(--ink-soft);margin:8px 0 4px">Email Login <span style="font-weight:400;color:var(--ink-soft)">(sampai 3, salah satu bisa dipakai login)</span></p>' +
-      '<label class="lp-profil-label">Email 1<input id="lp-profil-email" type="email" value="' + (p.email || "") + '"/></label>' +
-      peringatanLogin +
-      '<div id="lp-profil-email2-wrap" class="' + (adaEmail2 ? "" : "hidden") + '">' +
-        '<label class="lp-profil-label">Email 2<input id="lp-profil-email2" type="email" value="' + (p.email2 || "") + '"/></label>' +
-        peringatanLogin +
+  const form = document.getElementById("lp-profil-form");
+  form.innerHTML =
+    '<div class="lp-prf">' +
+      '<div class="lp-prf-kepala">' +
+        '<div class="lp-prf-label">' + rjdEscapeHtml_(p.nama || "") + '</div>' +
+        '<p>Nama ini tercantum di semua order, surat jalan, dan tagihan Anda. Kalau perlu diubah, hubungi admin RJD Apparel.</p>' +
       '</div>' +
-      '<div id="lp-profil-email3-wrap" class="' + (adaEmail3 ? "" : "hidden") + '">' +
-        '<label class="lp-profil-label">Email 3<input id="lp-profil-email3" type="email" value="' + (p.email3 || "") + '"/></label>' +
-        peringatanLogin +
-      '</div>' +
-      '<button class="lp-profil-tambah-email ' + ((!adaEmail2) ? "" : "hidden") + '" id="lp-profil-tambah-email2-btn" onclick="lpTampilkanEmailSlot(2)" type="button">+ Tambah Email Login</button>' +
-      '<button class="lp-profil-tambah-email ' + ((adaEmail2 && !adaEmail3) ? "" : "hidden") + '" id="lp-profil-tambah-email3-btn" onclick="lpTampilkanEmailSlot(3)" type="button">+ Tambah Email Login</button>' +
-      // ---- Standar Produksi ----
-      // Yang MEMEGANG dokumen ini kliennya, jadi dia yang paling tepat
-      // mengunggahnya. Diunggah SEKALI, lalu otomatis ikut di SPK setiap
-      // ordernya -- tidak perlu dikirim ulang tiap order.
-      // Size chart DEFAULT klien -- untuk klien yang ukurannya sama di semua
-      // artikel. Cukup diisi sekali di sini; form order boleh dibiarkan kosong.
-      '<div class="lp-standar-blok">' +
-        '<div class="lp-standar-judul">Size Chart Default</div>' +
-        '<div class="lp-standar-hint">Ukuran baku yang berlaku untuk SEMUA artikel Anda. ' +
-          'Kalau ada artikel yang ukurannya beda, isi di form order artikel itu -- yang lebih ' +
-          'khusus selalu menang.</div>' +
-        '<div class="of-matrix-wrap"><table class="of-matrix of-sc-tabel">' +
-          '<thead><tr><th class="of-th-warna">Ukuran</th>' +
+      bagian("Kontak", "Orang dan alamat yang kami hubungi soal order dan kiriman.",
+        '<label class="lp-prf-medan lp-prf-lebar">Alamat<textarea id="lp-profil-alamat" rows="2">' + rjdEscapeHtml_(p.alamat || "") + '</textarea></label>' +
+        medan("lp-profil-kontak", "Nama kontak", p.kontakPerson, 'type="text"') +
+        medan("lp-profil-telepon", "Telepon / WhatsApp", p.telepon, 'type="text" inputmode="tel"')) +
+      bagian("Email untuk masuk", "Sampai tiga alamat, semuanya bisa dipakai masuk ke portal ini. Periksa ejaannya sebelum menyimpan.",
+        medan("lp-profil-email", "Email 1", p.email, 'type="email"') + slot(2, ada2, p.email2) + slot(3, ada3, p.email3) +
+        tambah(2, !ada2) + tambah(3, ada2 && !ada3)) +
+      // Size chart DEFAULT klien: untuk klien yang ukurannya sama di semua artikel, jadi form order boleh dibiarkan kosong.
+      bagian("Size chart default", "Ukuran yang berlaku untuk semua artikel Anda. Kalau ada artikel yang ukurannya berbeda, isi di form order artikel itu.",
+        '<div class="of-matrix-wrap lp-prf-tabel"><table class="of-matrix of-sc-tabel">' +
+          '<thead><tr><th class="of-th-warna">Bagian yang diukur</th>' +
             LP_SC_SIZE.map(function(sz){ return '<th class="of-th-size">' + sz + '</th>'; }).join("") +
             '<th></th></tr></thead>' +
           '<tbody id="lp-sc-daftar"></tbody>' +
         '</table></div>' +
-        '<button class="of-jadwal-add" onclick="lpTambahBarisSCKlien_()" type="button">+ Tambah Ukuran</button>' +
-      '</div>' +
-      '<div class="lp-standar-blok">' +
-        '<div class="lp-standar-judul">Standar Produksi</div>' +
-        '<div class="lp-standar-hint">Dokumen standar kerja yang berlaku untuk SEMUA order Anda ' +
-          '(mis. standar jahitan &amp; finishing). Cukup diunggah sekali -- otomatis dilampirkan ke ' +
-          'surat perintah kerja produksi.</div>' +
-        '<div id="lp-standar-daftar"></div>' +
-        '<label class="lp-profil-label"><span id="lp-standar-lbl-file">Unggah dokumen (PDF/gambar, boleh lebih dari satu)</span>' +
-          '<input accept="image/*,application/pdf" id="lp-standar-file" multiple="multiple" type="file"/></label>' +
-        '<label class="lp-profil-label">Ringkasan singkat (opsional -- ikut tercetak di SPK)' +
-          '<textarea id="lp-standar-catatan" rows="2">' + rjdEscapeHtml_(p.standarCatatan || "") + '</textarea></label>' +
-      '</div>' +
-      '<div style="margin-top:8px">' +
-        '<button class="btn btn-solid" id="lp-profil-simpan-btn" onclick="lpSimpanProfil()" type="button">Simpan Perubahan</button>' +
-        '<span id="lp-profil-status" style="margin-left:12px;font-size:12.5px;color:var(--ink-soft)"></span>' +
-      '</div>' +
+        '<p class="lp-prf-kosong">Belum ada ukuran. Tambahkan satu baris untuk tiap bagian, misalnya lingkar dada atau panjang badan.</p>' +
+        '<button class="lp-prf-tambah" onclick="lpTambahBarisSCKlien_()" type="button">+ Tambah ukuran</button>', "lp-prf-satu") +
+      // Standar produksi: yang memegang dokumennya kliennya, jadi dia yang mengunggah -- sekali, lalu ikut di SPK setiap ordernya.
+      bagian("Standar produksi", "Dokumen standar kerja, misalnya standar jahitan dan finishing. Cukup diunggah sekali, lalu ikut di surat perintah kerja setiap order.",
+        '<div class="lp-prf-dokumen"><div id="lp-standar-daftar"></div>' +
+          '<label class="lp-prf-medan"><span id="lp-standar-lbl-file"></span>' +
+          '<input accept="image/*,application/pdf" id="lp-standar-file" multiple="multiple" type="file"/></label></div>' +
+        '<label class="lp-prf-medan">Ringkasan singkat (opsional)' +
+          '<textarea id="lp-standar-catatan" placeholder="Ikut tercetak di surat perintah kerja" rows="4">' + rjdEscapeHtml_(p.standarCatatan || "") + '</textarea></label>') +
+      '<div class="lp-prf-simpan"><span id="lp-profil-status" role="status"></span>' +
+        '<button id="lp-profil-simpan-btn" onclick="lpSimpanProfil()" type="button">Simpan perubahan</button></div>' +
     '</div>';
   lpRenderStandarDaftar_(p.standarUrl);
   lpRenderSCKlien_(p.sizeChartDefault);
+
+  // Simpan menggambar ulang lembar ini, jadi kabar berhasilnya ditulis di lembar yang baru.
+  if(window.LP_PROFIL_TERSIMPAN){
+    window.LP_PROFIL_TERSIMPAN = false;
+    lpStatusProfil_("Perubahan tersimpan.", "beres");
+    lpFokusSimpan_();
+    const kabar = document.getElementById("lp-profil-status");   // milik lembar ini: disimpan lagi dalam lima detik = lembar baru, kabarnya tidak ikut terhapus
+    setTimeout(function(){ if(kabar.isConnected && !window.LP_PROFIL_KOTOR) lpStatusProfil_("", ""); }, 5000);
+  }
+  if(!form.dataset.pantau){
+    form.dataset.pantau = "1";
+    form.addEventListener("input", lpProfilBerubah_);
+    form.addEventListener("change", lpProfilBerubah_);
+    form.addEventListener("click", function(e){ if(e.target.closest(".of-warna-remove, .lp-standar-hapus")) lpProfilBerubah_(); });
+  }
+}
+
+/** Baris kabar di sebelah tombol simpan, melekat di dasar layar selama ada isinya. jenis: "ubah", "gagal", "beres", atau kosong. */
+function lpStatusProfil_(teks, jenis){
+  const el = document.getElementById("lp-profil-status");
+  if(!el) return;
+  if(el.textContent !== teks) el.textContent = teks;   // dipanggil tiap ketikan: kalimat yang sama tidak dibacakan ulang oleh pembaca layar
+  el.parentNode.className = "lp-prf-simpan" + (jenis ? " " + jenis : "");
+}
+function lpProfilBerubah_(){
+  window.LP_PROFIL_KOTOR = true;
+  lpStatusProfil_("Ada perubahan yang belum disimpan.", "ubah");
+}
+/** Tombol Simpan dimatikan, lalu lembarnya diganti, jadi fokus papan ketik jatuh ke halaman. Dikembalikan kalau orangnya belum pindah ke tempat lain. */
+function lpFokusSimpan_(){
+  const btn = document.getElementById("lp-profil-simpan-btn");
+  if(btn && (!document.activeElement || document.activeElement === document.body)) btn.focus({ preventScroll: true });
 }
 
 /**
@@ -1050,13 +1182,14 @@ function lpTambahBarisSCKlien_(prefill){
   const b = document.createElement("tr");
   b.className = "of-sc-baris";
   b.innerHTML =
-    '<td class="of-td-sc-nama"><input class="of-f-sc-nama" placeholder="nama ukuran (mis. Lingkar Dada)" type="text"/></td>' +
+    '<td class="of-td-sc-nama"><input aria-label="Bagian yang diukur" class="of-f-sc-nama" placeholder="Lingkar dada" type="text"/></td>' +
     LP_SC_SIZE.map(function(sz){
-      return '<td class="of-td-sc-nilai"><input class="of-f-sc-nilai" data-size="' + sz + '" placeholder="-" type="text"/></td>';
+      return '<td class="of-td-sc-nilai"><input aria-label="Ukuran ' + sz + '" class="of-f-sc-nilai" data-size="' + sz + '" placeholder="-" type="text"/></td>';
     }).join("") +
-    '<td class="of-td-aksi"><button class="of-warna-remove" onclick="this.closest(\'.of-sc-baris\').remove()" title="Hapus" type="button">&#10005;</button></td>';
+    '<td class="of-td-aksi"><button aria-label="Hapus baris ini" class="of-warna-remove" onclick="this.closest(\'.of-sc-baris\').remove()" title="Hapus baris ini" type="button">&#10005;</button></td>';
   wadah.appendChild(b);
-  if(prefill){
+  if(!prefill) b.querySelector(".of-f-sc-nama").focus();
+  else {
     b.querySelector(".of-f-sc-nama").value = prefill.nama || "";
     b.querySelectorAll(".of-f-sc-nilai").forEach(function(inp){
       const v = (prefill.perSize || {})[inp.dataset.size];
@@ -1087,17 +1220,18 @@ function lpBacaSCKlien_(){
     .filter(function(x){ return x.nama && Object.keys(x.perSize).length; });
 }
 
-/** Daftar dokumen standar tersimpan, tiap dokumen bisa dilepas satuan. */
+/** Daftar dokumen standar tersimpan, tiap dokumen bisa dilepas satuan. Tautannya datang dari isian klien: hanya http(s) yang bisa diklik. */
 function lpRenderStandarDaftar_(urlGabungan){
   const wadah = document.getElementById("lp-standar-daftar");
   if(!wadah) return;
   const urls = String(urlGabungan || "").split(";").map(function(u){ return u.trim(); }).filter(Boolean);
   if(!urls.length){ wadah.innerHTML = ""; lpPerbaruiLabelStandar_(); return; }
-  wadah.innerHTML = '<div class="lp-standar-lbl-simpan">Dokumen tersimpan</div>' +
+  wadah.innerHTML = '<div class="lp-prf-medan">Dokumen tersimpan</div>' +
     urls.map(function(u, i){
+      const href = rjdHrefAman_(u), nama = "Dokumen " + (i + 1);
       return '<div class="lp-standar-item" data-url="' + rjdEscapeHtml_(u) + '">' +
-        '<a href="' + u + '" rel="noopener" target="_blank">&#128196; Dokumen ' + (i + 1) + '</a>' +
-        '<button class="lp-standar-hapus" onclick="lpHapusStandar(this)" title="Lepas dokumen ini" type="button">&#10005;</button>' +
+        (href ? '<a' + href + ' rel="noopener" target="_blank">' + nama + '</a>' : '<span>' + nama + '</span>') +
+        '<button class="lp-standar-hapus" onclick="lpHapusStandar(this)" type="button">Lepas</button>' +
       '</div>';
     }).join("");
   lpPerbaruiLabelStandar_();
@@ -1117,8 +1251,8 @@ function lpPerbaruiLabelStandar_(){
   if(!lbl) return;
   const ada = document.querySelectorAll("#lp-standar-daftar .lp-standar-item").length;
   lbl.textContent = ada
-    ? "Tambah dokumen (yang tersimpan di atas TETAP ada)"
-    : "Unggah dokumen (PDF/gambar, boleh lebih dari satu)";
+    ? "Tambah dokumen (yang tersimpan tetap ada)"
+    : "Unggah dokumen (PDF atau gambar, boleh lebih dari satu)";
 }
 
 function lpTampilkanEmailSlot(nomor){
@@ -1133,9 +1267,15 @@ function lpTampilkanEmailSlot(nomor){
 
 async function lpSimpanProfil(){
   const btn = document.getElementById("lp-profil-simpan-btn");
-  const statusEl = document.getElementById("lp-profil-status");
-  btn.disabled = true;
-  statusEl.textContent = "Menyimpan...";
+  // Selama menyimpan isiannya terkunci: sesudah berhasil lembarnya digambar ulang dari server, dan ketikan di sela itu akan hilang.
+  const kunci = function(ya){
+    btn.disabled = ya;
+    document.querySelectorAll("#lp-profil-form .lp-prf-bagian").forEach(function(b){ b.inert = ya; });
+  };
+  const gagal = function(teks){ if(btn.isConnected){ kunci(false); lpStatusProfil_(teks, "gagal"); lpFokusSimpan_(); } };   // tidak terpasang lagi = staf sudah pindah klien
+  kunci(true);
+  window.LP_PROFIL_KOTOR = true;   // Refresh di sela menyimpan tidak mengganti lembarnya
+  lpStatusProfil_("Menyimpan...", "ubah");
 
   // Dokumen standar dibaca jadi base64 dulu -- makanya fungsi ini async.
   // Dikirim TERPISAH dari daftar yang dipertahankan supaya klien bisa
@@ -1145,8 +1285,7 @@ async function lpSimpanProfil(){
     const fEl = document.getElementById("lp-standar-file");
     standarFileList = await ofBacaBanyakFileSebagaiBase64_(fEl ? fEl.files : null);
   } catch(errFile) {
-    btn.disabled = false;
-    statusEl.textContent = "Gagal membaca file: " + (errFile.message || errFile);
+    gagal("Gagal membaca berkas: " + (errFile.message || errFile));
     return;
   }
 
@@ -1179,20 +1318,15 @@ async function lpSimpanProfil(){
   fetch(lpApiUrlUniversal_(), { method: "POST", body: JSON.stringify(body) })
     .then(function(r){ return r.json(); })
     .then(function(data){
-      btn.disabled = false;
-      statusEl.textContent = data.success ? "Tersimpan." : (data.error || "Gagal menyimpan.");
-      if(data.success){
-        // Muat ulang profil supaya dokumen yang baru diunggah langsung muncul
-        // di daftar & input file kembali kosong (kalau tidak, menekan Simpan
-        // dua kali akan mengunggah file yang sama untuk kedua kalinya).
-        setTimeout(function(){ statusEl.textContent = ""; }, 3000);
-        lpFetchProfilDanOrderan(window.LP_PROFIL_ID_KLIEN_SAAT_INI || null);
-      }
+      if(!data.success){ gagal(data.error || "Gagal menyimpan."); return; }
+      if(!btn.isConnected) return;
+      // Muat ulang profil supaya dokumen yang baru diunggah langsung muncul di daftar & input file kembali kosong (kalau tidak, menekan
+      // Simpan dua kali akan mengunggah file yang sama untuk kedua kalinya). Isiannya tetap terkunci sampai lembar yang baru tergambar.
+      window.LP_PROFIL_KOTOR = false;
+      window.LP_PROFIL_TERSIMPAN = true;
+      lpFetchProfilDanOrderan(window.LP_PROFIL_ID_KLIEN_SAAT_INI || null);
     })
-    .catch(function(){
-      btn.disabled = false;
-      statusEl.textContent = "Gagal menghubungi server.";
-    });
+    .catch(function(){ gagal("Gagal menghubungi server. Coba simpan lagi."); });
 }
 
 const LP_ORDERAN_STATUS_BADGE_CLASS = {
@@ -1898,7 +2032,7 @@ function ofIsiFotoLama_(card, urlGabungan){
             ? '<img alt="Foto Desain" loading="lazy" src="https://drive.google.com/thumbnail?id=' + id + '&amp;sz=w200"/>'
             : '<span class="of-foto-nolink">file</span>';
           return '<div class="of-foto-item" data-url="' + rjdEscapeHtml_(u) + '">' +
-            '<a href="' + u + '" rel="noopener" target="_blank" title="Buka foto">' + isi + '</a>' +
+            '<a' + rjdHrefAman_(u) + ' rel="noopener" target="_blank" title="Buka foto">' + isi + '</a>' +
             '<button class="of-foto-hapus" onclick="ofHapusFotoLama(this)" title="Lepas foto ini dari order" type="button">&#10005;</button>' +
           '</div>';
         }).join("") +
@@ -2585,7 +2719,7 @@ function ofRenderSizeRowUntukItem_(card){
   const head = card.querySelector(".of-f-matrixhead");
   if(head){
     head.innerHTML = '<th class="of-th-warna">Warna *</th>' +
-      slotKain.map(function(n){ return '<th class="of-th-kain">' + n + '</th>'; }).join("") +
+      slotKain.map(function(n){ return '<th class="of-th-kain">' + rjdEscapeHtml_(n) + '</th>'; }).join("") +
       sizes.map(function(s){ return '<th class="of-th-size">' + s + '</th>'; }).join("") +
       '<th class="of-th-total">Total</th>' +
       (adaHarga ? '<th class="of-th-harga">Harga/pcs</th>' : '') +
@@ -2846,9 +2980,10 @@ function rjdTotalQtyWarna_(it){
 function renderOrderanList(daftar, filter){
   const listEl = document.getElementById("lp-orderan-list");
   const filtered = (filter === "semua") ? daftar : daftar.filter(function(g){ return g.status === filter; });
+  lpJumlahOrder_(filtered.length ? filtered.length + " order" + (filter === "semua" ? "" : " " + filter.toLowerCase()) : "");   // kosong: daftarnya sendiri sudah mengatakannya
 
   if(!filtered.length){
-    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">Belum ada order request untuk filter ini.</p>';
+    listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:14px">' + (filter === "semua" && lpDiPeriode_() ? "Tidak ada order yang diajukan" + lpDiPeriode_() : "Belum ada order request untuk filter ini") + '.</p>';
     return;
   }
 
@@ -2995,7 +3130,7 @@ function lpBukaFormOrderBaru(ev){
     return false;
   }
   var bannerStaff = staffMode
-    ? '<div class="lp-order-staff-banner">MODE STAFF &#183; order diajukan atas nama <b>' + idKlienStaff + '</b></div>'
+    ? '<div class="lp-order-staff-banner">MODE STAFF &#183; order diajukan atas nama <b>' + rjdEscapeHtml_(idKlienStaff) + '</b></div>'
     : '';
 
   var overlay = document.createElement("div");
@@ -3180,6 +3315,7 @@ async function lpKirimOrderBaru(){
   .then(function(data){
     if(data.success){
       lpTutupFormOrderBaru();
+      lpLepasSaringanOrderan_();
       alert(data.sudahTercatat ? rjdPesanOrderSudahTercatat_(data.idOrderRequest)
         : "Order berhasil dikirim.\nNomor pengajuan: " + data.idOrderRequest +
           "\n\nTim kami akan meninjau pengajuan ini dan menghubungi Anda lewat WhatsApp.");
@@ -3220,7 +3356,7 @@ function lpBukaEditOrder(idOrderRequest){
     '<div class="lp-edit-modal">' +
       '<div class="lp-edit-modal-head">' +
         '<div><div class="lp-edit-modal-title">Edit Order</div>' +
-        '<div class="lp-edit-modal-sub">' + g.idOrderRequest + '</div></div>' +
+        '<div class="lp-edit-modal-sub">' + rjdEscapeHtml_(g.idOrderRequest) + '</div></div>' +
         '<button class="lp-edit-close" onclick="lpTutupEditOrder()" type="button">&#10005;</button>' +
       '</div>' +
       '<div class="lp-edit-modal-body">' +
@@ -3234,7 +3370,7 @@ function lpBukaEditOrder(idOrderRequest){
             // teks lalu disimpan balik, kolom tanggal di sheet keisi TEKS dan
             // Deadline Pengiriman di SD Purchase Order jadi "tidak valid".
             // Pakai versi ISO dari backend (targetTanggalKirimIso).
-            '<input type="date" id="lp-edit-target" value="' + rjdTanggalKeIso_(g) + '"/></label>' +
+            '<input type="date" id="lp-edit-target" value="' + rjdEscapeHtml_(rjdTanggalKeIso_(g)) + '"/></label>' +
           '<div class="of-jadwal-wrap">' +
             '<div class="of-jadwal-lbl">Jadwal Kirim Bertahap (opsional -- isi kalau pengiriman dipecah)</div>' +
             '<div class="of-jadwal" id="lp-edit-jadwal"></div>' +
@@ -3242,7 +3378,7 @@ function lpBukaEditOrder(idOrderRequest){
           '</div>' +
             '<div class="of-jadwal-wrap">' +'<div class="of-jadwal-lbl">Kain Dari Klien (opsional -- kain yang Anda kirim ke RJD)</div>' +'<div id="lp-edit-kaink"></div>' +'<button class="of-jadwal-add" onclick="ofTambahBarisKainKlien_(\'lp-edit-kaink\')" type="button">+ Tambah Kain</button>' +'</div>' +
           '<label style="display:block;margin-top:14px">Catatan Tambahan' +
-            '<textarea id="lp-edit-catatan-klien" class="rjd-autogrow" rows="2">' + (g.catatanKlien || "") + '</textarea></label>' +
+            '<textarea id="lp-edit-catatan-klien" class="rjd-autogrow" rows="2">' + rjdEscapeHtml_(g.catatanKlien || "") + '</textarea></label>' +
           fileLamaHtml +
           '<label style="display:block;margin-top:14px"><span id="lp-edit-file-lbl">File Lainnya (opsional, misal size pack, foto referensi umum)</span>' +
             '<input type="file" id="lp-edit-file-lainnya" multiple="multiple"/></label>' +
@@ -4903,6 +5039,8 @@ function rjdJamPendek_(d) { return String(d.getHours()).padStart(2, "0") + "." +
       '<button id="rjd-sesi-ulang" style="width:100%;padding:13px 0;background:#17212F;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer" type="button">Login ulang</button></div>';
     document.body.appendChild(layar);
     document.getElementById("rjd-sesi-ulang").onclick = function () {
+      // Halaman yang bisa menerima login baru tanpa dimuat ulang (portal klien): isian yang belum terkirim tetap ada di layarnya.
+      if (typeof window.rjdLoginUlangDiTempat_ === "function") { layar.remove(); sudahTampil = false; window.rjdLoginUlangDiTempat_(); return; }
       // Hapus DIAM (bukan "keluar"): login Google yang habis di satu halaman tidak boleh mencabut sesi perangkat kelas lain.
       rjdSesiHapusDiam_("db_session");
       window.location.reload();

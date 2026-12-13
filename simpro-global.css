@@ -135,8 +135,11 @@ nav{
    nempel bareng di 1 halaman Dashboard, function switch-nya nggak saling senggol.
    Gaya kartu -- sama pola visualnya kayak card di Kontrol Data (.db-stat-card/
    .db-card-btn): kotak putih, border-bottom nyala pas aktif, bukan underline tab biasa. */
-#lp-section-tabs{border-bottom:none;gap:10px}
-.lp-detail-tab{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;flex:1;min-width:max-content;margin:0;cursor:pointer;background:var(--white);border:1px solid var(--line);border-bottom:3px solid transparent;border-radius:12px;padding:16px 18px;box-sizing:border-box;font-family:'Archivo',sans-serif;font-weight:700;font-size:14px;color:var(--ink-soft);text-align:center;white-space:nowrap;transition:all .15s}
+/* Garis kotak tab dan kartunya UTUH di keempat sisi (Femri 13 Des 2026: "perbaiki juga garis tipis yang terpotong bagian bawahnya").
+   Dulu kartunya tanpa garis bawah dan kotak tab bergaris bawah 3px transparan. Garis bawah tab biasa sekarang 1px, garis merah tab aktif
+   tetap 3px; selisih 2px itu diisi padding bawah di simpro-tracking.css, supaya tinggi tab dan letak tulisannya sama saat berpindah. */
+#lp-section-tabs{gap:10px}
+.lp-detail-tab{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;flex:1;min-width:max-content;margin:0;cursor:pointer;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-sizing:border-box;font-family:'Archivo',sans-serif;font-weight:700;font-size:14px;color:var(--ink-soft);text-align:center;white-space:nowrap;transition:all .15s}
 .lp-detail-tab:hover:not(.active){box-shadow:0 0 0 1px var(--ink-soft) inset}
 .lp-detail-tab.active{color:var(--ink);border-bottom:3px solid var(--thread);box-shadow:0 1px 3px rgba(20,33,61,.06),0 2px 8px rgba(20,33,61,.05)}
 .lp-detail-panel{margin-top:16px}
@@ -218,45 +221,11 @@ nav{
 .lp-section-title{font-family:'Archivo',sans-serif;font-weight:800;font-size:18px;margin:40px 0 16px;padding-top:24px;border-top:1px solid var(--line)}
 .lp-section-title.first{margin-top:0;padding-top:0;border-top:none}
 
-.lp-panel-frame{
-  position:relative;
-  background:var(--paper-2);
-  border:1px solid var(--line);
-  border-radius:14px;
-  box-shadow:inset 0 2px 6px rgba(20,33,61,.06), 0 1px 2px rgba(20,33,61,.04);
-  overflow:hidden;
-}
-.lp-panel-frame::before,
-.lp-panel-frame::after{
-  content:"";
-  position:absolute;
-  left:0;right:0;
-  height:26px;
-  pointer-events:none;
-  z-index:2;
-}
-.lp-panel-frame::before{
-  top:0;
-  background:linear-gradient(to bottom, #EFECE4 0%, rgba(239,236,228,0) 100%);
-}
-.lp-panel-frame::after{
-  bottom:0;
-  background:linear-gradient(to top, #EFECE4 0%, rgba(239,236,228,0) 100%);
-}
-.lp-panel-scroll{
-  height:820px;
-  overflow-y:auto;
-  padding:16px 10px 16px 16px;
-}
-.lp-panel-scroll::-webkit-scrollbar{width:6px}
-.lp-panel-scroll::-webkit-scrollbar-track{background:transparent}
-.lp-panel-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
-.lp-order-frame{margin-bottom:8px}
-.lp-order-panel{max-height:860px}
+/* NISAN: kontainer gulir .lp-panel-frame / .lp-panel-scroll (tinggi 820/620px, gradasi krem atas-bawah) DIHAPUS, keputusan Femri 13 Des 2026:
+   daftar Produksi, Pengiriman, dan Tagihan di portal klien mengalir di halaman seperti tab Orderan. Kelasnya masih ada di markup template
+   (pengait animasi kartu di simpro-tracking.css), tapi tidak lagi membatasi tinggi maupun menggambar kotak. */
 
 @media (max-width:900px){
-  .lp-panel-scroll{height:620px;overflow-y:auto;padding:14px 8px 14px 14px}
-  .lp-order-panel{height:680px}
   .lp-section-title{margin:24px 0 12px;padding-top:16px;font-size:16px}
   .lp-order-card{padding:16px}
   .lp-invoice-card,.lp-shipment-card{padding:14px 16px}
@@ -2073,7 +2042,7 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
  * top: 72px = kepala halaman 68 px + 4 px napas, angka yang sama dengan .sp-navwrap. */
 
 /* Tanda "masih ada tab di luar layar": bayangan tipis di tepi yang terpotong. Dipasang sebagai latar kotak yang MENGGULIR: deret Kas &
-   Upah di bawah ini, dan .sp-tabs (Produksi, v510). Dua lapis pertama (putih, local) ikut tergulung dan menutup bayangan begitu ujungnya
+   Upah di bawah ini, .sp-tabs (Produksi, v510) dan .lp-section-tabs (portal klien). Dua lapis pertama (putih, local) ikut tergulung dan menutup bayangan begitu ujungnya
    tercapai; deret yang muat seluruhnya tidak bertanda apa-apa. Tanpa ini tepi layar bisa memotong deret TEPAT di antara dua pil --
    terukur di Upah 390 px: tab keempat tidak meninggalkan jejak sama sekali. Lapis bayangannya masuk 1 px dari tepi kotak: pas di tepi,
    piksel setengah-tertutupnya bocor jadi garis samar di tengah kartu. */

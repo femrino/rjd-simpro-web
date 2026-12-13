@@ -23,6 +23,7 @@ function lpShow(id){
 }
 
 let LP_ID_TOKEN = null; // disimpan supaya bisa re-fetch saat staff ganti pilihan klien di dropdown
+let LP_DATA_KE = 0; // nomor urut permintaan data utama. Jawaban dan kegagalan yang lebih lama dibuang: klien yang sudah diganti, atau orangnya sudah keluar
 
 /**
  * Cache token login ke localStorage biar refresh browser nggak perlu ngulang proses
@@ -56,7 +57,7 @@ function handleGoogleLogin(response){
   lpShow("lp-loading");
   LP_ID_TOKEN = response.credential;
   lpSaveToken(response.credential);
-  fetchDashboard(null);
+  fetchDashboard(document.getElementById("lp-klien-selector").value || null);   // terisi = staf yang sesinya habis: kembali ke klien yang sedang dibukanya
 }
 
 /**
@@ -65,29 +66,50 @@ function handleGoogleLogin(response){
  * — penting buat kasus ganti akun di komputer/HP yang dipakai bareng.
  */
 function lpLogout(){
-  LP_ID_TOKEN = null;
-  lpClearCachedToken();
   if(typeof google !== "undefined" && google.accounts){
     google.accounts.id.disableAutoSelect();
   }
   const hero = document.getElementById("lp-hero");
   if(hero) hero.style.display = "";
-  const navLogout = document.getElementById("lp-nav-logout");
-  if(navLogout) navLogout.classList.add("hidden");
-  const navRefresh = document.getElementById("lp-nav-refresh");
-  if(navRefresh) navRefresh.classList.add("hidden");
-  const navDash = document.getElementById("lp-nav-dashboard");
-  if(navDash) navDash.classList.add("hidden");
+  // Yang masuk berikutnya mulai dari awal, klien yang sama sekalipun: isian, periode, dan klien pilihan staf tidak terbawa.
+  window.LP_KLIEN_KINI = window.LP_KLIEN_DIMUAT = null;
+  window.LP_PERIODE = "semua";
+  document.getElementById("lp-klien-selector").innerHTML = "";
+  lpKeLayarMasuk_();
+}
+
+/** Token dibuang, layar masuk ditampilkan. Isi halamannya tetap ada di baliknya. */
+function lpKeLayarMasuk_(){
+  LP_ID_TOKEN = null;
+  LP_DATA_KE++;
+  lpClearCachedToken();
+  ["lp-nav-logout", "lp-nav-refresh", "lp-nav-dashboard"].forEach(function(id){
+    const el = document.getElementById(id);
+    if(el) el.classList.add("hidden");
+  });
   lpShow("lp-login-box");
 }
 
+/**
+ * Login Google hanya berlaku sekitar satu jam. Kalau habis di tengah mengisi Profil atau form order, orangnya masuk lagi TANPA memuat ulang halaman,
+ * jadi isian yang belum terkirim masih ada sesudahnya. Dipanggil tombol di lapisan "Sesi login berakhir" (simpro-global.js). Form order yang sedang
+ * terbuka disembunyikan selama itu (kelas lp-masuk-lagi), karena lapisannya menutupi layar masuk; renderOrders menampilkannya lagi.
+ */
+window.rjdLoginUlangDiTempat_ = function(){
+  if(!document.getElementById("google-signin-btn").firstChild){ location.reload(); return; }   // tombol Google tidak sempat terpasang
+  document.body.classList.add("lp-masuk-lagi");
+  lpKeLayarMasuk_();
+};
+
 function fetchDashboard(filterKlienId){
+  const urut = ++LP_DATA_KE;
   fetch(LP_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: LP_ID_TOKEN, filterKlienId: filterKlienId })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    if(urut !== LP_DATA_KE) return;
     if(data.error){
       lpClearCachedToken(); // token ditolak backend (bukan cuma expired) -> jangan dipakai lagi pas refresh berikutnya
       document.getElementById("lp-error-message").textContent = data.error;
@@ -107,6 +129,7 @@ function fetchDashboard(filterKlienId){
     renderOrders(data);
   })
   .catch(function(){
+    if(urut !== LP_DATA_KE) return;
     document.getElementById("lp-error-message").textContent = "Gagal menghubungi server. Coba beberapa saat lagi.";
     lpShow("lp-error");
   });
@@ -116,31 +139,24 @@ var LP_REFRESHING = false; // cegah klik dobel numpuk request bareng
 
 /**
  * Refresh data TANPA reload browser -- dipanggil dari tombol ikon di nav bar
- * (sebelah tombol Keluar). Beda dari fetchDashboard() biasa (dipakai pas login/ganti
- * klien, yang selalu reset ke tab "Produksi" + filter "Aktif"): di sini tab
- * & filter yang lagi dibuka user DIINGAT dulu, terus dipulihkan lagi setelah render
- * ulang -- biar refresh nggak "melempar" user keluar dari tab yang lagi mereka lihat.
+ * (sebelah tombol Keluar). Tab, tombol saringan, periode, letak gulungan, dan isian yang sedang diketik
+ * tetap di tempatnya: renderOrders mempertahankannya selama kliennya sama. Dulu keadaannya dibaca saat
+ * tombolnya ditekan lalu "dipulihkan" saat jawabannya tiba, jadi yang diganti di sela itu dikembalikan ke
+ * yang lama (13 Des 2026).
  * Kalau gagal (jaringan error dll), gagal diam-diam -- data lama yang udah kebuka
  * TETAP ditampilkan (nggak dilempar ke layar error penuh), cuma ikon tombol kasih
  * tanda merah sebentar, biar user nggak kehilangan konteks yang lagi dilihat.
  */
 function lpRefreshData(){
-  if(LP_REFRESHING) return;
+  // Klien baru sedang dimuat: jawabannya sudah di jalan, dan Refresh yang gagal akan meninggalkan layar "memuat" selamanya.
+  if(LP_REFRESHING || !document.getElementById("lp-loading").classList.contains("hidden")) return;
   LP_REFRESHING = true;
+  const urut = ++LP_DATA_KE;
 
   const btn = document.getElementById("lp-nav-refresh");
   const icon = document.getElementById("lp-refresh-icon");
   if(btn) btn.disabled = true;
   if(icon) icon.classList.add("spinning");
-
-  const activeTabEl = document.querySelector(".lp-section-tab.active");
-  const activeSection = activeTabEl ? activeTabEl.dataset.section : "produksi";
-  const activeOrderToggle = document.querySelector("#lp-order-toggles .lp-toggle.active");
-  const activeOrderFilter = activeOrderToggle ? activeOrderToggle.dataset.filter : "aktif";
-  const activeShipToggle = document.querySelector("#lp-shipment-toggles .lp-toggle.active");
-  const activeShipFilter = activeShipToggle ? activeShipToggle.dataset.filter : "semua";
-  const activeInvToggle = document.querySelector("#lp-invoice-toggles .lp-toggle.active");
-  const activeInvFilter = activeInvToggle ? activeInvToggle.dataset.filter : "semua";
 
   const selector = document.getElementById("lp-klien-selector");
   const currentKlienId = (selector && selector.value) ? selector.value : null;
@@ -151,6 +167,7 @@ function lpRefreshData(){
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    if(urut !== LP_DATA_KE) return;
     if(data.error){
       // Token beneran ditolak backend (misal akses dicabut) -- ini kasus yang wajar
       // dilempar ke layar error penuh, sama kayak fetchDashboard biasa.
@@ -169,17 +186,9 @@ function lpRefreshData(){
       return;
     }
     renderOrders(data);
-    // Pulihkan tab & filter yang lagi dibuka user sebelum refresh
-    switchSectionTab(activeSection);
-    const orderBtn = document.querySelector("#lp-order-toggles .lp-toggle[data-filter='" + activeOrderFilter + "']");
-    if(orderBtn) orderBtn.click();
-    const shipBtn = document.querySelector("#lp-shipment-toggles .lp-toggle[data-filter='" + activeShipFilter + "']");
-    if(shipBtn) shipBtn.click();
-    const invBtn = document.querySelector("#lp-invoice-toggles .lp-toggle[data-filter='" + activeInvFilter + "']");
-    if(invBtn) invBtn.click();
-    lpUpdateLastRefreshed();
   })
   .catch(function(){
+    if(urut !== LP_DATA_KE) return;
     // Gagal diam-diam -- kasih tanda merah sebentar di ikon, bukan nutup data yang lagi kebuka.
     if(btn){
       btn.classList.add("nav-icon-btn--error");
@@ -210,6 +219,8 @@ function lpUpdateLastRefreshed(){
  * memakai area lp-results (sembunyikan section dashboard sampai klien dipilih).
  */
 function renderInternalKlienPicker(data){
+  const muat = document.getElementById("lp-loading");   // dulu tidak disembunyikan: tulisan "MEMUAT DATA..." tertinggal di atas pemilihnya
+  if(muat) muat.classList.add("hidden");
   const bar = document.getElementById("lp-internal-bar");
   bar.classList.remove("hidden");
   const navDash = document.getElementById("lp-nav-dashboard");
@@ -258,20 +269,33 @@ function renderInternalKlienPicker(data){
 }
 
 function renderOrders(data){
+  // Klien yang sama dimuat lagi (Refresh, atau masuk lagi sesudah sesi habis): orangnya tidak dipindahkan ke mana pun.
+  const tetap = window.LP_KLIEN_KINI === lpKunciKlien_(data);
+  if(document.body.classList.contains("lp-masuk-lagi")){
+    document.body.classList.remove("lp-masuk-lagi");
+    if(!tetap){ lpTutupFormOrderBaru(); lpTutupEditOrder(); lpTutupPreviewOrder(); }   // yang masuk orang lain: form order yang ditinggalkan bukan miliknya
+    else {
+      const sebab = document.getElementById("lp-order-error");   // "Login gagal diverifikasi" sudah tidak berlaku, di form order maupun di Profil
+      if(sebab) sebab.classList.add("hidden");
+      if(window.LP_PROFIL_KOTOR) lpProfilBerubah_();
+    }
+  }
   lpUpdateLastRefreshed();
   const hero = document.getElementById("lp-hero");
   if(hero) hero.style.display = "none";
 
   // Munculkan lagi semua section dashboard (kalau sebelumnya disembunyikan oleh renderInternalKlienPicker)
+  const tab = document.querySelector(".lp-detail-tab.active");
   document.querySelectorAll("#lp-results > *").forEach(function(el){
-    el.style.display = "";
+    el.style.display = el.dataset.panel && tab && el.dataset.panel !== tab.dataset.section ? "none" : "";   // panel tab lain tidak ikut muncul
   });
 
-  if(data.role === "internal"){
-    const bar = document.getElementById("lp-internal-bar");
-    bar.classList.remove("hidden");
-    const navDash = document.getElementById("lp-nav-dashboard");
-    if(navDash) navDash.classList.remove("hidden");
+  // Bar staf mengikuti siapa yang masuk SEKARANG: sesudah staf keluar, klien yang masuk di peramban yang sama tidak melihatnya.
+  const internal = data.role === "internal";
+  document.getElementById("lp-internal-bar").classList.toggle("hidden", !internal);
+  const navDash = document.getElementById("lp-nav-dashboard");
+  if(navDash) navDash.classList.toggle("hidden", !internal);
+  if(internal){
     document.getElementById("lp-staff-nama").textContent = data.staffNama;
 
     const selector = document.getElementById("lp-klien-selector");
@@ -293,8 +317,8 @@ function renderOrders(data){
 
   // Isi konten (nama klien, 3 sub-tab) -- FUNGSI BERSAMA, sama persis yang dipakai
   // tab "Detail Klien" di Dashboard. Lihat komentar di definisinya (bagian script global).
-  lpRenderKlienData(data);
-  lpSetupFilterPeriode(data); // isi dropdown periode & simpan data mentah buat filter
+  lpSetupFilterPeriode(data); // pilihan periode + data mentah buat filter; lebih dulu, supaya periode klien sebelumnya sudah dilepas saat daftar digambar
+  lpRenderKlienData(lpSaringPeriode_(data), { tetap: tetap });
 
   lpShow("lp-results");
 }
@@ -311,15 +335,54 @@ setupToggleGroup("lp-invoice-toggles", function(filterVal){
   renderInvoices(window.LP_INVOICES || [], filterVal);
 });
 
-setupToggleGroup("lp-orderan-toggles", function(filterVal){
-  renderOrderanList(window.LP_ORDERAN || [], filterVal);
-});
+setupToggleGroup("lp-orderan-toggles", lpTampilkanOrderan_);
+
+/**
+ * Susunan atas portal (Femri 13 Des 2026). Markup-nya milik template Blogger; dua bagian dipindah dari sini supaya tidak perlu tempel template:
+ * saringan periode menumpang di kartu tab, dan tombol Ajukan Order Baru duduk di ujung baris saringan tab Orderan.
+ */
+(function lpSusunAtas_(){
+  const deret = document.getElementById("lp-section-tabs"), periode = document.getElementById("lp-filter-periode");
+  if(deret && periode){
+    const kartu = document.createElement("div");
+    kartu.id = "lp-tabkartu";
+    kartu.className = "lp-tabkartu";
+    deret.parentNode.insertBefore(kartu, deret);
+    kartu.appendChild(deret);
+    kartu.appendChild(periode);
+  }
+  const ajukan = document.querySelector(".lp-cta-ajukan-order"), saringan = document.getElementById("lp-orderan-toggles");
+  if(ajukan && saringan){
+    const jumlah = document.createElement("span");   // diisi lpJumlahOrder_; hanya tampil di HP, di kiri tombolnya
+    jumlah.id = "lp-orderan-jumlah";
+    jumlah.setAttribute("role", "status");
+    saringan.appendChild(jumlah);
+    saringan.appendChild(ajukan);
+  }
+})();
 
 document.querySelectorAll(".lp-detail-tab").forEach(function(tab){
   tab.addEventListener("click", function(){
     switchSectionTab(tab.dataset.section);
+    lpKeAwalTab_();
   });
 });
+
+/**
+ * Semua tab berbagi satu gulungan halaman (daftarnya tidak lagi di kontainer sendiri), jadi pindah tab atau mengganti periode dari tengah
+ * daftar panjang akan mendarat di tengah -- atau di bawah -- isi berikutnya. Sesudahnya halaman digulung ke awal isi tab itu, hanya kalau
+ * awalnya sudah lewat di balik deret tab; halaman tidak pernah digulung turun.
+ */
+function lpKeAwalTab_(){
+  const kartu = document.getElementById("lp-tabkartu");
+  const isi = Array.prototype.find.call(document.querySelectorAll(".lp-detail-panel"), function(p){ return p.offsetHeight > 0; });
+  if(!kartu || !isi || !isi.offsetParent) return;
+  const atas = isi.offsetParent.getBoundingClientRect().top + isi.offsetTop;   // bukan rect-nya: panel sedang beranimasi masuk
+  const lewat = kartu.getBoundingClientRect().bottom + 12 - atas;
+  if(lewat > 0) window.scrollBy({ top: -lewat, behavior: "instant" });
+}
+// Garis gulir deret tab disembunyikan (simpro-tracking.css). Tanpa baris ini, mouse biasa di jendela sempit tidak bisa mencapai tab terakhir.
+if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(document.getElementById("lp-section-tabs"));
 
 window.onload = function(){
   // Selalu siapkan tombol Google Sign-In DULUAN, apapun kondisinya — biar tombolnya selalu
