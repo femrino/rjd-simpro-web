@@ -46,6 +46,7 @@
 /* v449: overflow:hidden DICABUT -- ia memotong daftar kategori yang melayang (lihat blok v441 di bawah). Peninggalan unggahan pertama
    tanpa alasan tertulis; tidak ada anak berlatar yang perlu dipotong sudut bulatnya (diukur jalan160 L & AUDIT). */
 .ks-form-wrap { background: #fff; border: 1px solid var(--line, #E5E0D6); border-radius: 14px; margin-bottom: 14px; }
+.ks-form-wrap { scroll-margin-top: 132px; }   /* Koreksi menggulir ke sini: kepala halaman 68 + kartu tab 52 + jarak 12 */
 .ks-form-wrap > summary { list-style: none; cursor: pointer; padding: 11px 16px; font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 13.5px; color: var(--navy, #17212F); display: flex; align-items: center; gap: 8px; }
 .ks-form-wrap > summary::-webkit-details-marker { display: none; }
 .ks-form-wrap > summary::before { content: "+"; font-size: 16px; line-height: 1; width: 14px; }
@@ -60,6 +61,17 @@
 @media (hover: hover) { .ks-arah label:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }   /* garis navy; pilihan TERPILIH ((0,2,2), dua baris di bawah) tetap menang */
 .ks-arah input { accent-color: var(--navy, #17212F); }
 .ks-arah label:has(input:checked) { background: var(--navy, #17212F); color: #fff; border-color: var(--navy, #17212F); }
+/* Jenis transaksi SATU BARIS, di HP juga (Femri 13 Des 2026). Lingkaran radionya tidak digambar -- yang terpilih sudah terisi navy -- tetapi
+   kotaknya tetap ada selebar pilnya: papan tik, pembaca layar dan ketukan tetap mengenai radio yang asli. */
+.ks-form .ks-arah { flex-wrap: nowrap; }
+.ks-form .ks-arah label { position: relative; justify-content: center; padding: 8px 16px; white-space: nowrap; }
+.ks-form .ks-arah input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ks-form .ks-arah label:has(input:focus-visible) { outline: 2px solid var(--navy, #17212F); outline-offset: 2px; }
+@media (max-width: 571px) {
+  .ks-form .ks-arah { gap: 5px; }
+  .ks-form .ks-arah label { flex: 1 1 auto; box-sizing: border-box; min-height: 38px; padding: 0 2px; }
+  .ks-arah-sisa { display: none; }
+}
 .ks-f-tgl { flex: 1 1 150px; } .ks-f-akun { flex: 1 1 170px; } .ks-f-kat { flex: 2 1 200px; } .ks-f-rp { flex: 1 1 150px; }
 /* v441: kategori dicari dengan mengetik (ksPasangCariKategori_). <select> asli tetap ada sebagai sumber nilai, disembunyikan
    VISUAL (bukan display:none -- select_option & jalur .value tetap bekerja). (0,2,1) mengalahkan .ks-form select (0,1,1).
@@ -351,60 +363,112 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
 .ks-kpi-kaki { margin: 8px 0 0; font-size: 11.5px; }
 @media (max-width: 640px) { .ks-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ks-kpi-nilai { font-size: 17px; } }
 
-/* v406: pindah periode lebih cepat (lihat KS_INGATAN di simpro-kas.js). Judul bulan = pemilih: <select> transparan di atasnya
-   (font 16px supaya iOS tidak nge-zoom saat diketuk), panah kecil penanda bisa diklik. Selama bulan lain dimuat, data bulan
-   lama diredupkan dan tidak bisa diklik -- tetap terlihat, bukan layar kosong. */
-.ks-bulan-pilih { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; border-radius: 8px; padding: 2px 4px; }
-.ks-bulan-pilih:hover { background: rgba(23, 33, 47, .06); }
-.ks-bulan-pilih::after { content: "\25BE"; font-size: 13px; color: var(--ink-soft, #5F6B7A); }
-.ks-bulan-pilih select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; margin: 0; }
+/* v406: pindah periode lebih cepat (lihat KS_INGATAN di simpro-kas.js). Selama bulan lain dimuat, data bulan lama diredupkan dan tidak bisa
+   diklik -- tetap terlihat, bukan layar kosong. Pemilih bulannya sekarang tombol + kartu melayang, lihat TAB HALAMAN KAS di bawah. */
 .ks-badge.ks-badge-muat { background: #F4EFE6; color: #7A5B1E; }
 .ks-memuat { opacity: .45; pointer-events: none; transition: opacity .15s ease; }
-@media print { .ks-bulan-pilih::after { content: none; } .ks-bulan-pilih select { display: none; } }
 
 /* ============================================================
- * TAB HALAMAN KAS (v448 Femri 28 Nov 2026; rupanya diganti v509, Femri 12 Des 2026: "dibuat sama" dengan tab Produksi).
- * Rupa kartu & pil ada di SATU tempat, .rjd-tabkartu di simpro-global.css (dipakai juga halaman Upah) -- jangan menulis warna, huruf
- * atau jarak pil di sini lagi; salinan per halaman itulah yang membuat tabnya sempat berbeda-beda. Garis navy tab Kas (10 Des 2026)
- * ikut pergi dengan bentuk lamanya; tombol halaman Kas yang lain tetap bergaris navy (jalan206).
+ * TAB HALAMAN KAS (v448 Femri 28 Nov 2026; rupanya = Portal Klien sejak permintaan Femri 13 Des 2026).
+ * Rupa kartu & tab ada di SATU tempat, .rjd-tabkartu di simpro-global.css (dipakai juga halaman Upah) -- jangan menulis warna, huruf
+ * atau jarak tab di sini lagi; salinan per halaman itulah yang membuat tabnya sempat berbeda-beda.
  *
- * Yang tinggal di sini: PEMILIH BULAN yang menumpang di kartu tab. Permintaan Femri: "tetap satu baris dengan tab, atau kalau dua
- * baris rata kiri". Pemisahnya bukan ambang layar melainkan flex-wrap + space-between di kartunya: selama muat ia sebaris di ujung
- * kanan, begitu tidak muat ia turun dan -- sendirian di barisnya -- rata kiri. Peran dengan tab lebih sedikit otomatis tetap sebaris
- * di layar yang lebih sempit.
- * - Judul bulan dan status berlebar TETAP (cukup untuk "September 2026" dan "Memperbarui..."): tombol mundur / maju tidak lari dari
- *   bawah mouse saat bulan atau statusnya berganti, dan kartunya tidak bolak-balik satu-dua baris karena panjang tulisannya.
- * - Pita tanggung (kartu selebar isi 713-916 px) dengan lima tab: bentuk RINGKAS -- nama bulan disingkat ("Des 2026", data-pendek yang
- *   ditulis ksTulisJudulBulan_) dan statusnya pindah ke bawahnya. Tanpa ini pemilih bulan sudah turun ke baris kedua di jendela
- *   970 px; dengannya ia bertahan sebaris sampai 767 px.
- * - HP sempit (isi kartu di bawah 336 px, layar 360 px): nama bulan juga disingkat -- nama utuh + status terpotong 3 px di tepi kartu.
- * Kedua angka pita = lebar ISI kartu, terukur: lima tab 569 px + jarak + pemilih bulan. Dijaga jalan213 B & C di kedua sisi batas.
+ * Yang tinggal di sini: TOMBOL BULAN di ujung kartu, angkanya = saringan periode portal (#lp-periode-tombol / #lp-periode-kartu).
+ * Selalu satu baris dengan tab. Yang menyusut kalau ruangnya kurang, berurutan: lencana status (<= 1060 px, statusnya pindah ke baris
+ * keterangan saldo), nama tab (<= 779 px, data-pendek), panah mundur / maju (<= 659 px), lalu tombolnya jadi bulat berisi "Des 2026"
+ * (<= 571 px). Keempat ambang terukur dengan lima tab di SETIAP lebar 360 .. 1.420 px: tidak ada tab yang keluar kartu (jalan218 B).
+ * Jarak tepi halaman (.ks-wrap) berubah di 760 px, jadi ruangnya tidak selalu bertambah saat layarnya melebar.
+ * Jangan memberi kartunya container-type atau overflow: keduanya mengurung alas (position: fixed) dan kartu pilihan yang melayang.
  * ============================================================ */
 .ks-tab-luar { display: none !important; }
-.ks-tabbilah { container: ks-tabkartu / inline-size; }
-.ks-tabbilah .ks-bulan { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; margin: 0; }
-.ks-tabbilah .ks-bulan-pilih { justify-content: center; min-width: 162px; }
-.ks-tabbilah .ks-bulan > .ks-badge { min-width: 88px; padding-left: 4px; padding-right: 4px; text-align: center; }
-@container ks-tabkartu (min-width: 713px) and (max-width: 916px) {
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan { display: grid; grid-template: "mundur judul maju" auto "mundur status maju" auto / 24px 80px 24px; gap: 0 4px; align-items: center; margin-left: -4px; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-btn { grid-area: mundur; height: 34px; padding: 0; border-radius: 7px; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-btn ~ .ks-btn { grid-area: maju; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-bulan-pilih { grid-area: judul; min-width: 0; padding: 0; gap: 4px; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan .ks-bulan-judul[data-pendek] { font-size: 0; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan .ks-bulan-judul[data-pendek]::before { content: attr(data-pendek); font-size: 14px; line-height: 18px; white-space: nowrap; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-bulan-pilih::after { font-size: 10px; line-height: 18px; }
-  .ks-tabs:has(> .ks-tab:nth-child(5)) ~ .ks-bulan > .ks-badge { grid-area: status; min-width: 0; padding: 0; font-size: 10px; line-height: 15px; }
+.ks-tabbilah > .ks-bulan { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; margin: 0 0 0 4px; padding: 0 12px; border-left: 1px solid var(--line); }
+.ks-tabs.hidden ~ .ks-bulan { margin: 0; padding: 8px 12px; border-left: 0; }   /* peran satu tab: kartunya hanya memuat bulan */
+.ks-bulan > .ks-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0 0 2px; border: 1px solid var(--line); border-radius: 50%; box-shadow: none; font-size: 17px; font-weight: 400; }
+.ks-tabbilah .ks-bulan > .ks-badge { min-width: 92px; padding-left: 4px; padding-right: 4px; box-sizing: border-box; text-align: center; }   /* "Memperbarui..." muat: statusnya berganti tanpa menggeser tab */
+.ks-bulan-mati > .ks-badge { visibility: hidden; }   /* tab tanpa bulan: tempatnya dipertahankan supaya deret tab tidak bergeser */
+.ks-info-status { display: none; }
+
+.ks-periode { position: relative; display: flex; }
+.ks-periode.buka::after { content: ""; position: fixed; inset: 0; }   /* alas: menangkap ketukan di luar kartu pilihan */
+#ks-periode-tombol {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 8px 30px 8px 14px; border: 1px solid var(--line); border-radius: 9999px;
+  font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--navy); cursor: pointer;
+  background: var(--cream) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23172134' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center / 10px;
+  transition: border-color .18s ease, background-color .18s ease;
 }
-@container ks-tabkartu (max-width: 335px) {
-  .ks-tabbilah .ks-bulan-pilih { min-width: 102px; }
-  .ks-tabbilah .ks-bulan-judul[data-pendek] { font-size: 0; }
-  .ks-tabbilah .ks-bulan-judul[data-pendek]::before { content: attr(data-pendek); font-size: 16px; white-space: nowrap; }
+#ks-periode-tombol > .ks-bulan-judul { min-width: 8.6em; text-align: left; font: inherit; color: inherit; }   /* selebar "September 2026": berganti bulan tidak menggeser tab */
+#ks-periode-singkat { display: none; }
+#ks-periode-tombol.lampau { border-color: var(--terra); background-color: #FBF0EE; }   /* bukan bulan berjalan */
+#ks-periode-tombol:disabled, .ks-bulan > .ks-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); background-color: var(--cream); }
+#ks-periode-tombol:focus-visible, #ks-periode-kartu button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.ks-gembok { flex: 0 0 auto; width: 11px; height: 11px; }
+#ks-periode-tombol > .ks-gembok { visibility: hidden; margin-left: -4px; }   /* tempatnya tetap: bulan ditutup dan terbuka sama lebar */
+#ks-periode-tombol.tutup > .ks-gembok { visibility: visible; }
+#ks-periode-tombol.muat { animation: ksBulanMuat 1s ease-in-out infinite alternate; }
+@keyframes ksBulanMuat { to { opacity: .5; } }
+
+#ks-periode-kartu {
+  position: absolute; z-index: 2; top: calc(100% + 8px); right: -1px; box-sizing: border-box; width: 272px; max-height: min(440px, calc(100vh - 220px)); overflow-y: auto;   /* 220: kepala halaman, judul, dan kartu tab sebelum digulung */
+  padding: 8px; background: var(--white); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 8px rgba(15, 22, 35, .06), 0 18px 44px rgba(15, 22, 35, .18);
+  transform-origin: top right; animation: ksKartuBuka .15s ease-out;
 }
-/* cetak: tombolnya tidak dicetak, jadi lebar tetap tidak menjaga apa pun -- nama bulan utuh, rata kiri; kertas A4 jatuh di pita tanggung */
+@keyframes ksKartuBuka { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+#ks-periode-kartu button {
+  position: relative; min-height: 38px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; background: var(--cream);
+  font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer;
+}
+#ks-periode-kartu > button { width: 100%; text-align: left; }
+#ks-periode-kartu button.arsip { border: 1px dashed #C9BFA9; background: #fff; }
+#ks-periode-kartu button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--cream); }
+#ks-periode-kartu button:disabled { background: none; color: #B9B2A3; font-weight: 500; cursor: default; }   /* bulan tanpa buku tetap di tempatnya */
+#ks-periode-kartu button > .ks-gembok { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; opacity: .65; }
+.ks-periode-tahun { padding: 6px 0 6px 10px; font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 700; color: var(--navy); }
+.ks-periode-tahun:not(:first-child) { margin-top: 8px; }
+.ks-periode-bulan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#ks-periode-kartu .ks-periode-bulan button { padding: 0; }
+.ks-periode-ket { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 10px 4px; font-size: 11.5px; color: var(--ink-soft); }
+.ks-periode-ket span { display: inline-flex; align-items: center; gap: 5px; }
+.ks-periode-ket i { width: 14px; height: 10px; border: 1px dashed #A99E86; border-radius: 3px; }
+@media (hover: hover) {   /* di layar sentuh sorotan tertinggal sesudah diketuk */
+  #ks-periode-tombol:enabled:not(.lampau):hover, .ks-bulan > .ks-btn:enabled:hover { border-color: var(--terra-light); background-color: var(--cream); }
+  #ks-periode-kartu button:enabled:not([aria-pressed="true"]):hover { background: var(--cream-deep); }
+}
+@media (prefers-reduced-motion: reduce) { #ks-periode-kartu { animation: none; } #ks-periode-tombol.muat { animation: none; opacity: .6; } }
+
+@media (max-width: 1060px) {
+  .ks-tabbilah .ks-bulan > .ks-badge { display: none; }
+  .ks-info-status { display: inline; }
+  .ks-tabbilah > .ks-tabs { gap: 4px; }
+  .ks-tabbilah .ks-tab { padding-left: 9px; padding-right: 9px; }
+}
+@media (max-width: 859px) {
+  .ks-tabbilah .ks-tab { padding-left: 8px; padding-right: 8px; font-size: 12px; }
+  .ks-tabbilah > .ks-bulan { margin-left: 2px; padding: 0 8px; }
+}
+@media (max-width: 779px) { .ks-tab[data-pendek] > span { display: none; } .ks-tab[data-pendek]::after { content: attr(data-pendek); } }
+@media (max-width: 659px) { .ks-tabs:not(.hidden) ~ .ks-bulan > .ks-btn { display: none; } }
+/* HP: bentuk portal. Dibaca lewat :not(.hidden): peran tanpa deret tab tetap mendapat tombol bulan yang lebar, kartunya kosong selain itu. */
+@media (max-width: 571px) {
+  .ks-tabbilah > .ks-tabs { gap: 3px; margin-right: -1px; border-radius: 13px 0 0 13px; }
+  .ks-tabbilah .ks-tab { padding-left: 7px; padding-right: 7px; font-size: 11.5px; }
+  .ks-tabs:not(.hidden) ~ .ks-bulan { margin: 0; padding: 0 5px 0 6px; }
+  .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-tombol { justify-content: center; width: 34px; height: 34px; padding: 0; background-image: none; }
+  .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-tombol::after { content: ""; position: absolute; inset: -6px; }   /* bidang sentuhnya 46px */
+  .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-tombol > .ks-bulan-judul { display: none; }
+  .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-singkat { display: block; font-size: 9px; line-height: 10px; text-align: center; }
+  #ks-periode-singkat > b { display: block; font-size: 11px; line-height: 11px; }
+  .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-tombol > .ks-gembok { position: absolute; top: -6px; right: -5px; box-sizing: border-box; width: 13px; height: 13px; margin: 0; padding: 2px; border-radius: 50%; background: var(--navy); color: #fff; }
+}
+@media (max-width: 385px) { .ks-tabbilah .ks-tab { padding-left: 5px; padding-right: 5px; } }
+/* cetak: deret tab dan panahnya tidak dicetak; nama bulan utuh dan status bukunya dicetak di lebar kertas mana pun */
 @media print {
-  .ks-tabbilah { container-type: normal; }
-  .ks-tabbilah .ks-bulan-pilih { min-width: 0; padding: 0; }
-  .ks-tabbilah .ks-bulan > .ks-badge { min-width: 0; padding: 3px 9px; }
+  .ks-tabbilah > .ks-bulan { margin: 0 !important; padding: 0 !important; border: 0; }
+  .ks-bulan #ks-periode-tombol { display: inline-flex !important; width: auto !important; height: auto !important; padding: 0 !important; border: 0; background: none; }
+  .ks-bulan #ks-periode-tombol > .ks-bulan-judul { display: inline !important; min-width: 0; font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 16px; }
+  .ks-bulan #ks-periode-singkat, .ks-bulan .ks-gembok, #ks-periode-kartu { display: none !important; }
+  .ks-tabbilah .ks-bulan > .ks-badge { display: inline-block; min-width: 0; padding: 3px 9px; visibility: visible; }
+  .ks-info-status { display: none; }
 }
 
 
@@ -583,7 +647,7 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
   .ks-kb-usulan td:empty { display: none; }
   .ks-kb-usulan td[data-label]::before { content: attr(data-label) " "; font-family: 'Public Sans', sans-serif; }
 }
-/* [DIHAPUS v509] kisi 3 + 2 untuk lima tab di HP: deretnya kini satu baris yang digeser, sama dengan Produksi (.rjd-tabkartu-deret). */
+/* [DIHAPUS v509] kisi 3 + 2 untuk lima tab di HP: deretnya satu baris (.rjd-tabkartu-deret). */
 
 /* Saldo awal & pendaftaran (migrasi Buku Kasbon). Kelas panel = ks-kb-awal-PANEL: .ks-kb-awal sudah dipakai lencana 'saldo awal'
    (white-space:nowrap) -- memakainya untuk panel membuat seluruh teks panel tidak terlipat dan meluber (terukur jalan165 G). */
@@ -624,8 +688,9 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
   /* PEKAT seperti Laporan SPT: isi halaman diangkat di atas latar hias (.bg-canvas position:fixed z-index 0 di simpro-global.css),
      persis #lo-app. Tanpa ini gradasi & bentuk melayang digambar DI ATAS kartu putih dan kartunya tampak tembus. Konsekuensi
      tumpukan (terukur, jalan191 L1 / L2): bilah tab menempel (z 20) dan daftar melayang (z 15) kini bertumpuk DI DALAM .ks-wrap, jadi
-     terhadap kepala halaman (z 40) dan menu (z 79+) mereka tetap di bawah seperti sebelumnya. Tidak ada elemen position:fixed di
-     dalam .ks-wrap; kalau suatu hari ditambah (modal), ia akan terkurung di bawah kepala halaman -- taruh di body. */
+     terhadap kepala halaman (z 40) dan menu (z 79+) mereka tetap di bawah seperti sebelumnya. Satu-satunya
+     position:fixed di dalam .ks-wrap = alas kartu pilihan bulan (.ks-periode.buka::after), dan ia memang di bawah kepala halaman; kalau
+     suatu hari ditambah modal, taruh di body. */
   .ks-wrap { position: relative; z-index: 1; }
   /* semua kartu: sudut & bayangan kartu Laporan SPT */
   .ks-kartu, .ks-saldo-kartu, .ks-form-wrap, .ks-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }

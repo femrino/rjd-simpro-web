@@ -341,13 +341,14 @@ window.addEventListener("load", function () {
  * TAB HALAMAN UPAH: Gajian HCM | Slip gaji | Upah borongan -- urut menurut seberapa sering dipakai, bukan urutan dibangun.
  * Terukur sebelum (uji/ukur-panjang-upah.py, data seukuran data hidup, 1440x1050): halaman 13.891 px = 13,2 layar; kartu Gajian HCM
  * (pekerjaan bulanan) mulai di layar ke-13 DAN baru muncul sesudah hitungan upah borongan selesai (belasan detik tiap halaman dibuka).
- * Bahasa visual & mesin = tab halaman Kas (v448): pil, bilah melekat di bawah header 68 px, tab diingat (localStorage) + alamat (#).
+ * Bahasa visual & mesin = tab halaman Kas (v448): satu kartu melekat di bawah header 68 px, tab diingat (localStorage) + alamat (#).
  * Tab ditentukan PERAN: lingkup penuh (owner/finance) = tiga tab; selain itu hanya Upah borongan dan deret tab disembunyikan --
  * persis halaman lama. Lingkup diketahui dari peran tersimpan satpam (rjdPeranBaca_) sebelum server menjawab; server tetap penegaknya.
  * Isi tab dimuat MALAS saat pertama dibuka: hitungan upah tidak lagi jalan tiap halaman dibuka.
  * ========================================================================== */
 /* v456: + tab Komponen gaji (komponen-gaji.js) -- pekerjaan SEBELUM gajian dibayar, jadi ditaruh di sebelah Gajian HCM. */
 const UP_TAB_DAFTAR = [["gajian", "Gajian HCM"], ["komponen", "Komponen gaji"], ["slip", "Slip gaji"], ["upah", "Upah borongan"]];
+const UP_TAB_PENDEK = { gajian: "Gajian", komponen: "Komponen", slip: "Slip", upah: "Borongan" };   // layar sempit: keempatnya muat tanpa digeser
 const UP_TAB_SIMPAN = "up-tab";
 let UP_TAB = null, UP_UPAH_DIMINTA = false, UP_GJ_BASI = false;
 
@@ -398,7 +399,7 @@ function upTerapkanTab_() {
   if (deret.dataset.kunci !== kunci) {
     deret.innerHTML = boleh.map(function (t) {
       const aktif = t[0] === UP_TAB;
-      return '<button type="button" role="tab" class="up-tab' + (aktif ? ' active' : '') + '" data-tab="' + t[0] + '" aria-selected="' + aktif + '" onclick="upPilihTab(\'' + t[0] + '\')">' + upEsc_(t[1]) + '</button>';
+      return '<button type="button" role="tab" class="up-tab' + (aktif ? ' active' : '') + '" data-tab="' + t[0] + '" data-pendek="' + upEsc_(UP_TAB_PENDEK[t[0]] || t[1]) + '" aria-label="' + upEsc_(t[1]) + '" aria-selected="' + aktif + '" onclick="upPilihTab(\'' + t[0] + '\')"><span>' + upEsc_(t[1]) + '</span></button>';
     }).join("");
     deret.dataset.kunci = kunci;
   }

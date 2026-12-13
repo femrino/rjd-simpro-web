@@ -279,11 +279,13 @@
 
 /* ============================================================
  * v451 (Femri 29 Nov 2026) -- TAB HALAMAN UPAH + tabel slip ringkas + penjaga akun gajian.
- * Rupa tab (v509, Femri 12 Des 2026 "dibuat sama"): kartu bersama .rjd-tabkartu di simpro-global.css, sama dengan Produksi dan halaman Kas.
- * Di berkas ini tinggal yang milik Upah: kelas penyembunyi isi tab dan deret yang hilang untuk lingkup satu tab.
+ * Rupa tab: kartu bersama .rjd-tabkartu di simpro-global.css, sama dengan halaman Kas dan Portal Klien (Femri 13 Des 2026).
+ * Di berkas ini tinggal yang milik Upah: kelas penyembunyi isi tab, deret yang hilang untuk lingkup satu tab, dan lebar mulai nama
+ * tabnya dipendekkan (di 389 px ke bawah keempat nama utuhnya tidak muat lagi, di 401 px sisanya tinggal 12 px; terukur jalan218 B).
  * ============================================================ */
 .up-tab-luar { display: none !important; }
 .up-tabbilah.hidden { display: none; }
+@media (max-width: 401px) { .up-tab[data-pendek] > span { display: none; } .up-tab[data-pendek]::after { content: attr(data-pendek); } }
 
 /* ---------- tabel slip ringkas: satu baris per slip, rincian dibuka dengan klik ---------- */
 .up-slip-tabel td { padding: 8px 10px; vertical-align: middle; }

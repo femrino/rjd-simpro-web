@@ -221,7 +221,8 @@ let KS_PRA_TULIS = false;
    Dulu: tombol < > menggeser SATU bulan dan tiap geser mengosongkan seluruh halaman ("Memuat buku kas...") sampai server
    menjawab -- Oktober ke Agustus = 2 kali menunggu, lalu ke November 3 kali lagi, dan selama menunggu tombolnya ikut hilang.
    Sekarang:
-   (1) judul bulan adalah PEMILIH (<select> tak terlihat di atas judul): langsung lompat ke bulan mana pun, satu kali tunggu;
+   (1) tombol bulan membuka KARTU PILIHAN (ksPasangPilihBulan_; sampai v514 <select> transparan di atas judul): langsung lompat ke
+       bulan mana pun, satu kali tunggu;
    (2) saat memuat halaman TIDAK dikosongkan: data lama tetap tampil REDUP (pointer mati) dengan judul bulan tujuan + "Memuat...",
        dan tombol/pemilih tetap hidup -- lompatan berikutnya dihitung dari bulan TUJUAN (KS_BULAN_TUJU), jawaban yang disusul
        dibuang KS_MUAT_URUT seperti biasa;
@@ -266,6 +267,9 @@ function ksMuat(bulan, opsi) {
       // Buku Kasbon diturunkan dari baris kas: sesudah TULIS ia dibuang SEBELUM ksRender, yang memuatnya lagi kalau tabnya terbuka.
       // Dibuang SESUDAH ksRender = dua getBukuKasbon tiap muatan (terukur jalan165 A3); ganti bulan tidak menyentuhnya (kasbon tak berbulan).
       if (KS_PRA_TULIS) { KS_KB = null; KS_KB_STATUS = ""; KS_KB_URUT++; }
+      // Halaman yang sedang tepat di awal daftar tetap di sana. Bilah arsip dan bilah kabar muncul / hilang di ATAS daftar bersama datanya; Chrome
+      // menahan posisi gulirnya sendiri, Safari tidak -- di sana baris pertama bulan barunya tertutup kartu tab.
+      const yLama = ksYAwalIsi_(), diAwal = yLama >= 0 && Math.abs((window.scrollY || 0) - yLama) <= 2;
       KS_DATA = d; KS_BULAN = d.bulan; ksShow("ks-isi"); ksRender(); ksMasukPertama_();
       KS_SUDAH_SEGAR = true; KS_SNAP_WAKTU = null;
       KS_PRA_TULIS = false; ksBilahPraTulis_(false);
@@ -276,6 +280,7 @@ function ksMuat(bulan, opsi) {
       KS_JURNAL = null; KS_JURNAL_STATUS = ""; KS_JURNAL_URUT++; ksRenderJurnal_();
       if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("kas_terakhir", d);
       if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("ks-saldo");
+      if (diAwal) window.scrollTo(0, ksYAwalIsi_());   // sesudah SEMUA bilahnya dipasang / dicabut
     })
     .catch(function (e) {
       if (urut !== KS_MUAT_URUT) return;   // @K17 WK-5
@@ -321,7 +326,8 @@ function ksRender() {
  * Yang TIDAK terdaftar di peta tetap tampil di SEMUA tab, dan itu disengaja: #ks-peringatan, bilah pra-tulis, bilah arsip dan
  * bilah snapshot adalah kabar tentang ANGKA di semua tab ("angka di bawah dari sebelum perubahan terakhir"), bukan isi satu tab.
  * Pemilih bulan (.ks-bulan) dipindah ke bilah tab: ia mengatur buku, rekonsiliasi, jurnal, laporan dan KPI sekaligus, jadi ia
- * milik halaman, bukan milik tab Buku. Di tab Pembelian & stok ia disembunyikan (tidak ada yang berbulan di sana).
+ * milik halaman, bukan milik tab Buku. Di tab Kasbon dan Pembelian & stok (tidak berbulan) tombolnya DIMATIKAN di tempat: kalau
+ * dihilangkan, deret tabnya melebar dan tab berikutnya lari dari bawah jari.
  *
  * Tab yang tampil ditentukan PERAN, bukan isi: non-finance hanya punya Buku kas (+ Laporan kalau arus kasnya terisi), dan bilah
  * tombolnya hilang kalau cuma satu tab yang tersisa. Isi tidak dipakai sebagai penentu karena KPI sengaja KOSONG selama tabnya
@@ -339,6 +345,8 @@ const KS_TAB_PETA = [
   ["beli", "Pembelian & stok", ["ks-master-supplier", "ks-beli", "ks-stok"]]
 ];
 const KS_TAB_ALAMAT = { buku: "buku-kas", kasbon: "kasbon", tutup: "tutup-bulan", laporan: "laporan-kpi", beli: "pembelian-stok" };
+/* Nama tab di layar sempit: kelimanya dan tombol bulan muat sebaris tanpa digeser sampai HP 360 px (terukur jalan218 B). Kasbon sudah pendek. */
+const KS_TAB_PENDEK = { buku: "Buku", tutup: "Tutup", laporan: "Laporan", beli: "Pembelian" };
 const KS_TAB_SIMPAN = "ks-tab";
 let KS_TAB = null;   // null = belum ditentukan; ksTabAwal_ mengisinya pada render pertama
 
@@ -388,7 +396,7 @@ function ksTerapkanTab_() {
   if (deret.dataset.kunci !== kunci) {
     deret.innerHTML = boleh.map(function (t) {
       const aktif = t[0] === KS_TAB;
-      return '<button type="button" role="tab" class="ks-tab' + (aktif ? ' active' : '') + '" data-tab="' + t[0] + '" aria-selected="' + aktif + '" onclick="ksPilihTab(\'' + t[0] + '\')">' + ksEsc_(t[1]) + '</button>';
+      return '<button type="button" role="tab" class="ks-tab' + (aktif ? ' active' : '') + '" data-tab="' + t[0] + '" data-pendek="' + ksEsc_(KS_TAB_PENDEK[t[0]] || t[1]) + '" aria-label="' + ksEsc_(t[1]) + '" aria-selected="' + aktif + '" onclick="ksPilihTab(\'' + t[0] + '\')"><span>' + ksEsc_(t[1]) + '</span></button>';
     }).join("");
     deret.dataset.kunci = kunci;
   }
@@ -397,7 +405,8 @@ function ksTerapkanTab_() {
   KS_TAB_PETA.forEach(function (t) {
     t[2].forEach(function (id) { const el = document.getElementById(id); if (el) el.classList.toggle("ks-tab-luar", t[0] !== KS_TAB); });
   });
-  const bulan = bilah.querySelector(".ks-bulan"); if (bulan) bulan.classList.toggle("ks-tab-luar", KS_TAB === "beli" || KS_TAB === "kasbon");   // kasbon: rekap per hari ini, tidak berbulan
+  const tanpaBulan = KS_TAB === "beli" || KS_TAB === "kasbon", bulan = bilah.querySelector(".ks-bulan");   // kasbon: rekap per hari ini, tidak berbulan
+  if (bulan) { bulan.classList.toggle("ks-bulan-mati", tanpaBulan); bulan.querySelectorAll(":scope > .ks-btn, #ks-periode-tombol").forEach(function (b) { b.disabled = tanpaBulan; }); }
 }
 /** Pindah tab. opsi.tanpaGulir: pemanggil akan menggulir sendiri (mis. Bayar tagihan -> form kas). */
 function ksPilihTab(t, opsi) {
@@ -455,13 +464,15 @@ function ksRenderSaldo_() {
   }).join("") + kartu("Total uang usaha", total, " ks-saldo-total");
   const info = document.getElementById("ks-saldo-info");
   if (!info) return;
+  // Layar yang lencana Terbuka / Ditutup-nya tidak muat di kartu tab membaca statusnya di sini (CSS yang memilih salah satu).
+  const status = '<span class="ks-info-status"> Buku ' + ksEsc_(ksNamaBulan(KS_BULAN)) + (d.tertutup ? ' sudah ditutup.' : ' masih terbuka.') + '</span>';
   if (ksArsip_()) {
     // Angka di atas milik AKHIR BULAN ARSIP, bukan hari ini -- dan itu harus tertulis, bukan disimpulkan.
-    info.innerHTML = 'Saldo <b>akhir ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '</b> menurut buku <b>arsip</b> &mdash; buku ini berdiri sendiri dan belum menyambung ke buku berjalan.';
+    info.innerHTML = 'Saldo <b>akhir ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '</b> menurut buku <b>arsip</b> &mdash; buku ini berdiri sendiri dan belum menyambung ke buku berjalan.' + status;
     return;
   }
-  info.innerHTML = d.adaSaldoAwal ? 'Saldo per hari ini, ' + ksEsc_(ksTgl(d.hariIni)) + ' ' + d.hariIni.slice(0, 4) + '.'
-    : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat form di bawah (arah "Saldo Awal", hanya owner/finance).';
+  info.innerHTML = (d.adaSaldoAwal ? 'Saldo per hari ini, ' + ksEsc_(ksTgl(d.hariIni)) + ' ' + d.hariIni.slice(0, 4) + '.'
+    : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat form di bawah (arah "Saldo Awal", hanya owner/finance).') + status;
 }
 
 function ksRenderForm_() {
@@ -489,7 +500,19 @@ function ksRenderForm_() {
     }
   }
   const saldoAwal = document.getElementById("ks-arah-saldoawal-wrap"); if (saldoAwal) saldoAwal.classList.toggle("hidden", !d.bisaFinance);
+  ksRapikanArah_();
   ksFormArahBerubah();
+}
+/** Jenis transaksi satu baris (Femri 13 Des 2026). Tulisan pilihannya markup template, jadi dibungkus dari sini: "antar-akun" disembunyikan CSS
+ *  di HP, dan teks yang dibaca kode lain serta pembaca layar tetap utuh. */
+function ksRapikanArah_() {
+  document.querySelectorAll(".ks-form .ks-arah label").forEach(function (l) {
+    if (l.querySelector("span")) return;
+    const teks = l.textContent.trim(), n = document.createElement("span"), m = /^(Transfer)( antar-akun)$/.exec(teks);
+    Array.from(l.childNodes).forEach(function (x) { if (x.nodeType === 3) x.remove(); });
+    n.innerHTML = m ? m[1] + '<span class="ks-arah-sisa">' + m[2] + '</span>' : ksEsc_(teks);
+    l.appendChild(n);
+  });
 }
 
 /** Kategori mengikuti arah. Transfer: tanpa kategori, tampilkan akun tujuan. */
@@ -974,11 +997,11 @@ function ksKirimKoreksi_(data) {
     });
 }
 
-/** v509: judul bulan di kartu tab. Teksnya nama utuh (dibaca kode lain & pembaca layar); data-pendek ("Des 2026") ditampilkan CSS hanya di
- *  lebar tanggung, supaya pemilih bulan tetap sebaris dengan tab (simpro-kas.css, @container ks-tabkartu). */
+/** Judul bulan di tombol bulan. Nama utuhnya dibaca kode lain; #ks-periode-singkat ("Des" / "2026") dipakai tombol bulat di HP. */
 function ksTulisJudulBulan_(b) {
-  const el = document.getElementById("ks-bulan-judul"); if (!el) return;
-  const p = b.split("-"); el.textContent = ksNamaBulan(b); el.setAttribute("data-pendek", KS_BULAN_PENDEK[Number(p[1]) - 1] + " " + p[0]);
+  const el = document.getElementById("ks-bulan-judul"), singkat = document.getElementById("ks-periode-singkat"), p = b.split("-");
+  if (el) el.textContent = ksNamaBulan(b);
+  if (singkat) singkat.innerHTML = "<b>" + ksEsc_(KS_BULAN_PENDEK[Number(p[1]) - 1]) + "</b>" + ksEsc_(p[0]);
 }
 
 function ksRenderBulan_() {
@@ -988,6 +1011,7 @@ function ksRenderBulan_() {
   const badge = document.getElementById("ks-bulan-status");
   if (badge) { badge.textContent = KS_DATA.tertutup ? "Ditutup" : "Terbuka"; badge.classList.toggle("ks-badge-tutup", !!KS_DATA.tertutup); badge.classList.remove("ks-badge-muat"); }
   ksPasangPilihBulan_();
+  const tb = document.getElementById("ks-periode-tombol"); if (tb) tb.classList.remove("muat");
   ksBilahArsip_();
 }
 
@@ -1004,28 +1028,78 @@ function ksDaftarBulan_() {
   return daftar.sort().reverse();
 }
 /**
- * v406: pemilih bulan. Judul (#ks-bulan-judul, template) dibungkus dan ditimpa <select> transparan selebar judulnya: yang
- * terlihat tetap judul (dan textContent-nya tetap dibaca harness/kode lain), yang diklik daftar bulan bawaan perangkat.
- * Dipasang sekali; opsinya dibangun ulang hanya kalau daftarnya berubah.
+ * Pemilih bulan: satu tombol dan kartu pilihan yang melayang di bawahnya, sama dengan saringan periode Portal Klien (Femri 13 Des 2026:
+ * "filter bulannya juga dijadikan satu baris dengan tab"). Sejak v406 berupa <select> transparan di atas judul; yang ditambah kartu ini:
+ * bulan yang sudah ditutup bergembok, bulan arsip bergaris putus, dan bulan tanpa buku redup di tempatnya.
+ * #ks-bulan-judul (template) dipindah ke dalam tombol, jadi textContent-nya tetap nama bulan yang sedang dibuka.
+ * Dipasang sekali; isi kartunya ditulis ulang hanya kalau daftarnya berubah.
  */
+const KS_GEMBOK = '<svg class="ks-gembok" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg>';
 function ksPasangPilihBulan_() {
   const judul = document.getElementById("ks-bulan-judul"); if (!judul || !judul.parentNode || !KS_DATA) return;
-  let sel = document.getElementById("ks-bulan-pilih");
-  if (!sel) {
-    const bungkus = document.createElement("span"); bungkus.className = "ks-bulan-pilih";
-    judul.parentNode.insertBefore(bungkus, judul); bungkus.appendChild(judul);
-    sel = document.createElement("select"); sel.id = "ks-bulan-pilih"; sel.setAttribute("aria-label", "Pilih bulan buku kas");
-    sel.addEventListener("change", function () { if (this.value && this.value !== (KS_BULAN_TUJU || KS_BULAN)) ksBukaBulan_(this.value); });
-    bungkus.appendChild(sel);
+  if (!document.getElementById("ks-periode")) {
+    const wrap = document.createElement("span"); wrap.className = "ks-periode"; wrap.id = "ks-periode";
+    judul.parentNode.insertBefore(wrap, judul);
+    wrap.innerHTML = '<button type="button" id="ks-periode-tombol" aria-expanded="false" aria-controls="ks-periode-kartu">' +
+      '<span id="ks-periode-singkat" aria-hidden="true"></span>' + KS_GEMBOK + '</button>' +
+      '<div class="hidden" id="ks-periode-kartu" role="group" aria-label="Pilih bulan buku kas"></div>';
+    const tombol = wrap.firstChild, kartu = wrap.lastChild;
+    tombol.insertBefore(judul, tombol.firstChild);
+    const buka = function (ya) {
+      if (tombol.disabled) ya = false;   // tab tanpa bulan. Dijaga di sini, bukan di tombolnya: ada peramban yang tetap mengirim klik ke tulisan di dalam tombol mati
+      wrap.classList.toggle("buka", ya); kartu.classList.toggle("hidden", !ya); tombol.setAttribute("aria-expanded", String(ya));
+      const p = ya && kartu.querySelector('.ks-periode-bulan [aria-pressed="true"]');   // daftar bertahun-tahun menggulir di dalam kartunya: bulan yang dibuka terlihat
+      if (p) kartu.scrollTop = Math.max(0, p.offsetTop + p.offsetHeight - kartu.clientHeight + 48);
+    };
+    wrap.addEventListener("click", function (e) {
+      const p = e.target.closest("[data-bulan]");
+      if (tombol.contains(e.target)) buka(!wrap.classList.contains("buka"));
+      else if (p) { buka(false); tombol.focus({ preventScroll: true }); if (p.dataset.bulan !== (KS_BULAN_TUJU || KS_BULAN)) ksBukaBulan_(p.dataset.bulan); }
+      else if (e.target === wrap) buka(false);   // alas di luar kartu (.ks-periode.buka::after)
+    });
+    wrap.addEventListener("focusout", function (e) { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) buka(false); });
+    wrap.addEventListener("keydown", function (e) { if (e.key === "Escape" && wrap.classList.contains("buka")) { buka(false); tombol.focus({ preventScroll: true }); } });
+    ksTulisJudulBulan_(KS_BULAN_TUJU || KS_BULAN);
   }
-  const mulai = String(KS_DATA.tanggalMulai || "").slice(0, 7), daftar = ksDaftarBulan_(), kunci = daftar.join(",") + "|" + mulai;
-  if (sel.dataset.kunci !== kunci) {
-    sel.innerHTML = daftar.map(function (b) {
-      return '<option value="' + ksEsc_(b) + '">' + ksEsc_(ksNamaBulan(b)) + (KS_DATA.tanggalArsip && mulai && b < mulai ? " (arsip)" : "") + '</option>';
-    }).join("");
-    sel.dataset.kunci = kunci;
-  }
-  sel.value = KS_BULAN_TUJU || KS_BULAN;
+  ksIsiPilihBulan_();
+}
+function ksIsiPilihBulan_() {
+  const kini = KS_BULAN_TUJU || KS_BULAN, daftar = ksDaftarBulan_(), mulai = String(KS_DATA.tanggalMulai || "").slice(0, 7), bulanIni = String(KS_DATA.hariIni || "").slice(0, 7);
+  const tutup = {}; (KS_DATA.bulanTertutup || []).forEach(function (b) { tutup[b] = true; });
+  if (KS_DATA.tertutup) tutup[KS_BULAN] = true;
+  const tombol = document.getElementById("ks-periode-tombol"), kartu = document.getElementById("ks-periode-kartu");
+  tombol.classList.toggle("lampau", !!bulanIni && kini !== bulanIni);   // bulan selain bulan berjalan: angka yang "aneh" ada sebabnya
+  tombol.classList.toggle("tutup", !!tutup[kini]);
+  tombol.setAttribute("aria-label", "Bulan buku kas: " + ksNamaBulan(kini) + (tutup[kini] ? ", sudah ditutup" : ""));
+  const kunci = [kini, bulanIni, mulai, daftar.join(), Object.keys(tutup).sort().join()].join("|");
+  if (kartu.dataset.kunci === kunci) return;
+  kartu.dataset.kunci = kunci;
+  const fokus = kartu.contains(document.activeElement) ? document.activeElement.getAttribute("data-bulan") : "";
+  const tahun = []; daftar.forEach(function (b) { if (tahun.indexOf(b.slice(0, 4)) === -1) tahun.push(b.slice(0, 4)); });
+  let adaTutup = false, adaArsip = false;
+  kartu.innerHTML = (kini === bulanIni || !bulanIni ? '' : '<button type="button" data-bulan="' + ksEsc_(bulanIni) + '">Kembali ke ' + ksEsc_(ksNamaBulan(bulanIni)) + '</button>') + tahun.map(function (t) {
+    return '<div class="ks-periode-tahun">' + ksEsc_(t) + '</div><div class="ks-periode-bulan">' + KS_BULAN_PENDEK.map(function (n, i) {
+      const b = t + "-" + ("0" + (i + 1)).slice(-2), ada = daftar.indexOf(b) !== -1, arsip = ada && !!KS_DATA.tanggalArsip && !!mulai && b < mulai;
+      if (ada && tutup[b]) adaTutup = true;
+      if (arsip) adaArsip = true;
+      return '<button type="button" data-bulan="' + ksEsc_(b) + '" aria-pressed="' + (b === kini) + '"' + (ada ? '' : ' disabled') + (arsip ? ' class="arsip"' : '') +
+        ' aria-label="' + ksEsc_(ksNamaBulan(b)) + (arsip ? ', buku arsip' : '') + (ada && tutup[b] ? ', sudah ditutup' : '') + '">' + ksEsc_(n) + (ada && tutup[b] ? KS_GEMBOK : '') + '</button>';
+    }).join("") + '</div>';
+  }).join("") + (adaTutup || adaArsip ? '<div class="ks-periode-ket">' + (adaTutup ? '<span>' + KS_GEMBOK + 'Sudah ditutup</span>' : '') + (adaArsip ? '<span><i></i>Buku arsip</span>' : '') + '</div>' : '');
+  if (fokus) (kartu.querySelector('[data-bulan="' + fokus + '"]:enabled') || tombol).focus({ preventScroll: true });
+}
+/** Posisi gulir tempat isi tab dibaca dari awal: di tab Buku kas saringan di atas daftar transaksi, di tab lain kartu pertamanya. -1 = belum ada. */
+function ksYAwalIsi_() {
+  const kepala = document.querySelector(".db-header"), bilah = document.getElementById("ks-tabbilah"), buku = KS_TAB === "buku";
+  const awal = document.getElementById(buku ? "ks-saring" : "ks-tabjangkar");
+  if (!bilah || !awal || typeof window.scrollTo !== "function") return -1;
+  return Math.max(0, awal.getBoundingClientRect().top + (window.scrollY || 0) - (kepala ? kepala.offsetHeight : 0) - (buku ? bilah.offsetHeight + 12 : 0));
+}
+/** Bulan diganti dari tengah halaman (kartu tabnya melekat, di HP juga): isi bulan barunya dibaca dari awal. Yang sedang di atasnya (form, saldo)
+ *  tidak digeser. */
+function ksKeAwalIsi_() {
+  const y = ksYAwalIsi_();
+  if (y >= 0 && (window.scrollY || 0) > y) window.scrollTo(0, y);
 }
 /** v406: tanda "bulan ini sedang dimuat". segar=true: isi bulan itu sudah tampil dari ingatan, hanya disegarkan (tanpa redup). */
 function ksTandaMemuat_(bulan, segar) {
@@ -1034,6 +1108,7 @@ function ksTandaMemuat_(bulan, segar) {
   ksPasangPilihBulan_();
   const badge = document.getElementById("ks-bulan-status");
   if (badge) { badge.textContent = segar ? "Memperbarui..." : "Memuat..."; badge.classList.remove("ks-badge-tutup"); badge.classList.add("ks-badge-muat"); }
+  const tb = document.getElementById("ks-periode-tombol"); if (tb) tb.classList.add("muat");   // di HP lencananya tidak tampil: tombol bulannya yang berdenyut
   KS_MEMUAT_WADAH.forEach(function (id) { const x = document.getElementById(id); if (x) x.classList.toggle("ks-memuat", !segar); });
 }
 /** v406: buka bulan (geser atau pemilih): dari ingatan kalau ada & belum basi, lalu SELALU disegarkan dari server. */
@@ -1050,6 +1125,7 @@ function ksBukaBulan_(tujuan) {
   } else {
     ksTandaMemuat_(tujuan, false);
   }
+  ksKeAwalIsi_();
   return ksMuat(tujuan);
 }
 
@@ -2774,10 +2850,10 @@ function ksKbAwalHtml_() {
   const a = KS_KB_AWAL, d = KS_KB || {}, tgl = a.tanggal || d.cutoff || "2026-08-31";
   return '<div class="ks-kb-form ks-kb-awal-panel" id="ks-kb-awal"><div class="ks-kb-form-judul">Saldo awal kasbon &amp; pendaftaran</div>' +
     '<p class="ks-info">Tempel daftar saldo kasbon per tanggal di bawah (posisi <b>sebelum</b> potongan gajian Agustus), satu orang per baris: <b>nama</b> lalu <b>saldo</b>, ' +
-    'boleh ditambah <b>cicilan per gaji</b> -- mis. <span class="ks-mono">Hermiyanti 3.350.000 500.000</span>. Tanpa cicilan dipakai potongan HCM terakhir orangnya. ' +
+    'boleh ditambah <b>cicilan per gaji</b> -- mis. <span class="ks-mono">Karyawan A 2.000.000 500.000</span>. Tanpa cicilan dipakai potongan HCM terakhir orangnya. ' +
     'Kasbon di buku kas sejak ' + ksEsc_(ksKbTgl_(d.mulaiKas || "2026-09-01")) + ' ikut didaftarkan bernomor KSB.</p>' +
     '<div class="rjd-beli-form"><div class="rjd-beli-field rjd-beli-lebar"><label for="ks-kb-awal-teks">Daftar saldo awal</label>' +
-    '<textarea id="ks-kb-awal-teks" rows="7" spellcheck="false" placeholder="Hermiyanti 3.350.000&#10;Yona Linggar 1.750.000 250.000">' + ksEsc_(a.teks) + '</textarea></div>' +
+    '<textarea id="ks-kb-awal-teks" rows="7" spellcheck="false" placeholder="Karyawan A 2.000.000&#10;Karyawan B 1.500.000 250.000">' + ksEsc_(a.teks) + '</textarea></div>' +
     '<div class="rjd-beli-field"><label for="ks-kb-awal-tanggal">Saldo per tanggal</label><input id="ks-kb-awal-tanggal" type="date" value="' + ksEsc_(tgl) + '"></div></div>' +
     '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="awal-pratinjau" id="ks-kb-awal-pratinjau"' + (a.sibuk ? ' disabled' : '') + '>' +
     (a.sibuk === "pratinjau" ? 'Memeriksa...' : 'Pratinjau') + '</button>' + (d.aktif ? '<button type="button" class="ks-btn" data-aksi="awal-tutup">Tutup</button>' : '') + '</div>' +
