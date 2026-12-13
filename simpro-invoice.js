@@ -58,6 +58,10 @@ function ivHandleGoogleLogin(response){
 
 function ivLogout(){
   IV_ID_TOKEN = null;
+  // Daftar yang masih dimuat tidak dipakai lagi: jawabannya akan membuka halaman yang baru ditinggalkan. Tabel dari data tersimpan milik orang ini
+  // juga tidak bertahan: kalau muatan orang berikutnya gagal, yang tampil sebabnya.
+  IV_MUAT_PAKAI = ++IV_MUAT_URUT; IV_SNAP_WAKTU = null;
+  if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("iv-tabel");
   try{ localStorage.removeItem("db_session"); }catch(e){}
   if(typeof rjdSnapshotBersihkan_ === "function") rjdSnapshotBersihkan_(0);   // v308 (KF-6): snapshot piutang tidak bertahan sesudah logout
   if(typeof google !== "undefined" && google.accounts) google.accounts.id.disableAutoSelect();
@@ -495,7 +499,8 @@ var IV_MASUK_PERTAMA = true;
 function ivMasuk_() {
   if (typeof rjdMasuk_ !== "function") return;
   var a = document.getElementById("iv-isi"); if (!a) return;
-  rjdMasuk_(a, { kartu: "#iv-ringkas > .iv-kartu", blok: (IV_MASUK_PERTAMA ? ".iv-tabs, .iv-alat, " : "") + ".iv-jumlah, .iv-tabelwrap" }); IV_MASUK_PERTAMA = false;
+  // Tabel #iv-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan tabel draf yang sedang diisi tidak boleh ikut bergerak.
+  rjdMasuk_(a, { kartu: "#iv-ringkas > .iv-kartu", blok: (IV_MASUK_PERTAMA ? ".iv-tabs, .iv-alat, " : "") + "#iv-tabel .iv-jumlah, #iv-tabel .iv-tabelwrap" }); IV_MASUK_PERTAMA = false;
 }
 /* pindah tab: isi tab yang DIBUKA masuk. Hanya kalau tabnya memang berganti. */
 function ivMasukTab_(tab) {
@@ -504,6 +509,39 @@ function ivMasukTab_(tab) {
   rjdMasuk_(p, { kartu: "#iv-ringkas > .iv-kartu", blok: ".iv-alat, .iv-jumlah, .iv-tabelwrap, .iv-buat-card", baris: ".iv-tabelwrap > table > tbody > tr" });
 }
 var IV_BARIS_MASUK = false;
+/* 13 Des 2026 -- DAFTAR SESUDAH MENYIMPAN. Dulu jalur simpan hanya mengosongkan IV_DAFTAR "supaya dimuat ulang", dan tidak ada yang
+ * memuatnya: tab Daftar menampilkan tabel lama tanpa invoice barunya, lalu "Tidak ada invoice yang cocok" begitu orang mengetik, sampai
+ * Refresh ditekan. Sejak itu:
+ *   - menyimpan (atau MUNGKIN menyimpan) memanggil ivDaftarBerubah_(), yang memuat daftarnya saat itu juga, di tab mana pun orangnya;
+ *   - IV_DAFTAR yang bukan larik = BELUM ADA, bukan daftar kosong: ivRender mengatakannya (ivBelumAdaHtml_), tidak menyaringnya;
+ *   - jawaban yang diminta SEBELUM menyimpan, atau lebih tua daripada yang sudah tampil, tidak dipakai; sebab gagal hanya ditulis permintaan
+ *     TERAKHIR. Bukan "hanya yang terakhir yang dipakai": jawaban sebelumnya tetap sah selama yang terakhir belum tiba. jalan215. */
+var IV_MUAT_URUT = 0;     // nomor permintaan daftar yang terakhir (Keluar juga menaikkannya)
+var IV_MUAT_PAKAI = 0;    // jawaban bernomor di bawah ini kedaluwarsa
+var IV_MUAT_GALAT = "";   // sebab muatan terakhir gagal; "" = sedang dimuat
+function ivDaftarBerubah_(){
+  IV_MUAT_PAKAI = IV_MUAT_URUT + 1;
+  window.IV_DAFTAR = null;
+  // Snapshot = keadaan SEBELUM menyimpan: tidak boleh tampil lagi, juga tidak sebagai pengganti kalau muatan ini gagal.
+  IV_PERNAH_SEGAR = true; IV_SNAP_WAKTU = null;
+  if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("iv-tabel");
+  if(!IV_ID_TOKEN) return;   // Keluar ditekan selagi menyimpan: daftarnya dimuat saat masuk lagi
+  ivMuat();
+  ivRender();
+}
+function ivBelumAdaHtml_(){
+  if(!IV_MUAT_GALAT) return '<p class="iv-buat-info">Memuat ulang daftar invoice...</p>';
+  return '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_(IV_MUAT_GALAT) +
+    (document.querySelector("#iv-ringkas .iv-kartu") ? '<br/>Angka ringkasan di atas belum diperbarui.' : '') + '</p>' +
+    '<button type="button" class="rjd-btn" onclick="ivRefresh()">Coba lagi</button>';
+}
+function ivMuatGagal_(urut, sebab){
+  if(urut !== IV_MUAT_URUT) return;
+  ivShow("iv-isi");
+  IV_MUAT_GALAT = sebab;
+  if(ivGagalDenganSnapshot_()) return;
+  document.getElementById("iv-tabel").innerHTML = ivBelumAdaHtml_();
+}
 function ivMuat(){
   var masuk = true;
   if(window.IV_DAFTAR && IV_SUDAH_SEGAR){ IV_BARIS_MASUK = masuk; ivRender(); if (masuk) ivMasuk_(); masuk = false; return; }
@@ -518,19 +556,18 @@ function ivMuat(){
       IV_SNAP_WAKTU = snap.waktu;
     }
   }
+  const urut = ++IV_MUAT_URUT;
+  IV_MUAT_GALAT = "";
   fetch(IV_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: IV_ID_TOKEN, action: "getDaftarInvoice" })
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
+    if(!d || !d.success){ ivMuatGagal_(urut, (d && d.error) || "Gagal memuat data."); return; }
+    if(urut < IV_MUAT_PAKAI) return;
+    IV_MUAT_PAKAI = urut;
     ivShow("iv-isi");
-    if(!d || !d.success){
-      if(ivGagalDenganSnapshot_()) return;
-      document.getElementById("iv-tabel").innerHTML =
-        '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_((d && d.error) || "Gagal memuat data.") + '</p>';
-      return;
-    }
     window.IV_DAFTAR = d.daftar || [];
     window.IV_RINGKASAN = d.ringkasan || {};
     IV_SUDAH_SEGAR = true;
@@ -541,12 +578,7 @@ function ivMuat(){
     IV_BARIS_MASUK = masuk; ivRender(); if (masuk) ivMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("iv-tabel");
   })
-  .catch(function(){
-    ivShow("iv-isi");
-    if(ivGagalDenganSnapshot_()) return;
-    document.getElementById("iv-tabel").innerHTML =
-      '<p style="font-size:12.5px;color:var(--thread)">Gagal menghubungi server.</p>';
-  });
+  .catch(function(){ ivMuatGagal_(urut, "Gagal menghubungi server."); });
 }
 
 /* v243: jalur GAGAL saat yang sedang tampil adalah SNAPSHOT. Pola Dashboard
@@ -628,6 +660,7 @@ function ivRender(){
     kotakBatal.style.display = fStatus === "" ? "" : "none";
     const cb = document.getElementById("iv-sembunyi-batal"); if(cb) cb.checked = ivSembunyiBatal_();
   }
+  if(!Array.isArray(window.IV_DAFTAR)){ wadah.innerHTML = ivBelumAdaHtml_(); return; }
   const sembunyiBatal = fStatus === "" && ivSembunyiBatal_();
   const cocokCari = function(p){ return !cari || [p.idInvoice, p.idPurchaseOrder, p.namaKlien].join(" ").toLowerCase().indexOf(cari) !== -1; };
   // Yang disembunyikan DIHITUNG (yang juga cocok dengan pencarian) dan disebut di bawah -- baris yang hilang tanpa kabar
@@ -1478,12 +1511,12 @@ function ivSimpanInvoice() {
       ((h.peringatan || []).length ? " \u00B7 PPh: " + h.peringatan.join(" ") : "");
     if (h.pengganti && (h.pengganti.peringatan || []).length) alert("PERHATIAN pengganti " + h.idInvoice + ":\n" + h.pengganti.peringatan.join("\n"));
     if ((h.peringatan || []).length) alert("PERHATIAN PPh " + h.idInvoice + ":\n" + h.peringatan.join("\n"));
-    // Daftar pengiriman & daftar invoice dua-duanya berubah setelah ini --
-    // dikosongkan supaya dimuat ulang dari server, bukan menampilkan yang basi.
+    // Daftar pengiriman & daftar invoice dua-duanya berubah setelah ini. Daftar pengiriman dikosongkan: dimuat lagi saat orangnya kembali ke
+    // langkah pilih (ivBuatLagi / ivSwitchTab). Daftar invoice tidak punya pemuat seperti itu, jadi dimuat ulang di sini.
     window.IV_PENGIRIMAN = null;
     window.IV_DIPILIH = {};
     window.IV_DRAFT = null;
-    window.IV_DAFTAR = null;
+    ivDaftarBerubah_();
   })
   .catch(function (e) {
     // v305 (KP-4): jawaban tidak sampai -> invoice MUNGKIN sudah terbit. Kembali ke langkah pilih
@@ -1493,7 +1526,7 @@ function ivSimpanInvoice() {
       alert("Jawaban server tidak sampai -- invoice ini MUNGKIN sudah tersimpan.\n\n" +
         "Daftar pengiriman dimuat ulang. Kalau pengirimannya sudah hilang dari daftar, invoicenya sudah terbit: periksa di tab Daftar.");
       window.IV_PENGIRIMAN = null;
-      window.IV_DAFTAR = null;
+      ivDaftarBerubah_();
       const draf = document.getElementById("iv-langkah-draft"); if (draf) draf.classList.add("hidden");
       ivBuatLagi();
       return;
@@ -1501,6 +1534,7 @@ function ivSimpanInvoice() {
     alert((e && e.message) || "Gagal menghubungi server.");
     btn.disabled = false;
     btn.textContent = "Simpan Invoice";
+    ivDaftarBerubah_();   // jawaban yang tidak terbaca pun bisa datang sesudah server menulis
   });
 }
 

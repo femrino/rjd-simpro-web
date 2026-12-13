@@ -823,6 +823,9 @@ function spPilihPO(idPO, tab) {
   window.SP_TAUTAN_PO = "";
   // PO baru dipilih -> saringan konfirmasi menyala lagi (v117).
   window.SP_KONF_SEMUA = false;
+  // Saringan tab Siapkan juga (13 Des 2026): dulu "Tampilkan semua order" di sana berlaku sampai halaman dimuat ulang, jadi order yang dipilih
+  // sesudahnya tidak pernah menyaring apa pun. jalan215.
+  window.SP_SIAPKAN_SEMUA = false;
   document.getElementById("sp-po-dropdown").classList.add("hidden");
   document.getElementById("sp-po-cari").value = idPO;
   spPesan_("sp-po-pesan", "", false);

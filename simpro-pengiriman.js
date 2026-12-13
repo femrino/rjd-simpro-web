@@ -56,6 +56,10 @@ function krHandleGoogleLogin(response){
 
 function krLogout(){
   KR_ID_TOKEN = null;
+  // Daftar yang masih dimuat tidak dipakai lagi: jawabannya akan membuka halaman yang baru ditinggalkan. Tabel dari data tersimpan milik orang ini
+  // juga tidak bertahan: kalau muatan orang berikutnya gagal, yang tampil sebabnya.
+  KR_MUAT_PAKAI = ++KR_MUAT_URUT; KR_SNAP_WAKTU = null;
+  if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   try{ localStorage.removeItem("db_session"); }catch(e){}
   if(typeof google !== "undefined" && google.accounts) google.accounts.id.disableAutoSelect();
   ["kr-nav-logout", "kr-nav-refresh"].forEach(function(id){
@@ -178,7 +182,8 @@ var KR_MASUK_PERTAMA = true;
 function krMasuk_() {
   if (typeof rjdMasuk_ !== "function") return;
   var a = document.getElementById("kr-isi"); if (!a) return;
-  rjdMasuk_(a, { kartu: "#kr-ringkas > .kr-kartu", blok: (KR_MASUK_PERTAMA ? ".kr-tabs, .kr-alat, " : "") + ".kr-tabelwrap" }); KR_MASUK_PERTAMA = false;
+  // Tabel #kr-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan tabel form yang sedang diisi tidak boleh ikut bergerak.
+  rjdMasuk_(a, { kartu: "#kr-ringkas > .kr-kartu", blok: (KR_MASUK_PERTAMA ? ".kr-tabs, .kr-alat, " : "") + "#kr-tabel .kr-tabelwrap" }); KR_MASUK_PERTAMA = false;
 }
 /* pindah tab: isi tab yang DIBUKA masuk (kartu form, ringkasan, tabel beserta barisnya). Hanya kalau tabnya memang berganti. */
 function krMasukTab_(tab) {
@@ -187,6 +192,35 @@ function krMasukTab_(tab) {
   rjdMasuk_(p, { kartu: "#kr-ringkas > .kr-kartu", blok: ".kr-alat, .kr-tabelwrap, .kr-buat-card", baris: ".kr-tabelwrap > table > tbody > tr:not(.kr-rincian)" });
 }
 var KR_BARIS_MASUK = false;
+/* 13 Des 2026 -- DAFTAR SESUDAH MENYIMPAN. Aturan dan alasannya sama dengan blok bernama sama di simpro-invoice.js: menyimpan (atau MUNGKIN
+ * menyimpan) surat jalan memanggil krDaftarBerubah_(), yang memuat daftarnya saat itu juga; KR_DAFTAR yang bukan larik = belum ada, bukan daftar
+ * kosong; jawaban yang diminta sebelum menyimpan atau lebih tua daripada yang tampil tidak dipakai. jalan215. */
+var KR_MUAT_URUT = 0;     // nomor permintaan daftar yang terakhir (Keluar juga menaikkannya)
+var KR_MUAT_PAKAI = 0;    // jawaban bernomor di bawah ini kedaluwarsa
+var KR_MUAT_GALAT = "";   // sebab muatan terakhir gagal; "" = sedang dimuat
+function krDaftarBerubah_(){
+  KR_MUAT_PAKAI = KR_MUAT_URUT + 1;
+  window.KR_DAFTAR = null;
+  // Snapshot = keadaan SEBELUM menyimpan: tidak boleh tampil lagi, juga tidak sebagai pengganti kalau muatan ini gagal.
+  KR_SUDAH_SEGAR = true; KR_SNAP_WAKTU = null;
+  if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
+  if(!KR_ID_TOKEN) return;   // Keluar ditekan selagi menyimpan: daftarnya dimuat saat masuk lagi
+  krMuat();
+  krRender();
+}
+function krBelumAdaHtml_(){
+  if(!KR_MUAT_GALAT) return '<p class="kr-buat-info">Memuat ulang status kirim...</p>';
+  return '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_(KR_MUAT_GALAT) +
+    (document.querySelector("#kr-ringkas .kr-kartu") ? '<br/>Angka ringkasan di atas belum diperbarui.' : '') + '</p>' +
+    '<button type="button" class="rjd-btn" onclick="krRefresh()">Coba lagi</button>';
+}
+function krMuatGagal_(urut, sebab){
+  if(urut !== KR_MUAT_URUT) return;
+  krShow("kr-isi");
+  KR_MUAT_GALAT = sebab;   // dicatat juga kalau snapshot yang tetap tampil: daftar yang belum ada tidak boleh berkata "memuat" terus
+  if(krGagalDenganSnapshot_()) return;
+  document.getElementById("kr-tabel").innerHTML = krBelumAdaHtml_();
+}
 function krMuat(){
   var masuk = true;
   if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false; return; }
@@ -200,19 +234,18 @@ function krMuat(){
       KR_SNAP_WAKTU = snap.waktu;
     }
   }
+  const urut = ++KR_MUAT_URUT;
+  KR_MUAT_GALAT = "";
   fetch(KR_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: KR_ID_TOKEN, action: "getDaftarPengiriman" })
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
+    if(!d || !d.success){ krMuatGagal_(urut, (d && d.error) || "Gagal memuat data."); return; }
+    if(urut < KR_MUAT_PAKAI) return;
+    KR_MUAT_PAKAI = urut;
     krShow("kr-isi");
-    if(!d || !d.success){
-      if(krGagalDenganSnapshot_()) return;
-      document.getElementById("kr-tabel").innerHTML =
-        '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_((d && d.error) || "Gagal memuat data.") + '</p>';
-      return;
-    }
     window.KR_DAFTAR = d.daftar || [];
     window.KR_SET_GALAT = d.setGalat || "";   // 12 Des 2026: angka set gagal dihitung server -> tabel per potong + kalimat ini (bukan diam)
     KR_SUDAH_SEGAR = true;
@@ -221,12 +254,7 @@ function krMuat(){
     KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   })
-  .catch(function(){
-    krShow("kr-isi");
-    if(krGagalDenganSnapshot_()) return;
-    document.getElementById("kr-tabel").innerHTML =
-      '<p style="font-size:12.5px;color:var(--thread)">Gagal menghubungi server.</p>';
-  });
+  .catch(function(){ krMuatGagal_(urut, "Gagal menghubungi server."); });
 }
 
 /* v243: jalur GAGAL saat yang sedang tampil adalah SNAPSHOT. Pola Dashboard
@@ -265,6 +293,7 @@ function krRender(){
   const semua = window.KR_DAFTAR || [];
   const cari = (document.getElementById("kr-cari").value || "").trim().toLowerCase();
   const fStatus = document.getElementById("kr-status").value;
+  if(!Array.isArray(window.KR_DAFTAR)){ wadah.innerHTML = krBelumAdaHtml_(); return; }
 
   const hasil = semua.filter(function(p){
     if(fStatus === "belum" && p.statusKirim === "Selesai") return false;
@@ -488,7 +517,24 @@ function krCariPO() {
   }).join("");
 }
 
+/* 13 Des 2026 -- FORM INI MILIK ORDER YANG TERAKHIR DIPILIH. Dulu tanpa penjaga: dua order dipilih berurutan, jawaban yang pertama menyusul, dan
+ * formnya milik order pertama di bawah nomor order kedua; surat jalannya tersimpan untuk order pertama. Pola spMuatMulai_ / spMuatBasi_
+ * (simpro-spk.js). Memilih order LAIN membuang KR_BUAT, ringkasan, jumlah, dan alasan order sebelumnya, selama memuat maupun kalau gagal
+ * (tanggal, jenis, metode, kurir, resi, dan catatan tetap, seperti sebelumnya). Jawaban simpan (surat jalan, set) yang tiba belakangan
+ * bertanya krFormMilik_ dulu. Surat jalan disimpan SATU PER SATU: tombol dan kunci kirimannya (rjdKunciIsian_) cuma satu untuk semua order.
+ * jalan215. */
+var KR_PO_URUT = 0;       // nomor pilihan yang terakhir; jawaban pilihan sebelumnya tidak dipakai
+var KR_PO_DIPILIH = "";   // order yang terakhir dipilih: form ini miliknya, juga selama dimuat dan kalau gagal dimuat
+var KR_MENYIMPAN = false; // surat jalan sedang disimpan: Simpan mati untuk order mana pun sampai dijawab
+function krFormMilik_(idPO) { return KR_PO_DIPILIH === String(idPO || "").trim(); }   // server memangkas nomornya
+/** Semua isian surat jalan di layar (kotak cari order bukan isian): yang ikut menentukan kunci kirimannya. */
+function krIsianLayar_() {
+  return JSON.stringify(Array.prototype.map.call(
+    document.querySelectorAll('.kr-kirim-qty, input[id^="kr-buat-"]:not(#kr-buat-cari), select[id^="kr-buat-"]'),
+    function (e) { return [e.id, e.type === "checkbox" ? e.checked : e.value]; }));
+}
 function krPilihPO(idPO, izinkanLebih) {
+  const urut = ++KR_PO_URUT;
   document.getElementById("kr-buat-dropdown").classList.add("hidden");
   document.getElementById("kr-buat-cari").value = idPO;
   const wadah = document.getElementById("kr-buat-tabel");
@@ -497,7 +543,13 @@ function krPilihPO(idPO, izinkanLebih) {
   // Diingat supaya centang "izinkan lebih" bertahan saat rincian dimuat ulang.
   window.KR_IZIN_LEBIH = !!izinkanLebih;
   // D23: alasan "tanpa packing" milik SATU PO -- berganti PO mengosongkannya (muat ulang PO yang sama mempertahankannya)
-  if (!window.KR_BUAT || window.KR_BUAT.idPurchaseOrder !== idPO) window.KR_ALASAN_PACKING = "";
+  if (!krFormMilik_(idPO)) {
+    KR_PO_DIPILIH = String(idPO || "").trim();
+    window.KR_ALASAN_PACKING = "";
+    window.KR_BUAT = null; window.KR_QTY_SIMPAN = null; window.KR_SETPO_PESAN = null;
+    document.getElementById("kr-buat-ringkas").classList.add("hidden");
+    krHitungTotalKirim();   // isiannya sudah tidak ada: total 0, Simpan mati
+  }
 
   fetch(KR_API_URL, {
     method: "POST",
@@ -508,6 +560,7 @@ function krPilihPO(idPO, izinkanLebih) {
   })
   .then(function (r) { return r.json(); })
   .then(function (d) {
+    if (urut !== KR_PO_URUT) return;
     if (!d || !d.success) {
       wadah.innerHTML = '<p class="kr-buat-galat">' +
         rjdEscapeHtml_((d && d.error) || "Gagal memuat rincian PO.") + '</p>';
@@ -517,6 +570,7 @@ function krPilihPO(idPO, izinkanLebih) {
     krRenderFormKirim();
   })
   .catch(function () {
+    if (urut !== KR_PO_URUT) return;
     wadah.innerHTML = '<p class="kr-buat-galat">Gagal menghubungi server.</p>';
   });
 }
@@ -753,7 +807,7 @@ function krHitungTotalKirim() {
   const terkunciPacking = krPackingAda_(window.KR_BUAT) && !window.KR_BUAT.packing.bolehLewati;
   const judulKunci = "PO ini dikirim lewat packing -- surat jalannya diterbitkan dari tab Packing";
   if (btn) {
-    btn.disabled = (total <= 0) || terkunciPacking;
+    btn.disabled = KR_MENYIMPAN || (total <= 0) || terkunciPacking;
     // atribut title hanya disentuh untuk PO berpacking -- tombol PO lain tetap tanpa atribut itu (identik v454)
     if (terkunciPacking) btn.title = judulKunci; else if (btn.getAttribute("title") === judulKunci) btn.removeAttribute("title");
   }
@@ -762,7 +816,7 @@ function krHitungTotalKirim() {
 
 function krSimpanPengiriman() {
   const d = window.KR_BUAT;
-  if (!d) return;
+  if (!d || KR_MENYIMPAN) return;
 
   const baris = [];
   document.querySelectorAll(".kr-kirim-qty").forEach(function (inp) {
@@ -826,6 +880,8 @@ function krSimpanPengiriman() {
   // SURAT JALAN KEDUA: stok siap kirim berkurang dua kali, detailnya dasar invoice ganda.
   payloadSJ.idPermintaan = rjdKunciIsian_("suratjalan", payloadSJ);
   let jawabanTiba = false;
+  const isianKirim = krIsianLayar_();
+  KR_MENYIMPAN = true;
   fetch(KR_API_URL, {
     method: "POST",
     body: JSON.stringify({
@@ -836,15 +892,21 @@ function krSimpanPengiriman() {
   .then(function (r) { jawabanTiba = true; return r.json(); })
   .then(function (h) {
     rjdKunciLepas_("suratjalan");
-    btn.disabled = false;
+    KR_MENYIMPAN = false;
     btn.textContent = "Simpan Surat Jalan";
-    if (!h || !h.success) { alert((h && h.error) || "Gagal menyimpan surat jalan."); return; }
+    // Order lain bisa sudah dipilih selama menyimpan: kabarnya menyebut ordernya, dan tombol Simpan ikut isian yang ADA di form.
+    const milik = krFormMilik_(d.idPurchaseOrder), untuk = milik ? "" : " untuk " + d.idPurchaseOrder;
+    if (!h || !h.success) {
+      krHitungTotalKirim();
+      alert((milik ? "" : "Surat jalan" + untuk + " TIDAK tersimpan.\n\n") + ((h && h.error) || "Gagal menyimpan surat jalan."));
+      return;
+    }
 
     document.getElementById("kr-buat-sukses").innerHTML =
       '<div class="kr-sukses-isi">' +
         (h.sudahTercatat
-          ? '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> SUDAH tersimpan sebelumnya &#8212; kiriman tadi tidak membuat surat jalan kedua.'
-          : '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> tersimpan &#183; ' +
+          ? '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> SUDAH tersimpan sebelumnya' + rjdEscapeHtml_(untuk) + ' &#8212; kiriman tadi tidak membuat surat jalan kedua.'
+          : '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> tersimpan' + rjdEscapeHtml_(untuk) + ' &#183; ' +
             h.totalQty + ' pcs (' + h.jumlahBaris + ' baris). Sisa kirim: <b>' + h.sisaSetelahIni + '</b>.') +
         (h.barisTanpaIdDetailOrder
           ? '<div class="kr-sukses-catat">' + h.barisTanpaIdDetailOrder +
@@ -854,20 +916,28 @@ function krSimpanPengiriman() {
           encodeURIComponent(h.idPengiriman) + '">Cetak Surat Jalan</a>' +
       '</div>';
     document.getElementById("kr-buat-sukses").classList.remove("hidden");
-    // Daftar & rincian dua-duanya berubah -- dikosongkan supaya tidak
-    // menampilkan sisa kirim yang sudah basi.
-    window.KR_ALASAN_PACKING = "";   // D23: alasan milik surat jalan yang baru tersimpan, bukan yang berikutnya
-    window.KR_DAFTAR = null;
-    krPilihPO(d.idPurchaseOrder);
+    // Daftar & rincian dua-duanya berubah: dimuat ulang. Order lain yang dipilih selama menyimpan tetap di form.
+    krDaftarBerubah_();
+    if (milik) {
+      window.KR_ALASAN_PACKING = "";   // D23: alasan milik surat jalan yang baru tersimpan, bukan yang berikutnya
+      window.KR_QTY_SIMPAN = null;     // isian yang dititipkan simpan set (krSetPOMuatUlang_) sudah terkirim: tidak boleh terisi lagi
+      krPilihPO(d.idPurchaseOrder);
+    }
+    krHitungTotalKirim();
   })
   .catch(function () {
-    btn.disabled = false;
+    KR_MENYIMPAN = false;
     btn.textContent = "Simpan Surat Jalan";
+    krHitungTotalKirim();
+    const milik = krFormMilik_(d.idPurchaseOrder), sama = milik && krIsianLayar_() === isianKirim;
     // @P18-A: sebelum jawaban tiba keadaannya TIDAK DIKETAHUI -- permintaannya bisa sudah tercatat. Kuncinya
-    // disimpan, jadi Simpan lagi dengan isian sama aman. Jawaban yang tiba tapi rusak (bukan JSON) juga belum pasti.
+    // disimpan, jadi Simpan lagi dengan isian yang SAMA aman. Isian yang sudah lain (diubah, atau formnya dimuat ulang) mendapat
+    // kunci baru = surat jalan kedua, jadi itu tidak disuruh. Jawaban yang tiba tapi rusak (bukan JSON) juga belum pasti.
     alert((jawabanTiba ? "Jawaban server tidak terbaca" : "Jawaban server tidak sampai") +
-      " -- surat jalan BELUM PASTI tersimpan.\n\n" +
-      "Tekan Simpan lagi tanpa mengubah isian: kiriman ulang dari isian yang sama tidak membuat surat jalan kedua.");
+      " -- surat jalan " + (milik ? "" : "untuk " + d.idPurchaseOrder + " ") + "BELUM PASTI tersimpan.\n\n" +
+      (sama ? "Tekan Simpan lagi tanpa mengubah isian: kiriman ulang dari isian yang sama tidak membuat surat jalan kedua."
+            : "Periksa dulu ordernya di Status Kirim sebelum membuatnya lagi."));
+    krDaftarBerubah_();   // mungkin sudah tersimpan: Status Kirim tidak boleh tetap memperlihatkan keadaan sebelumnya
   });
 }
 
@@ -927,8 +997,10 @@ function krSetPOSimpan(){
   const d = window.KR_BUAT;
   if (!d) return;
   rjdSetPOSimpan_({ idPO: d.idPurchaseOrder, apiUrl: KR_API_URL, idToken: KR_ID_TOKEN, sesudah: function (h, teks) {
+    if (!krFormMilik_(d.idPurchaseOrder)) return;   // order lain sudah dipilih selama menyimpan: form dan pesannya bukan milik set ini
     window.KR_SETPO_PESAN = teks;
-    krSetPOMuatUlang_();
+    if (window.KR_BUAT) krSetPOMuatUlang_();
+    else krPilihPO(d.idPurchaseOrder, window.KR_IZIN_LEBIH);   // ditinggal lalu dipilih lagi: muatannya bisa lebih tua daripada set ini
   }});
 }
 
