@@ -56,8 +56,9 @@ function ivHandleGoogleLogin(response){
   ivMulai();
 }
 
+var IV_KELUAR = false;   // Keluar ditekan: jawaban yang menyusul tidak memuat apa pun tanpa login; kembali false saat masuk lagi
 function ivLogout(){
-  IV_ID_TOKEN = null;
+  IV_ID_TOKEN = null; IV_KELUAR = true;
   // Daftar yang masih dimuat tidak dipakai lagi: jawabannya akan membuka halaman yang baru ditinggalkan. Tabel dari data tersimpan milik orang ini
   // juga tidak bertahan: kalau muatan orang berikutnya gagal, yang tampil sebabnya.
   IV_MUAT_PAKAI = ++IV_MUAT_URUT; IV_SNAP_WAKTU = null;
@@ -83,6 +84,8 @@ function ivMulai(){
       if(el) el.classList.remove("hidden");
     });
     window.IV_DAFTAR = null;
+    IV_KELUAR = false;
+    ivPengirimanBerubah_(); ivTujuanBerubah_(); ivKabarInvoice_("");   // masuk lagi (sesi habis, orang lain): tab yang tertinggal terbuka tidak memakai daftar dan kabar yang lama
     ivMuat();
   };
   if(typeof rjdJagaHalaman === "function") rjdJagaHalaman(IV_ID_TOKEN, IV_API_URL, jalan); else jalan();
@@ -106,10 +109,16 @@ var IV_PERNAH_SEGAR = false;
  * Dibuat saat Simpan pertama ditekan, dikirim di payload (kunciKirim), dan BARU diganti sesudah server
  * menjawab sukses. Jaringan putus sesudah server menulis ("Failed to fetch" khas Apps Script) -> staf
  * menekan Simpan lagi -> server mengenali kuncinya di Catatan ("#kirim:...") dan menjawab baris yang
- * sudah ada (sudahTercatat:true), bukan menulis pembayaran kedua. Satu kunci dipakai tunggal & split. */
-var IV_KUNCI_KIRIM = "";
-function ivKunciKirim_(){
-  if(!IV_KUNCI_KIRIM){
+ * sudah ada (sudahTercatat:true), bukan menulis pembayaran kedua. Satu kunci dipakai tunggal & split.
+ * 13 Des 2026: kuncinya milik SATU PEMBAYARAN: tujuan + jumlah + tanggal bayar (alokasi = {"INV:...": jumlah, "PO:...": jumlah}). Dulu jawaban untuk
+ * INV-A hilang, orangnya memeriksa riwayat lalu mencatat pembayaran berikutnya, dan kunci yang sama membuat server menjawab "sudah tercatat" --
+ * pembayaran berikutnya itu tidak pernah ditulis. No. Referensi, metode, catatan, dan potongan TIDAK ikut: yang dilengkapi sesudah jawabannya
+ * hilang tetap pembayaran yang sama, jadi tidak tercatat dua kali. jalan217. */
+var IV_KUNCI_KIRIM = "", IV_KUNCI_ISI = "";
+function ivKunciKirim_(alokasi, tanggal){
+  const isi = Object.keys(alokasi).sort().map(function(k){ return k + "=" + alokasi[k]; }).concat(tanggal).join("|");
+  if(!IV_KUNCI_KIRIM || IV_KUNCI_ISI !== isi){
+    IV_KUNCI_ISI = isi;
     IV_KUNCI_KIRIM = (window.crypto && typeof crypto.randomUUID === "function")
       ? crypto.randomUUID()
       : "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -600,6 +609,7 @@ function ivRefresh(){
   const ikon = document.getElementById("iv-refresh-icon");
   if(ikon) ikon.classList.add("spinning");
   window.IV_DAFTAR = null;
+  ivPengirimanBerubah_(); ivTujuanBerubah_();   // dulu hanya tab Daftar yang segar: tab Buat Invoice dan Pembayaran tetap memakai daftar lama
   ivShow("iv-loading");
   ivMuat();
   setTimeout(function(){ if(ikon) ikon.classList.remove("spinning"); }, 1200);
@@ -843,7 +853,8 @@ function ivKirimKoreksi_(action, payload) {
 }
 /** v308 (KF-3): sesudah TypeError pada rute tulis -- jawaban tidak sampai != gagal. Daftar dibaca ulang. */
 function ivSesudahPutus_(apa) {
-  window.IV_DAFTAR = null; window.IV_PENGIRIMAN = null; window.IV_TUJUAN = null;
+  window.IV_DAFTAR = null;
+  ivPengirimanBerubah_(); ivTujuanBerubah_();
   ivMuat();
   return "Jawaban server tidak sampai \u2014 " + apa + " MUNGKIN sudah tersimpan. Daftar dimuat ulang; periksa dulu sebelum mengulang.";
 }
@@ -898,6 +909,7 @@ function ivSimpanUbah_(p) {
     .then(function (d) {
       ivTutupModal_();
       window.IV_DAFTAR = null;   // v308 (KF-2): IV_SUDAH_SEGAR TIDAK dimatikan -- itu membuka lagi snapshot 3 hari
+      ivTujuanBerubah_();
       ivMuat();
       alert("Tersimpan: " + (d.diubah || []).map(function (x) { return x.kolom + " " + x.lama + " \u2192 " + x.baru; }).join("; ") +
         (d.status ? "\nStatus sekarang: " + d.status : ""));
@@ -930,7 +942,8 @@ function ivSimpanBatal_(p) {
   ivKirimKoreksi_("batalkanInvoice", { idInvoice: p.idInvoice, alasan: alasan })
     .then(function (d) {
       ivTutupModal_();
-      window.IV_DAFTAR = null; window.IV_PENGIRIMAN = null;   // v308 (KF-2): bendera snapshot tidak dimatikan
+      window.IV_DAFTAR = null;   // v308 (KF-2): bendera snapshot tidak dimatikan
+      ivPengirimanBerubah_(); ivTujuanBerubah_();
       ivMuat();
       alert(d.sudah ? p.idInvoice + " sudah dibatalkan sebelumnya." :
         p.idInvoice + " dibatalkan." + (d.totalDibayar ? "\nPembayaran " + ivFormatRupiah_(d.totalDibayar) + " akan dipindah saat pengganti dibuat." : ""));
@@ -1083,6 +1096,8 @@ function ivSwitchTab(tab) {
 }
 
 function ivMuatPengiriman() {
+  if (IV_KELUAR) return;
+  const urut = ++IV_KIRIM_URUT;
   const wadah = document.getElementById("iv-kirim-daftar");
   if (wadah) wadah.innerHTML = '<p class="iv-buat-info">Memuat daftar pengiriman...</p>';
   fetch(IV_API_URL, {
@@ -1096,16 +1111,21 @@ function ivMuatPengiriman() {
   .then(function (r) { return r.json(); })
   .then(function (d) {
     if (!d || !d.success) {
-      wadah.innerHTML = '<p class="iv-buat-galat">' +
+      if (urut === IV_KIRIM_URUT) wadah.innerHTML = '<p class="iv-buat-galat">' +
         rjdEscapeHtml_((d && d.error) || "Gagal memuat daftar pengiriman.") + '</p>';
       return;
     }
+    if (urut < IV_KIRIM_PAKAI) return;
+    IV_KIRIM_PAKAI = urut;
     window.IV_PENGIRIMAN = d.daftar || [];
+    // Centangnya tetap, selama pengirimannya masih ada: daftar ini juga dimuat ulang selagi orangnya memilih (Refresh, atau simpan yang jawabannya hilang).
+    const dulu = window.IV_DIPILIH || {};
     window.IV_DIPILIH = {};
+    window.IV_PENGIRIMAN.forEach(function (p) { if (dulu[p.idPengiriman]) window.IV_DIPILIH[p.idPengiriman] = true; });
     ivRenderPengiriman();
   })
   .catch(function () {
-    wadah.innerHTML = '<p class="iv-buat-galat">Gagal menghubungi server.</p>';
+    if (urut === IV_KIRIM_URUT) wadah.innerHTML = '<p class="iv-buat-galat">Gagal menghubungi server.</p>';
   });
 }
 
@@ -1116,8 +1136,11 @@ function ivMuatPengiriman() {
  */
 function ivRenderPengiriman() {
   const wadah = document.getElementById("iv-kirim-daftar");
-  if (!wadah) return;
-  const semua = window.IV_PENGIRIMAN || [];
+  if (!wadah || !window.IV_PENGIRIMAN) return;   // sedang dimuat, atau gagal dimuat: keterangannya tetap, bukan "semua sudah ditagih"
+  // Yang sedang disimpan sebagai invoice tidak ditawarkan lagi; kembali kalau ditolak server.
+  const disimpan = (IV_MENYIMPAN && IV_MENYIMPAN.daftarPengiriman) || [], lengkap = window.IV_PENGIRIMAN;
+  const semua = lengkap.filter(function (p) { return disimpan.indexOf(p.idPengiriman) === -1; }), sembunyi = lengkap.length - semua.length;
+  const ket = sembunyi ? '<p class="iv-buat-info">' + sembunyi + ' pengiriman sedang disimpan sebagai invoice.</p>' : '';
   const cari = (document.getElementById("iv-kirim-cari").value || "").trim().toLowerCase();
 
   const hasil = semua.filter(function (p) {
@@ -1126,8 +1149,9 @@ function ivRenderPengiriman() {
   });
 
   if (!hasil.length) {
-    wadah.innerHTML = '<p class="iv-buat-info">' +
+    wadah.innerHTML = ket + '<p class="iv-buat-info">' +
       (semua.length ? "Tidak ada yang cocok dengan pencarian."
+        : sembunyi ? "Tidak ada pengiriman lain yang perlu dibuatkan invoice."
         : "Semua pengiriman sudah ditagih. Tidak ada yang perlu dibuatkan invoice.") + '</p>';
     ivUpdateTombolLanjut();
     return;
@@ -1144,7 +1168,7 @@ function ivRenderPengiriman() {
   // v284: di dalam tiap klien, pengiriman dikelompokkan per PO dengan kotak
   // centang PO (centang/lepas semua pengirimannya sekaligus). Satu invoice
   // lazimnya satu PO, jadi inilah satuan pilih yang sebenarnya.
-  wadah.innerHTML = urutan.map(function (k) {
+  wadah.innerHTML = ket + urutan.map(function (k) {
     const perPo = {}, urutPo = [];
     perKlien[k].forEach(function (p) {
       const po = p.idPurchaseOrder || "(tanpa PO)";
@@ -1252,18 +1276,18 @@ function ivUpdateTombolLanjut() {
   const btn = document.getElementById("iv-lanjut-btn");
   if (!btn) return;
   const n = Object.keys(window.IV_DIPILIH || {}).length;
-  btn.disabled = (n === 0);
-  btn.textContent = n ? ("Susun Invoice dari " + n + " pengiriman") : "Pilih pengiriman dulu";
+  btn.disabled = IV_MENYUSUN || (n === 0);
+  btn.textContent = IV_MENYUSUN ? "Menyusun..." : n ? ("Susun Invoice dari " + n + " pengiriman") : "Pilih pengiriman dulu";
 }
 
 /** Minta draf ke server. TIDAK menulis apa pun -- cuma menyusun angka. */
+var IV_MENYUSUN = false;   // drafnya sedang disusun: daftar yang digambar ulang (invoice sebelumnya baru dijawab) tidak menghidupkan tombolnya
 function ivLanjutSusunDraft() {
   const daftar = Object.keys(window.IV_DIPILIH || {});
   if (!daftar.length) return;
 
-  const btn = document.getElementById("iv-lanjut-btn");
-  btn.disabled = true;
-  btn.textContent = "Menyusun...";
+  IV_MENYUSUN = true;
+  ivUpdateTombolLanjut();
 
   fetch(IV_API_URL, {
     method: "POST",
@@ -1275,6 +1299,7 @@ function ivLanjutSusunDraft() {
   })
   .then(function (r) { return r.json(); })
   .then(function (d) {
+    IV_MENYUSUN = false;
     if (!d || !d.success) {
       alert((d && d.error) || "Gagal menyusun draf invoice.");
       ivUpdateTombolLanjut();
@@ -1286,6 +1311,7 @@ function ivLanjutSusunDraft() {
     ivRenderDraft();
   })
   .catch(function () {
+    IV_MENYUSUN = false;
     alert("Gagal menghubungi server.");
     ivUpdateTombolLanjut();
   });
@@ -1294,7 +1320,50 @@ function ivLanjutSusunDraft() {
 function ivKembaliPilih() {
   document.getElementById("iv-langkah-draft").classList.add("hidden");
   document.getElementById("iv-langkah-pilih").classList.remove("hidden");
+  if (IV_MENYIMPAN && IV_MENYIMPAN === window.IV_DRAFT) {
+    // Drafnya sedang disimpan: yang disusun sesudah ini invoice LAIN, jadi centang dan biayanya tidak terbawa.
+    window.IV_DRAFT = null;
+    window.IV_DIPILIH = {};
+    ivKosongkanBiaya_();
+    if (window.IV_PENGIRIMAN) ivRenderPengiriman();
+  }
   ivUpdateTombolLanjut();
+}
+
+/* 13 Des 2026 -- INVOICE DISIMPAN SATU PER SATU, dan yang berikutnya boleh disusun sambil menunggu (tombol Kembali tetap hidup). Dulu jawaban invoice
+ * pertama menutup draf kedua beserta harga dan biaya yang sudah diketik di sana. Sejak itu jawaban simpan bertanya dulu apakah draf yang terbuka
+ * masih draf yang disimpan itu (ivSimpanDijawab_). Kalau bukan: langkah, draf, centang, dan isiannya tidak disentuh, kabarnya menyebut PO-nya
+ * (tersimpan = kotak di atas tab, selain itu = kotak pesan). Pola surat jalan, krFormMilik_ di simpro-pengiriman.js. jalan217. */
+var IV_MENYIMPAN = null;   // draf yang sedang disimpan; null = tidak ada
+function ivTombolSimpan_() {
+  const btn = document.getElementById("iv-simpan-btn");
+  if (!btn) return;
+  btn.disabled = !!IV_MENYIMPAN;
+  btn.textContent = !IV_MENYIMPAN ? "Simpan Invoice" : IV_MENYIMPAN === window.IV_DRAFT ? "Menyimpan..." : "Menunggu invoice sebelumnya...";
+}
+function ivSimpanDijawab_(d) {
+  IV_MENYIMPAN = null;
+  ivTombolSimpan_();
+  return window.IV_DRAFT === d;
+}
+/** Kabar di atas tab Buat Invoice untuk invoice yang tersimpan selagi yang berikutnya disusun; tinggal sampai Simpan ditekan lagi ("" = dibuang). */
+function ivKabarInvoice_(teks) {
+  const panel = document.getElementById("iv-panel-buat");
+  let el = document.getElementById("iv-buat-kabar");
+  if (!el && teks && panel) {
+    el = document.createElement("div"); el.id = el.className = "iv-buat-kabar";
+    panel.insertBefore(el, panel.firstChild);
+  }
+  if (!el) return;
+  el.textContent = teks;
+  el.classList.toggle("hidden", !teks);
+}
+function ivKosongkanBiaya_() {
+  ["iv-draft-biaya-tambahan", "iv-draft-biaya-kirim", "iv-draft-biaya-lain",
+   "iv-draft-potongan-lain", "iv-draft-pph"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
 }
 
 /**
@@ -1304,6 +1373,7 @@ function ivKembaliPilih() {
 function ivRenderDraft() {
   const d = window.IV_DRAFT;
   if (!d) return;
+  ivTombolSimpan_();   // invoice sebelumnya bisa masih disimpan
 
   const hariIni = new Date();
   const tglDefault = hariIni.getFullYear() + "-" +
@@ -1450,7 +1520,7 @@ function ivDasarPPh_() {
 
 function ivSimpanInvoice() {
   const d = window.IV_DRAFT;
-  if (!d) return;
+  if (!d || IV_MENYIMPAN) return;
 
   const kosong = d.items.filter(function (it) { return !(Number(it.hargaSatuan) > 0); });
   if (kosong.length) {
@@ -1458,10 +1528,7 @@ function ivSimpanInvoice() {
     return;
   }
 
-  const btn = document.getElementById("iv-simpan-btn");
-  btn.disabled = true;
-  btn.textContent = "Menyimpan...";
-
+  const untuk = "PO " + ((d.daftarPurchaseOrder || []).join(", ") || d.idPurchaseOrder || "-");
   const payload = {
     daftarIdPengiriman: d.daftarPengiriman,
     idKlien: d.idKlien,
@@ -1479,24 +1546,25 @@ function ivSimpanInvoice() {
     menggantikan: [].slice.call(document.querySelectorAll("#iv-pengganti-info .iv-pengganti-cek:checked")).map(function (c) { return c.dataset.id; })
   };
 
+  IV_MENYIMPAN = d;
+  ivTombolSimpan_();
+  ivKabarInvoice_("");
   fetch(IV_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: IV_ID_TOKEN, action: "simpanInvoiceDariPengiriman", payload: payload })
   })
   .then(function (r) { return r.json(); })
   .then(function (h) {
+    const milik = ivSimpanDijawab_(d);
     if (!h || !h.success) {
-      alert((h && h.error) || "Gagal menyimpan invoice.");
-      btn.disabled = false;
-      btn.textContent = "Simpan Invoice";
+      const sebab = (h && h.error) || "Gagal menyimpan invoice.";
+      if (!milik && window.IV_PENGIRIMAN) ivRenderPengiriman();   // pengirimannya ditawarkan lagi
+      alert(milik ? sebab : "Invoice untuk " + untuk + " TIDAK tersimpan.\n\n" + sebab + "\n\nPengirimannya kembali ke daftar; susun lagi dari sana.");
       return;
     }
-    document.getElementById("iv-langkah-draft").classList.add("hidden");
-    document.getElementById("iv-langkah-sukses").classList.remove("hidden");
-    document.getElementById("iv-sukses-id").textContent = h.idInvoice;
     // textContent, jadi pakai karakter titik-tengah LANGSUNG -- entity HTML
     // (&#183;) di textContent tampil mentah sebagai teks, bukan sebagai titik.
-    document.getElementById("iv-sukses-rincian").textContent =
+    const rincian =
       h.jumlahBaris + " baris item \u00B7 " + h.jumlahPcs + " pcs \u00B7 " + ivFormatRupiah_(h.subtotal) +
       // v281: pengganti -- sebut yang digantikan & pembayaran yang dipindah, atau galatnya (jujur)
       (h.pengganti && (h.pengganti.menggantikan || []).length
@@ -1509,32 +1577,56 @@ function ivSimpanInvoice() {
       // v309 (AUDIT-KEUANGAN K9 KH-1, gs >= @345): DPP & tarif PPh diputuskan SERVER dari profil klien. Kalau ia
       // mengganti angka halaman atau tarifnya tak cocok profil, itu bukan galat -- tapi wajib terbaca di sini.
       ((h.peringatan || []).length ? " \u00B7 PPh: " + h.peringatan.join(" ") : "");
+    if (milik) {
+      document.getElementById("iv-langkah-draft").classList.add("hidden");
+      document.getElementById("iv-langkah-sukses").classList.remove("hidden");
+      document.getElementById("iv-sukses-id").textContent = h.idInvoice;
+      document.getElementById("iv-sukses-rincian").textContent = rincian;
+    } else ivKabarInvoice_(h.idInvoice + " tersimpan untuk " + untuk + " \u00B7 " + rincian);
     if (h.pengganti && (h.pengganti.peringatan || []).length) alert("PERHATIAN pengganti " + h.idInvoice + ":\n" + h.pengganti.peringatan.join("\n"));
     if ((h.peringatan || []).length) alert("PERHATIAN PPh " + h.idInvoice + ":\n" + h.peringatan.join("\n"));
     // Daftar pengiriman & daftar invoice dua-duanya berubah setelah ini. Daftar pengiriman dikosongkan: dimuat lagi saat orangnya kembali ke
     // langkah pilih (ivBuatLagi / ivSwitchTab). Daftar invoice tidak punya pemuat seperti itu, jadi dimuat ulang di sini.
-    window.IV_PENGIRIMAN = null;
-    window.IV_DIPILIH = {};
-    window.IV_DRAFT = null;
+    if (milik) {
+      ivPengirimanBerubah_(true);
+      window.IV_DIPILIH = {};
+      window.IV_DRAFT = null;
+    } else {
+      // Daftarnya sedang dipakai memilih: yang baru ditagih dibuang dari sana, tanpa memuat ulang.
+      if (window.IV_PENGIRIMAN) {
+        window.IV_PENGIRIMAN = window.IV_PENGIRIMAN.filter(function (p) { return (d.daftarPengiriman || []).indexOf(p.idPengiriman) === -1; });
+        ivRenderPengiriman();
+      } else ivPengirimanBerubah_();
+    }
     ivDaftarBerubah_();
+    ivTujuanBerubah_();
   })
   .catch(function (e) {
+    if (!ivSimpanDijawab_(d)) {
+      alert("Jawaban server tidak " + (ivGalatJaringan_(e) ? "sampai" : "terbaca") + " -- invoice untuk " + untuk + " MUNGKIN sudah tersimpan.\n\n" +
+        "Periksa di tab Daftar sebelum menyusunnya lagi.");
+      ivPengirimanBerubah_();
+      ivDaftarBerubah_();
+      ivTujuanBerubah_();
+      return;
+    }
     // v305 (KP-4): jawaban tidak sampai -> invoice MUNGKIN sudah terbit. Kembali ke langkah pilih
     // dengan daftar pengiriman SEGAR: pengiriman yang sudah ditagih hilang dari daftar, jadi tidak
     // bisa ditagih dua kali; kalau masih ada, memang belum tersimpan.
     if (ivGalatJaringan_(e)) {
       alert("Jawaban server tidak sampai -- invoice ini MUNGKIN sudah tersimpan.\n\n" +
         "Daftar pengiriman dimuat ulang. Kalau pengirimannya sudah hilang dari daftar, invoicenya sudah terbit: periksa di tab Daftar.");
-      window.IV_PENGIRIMAN = null;
+      ivPengirimanBerubah_(true);   // ivBuatLagi di bawah yang memuatnya
+      window.IV_DIPILIH = {};
       ivDaftarBerubah_();
+      ivTujuanBerubah_();
       const draf = document.getElementById("iv-langkah-draft"); if (draf) draf.classList.add("hidden");
       ivBuatLagi();
       return;
     }
     alert((e && e.message) || "Gagal menghubungi server.");
-    btn.disabled = false;
-    btn.textContent = "Simpan Invoice";
     ivDaftarBerubah_();   // jawaban yang tidak terbaca pun bisa datang sesudah server menulis
+    ivTujuanBerubah_();
   });
 }
 
@@ -1542,13 +1634,8 @@ function ivSimpanInvoice() {
 function ivBuatLagi() {
   document.getElementById("iv-langkah-sukses").classList.add("hidden");
   document.getElementById("iv-langkah-pilih").classList.remove("hidden");
-  const btnSimpan = document.getElementById("iv-simpan-btn");
-  if (btnSimpan) { btnSimpan.disabled = false; btnSimpan.textContent = "Simpan Invoice"; }
-  ["iv-draft-biaya-tambahan", "iv-draft-biaya-kirim", "iv-draft-biaya-lain",
-   "iv-draft-potongan-lain", "iv-draft-pph"].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (el) el.value = "";
-  });
+  ivTombolSimpan_();
+  ivKosongkanBiaya_();
   ivMuatPengiriman();
 }
 
@@ -1582,9 +1669,69 @@ window.onload = function(){
  * kebenaran lahir seketika dan salah satunya pasti salah.
  * ============================================================ */
 
+/* 13 Des 2026 -- DAFTAR TUJUAN PEMBAYARAN sesudah ada yang berubah. Dulu hanya jalur pembayaran yang mengosongkannya: sesudah menyimpan, mengubah,
+ * atau membatalkan invoice, dan juga sesudah Refresh, tab Pembayaran tetap memakai daftar yang lama, jadi invoice yang baru terbit belum bisa
+ * dipilih sampai halamannya dimuat ulang dari browser. Sejak itu semuanya memanggil ivTujuanBerubah_():
+ *   - tab yang sedang terbuka memuat ulang saat itu juga; yang tertutup memuat begitu dibuka (ivSwitchTab);
+ *   - jawaban yang diminta SEBELUM perubahan itu tidak dipakai, dan sebab gagal hanya ditulis permintaan terakhir (pola ivDaftarBerubah_);
+ *   - isian pembayaran yang sedang diketik tidak disentuh (ivTujuanTiba_). jalan217. */
+var IV_TUJUAN_URUT = 0;     // nomor permintaan tujuan yang terakhir
+var IV_TUJUAN_PAKAI = 0;    // jawaban bernomor di bawah ini kedaluwarsa
+var IV_TUJUAN_GALAT = "";   // sebab muatan terakhir gagal; "" = sedang dimuat
+function ivPanelTerbuka_(tab){
+  const p = document.getElementById("iv-panel-" + tab);
+  return !!p && !p.classList.contains("hidden");
+}
+function ivTujuanBerubah_(){
+  IV_TUJUAN_PAKAI = IV_TUJUAN_URUT + 1;
+  window.IV_TUJUAN = null;
+  if(ivPanelTerbuka_("bayar")) ivMuatPembayaran();
+}
+/** Daftar pengiriman yang belum ditagih (tab Buat Invoice) sudah lain: pasangan ivTujuanBerubah_. nanti = belum perlu dimuat walau tabnya terbuka. */
+var IV_KIRIM_URUT = 0, IV_KIRIM_PAKAI = 0;   // artinya sama dengan IV_TUJUAN_URUT dan IV_TUJUAN_PAKAI
+function ivPengirimanBerubah_(nanti){
+  IV_KIRIM_PAKAI = IV_KIRIM_URUT + 1;
+  window.IV_PENGIRIMAN = null;
+  if(!nanti && ivPanelTerbuka_("buat")) ivMuatPengiriman();
+}
+function ivTujuanGagal_(urut, sebab){
+  if(urut !== IV_TUJUAN_URUT) return;
+  IV_TUJUAN_GALAT = '<div class="iv-buat-galat">' + rjdEscapeHtml_(sebab) + '</div>';
+  const wadah = document.getElementById("iv-bayar-tujuan");
+  if(wadah) wadah.innerHTML = IV_TUJUAN_GALAT;
+  ivGalatSplit_(IV_TUJUAN_GALAT);
+}
+/** Mode split: sebab gagal ("" = sedang dimuat ulang) di atas baris yang sudah ada, supaya yang sudah diisi tetap terlihat. Dulu kegagalan di mode ini tidak terlihat. */
+function ivGalatSplit_(html){
+  const split = document.getElementById("iv-split-daftar");
+  if(!split) return;
+  [].slice.call(split.children).forEach(function(el){ if(el.classList.contains("iv-buat-galat")) el.remove(); });
+  if(split.querySelector(".iv-split-baris")) split.insertAdjacentHTML("afterbegin", html);
+  else split.innerHTML = html || '<p class="iv-buat-info">Memuat...</p>';
+}
+/** Daftar tujuan yang baru sudah tiba. Yang dipilih mengikuti daftar itu; jumlah yang diketik, dan tombol yang sedang menyimpan, tidak disentuh. */
+function ivTujuanTiba_(){
+  if(window.IV_MODE_BAYAR === "split"){ ivSplitTetapFokus_(ivRenderSplit); return; }
+  const pilih = window.IV_PILIH_BAYAR, order = window.IV_MODE_BAYAR === "order";
+  const ada = !pilih || ((order ? window.IV_TUJUAN.order : window.IV_TUJUAN.invoice) || []).some(function(v){ return (order ? v.idPurchaseOrder : v.id) === pilih; });
+  if(ada) ivHitungUlangBayar(true);
+  else {
+    // Pilihan yang tidak terlihat di daftar masih bisa disimpan: dilepas, dan sebabnya dikatakan.
+    window.IV_PILIH_BAYAR = null;
+    ivHitungUlangBayar();
+    const info = document.getElementById("iv-bayar-info");
+    if(info) info.innerHTML = '<b>' + rjdEscapeHtml_(pilih) + '</b> sudah tidak ada di daftar tagihan (lunas atau dibatalkan).';
+  }
+  ivRenderTujuan();
+}
+
 function ivMuatPembayaran(){
+  if(IV_KELUAR) return;
   ivPasangKotakRef_();   // v305 (KP-8)
   ivPasangKotakPotongan_();   // @KP-9
+  const urut = ++IV_TUJUAN_URUT;
+  IV_TUJUAN_GALAT = "";
+  ivGalatSplit_("");
   const wadah = document.getElementById("iv-bayar-tujuan");
   if(wadah) wadah.innerHTML = '<p class="iv-buat-info">Memuat daftar tagihan...</p>';
   fetch(IV_API_URL, {
@@ -1593,21 +1740,17 @@ function ivMuatPembayaran(){
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
-    if(!d || !d.success){
-      if(wadah) wadah.innerHTML = '<div class="iv-buat-galat">' +
-        rjdEscapeHtml_((d && d.error) || "Gagal memuat daftar tagihan.") + '</div>';
-      return;
-    }
+    if(!d || !d.success){ ivTujuanGagal_(urut, (d && d.error) || "Gagal memuat daftar tagihan."); return; }
+    if(urut < IV_TUJUAN_PAKAI) return;
+    IV_TUJUAN_PAKAI = urut;
     window.IV_TUJUAN = d.data;
     // Layar split ikut digambar ulang kalau dia yang sedang terbuka -- kalau
     // tidak, sesudah menyimpan daftar tujuannya kosong sampai tab dipindah
     // bolak-balik.
-    if(window.IV_MODE_BAYAR === "split") ivRenderSplit(); else ivRenderTujuan();
+    ivTujuanTiba_();
     ivMuatRiwayat();
   })
-  .catch(function(){
-    if(wadah) wadah.innerHTML = '<div class="iv-buat-galat">Gagal menghubungi server.</div>';
-  });
+  .catch(function(){ ivTujuanGagal_(urut, "Gagal menghubungi server."); });
 }
 
 /** Ganti mode tujuan. Pilihan sebelumnya SENGAJA dikosongkan -- membiarkan
@@ -1719,7 +1862,7 @@ function ivPilihTujuan(nilai){
 /** Isi otomatis jumlah dengan angka yang PALING MUNGKIN benar, lalu tampilkan
  *  konteksnya. Tetap bisa diubah -- bukti transfer selalu lebih benar daripada
  *  tebakan sistem. */
-function ivHitungUlangBayar(){
+function ivHitungUlangBayar(hanyaInfo){   // hanyaInfo: daftarnya yang baru, bukan pilihannya -- kotak jumlah dan tombol tidak disentuh
   const mode = window.IV_MODE_BAYAR || "invoice";
   const pilih = window.IV_PILIH_BAYAR;
   const info = document.getElementById("iv-bayar-info");
@@ -1731,7 +1874,7 @@ function ivHitungUlangBayar(){
     if(btn){ btn.disabled = true; btn.textContent = "Pilih tujuan pembayaran dulu"; }
     return;
   }
-  if(btn){ btn.disabled = false; btn.textContent = "Catat Pembayaran"; }
+  if(btn && !hanyaInfo){ btn.disabled = false; btn.textContent = "Catat Pembayaran"; }
 
   let saran = 0, teks = "";
   if(mode === "invoice"){
@@ -1757,7 +1900,7 @@ function ivHitungUlangBayar(){
   // Hanya diisikan kalau kolomnya masih kosong -- kalau staf sudah mengetik
   // angka dari bukti transfer, menimpanya adalah cara cepat mencatat angka
   // yang salah.
-  if(input && !input.value && saran > 0) input.value = saran;
+  if(input && !hanyaInfo && !input.value && saran > 0) input.value = saran;
   // @KP-9: ringkasan potongan menyebut SISA tujuan terpilih, jadi ia harus
   // disegarkan setiap tujuan berubah -- bukan hanya saat kotak potongan diketik.
   if(typeof ivPotonganUbah_ === "function") ivPotonganUbah_();
@@ -1784,6 +1927,8 @@ function ivSimpanPembayaran(){
     { wajibJenis: ivPotLain_("tunggal").some(function(x){ return Math.round(Number(x.jumlah) || 0) > 0; }) });
   if(salahPot){ status.innerHTML = '<span class="iv-bayar-galat">' + rjdEscapeHtml_(salahPot) + '</span>'; return; }
 
+  const alokasi = {};
+  alokasi[(mode === "invoice" ? "INV:" : "PO:") + pilih] = jumlah;
   const payload = {
     tujuan: mode,
     jumlahDibayar: jumlah,
@@ -1795,7 +1940,7 @@ function ivSimpanPembayaran(){
     // (Jumlah Dibayar + Potongan) tapi memasukkan HANYA Jumlah Dibayar ke buku kas.
     potongan: Math.round(Number((document.getElementById("iv-bayar-potongan") || {}).value) || 0),
     jenisPotongan: ((document.getElementById("iv-bayar-jenispotongan") || {}).value || "").trim(),
-    kunciKirim: ivKunciKirim_()   // v305 (KP-2), gs >= @338
+    kunciKirim: ivKunciKirim_(alokasi, tanggal)   // v305 (KP-2), gs >= @338
   };
   if(mode === "invoice") payload.idInvoice = pilih; else payload.idPurchaseOrder = pilih;
   ivPotPayload_("tunggal", payload);   // 27 Nov 2026: potonganRinci + kurangTerimaQty kalau ada; tanpa itu payload lama persis
@@ -1847,9 +1992,8 @@ function ivSimpanPembayaran(){
     // Daftar tujuan & daftar piutang sama-sama dimuat ulang: angka sisa di
     // keduanya baru saja berubah, dan daftar yang basi di layar keuangan lebih
     // berbahaya daripada layar yang berkedip sebentar.
-    window.IV_TUJUAN = null;
     window.IV_DAFTAR = null;   // v308 (AUDIT-KEUANGAN K8 KF-1): dulu IV_DATA -- variabel hantu (ditulis 3x, tidak pernah dibaca); daftar piutang tidak pernah dimuat ulang sesudah bayar
-    ivMuatPembayaran();
+    ivTujuanBerubah_();
     ivMuat();
   })
   .catch(function(e){
@@ -1863,8 +2007,7 @@ function ivSimpanPembayaran(){
       status.innerHTML = '<span class="iv-bayar-warn">Jawaban server tidak sampai &#8212; pembayarannya MUNGKIN sudah tercatat. ' +
         'Riwayat di bawah dimuat ulang: periksa dulu apakah barisnya sudah ada. Kalau belum, tekan Simpan lagi &#8212; ' +
         'permintaan ulang dengan formulir yang sama tidak dicatat dua kali.</span>';
-      window.IV_TUJUAN = null;
-      ivMuatPembayaran();
+      ivTujuanBerubah_();
       return;
     }
     status.innerHTML = '<span class="iv-bayar-galat">' + rjdEscapeHtml_((e && e.message) || "Gagal menyimpan pembayaran.") + '</span>';
@@ -1946,14 +2089,13 @@ function ivHapusPembayaran(id){
 
   ivKirimTulis_({ action: "hapusPembayaran", idPelunasan: id, alasan: alasan })   // v308 (KF-3)
   .then(function(d){
-    window.IV_TUJUAN = null;
     window.IV_DAFTAR = null;   // v308 (AUDIT-KEUANGAN K8 KF-1): dulu IV_DATA -- variabel hantu (ditulis 3x, tidak pernah dibaca); daftar piutang tidak pernah dimuat ulang sesudah bayar
-    ivMuatPembayaran();
+    ivTujuanBerubah_();
     ivMuat();
   })
   .catch(function(e){
     // v308 (KF-3): koreksiPembayaran_ idempoten & terkunci di server -- kalau jawaban tidak sampai, cukup baca ulang.
-    if (ivGalatJaringan_(e)) { window.IV_TUJUAN = null; ivMuatPembayaran(); window.alert(ivSesudahPutus_("koreksi " + id)); return; }
+    if (ivGalatJaringan_(e)) { window.alert(ivSesudahPutus_("koreksi " + id)); return; }
     window.alert((e && e.message) || "Gagal menghapus.");
   });
 }
@@ -1989,6 +2131,8 @@ function ivSplitOtomatis(){
   const total = Math.round(Number(document.getElementById("iv-split-total").value) || 0);   // v308 (KF-4)
   const status = document.getElementById("iv-split-status");
   if(total <= 0){ status.textContent = "Isi total transfer dulu."; return; }
+  // Daftarnya belum ada = belum tahu, bukan "seluruh invoice klien ini sudah tertutup".
+  if(!window.IV_TUJUAN){ status.textContent = "Daftar tagihan belum selesai dimuat. Coba lagi sebentar."; return; }
 
   // KLIEN WAJIB DIPILIH sebelum isi otomatis boleh jalan.
   //
@@ -2160,12 +2304,25 @@ function ivHitungSisaSplit(){
 function ivAttr_(v){
   return String(v == null ? "" : v).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+/** Daftar split digambar ulang karena daftarnya yang baru tiba, bukan karena orangnya: kotak yang sedang diketik tetap terfokus. */
+function ivSplitTetapFokus_(gambar){
+  const wadah = document.getElementById("iv-split-daftar"), el = document.activeElement;
+  const grup = wadah && el && wadah.contains(el) ? el.closest("[data-kunci]") : null;
+  const isian = function(g){ return [].slice.call(g.querySelectorAll("input, select, button")); };
+  const kunci = grup && grup.dataset.kunci, kelas = grup && grup.classList[0], ke = grup ? isian(grup).indexOf(el) : -1;
+  gambar();
+  if(ke < 0) return;
+  const baru = [].filter.call(wadah.querySelectorAll("." + kelas), function(g){ return g.dataset.kunci === kunci; })[0], kotak = baru && isian(baru)[ke];
+  if(!kotak) return;
+  kotak.focus({ preventScroll: true });
+  if(kotak.tagName === "INPUT"){ const v = kotak.value; kotak.value = ""; kotak.value = v; }   // kursornya di belakang angka, bukan di depannya
+}
 function ivRenderSplit(){
   const wadah = document.getElementById("iv-split-daftar");
   if(!wadah) return;
   const totalEl = document.getElementById("iv-split-total");
   if(totalEl && !totalEl.step) totalEl.step = "1";   // v308 (KF-4): markup total ada di template, step dipasang dari sini
-  if(!window.IV_TUJUAN){ wadah.innerHTML = '<p class="iv-buat-info">Memuat...</p>'; return; }
+  if(!window.IV_TUJUAN){ wadah.innerHTML = IV_TUJUAN_GALAT || '<p class="iv-buat-info">Memuat...</p>'; return; }
 
   ivIsiPilihanKlienSplit();
 
@@ -2228,7 +2385,23 @@ function ivRenderSplit(){
       '</div>';
     }).join("");
 
+  // 13 Des 2026: daftarnya kini dimuat ulang juga selagi orangnya mengisi. Alokasi yang tujuannya sudah tidak ada di sana tetap dihitung dan tetap
+  // dikirim (Simpan lagi sesudah jawabannya hilang bergantung pada itu), jadi barisnya tetap terlihat dan bisa dikosongkan, saringan apa pun.
+  const ada = {};
+  (window.IV_TUJUAN.invoice || []).forEach(function(v){ ada["INV:" + v.id] = true; });
+  (window.IV_TUJUAN.order || []).forEach(function(v){ ada["PO:" + v.idPurchaseOrder] = true; });
+  const barisHilang = Object.keys(alokasi).filter(function(k){ return !ada[k]; }).map(function(k){
+    const inv = k.indexOf("INV:") === 0, id = k.slice(inv ? 4 : 3);
+    return '<div class="iv-split-baris terisi" data-kunci="' + rjdEscapeHtml_(k) + '">' +
+        '<div class="iv-split-isi"><span class="iv-kirim-id">' + rjdEscapeHtml_(id) + '</span></div>' +
+        '<input class="iv-split-input" type="number" min="0" step="1" placeholder="0" value="' + alokasi[k] + '"' +
+          ' oninput="ivSetAlokasi(\'' + ivAttr_(k) + '\', this.value)"/>' +
+        (inv ? ivSplitPotKotakHtml_(k) : '') +
+      '</div>' + (inv ? ivPotSplitHtml_(k, id) : '');
+  }).join("");
+
   wadah.innerHTML =
+    (barisHilang ? '<div class="iv-split-grup">Sudah tidak ada di daftar tagihan (lunas atau dibatalkan)</div>' + barisHilang : '') +
     (barisInvoice ? '<div class="iv-split-grup">Invoice belum lunas</div>' + barisInvoice : '') +
     (barisOrder ? '<div class="iv-split-grup">Uang muka order (proforma)</div>' + barisOrder : '') +
     ((!barisInvoice && !barisOrder) ? '<p class="iv-buat-info">Tidak ada tujuan yang cocok.</p>' : '');
@@ -2417,7 +2590,7 @@ function ivSimpanSplit(){
         // Hanya bernilai true kalau pengguna menyetujui konfirmasi di atas.
         // Backend menolak alokasi lintas klien tanpa bendera ini (ditegakkan gs @338, KU-6).
         izinkanLintasKlien: izinkanLintasKlien,
-        kunciKirim: ivKunciKirim_()   // v305 (KP-2), gs >= @338
+        kunciKirim: ivKunciKirim_(alokasi, tanggal)   // v305 (KP-2), gs >= @338
       }
     })
   })
@@ -2456,9 +2629,8 @@ function ivSimpanSplit(){
     document.getElementById("iv-split-total").value = "";
     document.getElementById("iv-split-ref").value = "";
     document.getElementById("iv-split-catatan").value = "";
-    window.IV_TUJUAN = null;
     window.IV_DAFTAR = null;   // v308 (AUDIT-KEUANGAN K8 KF-1): dulu IV_DATA -- variabel hantu (ditulis 3x, tidak pernah dibaca); daftar piutang tidak pernah dimuat ulang sesudah bayar
-    ivMuatPembayaran();
+    ivTujuanBerubah_();
     ivMuat();
   })
   .catch(function(e){
@@ -2467,8 +2639,7 @@ function ivSimpanSplit(){
     if(ivGalatJaringan_(e)){
       status.innerHTML = '<span class="iv-bayar-warn">Jawaban server tidak sampai &#8212; pembayarannya MUNGKIN sudah tercatat. ' +
         'Daftar dimuat ulang: periksa riwayat dulu. Kalau belum ada, tekan Simpan lagi &#8212; alokasi yang sama tidak dicatat dua kali.</span>';
-      window.IV_TUJUAN = null;
-      ivMuatPembayaran();
+      ivTujuanBerubah_();
       return;
     }
     status.innerHTML = '<span class="iv-bayar-galat">' + rjdEscapeHtml_((e && e.message) || "Gagal menyimpan pembayaran.") + '</span>';

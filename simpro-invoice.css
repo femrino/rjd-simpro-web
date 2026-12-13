@@ -93,6 +93,9 @@ body { padding-top: 0; }
 .iv-buat-info { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 14px; }
 .iv-buat-galat { font-size: 12.5px; color: var(--thread); background: #FDECEA;
   border: 1px solid #E8A49C; border-radius: 9px; padding: 10px 12px; margin: 12px 0 0; }
+/* Invoice tersimpan selagi yang berikutnya disusun (ivKabarInvoice_); rupanya sama dengan kotak tersimpan surat jalan (.kr-buat-sukses). */
+.iv-buat-kabar { font-size: 13px; color: #2C6B3F; background: #EAF4EC; border: 1px solid #9FCBA9; border-radius: 12px;
+  padding: 14px 16px; margin: 0 0 14px; }
 
 /* ---- Langkah 1: pilih pengiriman ---- */
 .iv-kirim-cari { width: 100%; padding: 9px 12px; background: var(--white);

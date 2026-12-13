@@ -695,7 +695,7 @@ function krRenderFormKirim() {
     cbIzin.addEventListener("change", function () {
       const alasanEl = document.getElementById("kr-buat-alasan-lebih");
       window.KR_ALASAN_LEBIH = alasanEl ? alasanEl.value : "";
-      krPilihPO(d.idPurchaseOrder, cbIzin.checked);
+      krSetPOMuatUlang_(cbIzin.checked);   // dulu krPilihPO langsung: jumlah yang sudah diketik hilang
     });
   }
   const alasanEl2 = document.getElementById("kr-buat-alasan-lebih");
@@ -1004,17 +1004,20 @@ function krSetPOSimpan(){
   }});
 }
 
-/** Muat ulang form dari server (setId per baris ditempel server), qty yang sudah diketik diingat. */
-function krSetPOMuatUlang_(){
+/** Muat ulang form dari server (setId per baris ditempel server), qty yang sudah diketik diingat. izin = centang "Izinkan kirim melebihi qty PO"
+ *  yang baru; tanpa itu, yang sedang berlaku. 13 Des 2026: dipakai centang itu juga. Batas tiap baris mengikuti jawaban server, jadi jumlah yang
+ *  sekarang melewatinya tetap tampil dan ditandai merah; hanya baris yang jadi "selesai" yang tidak punya kotak lagi. jalan217. */
+function krSetPOMuatUlang_(izin){
   const d = window.KR_BUAT;
   if (!d) return;
-  const nilai = {};
-  document.querySelectorAll(".kr-kirim-qty").forEach(function (inp) {
+  const kotak = document.querySelectorAll(".kr-kirim-qty"), nilai = {};
+  kotak.forEach(function (inp) {
     const b = d.baris[Number(inp.dataset.i)];
     if (b && inp.value !== "") nilai[krKunciBaris_(b)] = inp.value;
   });
-  window.KR_QTY_SIMPAN = { po: d.idPurchaseOrder, nilai: nilai };
-  krPilihPO(d.idPurchaseOrder, window.KR_IZIN_LEBIH);
+  // Tabelnya sedang dimuat atau gagal dimuat (tidak ada kotak): titipan yang belum dikembalikan tidak ditimpa dengan yang kosong.
+  if (kotak.length) window.KR_QTY_SIMPAN = { po: d.idPurchaseOrder, nilai: nilai };
+  krPilihPO(d.idPurchaseOrder, izin === undefined ? window.KR_IZIN_LEBIH : izin);
 }
 
 /** Dipanggil krRenderFormKirim: pulihkan qty yang diketik sebelum set disimpan + tampilkan hasil simpan set. */
