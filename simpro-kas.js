@@ -452,32 +452,43 @@ function ksMasuk_(hanyaId) {
 function ksMasukPertama_() { if (KS_MASUK_SUDAH) return; KS_MASUK_SUDAH = true; ksMasuk_(); }
 function ksMasukTiba_(id) { if (KS_MASUK_TUNGGU !== id) return; KS_MASUK_TUNGGU = ""; ksMasuk_(id); }
 
+/**
+ * Kartu saldo: SATU kartu, totalnya paling besar, lalu satu kotak per akun (Femri 14 Des 2026, dipilih dari pratinjau satu kartu / kartu terpisah:
+ * "Pilih A"). Kotak akun adalah tombol: ditekan = daftar di bawahnya hanya menampilkan akun itu, ditekan lagi = semua akun. Yang bekerja tetap
+ * saringan Akun di kartu Saring (ksSaldoPilih_), jadi labelnya muncul dan bisa dilepas dari sana juga.
+ * v449 (Femri 28 Nov 2026: "bagaimana kalau dibulatkan saja"): RINGKASAN ini dibulatkan ke rupiah (ksRpBulat_), nilai persisnya di title. Tabel
+ * buku, rekonsiliasi, jurnal & laporan TETAP bersen (keputusan K16: rekonsiliasi dengan rekening koran butuh sen). Total dijumlahkan dari angka
+ * PERSIS lalu dibulatkan, jadi bisa beda Rp 1 dari jumlah kotaknya.
+ */
 function ksRenderSaldo_() {
   const el = document.getElementById("ks-saldo"); if (!el) return;
-  const d = KS_DATA; let total = 0;
-  const saldo = ksSaldoBulan_();   // @K19: di bulan arsip = saldo akhir bulan itu
-  // v449 (Femri 28 Nov 2026: "rapikan desimalnya, (,06) bagaimana kalau dibulatkan saja"): kartu RINGKASAN dibulatkan ke rupiah
-  // (ksRpBulat_), nilai persisnya di title. Tabel buku, rekonsiliasi, jurnal & laporan TETAP bersen (keputusan K16: rekonsiliasi
-  // dengan rekening koran butuh sen). Total dijumlahkan dari angka PERSIS lalu dibulatkan, jadi bisa beda Rp 1 dari jumlah kartu.
-  const kartu = function (lbl, s, kelas) {
-    return '<div class="ks-saldo-kartu' + (kelas || '') + '"' + (ksRp(s) !== ksRpBulat_(s) ? ' title="Rp ' + ksEsc_(ksRp(s)) + '"' : '') + '><div class="ks-saldo-lbl">' +
-      ksEsc_(lbl) + '</div><div class="ks-saldo-nilai' + (s < 0 && !kelas ? ' ks-minus' : '') + '">Rp ' + ksRpBulat_(s) + '</div></div>';
-  };
-  el.innerHTML = (d.akun || []).filter(function (a) { return a.aktif; }).map(function (a) {
-    const s = saldo[a.kode] || 0; total += s;
-    return kartu(a.nama, s, "");
-  }).join("") + kartu("Total uang usaha", total, " ks-saldo-total");
-  const info = document.getElementById("ks-saldo-info");
-  if (!info) return;
-  // Layar yang lencana Terbuka / Ditutup-nya tidak muat di kartu tab membaca statusnya di sini (CSS yang memilih salah satu).
-  const status = '<span class="ks-info-status"> Buku ' + ksEsc_(ksNamaBulan(KS_BULAN)) + (d.tertutup ? ' sudah ditutup.' : ' masih terbuka.') + '</span>';
-  if (ksArsip_()) {
-    // Angka di atas milik AKHIR BULAN ARSIP, bukan hari ini -- dan itu harus tertulis, bukan disimpulkan.
-    info.innerHTML = 'Saldo <b>akhir ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '</b> menurut buku <b>arsip</b> &mdash; buku ini berdiri sendiri dan belum menyambung ke buku berjalan.' + status;
-    return;
-  }
-  info.innerHTML = (d.adaSaldoAwal ? 'Saldo per hari ini, ' + ksEsc_(ksTgl(d.hariIni)) + ' ' + d.hariIni.slice(0, 4) + '.'
-    : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat tombol Catat transaksi (pilih Saldo awal, hanya owner/finance).') + status;
+  const d = KS_DATA, arsip = ksArsip_(), saldo = ksSaldoBulan_();   // @K19: di bulan arsip = saldo akhir bulan itu
+  const akun = (d.akun || []).filter(function (a) { return a.aktif; });
+  const total = akun.reduce(function (n, a) { return n + (saldo[a.kode] || 0); }, 0);
+  const angka = function (n, rp) { return (n < 0 ? "−" : "") + rp + ksRpBulat_(Math.abs(n)); };
+  const nilai = function (n, rp, kelas) { return '<b class="' + kelas + (n < 0 ? " ks-minus" : "") + '"' + (ksRp(n) !== ksRpBulat_(n) ? ' title="Rp ' + ksEsc_(ksRp(n)) + '"' : "") + '>' + angka(n, rp) + '</b>'; };
+  el.innerHTML = '<div class="ks-saldo-kartu"><div class="ks-sl-total"><span class="ks-sl-lbl">Total uang usaha</span>' + nilai(total, "Rp ", "ks-sl-angka") +
+    '<span class="ks-sl-per">' + (arsip ? "akhir " + ksEsc_(ksNamaBulan(KS_BULAN)) : "per " + ksEsc_(ksTgl(d.hariIni)) + " " + d.hariIni.slice(0, 4)) + '</span></div>' +
+    '<div class="ks-sl-akun">' + akun.map(function (a) {
+      return '<button type="button" data-akun="' + ksEsc_(a.kode) + '" onclick="ksSaldoPilih_(this)"><span>' + ksEsc_(a.nama) + '</span>' + nilai(saldo[a.kode] || 0, "", "ks-sl-nilai") + '</button>';
+    }).join("") + '</div></div>';
+  ksSaldoTandai_();
+  const info = document.getElementById("ks-saldo-info"); if (!info) return;   // tanggal saldonya sudah di kartu: baris ini hanya berisi kalau ada yang perlu dikatakan
+  // Angka di atas milik AKHIR BULAN ARSIP, bukan hari ini -- dan itu harus tertulis, bukan disimpulkan.
+  info.innerHTML = arsip ? 'Saldo <b>akhir ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '</b> menurut buku <b>arsip</b> &mdash; buku ini berdiri sendiri dan belum menyambung ke buku berjalan.'
+    : d.adaSaldoAwal ? '' : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat tombol Catat transaksi (pilih Saldo awal, hanya owner/finance).';
+}
+/** Kotak akun ditekan. Pilihan Akun di kartu Saring, labelnya, dan kotak ini sendiri mengikuti KS_SARING saat daftarnya digambar. */
+function ksSaldoPilih_(btn) {
+  KS_SARING.akun = KS_SARING.akun === btn.dataset.akun ? "" : btn.dataset.akun;
+  ksRenderBuku_();
+}
+/** Dipanggil tiap daftarnya digambar: saringan Akun bisa berganti dari kartu Saring, dari labelnya, dan dari "Hapus semua". */
+function ksSaldoTandai_() {
+  document.querySelectorAll("#ks-saldo [data-akun]").forEach(function (b) {
+    const ya = b.dataset.akun === KS_SARING.akun; b.setAttribute("aria-pressed", String(ya));
+    b.title = ya ? "Tampilkan lagi semua akun" : "Tampilkan hanya transaksi " + b.firstChild.textContent;
+  });
 }
 
 function ksRenderForm_() {
@@ -667,12 +678,12 @@ function ksCatatTutup_(pindahTab) {
   ksKatTutup_(); ksCatatAlih_(false); ksCatatLabel_();
   if (diDalam) document.getElementById("ks-catat-tombol").focus({ preventScroll: true });
 }
-/** Daftar yang menyempit atau melebar mengubah tinggi barisnya. Baris yang dikoreksi -- kalau tidak ada, baris teratas yang terbaca -- dikembalikan ke
- *  tempatnya di layar. */
+/** Daftar yang menyempit atau melebar mengubah bentuk dan tinggi barisnya. Baris yang dikoreksi -- kalau tidak ada, baris teratas yang terbaca --
+ *  dikembalikan ke tempatnya di layar. Kecuali baris PERTAMA daftarnya: halamannya belum digulir ke dalam daftar, jadi yang diam kepala halamannya. */
 function ksCatatAlih_(ya) {
   const bilah = document.getElementById("ks-tabbilah"), atas = bilah ? bilah.getBoundingClientRect().bottom : 0;
   const terbaca = Array.from(document.querySelectorAll("#ks-buku tbody tr")).filter(function (r) { const q = r.getBoundingClientRect(); return q.bottom > atas && q.top < window.innerHeight; });
-  const acuan = terbaca.find(function (r) { return r.classList.contains("ks-r-koreksi"); }) || terbaca[0];
+  const acuan = terbaca.find(function (r) { return r.classList.contains("ks-r-koreksi"); }) || (terbaca[0] && terbaca[0].previousElementSibling ? terbaca[0] : null);
   const y = acuan ? acuan.getBoundingClientRect().top : 0;
   document.body.classList.toggle("ks-catat-buka", ya); ksCatatSuai_();
   const geser = acuan ? acuan.getBoundingClientRect().top - y : 0; if (!geser) return;
@@ -1052,7 +1063,7 @@ function ksSimpan() {
       // @K17 WK-9: foto DIKIRIM tapi jawaban tidak membawa tautannya. gs >= @387 menolak sebelum
       // menulis, jadi ini lapis kedua -- tapi dulu bedanya cuma tiga kata yang hilang dari pesan sukses.
       const fotoHilang = !!data.buktiBase64 && !res.bukti && !res.kembar;
-      ksPesan_(fotoHilang ? "Tercatat, TAPI foto bukti GAGAL tersimpan -- unggah ulang lewat tombol pensil di barisnya."
+      ksPesan_(fotoHilang ? "Tercatat, TAPI foto bukti GAGAL tersimpan -- unggah ulang lewat Ubah catatan di barisnya."
         : (res.kembar ? "Transaksi yang sama persis baru saja dicatat -- tidak digandakan." : "Tercatat: " + arah + " Rp " + ksRp(data.jumlah) + (data.kategori ? " (" + data.kategori + ")" : "") + (res.bukti ? " · bukti tersimpan" : "")), fotoHilang);
       ksFormKosongkan_();
       const bulanTrx = data.tanggal.slice(0, 7);
@@ -1137,7 +1148,7 @@ function ksUbahCatatanSimpan(id) {
       const fotoHilang = !!perubahan.buktiBase64 && !(res && res.bukti);   // @K17 WK-9
       KS_UBAH_FOTO = null;
       return ksMuat(KS_BULAN, { sesudahTulis: true }).then(function () {
-        if (fotoHilang) window.alert("Catatan tersimpan, TAPI foto TIDAK tersimpan -- coba unggah lagi lewat pensil.");
+        if (fotoHilang) window.alert("Catatan tersimpan, TAPI foto TIDAK tersimpan -- coba unggah lagi lewat Ubah catatan.");
       });
     })
     .catch(function (e) {
@@ -1702,69 +1713,84 @@ function ksKomboPasang_(sel, opsiKombo) {
   ksKomboSinkron_(sel, true);
 }
 
+const KS_IKON_KLIP = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
+const KS_IKON_TITIK = '<svg class="ks-i-titik" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>';
+const KS_IKON_TUTUP = '<svg class="ks-i-silang" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+const KS_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+function ksHariNama_(iso) { const p = String(iso || "").split("-"); return KS_HARI[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] || ""; }
+
+/**
+ * DAFTAR BUKU KAS (Femri 14 Des 2026, dari pratinjau: "Pilih A, bangun dan rilis"). Satu markup, tiga bentuk, dipilih CSS menurut lebar daftarnya
+ * sendiri (@container kasbuku), bukan lebar layar -- di laptop daftar ini menyempit selama form Catat transaksi terbuka:
+ *   > 1100 px  tabel 7 kolom.   <= 1100 px  satu transaksi satu blok, tanggalnya di kiri.   <= 600 px (HP)  tanggalnya jadi judul hari.
+ * Arah tidak punya kolom: tandanya + dan - di depan angka, namanya di title angka itu. Merah hanya untuk yang perlu
+ * diperhatikan (saldo minus, Batalkan, baris yang dibatalkan), bukan untuk tiap pengeluaran. Masuk / Keluar / Bersih di ATAS daftarnya dan
+ * mengikuti saringan; jumlah barisnya ditulis "N dari M" selama tersaring, supaya tidak terbaca sebagai total bulan.
+ */
 function ksRenderBuku_() {
   const el = document.getElementById("ks-buku"); if (!el) return;
   const semua = KS_DATA.transaksi || [];
   ksSaringIsiOpsi_(semua);
-  // @K15: saringan dihitung di sini, bukan di ksMuat -- KS_DATA tetap utuh, yang berubah
-  // hanya yang TAMPIL. Total di tfoot mengikuti yang tampil dan menyebutnya.
-  const trx = semua.filter(ksSaringCocok_), aktif = ksSaringAktif_();
-  ksSaringInfo_(trx.length, semua.length, aktif);
-  if (!semua.length) { el.innerHTML = '<div class="ks-kartu"><p class="ks-info">Belum ada transaksi di ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '.</p></div>'; return; }
-  if (!trx.length) {
-    el.innerHTML = '<div class="ks-kartu"><p class="ks-info">Tidak ada transaksi di ' + ksEsc_(ksNamaBulan(KS_BULAN)) + ' yang cocok dengan saringan (' + semua.length +
-      ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus saringan</button></p></div>';
-    return;
-  }
-  let masuk = 0, keluar = 0;
-  // @K14: baris asli yang DIKOREKSI menunjuk penggantinya, supaya labelnya 'dikoreksi'
-  // bukan 'dibatalkan' -- dua kejadian berbeda yang sampai @376 tampil sama.
+  // @K15: saringan dihitung di sini, bukan di ksMuat -- KS_DATA tetap utuh, yang berubah hanya yang TAMPIL.
+  const trx = semua.filter(ksSaringCocok_), aktif = ksSaringAktif_(), bulan = ksEsc_(ksNamaBulan(KS_BULAN));
+  ksSaringInfo_(trx.length, semua.length, aktif); ksSaldoTandai_();
+  let masuk = 0, keluar = 0, tglLalu = "";
+  // @K14: baris asli yang DIKOREKSI menunjuk penggantinya, supaya labelnya 'dikoreksi' bukan 'dibatalkan' -- dua kejadian berbeda. Dicari di
+  // SEMUA baris, bukan yang tersaring: penggantinya yang sedang tersembunyi tidak mengubah koreksi menjadi pembatalan.
   const penggantiDari = {};
-  trx.forEach(function (t) { if (t.koreksiDari) penggantiDari[t.koreksiDari] = t.id; });
+  semua.forEach(function (t) { if (t.koreksiDari) penggantiDari[t.koreksiDari] = t.id; });
   const baris = trx.slice().reverse().map(function (t) {
-    const batal = !!t.dibatalkanOleh, pembalik = t.status === "Pembalik";
+    const batal = !!t.dibatalkanOleh, pembalik = t.status === "Pembalik", menambah = t.arah === "Masuk" || t.arah === "Saldo Awal", pindah = t.arah === "Transfer";
     if (!batal && !pembalik) { if (t.arah === "Masuk") masuk += t.jumlah; else if (t.arah === "Keluar") keluar += t.jumlah; }
-    const kelas = "ks-r" + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "");
-    const arahTeks = t.arah === "Transfer" ? "Transfer → " + ksEsc_(ksNamaAkun(t.akunTujuan)) : t.arah;
-    const tanda = t.arah === "Masuk" || t.arah === "Saldo Awal" ? "+" : (t.arah === "Keluar" ? "\u2212" : "");
-    return '<tr class="' + kelas + '" data-id="' + ksEsc_(t.id) + '">' +
-      '<td class="ks-td-tgl">' + ksEsc_(ksTgl(t.tanggal)) + '</td>' +
-      '<td><span class="ks-arah ks-arah-' + t.arah.replace(/\s/g, "").toLowerCase() + '">' + arahTeks + '</span>' + (t.sumber === "pelunasan" ? ' <span class="ks-otomatis" title="dari SD Pelunasan">auto</span>' : '') + '</td>' +
-      '<td>' + ksEsc_(ksNamaAkun(t.akun)) + '</td>' +
-      '<td>' + ksEsc_(t.kategori) + (t.pihak ? '<div class="ks-sub">' + ksEsc_(t.pihak) + '</div>' : '') + (t.keterangan ? '<div class="ks-sub">' + ksEsc_(t.keterangan) + '</div>' : '') + '</td>' +
-      '<td class="ks-mono ks-td-ref">' + ksEsc_(t.ref) + '</td>' +
-      '<td class="ks-td-rp ' + (t.arah === "Masuk" || t.arah === "Saldo Awal" ? "ks-plus" : (t.arah === "Keluar" ? "ks-min" : "")) + '">' + tanda + ksRp(t.jumlah) + '</td>' +
-      // v364: tombol aksi dibungkus .ks-aksi-isi. Bungkusnya tersembunyi di balik tombol
-      // titik-tiga dan, saat dibuka, MENIMPA sisi kanan barisnya sendiri (position:absolute di dalam td) --
-      // bukan menu melayang (terpotong overflow-x:auto kartu) dan bukan baris baru (tabel melompat). Sampai v502 ini
-      // hanya di layar <= 1100 px; sejak Des 2026 (peran + titik tiga) di SEMUA lebar. Tombolnya TETAP di DOM & di sel yang sama: hak akses per peran tidak berubah.
-      // Lampiran bukti dan chip 'koreksi dari'/'dibatalkan' di LUAR bungkus -- itu informasi, bukan tindakan.
-      '<td class="ks-td-aksi">' + (t.bukti ? '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" title="Lihat bukti" aria-label="Lihat foto bukti">📎</a>' : '') +
-        (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-aksi-buka" type="button" onclick="ksAksiBuka(this)" aria-expanded="false" aria-label="Tindakan untuk ' + ksEsc_(t.id) + '"><span aria-hidden="true">&#8943;</span></button><span class="ks-aksi-isi">' : '') +
-                // @K14 lapis A: pensil untuk SIAPA PUN yang boleh menyimpan kas -- bukan hanya finance.
-        // Kelasnya sendiri (bukan .ks-btn-kecil) supaya hitungan tombol Batalkan di jalan21 tetap benar.
-        (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-ubah" data-id="' + ksEsc_(t.id) + '" onclick="ksUbahCatatan(this)" type="button" title="Ubah keterangan / pihak / ref" aria-label="Ubah catatan">&#9998;</button>' : '') +
-        // @K14 lapis B: Koreksi hanya finance, sama dengan Batalkan -- ia memindahkan uang.
-        (KS_DATA.bisaFinance && !batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-koreksi" data-id="' + ksEsc_(t.id) + '" onclick="ksKoreksi(this)" type="button">Koreksi</button>' : '') +
-        (KS_DATA.bisaFinance && !batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-btn-kecil ks-btn-bahaya" data-id="' + ksEsc_(t.id) + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : '') +
-        (!batal && !pembalik && t.sumber === "kas" ? ' <button class="ks-aksi-tutup" type="button" onclick="ksAksiBuka(this)" aria-label="Tutup tindakan"><span aria-hidden="true">&#10005;</span></button></span>' : '') +
-        // @K14: chip pada BARIS SENDIRI (div), bukan menempel di belakang tombol -- terukur di
-        // potret 1400px chip-nya menyentuh tepi tabel. Sel aksi ber-nowrap, div memutus barisnya.
-        (t.koreksiDari ? '<div class="ks-sub ks-koreksi-chip">koreksi dari ' + ksEsc_(t.koreksiDari) + '</div>' : '') +
-        (batal ? '<span class="ks-sub">' + (penggantiDari[t.id] ? 'dikoreksi &rarr; ' + ksEsc_(penggantiDari[t.id]) : 'dibatalkan') + '</span>' : '') + '</td>' +
-      '</tr>';
+    const hariBaru = t.tanggal !== tglLalu; tglLalu = t.tanggal;
+    const id = ksEsc_(t.id), bisa = !batal && !pembalik && t.sumber === "kas", hari = ksHariNama_(t.tanggal), cip = [];
+    if (t.ref) cip.push('<span class="ks-mono">' + ksEsc_(t.ref) + '</span>');
+    if (t.sumber === "pelunasan") cip.push('<span class="ks-cip" title="Tercatat sendiri dari pembayaran invoice (SD Pelunasan)">otomatis</span>');
+    if (t.koreksiDari) cip.push('<span class="ks-cip">koreksi dari ' + ksEsc_(t.koreksiDari) + '</span>');
+    if (pembalik) cip.push('<span class="ks-cip">pembalik' + (t.membatalkan ? " " + ksEsc_(t.membatalkan) : "") + '</span>');
+    if (batal) cip.push('<span class="ks-cip ks-cip-batal">' + (penggantiDari[t.id] ? "dikoreksi → " + ksEsc_(penggantiDari[t.id]) : "dibatalkan") + '</span>');
+    if (t.bukti) cip.push('<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '">' + KS_IKON_KLIP + 'Foto</a>');
+    return '<tr class="ks-r' + (hariBaru ? " ks-r-hari" : "") + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "") + '" data-id="' + id + '">' +
+      '<td class="ks-td-tgl"><b>' + ksEsc_(ksTgl(t.tanggal)) + '</b> <span data-pendek="' + hari.slice(0, 3) + '">' + hari + '</span></td>' +
+      '<td class="ks-td-kat">' + ksEsc_(t.kategori || t.arah) + '</td>' +
+      '<td class="ks-td-rinci">' + (t.pihak ? '<b>' + ksEsc_(t.pihak) + '</b>' : "") + (t.pihak && t.keterangan ? " · " : "") + ksEsc_(t.keterangan) + '</td>' +
+      '<td class="ks-td-ref">' + cip.join("") + '</td>' +
+      '<td class="ks-td-akun"><span>' + ksEsc_(ksNamaAkun(t.akun)) + '</span>' + (pindah ? ' <span>→ ' + ksEsc_(ksNamaAkun(t.akunTujuan)) + '</span>' : "") + '</td>' +
+      '<td class="ks-td-rp ' + (menambah ? "ks-jml-masuk" : pindah ? "ks-jml-pindah" : "ks-jml-keluar") + '" title="' + ksEsc_(t.arah) + '">' + (menambah ? "+" : pindah ? "" : "−") + ksRp(t.jumlah) + '</td>' +
+      // Satu tombol membuka dan menutup tindakannya. Tindakannya TETAP di DOM & di sel yang sama: hak akses per peran tidak berubah.
+      // @K14: Ubah catatan untuk SIAPA PUN yang boleh menyimpan kas; Koreksi dan Batalkan hanya finance -- keduanya memindahkan uang. Kelasnya
+      // sengaja berbeda: .ks-btn-kecil milik Batalkan, dan harness menghitungnya lewat kelas itu.
+      '<td class="ks-td-aksi">' + (bisa ? '<button class="ks-aksi-buka" type="button" onclick="ksAksiBuka(this)" aria-expanded="false" aria-label="Tindakan untuk ' + id + '">' + KS_IKON_TITIK + KS_IKON_TUTUP + '</button>' +
+        '<span class="ks-aksi-isi"><button class="ks-btn-ubah" data-id="' + id + '" onclick="ksUbahCatatan(this)" type="button" title="Ubah keterangan, pihak, ref, atau foto">Ubah catatan</button>' +
+        (KS_DATA.bisaFinance ? '<button class="ks-btn-koreksi" data-id="' + id + '" onclick="ksKoreksi(this)" type="button">Koreksi</button>' +
+          '<button class="ks-btn-kecil ks-btn-bahaya" data-id="' + id + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : "") + '</span>' : "") + '</td></tr>';
   }).join("");
-  el.innerHTML = '<div class="ks-kartu ks-kartu-tabel"><table class="ks-tabel"><thead><tr><th>Tgl</th><th>Arah</th><th>Akun</th><th>Kategori / pihak</th><th>Ref</th><th class="ks-td-rp">Jumlah</th><th></th></tr></thead><tbody>' + baris + '</tbody>' +
-    '<tfoot><tr><td colspan="5">' + (aktif ? 'Tersaring <b>' + trx.length + '</b> dari ' + semua.length + ' &middot; ' : '') + 'Masuk <b>Rp ' + ksRp(masuk) + '</b> · Keluar <b>Rp ' + ksRp(keluar) + '</b> · Bersih <b>Rp ' + ksRp(masuk - keluar) + '</b></td><td colspan="2"></td></tr></tfoot></table></div>';
+  const bersih = masuk - keluar, tanda = function (n, t) { return (n ? t : "") + ksRp(Math.abs(n)); };
+  // Layar yang lencana Terbuka / Ditutup-nya tidak muat di kartu tab membaca statusnya di sini (.ks-info-status, CSS yang memilih salah satu).
+  const kepala = '<div class="ks-bk-ringkas"><p><b>' + bulan + '</b><span class="ks-info-status"><span class="ks-bk-status' + (KS_DATA.tertutup ? ' tutup">Ditutup' : '">Terbuka') + '</span></span>' +
+    '<span class="ks-bk-jumlah">' + (aktif ? '<b>' + trx.length + '</b> dari ' + semua.length : trx.length) + ' transaksi</span></p>' +
+    '<div><span>Masuk</span><b class="ks-jml-masuk">' + tanda(masuk, "+") + '</b></div><div><span>Keluar</span><b>' + tanda(keluar, "−") + '</b></div>' +
+    '<div><span>Bersih</span><b>' + tanda(bersih, bersih < 0 ? "−" : "+") + '</b></div></div>';
+  const isi = trx.length ? '<table class="ks-tabel ks-bk-tabel"><thead><tr><th>Tanggal</th><th>Kategori</th><th>Pihak / keterangan</th><th>Ref &amp; bukti</th><th>Akun</th><th class="ks-td-rp">Jumlah</th>' +
+      '<th aria-label="Tindakan"></th></tr></thead><tbody>' + baris + '</tbody></table>'
+    : '<p class="ks-info">' + (!semua.length ? 'Belum ada transaksi di ' + bulan + '.' : 'Tidak ada transaksi di ' + bulan + ' yang cocok dengan saringan (' + semua.length +
+      ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus saringan</button>') + '</p>';
+  el.innerHTML = '<div class="ks-kartu ks-bk">' + kepala + isi + '</div>';
   ksTandaiKoreksi_();
 }
 
-/** v364: buka/tutup bilah tindakan satu baris (semua lebar sejak Des 2026; dulu layar sempit saja). Hanya SATU baris terbuka pada satu waktu. */
+/** v364: buka/tutup tindakan satu baris. Hanya SATU baris terbuka pada satu waktu. */
 function ksAksiBuka(btn) {
   const tr = btn.closest("tr"); if (!tr) return;
   const buka = !tr.classList.contains("ks-r-buka");
-  ksAksiTutup_();
-  if (buka) { tr.classList.add("ks-r-buka"); const b = tr.querySelector(".ks-aksi-buka"); if (b) b.setAttribute("aria-expanded", "true"); }
+  ksAksiTutup_(); if (!buka) return;
+  tr.classList.add("ks-r-buka"); btn.setAttribute("aria-expanded", "true");
+  // HP dan tablet: tindakannya terbuka DI BAWAH barisnya. Baris di dasar layar dinaikkan secukupnya, supaya tindakannya tidak keluar layar atau
+  // tertindih tombol Catat yang menetap di sana.
+  const isi = tr.querySelector(".ks-aksi-isi"), catat = document.getElementById("ks-catat-tombol"), q = isi.getBoundingClientRect();
+  const k = catat && getComputedStyle(catat).position === "fixed" && getComputedStyle(catat).visibility !== "hidden" ? catat.getBoundingClientRect() : null;
+  const lebih = q.bottom + 10 - (k && k.height && q.right > k.left ? k.top : window.innerHeight);
+  if (lebih > 0) window.scrollBy(0, lebih);
 }
 function ksAksiTutup_() {
   Array.prototype.forEach.call(document.querySelectorAll("#ks-buku tr.ks-r-buka"), function (tr) {
@@ -3472,7 +3498,8 @@ function ksKbAksi_(aksi, payload, tombol, gagal, berhasil) {
   KS_KB_SIBUK = true; ksKbPesan_("", false); tombol.disabled = true; tombol.textContent = "Menyimpan...";
   ksKirim_(aksi, { payload: payload }).then(function () { KS_KB_SIBUK = false; ksKbMlTutup_(); berhasil(); }, function (e) {
     KS_KB_SIBUK = false; tombol.disabled = false; tombol.textContent = label;
-    ksKbPesan_((tombol.isConnected ? "" : gagal + ": ") + (e && e.server ? String(e.message) : "Tidak sampai ke server, sambungan terputus. Coba lagi."), true);
+    // Yang ditanya KARTUNYA, bukan tombolnya: isinya baru dikosongkan sesaat SESUDAH kartu ditutup, dan jawaban yang tiba di sela itu kehilangan nama orangnya
+    ksKbPesan_((tombol.closest("dialog[open]") ? "" : gagal + ": ") + (e && e.server ? String(e.message) : "Tidak sampai ke server, sambungan terputus. Coba lagi."), true);
   });
 }
 function ksKbSegarkan_() {

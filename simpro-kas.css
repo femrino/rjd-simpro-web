@@ -32,15 +32,11 @@
 .ks-peringatan code { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; background: rgba(0,0,0,.05); padding: 1px 5px; border-radius: 4px; }
 
 /* ---------- saldo ---------- */
-.ks-saldo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 6px; }
-.ks-saldo-kartu { background: #fff; border: 1px solid var(--line, #E5E0D6); border-radius: 14px; padding: 14px 16px; }
-.ks-saldo-lbl { font-size: 11.5px; color: var(--ink-soft, #5F6B7A); text-transform: uppercase; letter-spacing: .04em; }
-.ks-saldo-nilai { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 20px; color: var(--navy, #17212F); margin-top: 4px; font-variant-numeric: tabular-nums; }
-.ks-saldo-total { background: var(--navy, #17212F); border-color: var(--navy, #17212F); }
-.ks-saldo-total .ks-saldo-lbl { color: rgba(255,255,255,.7); }
-.ks-saldo-total .ks-saldo-nilai { color: #fff; }
+.ks-saldo { margin-bottom: 14px; }
+.ks-saldo-kartu { background: #fff; border: 1px solid var(--line, #E5E0D6); border-radius: 14px; }   /* isinya di blok KARTU SALDO, ujung berkas */
 .ks-minus { color: #8f2c22; }
-.ks-saldo-info { font-size: 12px; color: var(--ink-soft, #5F6B7A); margin: 0 4px 14px; }
+.ks-saldo-info { font-size: 12px; color: var(--ink-soft, #5F6B7A); margin: -7px 4px 14px; }
+.ks-saldo-info:empty { display: none; }
 
 /* ---------- form: MELAYANG (Femri 14 Des 2026) ----------
    Perilakunya di simpro-kas.js, blok "FORM CATAT TRANSAKSI MELAYANG". Di bawah 1250 px lembar dari dasar layar dengan latar redup, di atasnya kartu di kanan
@@ -60,7 +56,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
 #ks-catat-tombol:focus-visible, #ks-catat-silang:focus-visible { outline: 2px solid var(--navy, #172134); outline-offset: 2px; }
 @media (hover: hover) { #ks-catat-tombol:hover { background: var(--navy-soft, #2A3754); } #ks-catat-silang:hover { background: var(--cream, #F6F1E7); } }
 @media (min-width: 1001px) and (pointer: coarse) { #ks-catat-tombol { height: 42px; } }   /* setinggi kotak cari di sebelahnya */
-#ks-buku tr.ks-r-koreksi > td { background: #EEF3FB; }   /* baris yang sedang dikoreksi: warna bilah koreksi di formnya */
 
 @media screen and (max-width: 1249.98px) {   /* ,98: lebar jendela bisa pecahan (Windows berskala 125 %), dan di antara dua batas bulat halamannya terkunci tanpa lembar */
   html.ks-catat-kunci { overflow: hidden; overscroll-behavior: none; }   /* di html, bukan body: global.css memberi html overflow-x sendiri. none: lembar yang ditarik ke bawah tidak memuat ulang halaman beserta isiannya */
@@ -72,7 +67,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   #ks-catat-tombol { position: fixed; z-index: 13; right: 14px; bottom: 16px; height: 44px; padding: 0 17px 0 14px; font-size: 13.5px; box-shadow: 0 8px 22px rgba(15, 22, 35, .34); }   /* 13: di bawah alas kartu saringan (14), jadi "Tampilkan N transaksi" di dasar layar tidak tertimpa. Baris total tetap bisa digulir ke atasnya: ruang bawah .ks-wrap lebih tinggi daripada tombol ini dengan jaraknya */
   .ks-catat-sisa { display: none; }
   #rjd-cari-kabar { bottom: 72px; }
-  #ks-buku tr.ks-r-buka .ks-aksi-isi { z-index: 13; }   /* bilah tindakan baris di dasar layar: di atas tombol ini, kalau tidak Batalkan dan silangnya tertimpa */
 }
 @media screen and (min-width: 1250px) {
   body.ks-catat-buka #ks-catat { z-index: 35; right: 20px; bottom: 16px; box-sizing: border-box; width: 470px; max-height: calc(100vh - 96px); border: 1px solid var(--line, #E5E0D6); border-radius: 16px; background: #fff; box-shadow: 0 20px 60px rgba(15, 22, 35, .28), 0 2px 8px rgba(15, 22, 35, .12); }
@@ -80,7 +74,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   body.ks-catat-buka #ks-catat-tombol { visibility: hidden; }
   body.ks-catat-buka :is(#ks-peringatan, #ks-pra-tulis, #ks-arsip-bilah, .rjd-snap-bar, #ks-saring, #ks-buku) { margin-right: max(0px, 506px - max(20px, (100vw - 1375px) / 2)); }   /* 506 = kartu dengan kedua jaraknya; yang dikurangkan = tepi halaman yang sudah ada */
 }
-@media screen and (min-width: 1250px) and (max-width: 1535px) { body.ks-catat-buka #ks-buku td.ks-td-aksi { width: auto; min-width: 0; } }   /* 216 px cadangannya dipakai kolom kategori; bilah tindakan yang dibuka menimpa Jumlah barisnya sendiri, seperti di layar 1100 px ke bawah */
 @media (prefers-reduced-motion: no-preference) {
   body.ks-catat-buka #ks-catat::before { animation: ksCatatRedup .2s ease-out; }
   #ks-catat > .ks-form-wrap { animation: ksCatatNaik .2s ease-out; }
@@ -170,7 +163,7 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
    (11,06 - 11,84 : 1) + tulisan navy + bayangan tipis -- aturan yang SAMA dengan .cr-btn di simpro-cutting.css; jalan206 A3 menuntut
    keduanya tetap sama. HANYA warna: padding, huruf, garis 1 px tidak berubah, jadi letak & ukuran tombol identik dengan v502.
    DUA TINGKAT (Femri 11 Des 2026, dipilih dari pratinjau satu tingkat / dua tingkat / dua tingkat lembut): tombol BARIS tabel -- .ks-btn-ubah,
-   .ks-btn-koreksi, .ks-btn-kecil, .ks-aksi-buka / .ks-aksi-tutup -- bergaris abu-biru #7A8499 (3,76 : 1 di putih, 3,51 : 1 di krem): lolos
+   .ks-btn-koreksi, .ks-btn-kecil -- bergaris abu-biru #7A8499 (3,76 : 1 di putih, 3,51 : 1 di krem): lolos
    3 : 1 tetapi tidak berebut perhatian dengan angka di tabel. Garisnya NETRAL, bukan merah: .ks-btn-kecil bertulisan merah dipakai untuk
    Batalkan dan Tolak, tetapi juga Bayar, Setujui, + Baris, Muat ulang. Saat disorot garisnya menguat jadi navy. jalan206 A4 menuntut
    tombol baris satu warna, >= 3 : 1, dan LEBIH LEMBUT daripada tombol halaman.
@@ -281,18 +274,9 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
    itu dan baru ikut di >= 761 px: tanpa pengecualian, cicilan di kartu usulan terukur pindah rata kanan -- perubahan yang tidak diminta. */
 .rjd-beli-tabel:where(:not(.ks-kb-tabel, .ks-kb-usulan)) td:where(.ks-td-rp) { text-align: right; }
 @media (min-width: 761px) { .rjd-beli-tabel td:where(.ks-td-rp) { text-align: right; } }
-.ks-td-aksi { white-space: nowrap; text-align: right; }
 .ks-plus { color: #2F6B3A; } .ks-min { color: #8f2c22; }
 .ks-arah { font-size: 11.5px; font-weight: 600; }
-.ks-arah-masuk { color: #2F6B3A; } .ks-arah-keluar { color: #8f2c22; } .ks-arah-transfer { color: #4C3F8C; } .ks-arah-saldoawal { color: var(--ink-soft, #5F6B7A); }
-.ks-otomatis { font-size: 10px; background: #EEF3F8; color: #3B5A80; padding: 1px 6px; border-radius: 999px; }
-.ks-r-batal td { text-decoration: line-through; color: #A39E94; }
-.ks-r-pembalik td { background: #FBF7F0; }
-/* @K14: perbaikan buku kas. Pensil & Koreksi berkelas SENDIRI, bukan .ks-btn-kecil -- itu
-   milik Batalkan dan jalan21 menghitungnya. Warna netral: yang merah tetap hanya Batalkan. */
-.ks-btn-ubah { padding: 2px 7px; border-radius: 6px; border: 1px solid #7A8499; background: #FFFFFF; color: var(--navy, #172134); font-size: 12px; cursor: pointer; line-height: 1.4; }
-.ks-btn-koreksi { padding: 3px 8px; border-radius: 6px; border: 1px solid #7A8499; background: #FFFFFF; color: #2F4A7A; font-size: 11px; cursor: pointer; }
-@media (hover: hover) { .ks-btn-ubah:hover, .ks-btn-koreksi:hover, .ks-btn-kecil:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
+@media (hover: hover) { .ks-btn-kecil:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }   /* Ubah catatan & Koreksi di buku kas: blok DAFTAR BUKU KAS, ujung berkas */
 /* PERAN tombol kecil (Femri 11 Des 2026, dipilih dari pratinjau sekarang / peran saja / peran + ukuran sedang / besar: "peran saja").
    Sebelumnya SEMUA .ks-btn-kecil bertulisan merah -- Bayar dan Batalkan tampak kembar, dan merah tidak lagi berarti "hati-hati".
    Sekarang warna mengikuti jenis tindakan:
@@ -308,19 +292,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
 .ks-btn-kecil.ks-btn-maju { background: var(--navy, #172134); border-color: var(--navy, #172134); color: #fff; font-weight: 600; }
 @media (hover: hover) { .ks-btn-kecil.ks-btn-maju:not(:disabled):hover { background: var(--navy-soft, #2A3754); border-color: var(--navy-soft, #2A3754); } }
 .ks-btn-kecil:disabled { opacity: .5; cursor: default; }   /* Setujui di atas batas owner; dulu hanya .ks-btn yang punya rupa mati */
-.ks-koreksi-chip { color: #2F4A7A; display: block; margin-top: 4px; text-align: right; }
-.ks-r-ubah td { background: #F6F3EC; }
-.ks-ubah-panel { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding: 4px 0; }
-.ks-ubah-panel label { display: flex; flex-direction: column; font-size: 11.5px; color: var(--ink-soft, #5F6B7A); gap: 3px; }
-.ks-ubah-panel input { font-size: 16px; padding: 6px 8px; border: 1px solid var(--line-soft, #E5E0D6); border-radius: 7px; min-width: 140px; }
-.ks-ubah-ket { flex: 1 1 260px; } .ks-ubah-ket input { width: 100%; }
-.ks-ubah-aksi { display: flex; gap: 6px; align-items: center; }
-.ks-ubah-foto { flex: 1 1 220px; } .ks-ubah-foto input[type=file] { font-size: 16px; }
-.ks-ubah-foto a { color: #2F4A7A; }
-/* @K17 BK-3 (v425): kotak Alasan selebar kotak Keterangan; Pihak/Ref terkunci untuk non-finance tampak terkunci. */
-.ks-ubah-alasan { flex: 1 1 260px; } .ks-ubah-alasan input { width: 100%; }
-.ks-ubah-panel input:disabled { background: #F3F1EC; color: var(--ink-soft, #5F6B7A); cursor: not-allowed; }
-.ks-ubah-catatan { flex: 1 1 100%; }
 .ks-koreksi-bar { margin: 0 18px 12px; padding: 8px 12px; background: #EEF3FB; border: 1px solid #CFD6E4; border-radius: 12px; font-size: 12.5px; color: #2F4A7A; line-height: 1.5; }
 .ks-btn-kecil-netral { padding: 3px 8px; font-size: 11px; margin-left: 6px; }
 .ks-tabel-arus td:first-child { min-width: 180px; }
@@ -343,7 +314,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   .ks-hero { padding: 26px 0 10px !important; }
   .ks-hero .lead { display: none; }
   .ks-hero h1 { font-size: 24px !important; }
-  .ks-saldo-nilai { font-size: 17px; }
   .ks-tabel { font-size: 12px; }
   .ks-tabel th, .ks-tabel td { padding: 7px 8px; }
   .ks-form-pesan { margin-left: 0; width: 100%; }
@@ -394,38 +364,6 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
    "260725/Denara" memang tidak pernah patah begitu word-break kembali normal (Chrome tidak memecah tanda hubung
    yang diikuti angka). .ks-td-tgl sudah nowrap sejak aturan aslinya di atas. Aturan yang tidak bisa dibuat merah
    bukan penjaga -- ia dekorasi yang suatu hari dipercaya orang. Kelas ks-td-ref di markup dibiarkan: pengait, bukan gaya. */
-
-/* Tombol aksi buku kas: TITIK TIGA DI SEMUA LEBAR (Femri 11 Des 2026: "tombol di laptop disamakan dengan di HP, menggunakan titik tiga
-   sehingga bisa mengurangi kesan ramai"). Terukur di 1300 px, 70 baris contoh: tombol yang tampak di buku kas 186 -> 62.
-   NISAN: sampai v502 bilah titik tiga hanya berlaku di layar <= 1100 px (v364) dan laptop menampilkan pensil / Koreksi / Batalkan
-   langsung di tiap baris -- bawaan ".ks-aksi-buka, .ks-aksi-tutup { display: none }" + ".ks-aksi-isi { display: inline }" dan pembungkus
-   @media (max-width: 1100px) DIHAPUS. Harness yang mengeklik tombol baris membukanya lewat uji/aksi_kas.py; perilakunya dijaga jalan113 D + jalan207 T.
-   Silang (.ks-aksi-tutup) TIDAK butuh bawaan display: none -- ia ada DI DALAM .ks-aksi-isi, jadi ikut tersembunyi selama bilah tertutup
-   (aturan itu sempat dipertahankan lalu dibuang: sabotase yang mencabutnya tidak mengubah apa pun = kode mati).
-   Akibat yang diterima: tiap tindakan baris jadi dua klik; tombol di bilah yang terbuka 32 px (dulu 20 px di laptop). */
-.ks-bukti-link { text-decoration: none; }
-/* 186-195 px kolom aksi adalah yang menjepit kolom lain (terukur: 625 px -> Arah 54, Akun 52, Ref 41). */
-.ks-tabel td.ks-td-aksi { position: relative; }
-.ks-aksi-buka { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 32px; padding: 0 8px;
-  border: 1px solid #7A8499; border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134);
-  font-size: 18px; line-height: 1; cursor: pointer; vertical-align: middle; }
-.ks-aksi-isi { display: none; }
-/* TERBUKA: bilah menimpa sisi kanan BARISNYA SENDIRI. Tinggi baris tidak berubah, tabel tidak melompat, dan karena
-   ia tumbuh ke KIRI dari tepi kanan sel terakhir ia tidak pernah keluar dari kartu yang ber-overflow-x:auto. */
-tr.ks-r-buka .ks-aksi-isi { display: flex; align-items: center; justify-content: flex-end; gap: 6px; position: absolute; top: 0; bottom: 0; right: 0;
-  padding: 0 8px 0 18px; white-space: nowrap; z-index: 2;
-  background: linear-gradient(to right, rgba(255,255,255,0) 0, #fff 16px); }
-tr.ks-r-buka .ks-aksi-tutup { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px;
-  border: 1px solid #7A8499; border-radius: 8px; background: #FFFFFF; color: var(--navy, #172134); font-size: 13px; cursor: pointer; }
-tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreksi, tr.ks-r-buka .ks-aksi-isi .ks-btn-kecil { min-height: 32px; padding-left: 10px; padding-right: 10px; }
-/* Laptop: kolom aksi DICADANGKAN selebar bilah yang terbuka, supaya bilah tidak menimpa angka Jumlah barisnya -- tindakannya menggerakkan
-   uang, angkanya harus tetap terbaca. Di layar <= 1100 px ruangnya tidak ada: di sana bilah menimpa Jumlah dan kotak alasan Batalkan
-   menyebut barisnya (v364). Angkanya DIUKUR: bilah finance (pensil + Koreksi + Batalkan + silang) 236 px, 16 px di antaranya pudar,
-   bantalan kanan sel Jumlah 14 px -> 206 px + 10 px napas. width: 1% membuat kolom ini PERSIS selebar itu; tanpa itu tabel membagi sisa
-   lebar ke kolom ini juga (terukur 269 px di 1300 px) dan kolom teks menyempit. jalan207 blok T menjaganya: tombol bilah yang diperbesar
-   tanpa menaikkan angka ini = merah. */
-@media (min-width: 1101px) { .ks-tabel td.ks-td-aksi { width: 1%; min-width: 216px; } }
-@media print { .ks-aksi-buka, .ks-aksi-tutup, .ks-aksi-isi { display: none !important; } }
 
 /* @K19 (v365): bilah penjelas SEGMEN ARSIP. Disuntik JS sebagai saudara #ks-saldo (pola .ks-pra-tulis). */
 .ks-arsip-bilah {
@@ -700,11 +638,8 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
   .ks-tabel tbody tr { transition: background .15s; }
   .ks-tabel tbody tr:hover { background: var(--cream, #F9F7F2); }
   /* baris yang punya latar sendiri: latarnya pindah dari SEL ke BARIS (supaya sorot & transisi baris bekerja), sorot setingkat lebih tua.
-     NISAN: aturan lama .ks-r-pembalik td / .ks-r-ubah td / .ks-r-grup td { background } di atas masih berlaku di kertas. */
-  .ks-tabel tr.ks-r-pembalik td, .ks-tabel tr.ks-r-ubah td, .ks-tabel tr.ks-r-grup td { background: transparent; }
-  .ks-tabel tr.ks-r-pembalik { background: var(--cream, #F9F7F2); }
-  .ks-tabel tr.ks-r-pembalik:hover { background: var(--cream-deep, #F0EBE0); }
-  .ks-tabel tr.ks-r-ubah, .ks-tabel tr.ks-r-ubah:hover { background: var(--cream-deep, #F0EBE0); }
+     NISAN: aturan lama .ks-r-grup td { background } di atas masih berlaku di kertas. Baris pembalik dan panel Ubah catatan milik blok DAFTAR BUKU KAS di ujung berkas. */
+  .ks-tabel tr.ks-r-grup td { background: transparent; }
   .ks-tabel tr.ks-r-grup, .ks-tabel tr.ks-r-grup:hover { background: var(--cream-deep, #F0EBE0); }
   .ks-tabel tr.ks-r-grup td { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; }
   /* baris total = baris total Laporan SPT */
@@ -1039,3 +974,183 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
   .ks-ml-lebar .ks-ml-isi .rjd-beli-aksi > .ks-btn { flex: 0 1 auto; min-width: 150px; }
 }
 @media print { #ks-kb-ml { display: none !important; } }
+
+/* ============================================================
+ * KARTU SALDO DAN DAFTAR BUKU KAS (Femri 14 Des 2026, dari pratinjau: "Pilih A, bangun dan rilis").
+ * Markup dan alasannya di ksRenderSaldo_ / ksRenderBuku_ (simpro-kas.js). Bentuk daftarnya dipilih LEBAR DAFTARNYA (@container kasbuku), bukan
+ * lebar layar: di laptop ia menyempit selama form Catat transaksi terbuka. Kedua bentuk layar dikurung @media screen; kertas memakai aturan
+ * dasar .ks-tabel ditambah blok cetak di bawah. Semua berpangkal #ks-buku: aturan tabel SPT di atas bernilai (0,2,1) dan tidak boleh menang.
+ * ============================================================ */
+
+/* ---------- saldo ---------- */
+#ks-saldo .ks-saldo-kartu { overflow: hidden; }
+.ks-sl-total { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: center; gap: 2px 12px; padding: 13px 16px 14px; background: var(--navy, #172134); color: #fff; }
+.ks-sl-lbl { font-size: 13px; line-height: 18px; white-space: nowrap; color: rgba(255, 255, 255, .82); }
+.ks-sl-angka { grid-row: 2; grid-column: 1 / -1; font-family: 'Archivo', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+.ks-sl-angka.ks-minus { color: #F2B5AC; }
+.ks-sl-per { font-size: 12px; line-height: 18px; color: rgba(255, 255, 255, .72); white-space: nowrap; }
+.ks-sl-akun { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line, #E5E0D6); }   /* celah 1 px di atas latar garis = garis antar kotak */
+.ks-sl-akun > button { min-width: 0; padding: 10px 16px 11px; border: 0; background: #fff; font-family: 'Public Sans', sans-serif; text-align: left; color: var(--navy, #172134); cursor: pointer; transition: background .15s; }
+.ks-sl-akun > button:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* akun ganjil: yang terakhir selebar baris, tidak menyisakan kotak kosong */
+.ks-sl-akun span { display: block; font-size: 12.5px; line-height: 17px; color: var(--ink-soft, #5F6B7A); }
+.ks-sl-nilai { display: block; margin-top: 1px; font-size: 16.5px; font-weight: 700; line-height: 22px; white-space: nowrap; }
+@media (hover: hover) { .ks-sl-akun > button:hover { background: var(--cream, #F9F7F2); } }
+.ks-sl-akun > button[aria-pressed="true"] { background: #E9EEF7; }
+.ks-sl-akun > button[aria-pressed="true"] span { color: #2F4A7A; font-weight: 600; }
+.ks-sl-akun > button:focus-visible { outline: 2px solid var(--navy, #172134); outline-offset: -3px; }
+@media screen and (min-width: 1001px) {   /* sebaris: total di kiri. Akun yang banyak pindah baris, baris terakhirnya tetap mengisi lebar */
+  #ks-saldo .ks-saldo-kartu { display: flex; }
+  .ks-sl-total { flex: 0 0 320px; box-sizing: border-box; padding: 14px 20px 15px; }
+  .ks-sl-akun { flex: 1; display: flex; flex-wrap: wrap; }
+  .ks-sl-akun > button { flex: 1 1 158px; padding: 14px 18px 15px; }
+  .ks-sl-nilai { margin-top: 6px; font-size: 18px; line-height: 24px; }
+}
+
+/* ---------- daftar: kepalanya dan isi selnya, sama di semua bentuk ---------- */
+#ks-buku { container: kasbuku / inline-size; }
+.ks-bk { padding: 0; overflow: hidden; }
+.ks-bk > .ks-info { margin: 0; padding: 12px 18px 15px; border-top: 1px solid var(--line, #E5E0D6); }
+.ks-bk-ringkas { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px 30px; padding: 10px 18px; font-size: 13px; line-height: 20px; color: var(--ink-soft, #5F6B7A); }
+.ks-bk-ringkas p { display: flex; align-items: center; gap: 0 10px; margin: 0 auto 0 0; white-space: nowrap; }
+.ks-bk-ringkas b { font-weight: 700; color: var(--navy, #172134); }
+.ks-bk-ringkas div { white-space: nowrap; }
+.ks-bk-ringkas div > span { margin-right: 8px; }
+.ks-bk-ringkas div > b { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.ks-bk-ringkas .ks-jml-masuk { color: #2F6B3A; }
+.ks-bk-status { display: inline-block; padding: 0 9px; border-radius: 999px; background: #E6F1E8; color: #2F6B3A; font-size: 11.5px; font-weight: 600; line-height: 19px; }
+.ks-bk-status.tutup { background: #EEF0F3; color: #4A5568; }
+@media screen { #ks-buku .ks-bk-tabel { font-size: 13.5px; line-height: 20px; } #ks-buku td.ks-td-rp { font-size: 14px; } }
+#ks-buku .ks-td-kat { font-weight: 600; color: var(--navy, #172134); }
+#ks-buku .ks-td-rinci { color: var(--ink-soft, #5F6B7A); }
+#ks-buku .ks-td-rinci b { font-weight: 500; color: var(--navy, #172134); }
+#ks-buku .ks-td-akun > span { white-space: nowrap; }
+#ks-buku td.ks-td-rp { font-weight: 600; color: var(--navy, #172134); }
+#ks-buku td.ks-jml-masuk { color: #2F6B3A; }
+#ks-buku td.ks-jml-pindah { color: var(--ink-soft, #5F6B7A); }
+#ks-buku .ks-td-tgl > b { font-weight: 600; color: var(--navy, #172134); }
+#ks-buku .ks-td-tgl > span { color: var(--ink-soft, #5F6B7A); }
+#ks-buku .ks-mono { font-size: 12px; color: #4A5568; }
+.ks-cip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #4A5568; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+.ks-cip-batal { background: #F6E9E6; color: #8A2E1B; }
+.ks-bukti-link { display: inline-flex; align-items: center; gap: 4px; margin: -7px -6px; padding: 7px 6px; color: #2F4A7A; font-size: 12.5px; font-weight: 600; text-decoration: none; vertical-align: middle; white-space: nowrap; }   /* bidang sentuhnya dilebihkan tanpa menggeser isi */
+.ks-bukti-link > svg { width: 15px; height: 15px; }
+.ks-bukti-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#ks-buku tr.ks-r-batal :is(.ks-td-kat, .ks-td-rinci, .ks-td-rinci b, .ks-td-rp) { color: #777164; text-decoration: line-through; }
+#ks-buku tr.ks-r-batal .ks-td-akun { color: #777164; }
+#ks-buku tr.ks-r-pembalik { background: transparent; }
+#ks-buku tr.ks-r-pembalik :is(.ks-td-kat, .ks-td-rp) { color: #6F6A5E; }
+#ks-buku tr.ks-r-buka, #ks-buku tr.ks-r-buka:hover { background: #F2F5FA; }
+#ks-buku tr.ks-r-koreksi, #ks-buku tr.ks-r-koreksi:hover { background: #EEF3FB; }   /* baris yang sedang dikoreksi: warna bilah koreksi di formnya */
+@media (hover: none) { #ks-buku .ks-bk-tabel tr.ks-r:hover:not(.ks-r-buka, .ks-r-koreksi) { background: transparent; } }   /* di layar sentuh sorotan tertinggal sesudah diketuk */
+
+/* ---------- tindakan baris: titik tiga, jadi silang di tempat yang sama selama terbuka ----------
+   Sejak Des 2026 (v503) di SEMUA lebar: "mengurangi kesan ramai". NISAN: sampai v517 bilahnya membawa silang sendiri (.ks-aksi-tutup) dan
+   menimpa angka Jumlah di <= 1100 px; laptop mencadangkan 216 px untuknya. Sekarang ia berhenti di kiri angkanya, dan di bentuk blok ia
+   terbuka di bawah barisnya. Perilakunya dijaga jalan113 D, jalan207 T, dan jalan222; harness menekannya lewat uji/aksi_kas.py. */
+.ks-aksi-buka { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: #5B6578; cursor: pointer; }
+.ks-aksi-buka > svg { width: 20px; height: 20px; }
+.ks-aksi-buka > .ks-i-silang, tr.ks-r-buka .ks-aksi-buka > .ks-i-titik { display: none; }
+tr.ks-r-buka .ks-aksi-buka > .ks-i-silang { display: block; }
+tr.ks-r-buka .ks-aksi-buka { background: #E3E9F3; color: var(--navy, #172134); }
+.ks-aksi-buka:focus-visible { outline: 2px solid var(--navy, #172134); }
+@media (hover: hover) { .ks-aksi-buka:hover { background: #E3E9F3; color: var(--navy, #172134); } }
+.ks-aksi-isi { display: none; }
+#ks-buku .ks-aksi-isi > button { min-height: 34px; margin: 0; padding: 0 14px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--navy, #172134); white-space: nowrap; }
+#ks-buku .ks-aksi-isi > .ks-btn-bahaya { color: #8f2c22; }
+@media (hover: hover) { #ks-buku .ks-aksi-isi > button:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
+
+/* ---------- panel Ubah catatan ---------- */
+#ks-buku tr.ks-r-ubah, #ks-buku tr.ks-r-ubah:hover { background: #F2F5FA; }
+#ks-buku tr.ks-r-ubah > td { padding: 6px 18px 16px; border: 0; }
+.ks-ubah-panel { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.ks-ubah-panel label { display: flex; flex-direction: column; flex: 1 1 150px; gap: 4px; font-size: 12px; color: var(--ink-soft, #5F6B7A); }
+.ks-ubah-panel :is(.ks-ubah-ket, .ks-ubah-alasan) { flex: 2 1 260px; }
+.ks-ubah-panel .ks-ubah-foto { display: block; flex: 1 1 260px; }   /* blok: "Ganti foto (lihat yang ada)" satu kalimat, bukan tiga butir flex yang bertumpuk */
+.ks-ubah-foto a { color: #2F4A7A; }
+.ks-ubah-panel input { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line, #E5E0D6); border-radius: 10px; background: #fff; font-size: 16px; }
+.ks-ubah-panel input[type=file] { height: auto; margin-top: 4px; padding: 0; border: 0; border-radius: 0; background: none; }
+.ks-ubah-panel input:disabled { background: #F3F1EC; color: var(--ink-soft, #5F6B7A); cursor: not-allowed; }   /* @K17 BK-3: Pihak/Ref terkunci untuk non-finance tampak terkunci */
+.ks-ubah-panel .ks-ubah-aksi { display: flex; flex: 1 1 100%; gap: 6px; align-items: center; }
+.ks-ubah-catatan { flex: 1 1 100%; }
+
+@media screen {
+  /* TABEL. Jumlah dan Tindakan dipaku: bilah tindakan yang terbuka berhenti di kiri angka barisnya, juga kalau angkanya miliaran bersen. */
+  @container kasbuku (width > 1100px) {   /* bukan min-width: 1100.01px: peramban membulatkannya ke 1.100, dan di lebar itu kedua bentuk berlaku sekaligus */
+    #ks-buku .ks-bk-tabel { --jml: 150px; --aksi: 54px; border-top: 1px solid var(--line, #E5E0D6); }
+    #ks-buku .ks-bk-tabel th { padding: 10px 12px; }
+    #ks-buku .ks-bk-tabel tr.ks-r > td { padding: 10px 12px; border: 0; border-top: 1px solid var(--line-soft, #EFEAE0); }
+    #ks-buku .ks-bk-tabel tbody tr:first-child > td { border-top: 0; }
+    #ks-buku .ks-bk-tabel tr.ks-r-hari:not(:first-child) > td { border-top-color: #D3CCBC; }   /* hari baru */
+    #ks-buku .ks-bk-tabel tr.ks-r > .ks-td-tgl, #ks-buku .ks-bk-tabel th:first-child { width: 108px; padding-left: 18px; }
+    #ks-buku .ks-bk-tabel tr.ks-r:not(.ks-r-hari) > .ks-td-tgl { border-top-color: transparent; }
+    #ks-buku .ks-bk-tabel tr.ks-r:not(.ks-r-hari) > .ks-td-tgl > * { opacity: 0; }   /* tanggalnya ditulis sekali per hari, dan muncul lagi di baris yang disorot atau dibuka */
+    #ks-buku .ks-bk-tabel tr.ks-r:not(.ks-r-hari):is(:hover, .ks-r-buka, .ks-r-koreksi) > .ks-td-tgl > * { opacity: 1; }
+    #ks-buku .ks-td-tgl > span { font-size: 0; }
+    #ks-buku .ks-td-tgl > span::before { content: attr(data-pendek); font-size: 12.5px; }
+    #ks-buku .ks-td-kat { width: 17%; }
+    #ks-buku .ks-td-ref { width: 16%; }
+    #ks-buku .ks-td-akun { width: 18%; }
+    #ks-buku .ks-td-ref > :not(:last-child) { margin-right: 8px; }   /* kanan, bukan kiri: cip yang pindah baris tetap rata dengan yang di atasnya */
+    #ks-buku .ks-bk-tabel .ks-td-rp { box-sizing: border-box; width: var(--jml); min-width: var(--jml); }
+    #ks-buku .ks-bk-tabel tr.ks-r > td.ks-td-aksi { position: relative; box-sizing: border-box; width: var(--aksi); min-width: var(--aksi); padding: 3px 10px; }
+    #ks-buku tr.ks-r-buka .ks-aksi-isi { position: absolute; z-index: 2; top: 0; bottom: 0; right: calc(var(--aksi) + var(--jml) + 20px); display: flex; align-items: center; gap: 6px; padding-left: 40px; background: linear-gradient(to right, rgba(242, 245, 250, 0), #F2F5FA 34px); }
+  }
+
+  /* BLOK: HP, tablet, dan laptop yang daftarnya menyempit di sebelah form. Tanpa geser ke samping. */
+  @container kasbuku (max-width: 1100px) {
+    #ks-buku .ks-bk-tabel, #ks-buku .ks-bk-tabel > tbody, #ks-buku tr.ks-r-ubah, #ks-buku tr.ks-r-ubah > td { display: block; }   /* panel Ubah catatan: tanpa ini lebarnya mengikuti isinya, tidak dijamin selebar kartu */
+    #ks-buku .ks-bk-tabel > thead { display: none; }
+    #ks-buku tr.ks-r { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto 34px; column-gap: 12px; padding: 11px 8px 11px 18px;
+      grid-template-areas: "hari kat jml aksi" "hari rinci akun aksi" "hari ref ref aksi" "hari buka buka buka"; }
+    #ks-buku tr.ks-r > td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+    #ks-buku tr.ks-r > td:empty { display: none; }
+    #ks-buku tr.ks-r > .ks-td-tgl { grid-area: hari; }
+    #ks-buku tr.ks-r > .ks-td-kat { grid-area: kat; }
+    #ks-buku tr.ks-r > .ks-td-rinci { grid-area: rinci; font-size: 13px; }
+    #ks-buku tr.ks-r > .ks-td-ref:not(:empty) { grid-area: ref; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 2px; }
+    #ks-buku tr.ks-r > .ks-td-akun { grid-area: akun; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; max-width: 250px; font-size: 13px; color: var(--ink-soft, #5F6B7A); text-align: right; }
+    #ks-buku tr.ks-r > .ks-td-rp { grid-area: jml; }
+    #ks-buku tr.ks-r > .ks-td-aksi { display: contents; }
+    #ks-buku .ks-aksi-buka { grid-area: aksi; margin: -7px 0; }
+    #ks-buku tr.ks-r-buka .ks-aksi-isi { grid-area: buka; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    #ks-buku .ks-aksi-isi > button { min-height: 36px; }
+    #ks-buku tr.ks-r::before { content: ""; position: absolute; top: 0; left: 126px; right: 0; border-top: 1px solid var(--line-soft, #EFEAE0); }
+    #ks-buku tr.ks-r-hari::before { left: 0; border-top-color: #D3CCBC; }
+    #ks-buku tr.ks-r:not(.ks-r-hari) > .ks-td-tgl { visibility: hidden; }
+    #ks-buku .ks-td-tgl > span { display: block; font-size: 12.5px; }
+  }
+  @container kasbuku (max-width: 940px) {   /* kepala daftar dua baris: nama bulan, lalu tiga angka */
+    .ks-bk-ringkas { justify-content: space-between; gap: 7px 12px; padding: 11px 18px; }
+    .ks-bk-ringkas p { flex: 1 0 100%; margin: 0; line-height: 19px; }
+    .ks-bk-ringkas p > b { font-size: 14px; }
+    .ks-bk-jumlah { margin-left: auto; font-size: 12.5px; }
+    .ks-bk-ringkas div > span { display: block; margin: 0; font-size: 12px; line-height: 16px; }
+    .ks-bk-ringkas div > b { font-size: 14px; }
+  }
+  @container kasbuku (max-width: 600px) {   /* HP: tanggalnya jadi judul hari selebar kartu */
+    .ks-bk-ringkas, .ks-bk > .ks-info { padding-left: 14px; padding-right: 14px; }
+    #ks-buku tr.ks-r { grid-template-columns: minmax(0, 1fr) auto 30px; column-gap: 10px; padding: 9px 4px 10px 14px; grid-template-areas: "hari hari hari" "kat jml aksi" "rinci akun aksi" "ref ref aksi" "buka buka buka"; }
+    #ks-buku tr.ks-r:not(.ks-r-hari) > .ks-td-tgl { display: none; }
+    #ks-buku tr.ks-r-hari { padding-top: 0; }
+    #ks-buku tr.ks-r-hari > .ks-td-tgl { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 5px; margin: 0 -4px 9px -14px; padding: 3px 14px 4px; background: var(--cream-deep, #F0EBE0); font-size: 12.5px; line-height: 18px; }
+    #ks-buku .ks-td-tgl > span { color: #565E6C; }
+    #ks-buku .ks-td-tgl > span::after { content: ","; }
+    #ks-buku tr.ks-r::before { left: 14px; right: 14px; }
+    #ks-buku tr.ks-r-hari::before { display: none; }
+    #ks-buku tr.ks-r > .ks-td-akun { max-width: 128px; font-size: 12.5px; line-height: 18px; }
+    #ks-buku tr.ks-r > .ks-td-rinci { font-size: 12.5px; line-height: 18px; }
+    #ks-buku .ks-aksi-buka { width: 32px; margin: -6px 0; }
+    #ks-buku tr.ks-r-buka .ks-aksi-isi { padding-right: 10px; }
+    #ks-buku .ks-aksi-isi > button { flex: 1 1 auto; min-height: 40px; padding: 0 8px; }
+    #ks-buku tr.ks-r-ubah > td { padding: 6px 14px 14px; }
+  }
+}
+@media print {   /* kertas: tabel dengan tanggal di tiap baris, tanpa tombol. Latar navy tidak dicetak peramban, jadi totalnya ditulis gelap */
+  .ks-sl-total { background: none; } .ks-sl-total > * { color: var(--navy, #172134) !important; }
+  #ks-saldo .ks-saldo-kartu { border: 1px solid #999; } .ks-sl-akun { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .ks-bk { overflow: visible; } .ks-bk-ringkas p { flex: 1 0 100%; }
+  #ks-buku .ks-td-tgl > span { display: none; }
+  #ks-buku .ks-bk-tabel th.ks-td-rp { text-align: right; }
+  #ks-buku .ks-td-ref > * { display: block; width: max-content; max-width: 100%; margin: 0; padding: 0; background: none; }
+  #ks-buku .ks-bk-tabel :is(th:last-child, .ks-td-aksi), #ks-buku .ks-bukti-link > svg { display: none; }
+}
