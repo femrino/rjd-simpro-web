@@ -417,6 +417,7 @@ function ksPilihTab(t, opsi) {
   ksTerapkanTab_();
   if (t === "laporan") ksRenderKpi_();   // dimuat malas: pertama kali tab ini dibuka (atau bulan berganti sejak itu)
   if (t === "kasbon") ksRenderKasbon_();   // Buku Kasbon dimuat malas, pola KPI
+  if (ganti) ksSaringBuka_(false);
   if (ganti) ksMasuk_();   // v494
   if (!ganti || (opsi && opsi.tanpaGulir)) return;
   // Halaman sudah digulir jauh ke bawah (mis. di ujung tabel buku): tab baru dimulai dari atas isinya, bukan dari posisi gulir
@@ -500,8 +501,66 @@ function ksRenderForm_() {
     }
   }
   const saldoAwal = document.getElementById("ks-arah-saldoawal-wrap"); if (saldoAwal) saldoAwal.classList.toggle("hidden", !d.bisaFinance);
+  ksRapikanForm_();
   ksRapikanArah_();
   ksFormArahBerubah();
+}
+/**
+ * Baris kedua form (Femri 13 Des 2026, pratinjau "B": Ref jadi tombol). Markupnya template, jadi disusun ulang dari sini, sekali:
+ * Keterangan, Pihak, Ref, lalu deret "+ Ref" | "Foto bukti". Nama isian satu baris; yang dulu di dalam kurung ("supplier / penerima / klien")
+ * jadi contoh di dalam kotaknya -- di HP nama yang panjang turun dua baris dan kotak sebelahnya tidak sejajar lagi.
+ * Ref dilipat karena jarang dipakai (7 dari ~550 baris buku kas diisi tangan, dihitung 13 Des 2026). Yang BERISI tidak pernah terlipat: lihat ksRefSinkron_.
+ */
+const KS_IKON_KAMERA = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20v10.5H4z"/><circle cx="12" cy="13.2" r="3.2"/></svg>';
+const KS_IKON_TAMBAH = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>';
+function ksRapikanForm_() {
+  const foto = document.getElementById("ks-in-bukti"), info = document.getElementById("ks-bukti-info");
+  if (!foto || !info || document.getElementById("ks-form-opsi")) return;
+  const isian = function (id, nama, contoh) {
+    const inp = document.getElementById(id), l = inp.closest("label");
+    const teks = Array.from(l.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+    if (teks) teks.textContent = nama;
+    inp.placeholder = contoh; return l;
+  };
+  const ket = isian("ks-in-ket", "Keterangan", "Untuk apa"), pihak = isian("ks-in-pihak", "Pihak", "Supplier, penerima, atau klien");
+  const ref = isian("ks-in-ref", "Ref", "ID PO, invoice, atau periode upah"), baris = ref.parentNode, lFoto = foto.closest("label");
+  const opsi = document.createElement("div"); opsi.id = "ks-form-opsi"; opsi.className = "ks-form-opsi";
+  opsi.innerHTML = '<button type="button" class="ks-tambah" id="ks-ref-buka">' + KS_IKON_TAMBAH + 'Ref</button>';
+  [ket, pihak, ref, opsi].forEach(function (x) { baris.appendChild(x); });
+  // Input berkasnya tetap yang asli (onchange, accept, capture dari template) dan tetap di dalam <label>: ketukan di mana pun membukanya.
+  Array.from(lFoto.childNodes).forEach(function (n) { if (n.nodeType === 3) n.remove(); });
+  foto.setAttribute("aria-label", "Foto bukti");
+  const muka = document.createElement("span"); muka.className = "ks-tambah"; muka.innerHTML = KS_IKON_KAMERA;
+  const nama = document.createElement("span"); nama.className = "ks-bukti-nama"; nama.textContent = "Foto bukti";
+  muka.appendChild(info); muka.appendChild(nama); lFoto.appendChild(muka); opsi.appendChild(lFoto);
+  document.getElementById("ks-ref-buka").addEventListener("click", function () { KS_REF_BUKA = true; ksRefSinkron_(); document.getElementById("ks-in-ref").focus(); });
+  document.getElementById("ks-in-ref").addEventListener("input", ksRefSinkron_);
+  ksRefSinkron_();
+}
+/** Kotak Ref tampil kalau dibuka orang, berisi (Koreksi, Bayar tagihan supplier: nilai yang ikut tersimpan tidak boleh tersembunyi), ATAU diminta
+ *  petunjuk kategorinya ("Wajib isi Ref dengan ID PO": kain, sub konveksi, sablon) -- tanpa Ref itu biayanya tidak masuk ke PO mana pun. Yang dibuka
+ *  orang tetap terbuka sesudah Simpan, supaya mencatat beberapa transaksi ber-Ref berturut-turut tidak mengetuk tombolnya tiap kali. */
+let KS_REF_BUKA = false, KS_REF_DIMINTA = false;
+function ksRefSinkron_() {
+  const inp = document.getElementById("ks-in-ref"), tombol = document.getElementById("ks-ref-buka"); if (!inp || !tombol) return;
+  if (document.activeElement === inp) KS_REF_BUKA = true;   // dikosongkan sambil diketik: kotaknya tidak boleh hilang dari bawah jari
+  const tampak = KS_REF_BUKA || KS_REF_DIMINTA || !!inp.value.trim();
+  inp.closest("label").classList.toggle("hidden", !tampak); tombol.classList.toggle("hidden", tampak);
+  document.getElementById("ks-form-opsi").classList.toggle("foto-saja", tampak);   // di tablet Foto bukti mengisi kolom di sebelah Ref
+}
+/** Tulisan tombol foto: kosong = "Foto bukti" (CSS yang memilih), selain itu keadaan fotonya. */
+function ksBuktiInfo_(teks, keadaan) {
+  const info = document.getElementById("ks-bukti-info"); if (!info) return;
+  info.textContent = teks || "";
+  const muka = info.closest(".ks-tambah"); if (muka) { muka.classList.toggle("siap", keadaan === "siap"); muka.classList.toggle("galat", keadaan === "galat"); }
+}
+/** Isian yang milik SATU transaksi dikosongkan (sesudah Simpan, Simpan koreksi, Batalkan koreksi). Fotonya ikut: foto yang tertinggal akan
+ *  menempel diam-diam di transaksi berikutnya. Tanggal, akun, dan kategori tetap. */
+function ksFormKosongkan_() {
+  ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ""; });
+  const foto = document.getElementById("ks-in-bukti"); if (foto) foto.value = ""; KS_BUKTI_JALAN = false;
+  KS_BUKTI = null; KS_BUKTI_URUT++; ksBuktiInfo_("");
+  ksRefSinkron_();
 }
 /** Jenis transaksi satu baris (Femri 13 Des 2026). Tulisan pilihannya markup template, jadi dibungkus dari sini: "antar-akun" disembunyikan CSS
  *  di HP, dan teks yang dibaca kode lain serta pembaca layar tetap utuh. */
@@ -593,6 +652,7 @@ function ksPanduanKategori_() {
   const teks = k ? String(k.keterangan || "").trim() : "";
   d.textContent = teks;
   d.classList.toggle("hidden", !teks);
+  KS_REF_DIMINTA = /(^|[^A-Za-z])Ref([^A-Za-z]|$)/.test(teks); ksRefSinkron_();   // kata "Ref" utuh: "Refund" bukan permintaan. Ref yang diisi kode (Koreksi, Bayar tagihan) juga tampil lewat sini
   ksKatSinkron_();   // v441: semua jalur yang mengubah <select> kategori lewat sini (pengisian arah, Koreksi, Bayar tagihan)
 }
 
@@ -761,13 +821,16 @@ function ksKecilkanFoto_(f) {
 }
 
 /** Foto bukti form utama. */
+let KS_BUKTI_JALAN = false;   // fotonya masih diperkecil: ksSimpan menolak dulu, kalau tidak transaksinya tercatat tanpa foto
+let KS_BUKTI_URUT = 0;   // foto yang selesai diperkecil SESUDAH form dikosongkan atau fotonya diganti = milik transaksi lain, dibuang
 function ksBuktiDipilih(input) {
-  const f = input.files && input.files[0]; const info = document.getElementById("ks-bukti-info");
-  KS_BUKTI = null;
-  if (!f) { if (info) info.textContent = ""; return; }
+  const f = input.files && input.files[0], urut = ++KS_BUKTI_URUT;
+  KS_BUKTI = null; KS_BUKTI_JALAN = !!f;
+  if (!f) { ksBuktiInfo_(""); return; }
+  ksBuktiInfo_("Memperkecil foto...");
   ksKecilkanFoto_(f)
-    .then(function (b) { KS_BUKTI = { base64: b.base64, mime: b.mime, nama: b.nama }; if (info) info.textContent = "Bukti siap (" + b.kb + " KB)."; })
-    .catch(function (e) { if (info) info.textContent = e.message; });
+    .then(function (b) { if (urut !== KS_BUKTI_URUT) return; KS_BUKTI_JALAN = false; KS_BUKTI = { base64: b.base64, mime: b.mime, nama: b.nama }; ksBuktiInfo_("Foto siap (" + b.kb + " KB)", "siap"); })
+    .catch(function (e) { if (urut !== KS_BUKTI_URUT) return; KS_BUKTI_JALAN = false; ksBuktiInfo_(e.message, "galat"); });
 }
 
 /** @K14b: foto bukti dari panel pensil. */
@@ -810,6 +873,7 @@ function ksSimpan() {
   if (!data.jumlah) { ksPesan_("Isi jumlah.", true); return; }
   if ((arah === "Masuk" || arah === "Keluar") && !data.kategori) { ksPesan_("Pilih kategori.", true); return; }
   if (arah === "Transfer" && !data.akunTujuan) { ksPesan_("Pilih akun tujuan.", true); return; }
+  if (KS_BUKTI_JALAN) { ksPesan_("Fotonya masih diperkecil. Tunggu sampai tombolnya bertuliskan Foto siap, lalu tekan Simpan lagi.", true); return; }
   // @K14: saat mengoreksi baris yang SUDAH berfoto, fotonya diwariskan server -- jangan tanya lagi.
   if (arah === "Keluar" && !KS_BUKTI && !(KS_KOREKSI && KS_KOREKSI.bukti) && !window.confirm("Tanpa foto bukti? Struk/nota sebaiknya difoto.")) return;
   if (KS_KOREKSI) { ksKirimKoreksi_(data); return; }
@@ -821,8 +885,7 @@ function ksSimpan() {
       const fotoHilang = !!data.buktiBase64 && !res.bukti && !res.kembar;
       ksPesan_(fotoHilang ? "Tercatat, TAPI foto bukti GAGAL tersimpan -- unggah ulang lewat tombol pensil di barisnya."
         : (res.kembar ? "Transaksi yang sama persis baru saja dicatat -- tidak digandakan." : "Tercatat: " + arah + " Rp " + ksRp(data.jumlah) + (data.kategori ? " (" + data.kategori + ")" : "") + (res.bukti ? " · bukti tersimpan" : "")), fotoHilang);
-      ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { document.getElementById(id).value = ""; });
-      const fb = document.getElementById("ks-in-bukti"); if (fb) fb.value = ""; KS_BUKTI = null; const bi = document.getElementById("ks-bukti-info"); if (bi) bi.textContent = "";
+      ksFormKosongkan_();
       const bulanTrx = data.tanggal.slice(0, 7);
       // @K17 WK-5: tombol Simpan baru hidup SESUDAH baca-ulang selesai (ksMuat tidak pernah menolak).
       return ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); });
@@ -968,7 +1031,7 @@ function ksBatalKoreksi() {
   KS_KOREKSI = null;
   const bar = document.getElementById("ks-koreksi-bar"); if (bar) bar.remove();
   const simpan = document.getElementById("ks-btn-simpan"); if (simpan) simpan.textContent = "Simpan";
-  ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ""; });
+  ksFormKosongkan_();
   // Tanggal ikut dikembalikan: terlihat di potret, sesudah koreksi dibatalkan form masih
   // memegang tanggal baris lama, dan entri manual berikutnya akan diam-diam bertanggal itu.
   const tglEl = document.getElementById("ks-in-tanggal"); if (tglEl && KS_DATA && KS_DATA.hariIni) tglEl.value = KS_DATA.hariIni;
@@ -985,7 +1048,6 @@ function ksKirimKoreksi_(data) {
     .then(function (res) {
       ksBatalKoreksi();
       ksPesan_("Dikoreksi: " + asal + " -> " + res.id + " (pembalik " + res.pembalik + ")");
-      const fb = document.getElementById("ks-in-bukti"); if (fb) fb.value = ""; KS_BUKTI = null;
       return ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); });   // @K17 WK-5
     })
     .catch(function (e) {
@@ -1047,6 +1109,7 @@ function ksPasangPilihBulan_() {
     tombol.insertBefore(judul, tombol.firstChild);
     const buka = function (ya) {
       if (tombol.disabled) ya = false;   // tab tanpa bulan. Dijaga di sini, bukan di tombolnya: ada peramban yang tetap mengirim klik ke tulisan di dalam tombol mati
+      if (ya) ksSaringBuka_(false);   // Safari tidak memindahkan fokus ke tombol yang diketuk, jadi kartu saringannya tidak menutup sendiri
       wrap.classList.toggle("buka", ya); kartu.classList.toggle("hidden", !ya); tombol.setAttribute("aria-expanded", String(ya));
       const p = ya && kartu.querySelector('.ks-periode-bulan [aria-pressed="true"]');   // daftar bertahun-tahun menggulir di dalam kartunya: bulan yang dibuka terlihat
       if (p) kartu.scrollTop = Math.max(0, p.offsetTop + p.offsetHeight - kartu.clientHeight + 48);
@@ -1178,17 +1241,77 @@ function ksPasangSaring_() {
   const buku = document.getElementById("ks-buku"); if (!buku || !buku.parentNode) return;
   const d = document.createElement("div");
   d.id = "ks-saring"; d.className = "ks-saring";
+  const arah = [["", "Semua"], ["Masuk", "Masuk"], ["Keluar", "Keluar"], ["Transfer", "Transfer"], ["Saldo Awal", "Saldo awal"]];
   d.innerHTML =
-    '<input type="search" id="ks-sr-q" class="ks-sr-q" placeholder="Cari pihak, keterangan, ref, ID, atau jumlah" oninput="ksSaringUbah()" autocomplete="off" aria-label="Cari transaksi">' +
-    '<select id="ks-sr-arah" onchange="ksSaringUbah()" aria-label="Arah"><option value="">Semua arah</option><option>Masuk</option><option>Keluar</option><option>Transfer</option><option>Saldo Awal</option></select>' +
-    '<select id="ks-sr-akun" onchange="ksSaringUbah()" aria-label="Akun"><option value="">Semua akun</option></select>' +
-    '<select id="ks-sr-kat" onchange="ksSaringUbah()" aria-label="Kategori"><option value="">Semua kategori</option></select>' +
-    '<span class="ks-sr-tgl"><input type="date" id="ks-sr-dari" onchange="ksSaringUbah()" aria-label="Dari tanggal"> &ndash; <input type="date" id="ks-sr-sampai" onchange="ksSaringUbah()" aria-label="Sampai tanggal"></span>' +
-    '<label class="ks-sr-cek"><input type="checkbox" id="ks-sr-sembunyi" onchange="ksSaringUbah()"> sembunyikan yang dibatalkan</label>' +
-    '<span id="ks-sr-info" class="ks-sr-info"></span>' +
-    '<button type="button" id="ks-sr-hapus" class="ks-sr-hapus hidden" onclick="ksSaringHapus()">Hapus filter</button>';
+    '<div class="ks-sr-baris"><div class="ks-sr-cari">' + KS_IKON_CARI +
+      '<input type="search" id="ks-sr-q" class="ks-sr-q" placeholder="Cari pihak, keterangan, ref, ID, atau jumlah" oninput="ksSaringUbah()" autocomplete="off" aria-label="Cari transaksi"></div>' +
+      '<button type="button" id="ks-sr-tombol" aria-expanded="false" aria-controls="ks-sr-kartu">' + KS_IKON_SARING + 'Saring<b id="ks-sr-jumlah" class="hidden"></b></button></div>' +
+    '<div class="hidden" id="ks-sr-kartu" role="group" aria-label="Saring buku kas">' +
+      '<div class="ks-sr-isi ks-sr-penuh"><span id="ks-sr-arah-nama">Arah</span><div class="ks-sr-pil" role="group" aria-labelledby="ks-sr-arah-nama">' +
+        arah.map(function (a) { return '<button type="button" data-arah="' + a[0] + '" aria-pressed="' + !a[0] + '">' + a[1] + '</button>'; }).join("") + '</div>' +
+        '<select id="ks-sr-arah" class="ks-kombo-asli" tabindex="-1" aria-hidden="true" onchange="ksSaringUbah()">' + arah.map(function (a) { return '<option value="' + a[0] + '">' + a[1] + '</option>'; }).join("") + '</select></div>' +
+      '<div class="ks-sr-isi"><span>Akun</span><select id="ks-sr-akun" onchange="ksSaringUbah()" aria-label="Akun"><option value="">Semua akun</option></select></div>' +
+      '<div class="ks-sr-isi"><span>Kategori</span><select id="ks-sr-kat" onchange="ksSaringUbah()" aria-label="Kategori"><option value="">Semua kategori</option></select></div>' +
+      '<label class="ks-sr-isi"><span>Dari tanggal</span><input type="date" id="ks-sr-dari" onchange="ksSaringUbah()"></label>' +
+      '<label class="ks-sr-isi"><span>Sampai</span><input type="date" id="ks-sr-sampai" onchange="ksSaringUbah()"></label>' +
+      '<label class="ks-sr-sakelar ks-sr-penuh">Sembunyikan yang dibatalkan<input type="checkbox" id="ks-sr-sembunyi" onchange="ksSaringUbah()"></label>' +
+      '<div class="ks-sr-aksi ks-sr-penuh"><button type="button" id="ks-sr-kartu-hapus" class="ks-btn hidden" onclick="ksSaringHapus()">Hapus semua</button>' +
+        '<button type="button" id="ks-sr-tampil" class="ks-btn ks-btn-utama"></button></div></div>' +
+    '<div id="ks-sr-aktif" class="ks-sr-aktif hidden"><span id="ks-sr-label"></span>' +
+      '<button type="button" id="ks-sr-hapus" class="ks-sr-hapus hidden" onclick="ksSaringHapus()">Hapus semua</button><span id="ks-sr-info" class="ks-sr-info" role="status"></span></div>';
   buku.parentNode.insertBefore(d, buku);
-  KS_SR_KOMBO.forEach(function (id) { ksKomboPasang_(document.getElementById(id), id === "ks-sr-kat" ? { meta: ksSaringMetaKat_ } : null); });   // v449: arah/akun/kategori dicari dengan mengetik
+  KS_SR_KOMBO.forEach(function (id) { ksKomboPasang_(document.getElementById(id), id === "ks-sr-kat" ? { meta: ksSaringMetaKat_ } : null); });   // v449: akun & kategori dicari dengan mengetik
+  d.addEventListener("click", function (e) {
+    const tombol = document.getElementById("ks-sr-tombol"), pil = e.target.closest("[data-arah]"), lepas = e.target.closest("[data-lepas]");
+    if (tombol.contains(e.target)) ksSaringBuka_(!d.classList.contains("buka"));
+    else if (pil) ksSaringPilihArah_(pil.dataset.arah);
+    else if (lepas) { ksSaringLepas_(lepas.dataset.lepas); tombol.focus({ preventScroll: true }); }   // label yang diketuk sudah tidak ada
+    else if (e.target.id === "ks-sr-tampil") { ksSaringBuka_(false); tombol.focus({ preventScroll: true }); }
+    else if (e.target.closest("#ks-sr-hapus, #ks-sr-kartu-hapus")) tombol.focus({ preventScroll: true });   // onclick-nya sudah jalan, tombolnya sendiri sudah tersembunyi
+    else if (e.target === d) ksSaringBuka_(false);   // alas di luar kartu (#ks-saring.buka::before)
+  });
+  d.addEventListener("focusout", function (e) { if (e.relatedTarget && !d.contains(e.relatedTarget)) ksSaringBuka_(false); });
+  // Daftar kombo yang terbuka menutup dirinya sendiri lebih dulu (preventDefault): Esc kedua yang menutup kartunya.
+  d.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented && d.classList.contains("buka")) { e.preventDefault(); ksSaringBuka_(false); document.getElementById("ks-sr-tombol").focus({ preventScroll: true }); } });
+}
+const KS_IKON_CARI = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+const KS_IKON_SARING = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
+const KS_IKON_SILANG = '<svg aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
+
+/** Kartu saringan: satu tombol, kartunya melayang di bawahnya seperti pilihan bulan (Femri 13 Des 2026: "bisa disembunyikan (default)"). */
+function ksSaringBuka_(ya) {
+  const d = document.getElementById("ks-saring"), buku = document.getElementById("ks-buku"); if (!d || d.classList.contains("buka") === ya) return;
+  const kartu = document.getElementById("ks-sr-kartu");
+  d.classList.toggle("buka", ya); kartu.classList.toggle("hidden", !ya); document.getElementById("ks-sr-tombol").setAttribute("aria-expanded", String(ya));
+  // Tinggi daftar ditahan selama kartu terbuka: hasil yang tinggal dua baris memendekkan halaman, dan kartunya lari dari bawah jari.
+  // Paling sedikit setinggi kartunya: di awal bulan halamannya pendek, dan guliran di bawah ini berhenti sebelum kartunya masuk utuh.
+  buku.style.minHeight = ya ? Math.max(buku.offsetHeight, kartu.offsetHeight + 12) + "px" : "";
+  if (!ya) return;
+  // offset*, bukan getBoundingClientRect kartunya: animasi bukanya sedang mengecilkan dan menaikkannya beberapa piksel.
+  const lebih = d.getBoundingClientRect().top + kartu.offsetTop + kartu.offsetHeight + 12 - window.innerHeight, y = window.scrollY || 0, batas = ksYAwalIsi_();
+  if (lebih > 0 && batas > y) window.scrollTo(0, Math.min(y + lebih, batas));   // dibuka dari dasar layar: kartunya dibawa masuk
+}
+function ksSaringPilihArah_(arah) { const sel = document.getElementById("ks-sr-arah"); sel.value = arah; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+
+/** Saringan yang sedang berlaku, satu label per saringan: [kunci, tulisannya]. Kotak cari tidak ikut -- isinya selalu terlihat. */
+function ksSaringLabel_() {
+  const s = KS_SARING, daftar = [], sebulan = s.dari.slice(0, 7) === s.sampai.slice(0, 7);
+  if (s.arah) daftar.push(["arah", s.arah === "Saldo Awal" ? "Saldo awal" : s.arah]);
+  if (s.akun) daftar.push(["akun", ksNamaAkun(s.akun)]);
+  if (s.kat) daftar.push(["kat", s.kat]);
+  if (s.dari && s.sampai) daftar.push(["tanggal", s.dari === s.sampai ? ksTgl(s.dari) : (sebulan ? Number(s.dari.slice(8)) : ksTgl(s.dari)) + "\u2013" + ksTgl(s.sampai)]);
+  else if (s.dari) daftar.push(["tanggal", "sejak " + ksTgl(s.dari)]);
+  else if (s.sampai) daftar.push(["tanggal", "sampai " + ksTgl(s.sampai)]);
+  if (s.sembunyi) daftar.push(["sembunyi", "tanpa yang batal"]);
+  return daftar;
+}
+/** Satu saringan dilepas dari labelnya; yang lain tetap. */
+function ksSaringLepas_(kunci) {
+  const kosong = function (id) { document.getElementById(id).value = ""; };
+  if (kunci === "tanggal") { kosong("ks-sr-dari"); kosong("ks-sr-sampai"); }
+  else if (kunci === "sembunyi") document.getElementById("ks-sr-sembunyi").checked = false;
+  else kosong("ks-sr-" + kunci);
+  ksSaringUbah();
 }
 
 function ksSaringUbah() {
@@ -1204,7 +1327,7 @@ function ksSaringHapus() {
   ["ks-sr-q", "ks-sr-arah", "ks-sr-akun", "ks-sr-kat", "ks-sr-dari", "ks-sr-sampai"].forEach(function (id) { const e = document.getElementById(id); if (e) e.value = ""; });
   const c = document.getElementById("ks-sr-sembunyi"); if (c) c.checked = false;
   ksRenderBuku_();
-  KS_SR_KOMBO.forEach(function (id) { ksKomboSinkron_(document.getElementById(id), true); });   // v449: arah tidak dibangun ulang ksRenderBuku_
+  KS_SR_KOMBO.forEach(function (id) { ksKomboSinkron_(document.getElementById(id), true); });   // paksa: kotak yang masih terfokus (Safari) akan memilih isinya kembali saat dilepas
 }
 
 function ksSaringAktif_() {
@@ -1272,9 +1395,18 @@ function ksSaringIsiSelect_(id, semua, daftar, terpilih) {
 }
 
 function ksSaringInfo_(n, m, aktif) {
-  const info = document.getElementById("ks-sr-info"), hapus = document.getElementById("ks-sr-hapus");
-  if (info) info.textContent = aktif ? "tersaring " + n + " dari " + m : "";
-  if (hapus) hapus.classList.toggle("hidden", !aktif);
+  const el = function (id) { return document.getElementById(id); }; if (!el("ks-saring")) return;
+  const label = ksSaringLabel_(), sembunyi = function (id, ya) { el(id).classList.toggle("hidden", ya); };
+  el("ks-sr-info").textContent = aktif ? "tersaring " + n + " dari " + m : "";
+  ["ks-sr-hapus", "ks-sr-kartu-hapus", "ks-sr-aktif"].forEach(function (id) { sembunyi(id, !aktif); });
+  el("ks-sr-label").innerHTML = label.map(function (l) {
+    return '<button type="button" data-lepas="' + l[0] + '" aria-label="Lepas saringan ' + ksEsc_(l[1]) + '">' + ksEsc_(l[1]) + KS_IKON_SILANG + '</button>'; }).join("");
+  el("ks-sr-aktif").classList.toggle("berlabel", label.length > 0);
+  el("ks-sr-jumlah").textContent = label.length || ""; sembunyi("ks-sr-jumlah", !label.length);
+  el("ks-sr-tombol").classList.toggle("ada", label.length > 0);
+  el("ks-sr-tombol").setAttribute("aria-label", "Saring" + (label.length ? ", " + label.length + " aktif" : ""));
+  el("ks-sr-tampil").textContent = n ? "Tampilkan " + n + " transaksi" : "Tidak ada yang cocok";
+  el("ks-saring").querySelectorAll("[data-arah]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.arah === KS_SARING.arah)); });
 }
 
 /* ============================================================================
@@ -1291,7 +1423,7 @@ function ksSaringInfo_(n, m, aktif) {
  * pilihan lebih cepat daripada mengetik, dan keyboard menutupi separuh daftarnya. Kategori (puluhan) tetap memunculkan keyboard.
  * Filter yang aktif (bukan "Semua") bertepi & berlatar biru -- dulu satu-satunya tandanya "tersaring N dari M" di ujung bilah.
  * ========================================================================== */
-const KS_SR_KOMBO = ["ks-sr-arah", "ks-sr-akun", "ks-sr-kat"];
+const KS_SR_KOMBO = ["ks-sr-akun", "ks-sr-kat"];   // arah: lima pil di kartu saringan (Des 2026), <select>-nya tetap sumber nilai
 function ksKomboOpsi_(sel) { return Array.prototype.map.call(sel.options, function (o) { return { v: o.value, t: o.textContent }; }); }
 /** Teks kotak = teks pilihan yang berlaku. paksa=false: kotak yang SEDANG diketik tidak ditimpa (ksRenderBuku_ memanggil tiap ketukan). */
 function ksKomboSinkron_(sel, paksa) {
@@ -1408,8 +1540,8 @@ function ksRenderBuku_() {
   ksSaringInfo_(trx.length, semua.length, aktif);
   if (!semua.length) { el.innerHTML = '<div class="ks-kartu"><p class="ks-info">Belum ada transaksi di ' + ksEsc_(ksNamaBulan(KS_BULAN)) + '.</p></div>'; return; }
   if (!trx.length) {
-    el.innerHTML = '<div class="ks-kartu"><p class="ks-info">Tidak ada transaksi di ' + ksEsc_(ksNamaBulan(KS_BULAN)) + ' yang cocok dengan filter (' + semua.length +
-      ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus filter</button></p></div>';
+    el.innerHTML = '<div class="ks-kartu"><p class="ks-info">Tidak ada transaksi di ' + ksEsc_(ksNamaBulan(KS_BULAN)) + ' yang cocok dengan saringan (' + semua.length +
+      ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus saringan</button></p></div>';
     return;
   }
   let masuk = 0, keluar = 0;
