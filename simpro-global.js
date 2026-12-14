@@ -7883,6 +7883,7 @@ function rjdCariTombolKetik_(e) {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "k" || k === "K")) {
     if (!rjdCariBolehPakai_()) return;   // klien / pengunjung: Ctrl+K tetap milik browser
     e.preventDefault(); e.stopPropagation();
+    if (document.querySelector("dialog[open]")) return;   // kartu melayang (tab Kasbon) menahan halaman di belakangnya: kotak cari akan terbuka tanpa terlihat
     if (RJD_CARI.buka) rjdCariTutup_(); else rjdCariBuka();
     return;
   }

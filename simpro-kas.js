@@ -2709,7 +2709,7 @@ function ksKpiRender_() {
  * tidak ikut hilang). Kotak cari & centang "lunas" menulis ulang TABELNYA saja, bukan kartu, supaya fokus kotak cari tetap.
  * ========================================================================== */
 let KS_KB = null, KS_KB_STATUS = "", KS_KB_URUT = 0, KS_KB_SUB = "orang", KS_KB_BUKA = "", KS_KB_CARI = "", KS_KB_LUNAS = false;
-let KS_KB_FORM = false, KS_KB_PESAN = null, KS_KB_SIBUK = false;
+let KS_KB_PESAN = null, KS_KB_SIBUK = false, KS_KB_CIC = null, KS_KB_TUNGGU = 0;
 
 function ksKasbonWadah_() {
   let el = document.getElementById("ks-kasbon"); if (el) return el;
@@ -2744,12 +2744,15 @@ function ksKbPeriode_(p) {
 }
 function ksKbTgl_(iso) { return iso ? ksTgl(iso) + " " + String(iso).slice(0, 4) : ""; }
 function ksKbPesan_(teks, galat) {
+  if (ksKbMlPesan_(teks, galat)) return;
   KS_KB_PESAN = teks ? { teks: teks, galat: !!galat } : null;
   const el = document.getElementById("ks-kb-pesan");
   if (el) { el.textContent = teks || ""; el.className = "rjd-beli-pesan" + (teks ? (galat ? " rjd-beli-galat" : " rjd-beli-ok") : ""); }
+  ksKbPesanTampak_();
 }
 function ksKasbonRender_() {
   const el = ksKasbonWadah_(); if (!el) return;
+  ksKbRedup_();
   const judul = '<div class="ks-kartu-judul">Buku kasbon karyawan</div>';
   if (KS_KB_STATUS) {
     const memuat = KS_KB_STATUS === "memuat";
@@ -2759,120 +2762,184 @@ function ksKasbonRender_() {
     return;
   }
   if (!KS_KB) return;
-  const d = KS_KB, r = d.ringkas || {}, pr = d.predikat || null;
-  const ring = '<div class="rjd-beli-ringkas ks-kb-ringkas">' +
-    '<div>Sisa kasbon<b>Rp ' + ksRp(r.sisa || 0) + '</b></div>' +
-    '<div>Orang berkasbon<b>' + (r.orang || 0) + '</b></div>' +
-    '<div>Pinjaman aktif<b>' + (r.pinjamanAktif || 0) + '</b></div>' +
-    '<div>Usulan potongan ' + ksEsc_(ksKbPeriode_(d.periodeBerikut)) + '<b>Rp ' + ksRp(r.usulan || 0) + '</b></div>' +
-    '<div>Akun 122 vs buku kasbon<b>' + (pr ? (pr.cocok ? '<span class="ks-jt-cocok">COCOK</span>' : '<span class="ks-jt-beda">BEDA ' + ksRp(pr.beda) + '</span>') : '-') + '</b></div></div>';
-  const info = '<p class="ks-info">Saldo per ' + ksEsc_(ksKbTgl_(d.hariIni)) + '. Saldo awal per ' + ksEsc_(ksKbTgl_(d.cutoff)) +
-    '; sesudahnya pinjaman &amp; bayar tunai dari buku kas, potongan gaji dari Buku Gaji (HCM). Potongan dan bayar masuk ke pinjaman <b>tertua</b> dulu.</p>';
+  const d = KS_KB, r = d.ringkas || {};
   const awas = (d.peringatan || []).length ? '<div class="ks-jt-awas" id="ks-kb-awas"><b>Perlu dirapikan:</b><ul>' +
     d.peringatan.map(function (p) { return '<li>' + ksEsc_(p.pesan) + '</li>'; }).join("") + '</ul></div>' : '';
-  const tab = function (k, label) { return '<button type="button" class="rjd-beli-tab' + (KS_KB_SUB === k ? ' active' : '') + '" data-aksi="sub" data-sub="' + k + '">' + label + '</button>'; };
   const pesan = '<div id="ks-kb-pesan" class="rjd-beli-pesan' + (KS_KB_PESAN ? (KS_KB_PESAN.galat ? ' rjd-beli-galat' : ' rjd-beli-ok') : '') + '">' + (KS_KB_PESAN ? ksEsc_(KS_KB_PESAN.teks) : '') + '</div>';
   if (!d.aktif) {   // BELUM AKTIF: angka per orang belum bisa dipercaya tanpa saldo awal -- yang tampil hanya panel migrasi
     el.innerHTML = '<div class="ks-kartu" id="ks-kb-kartu">' + judul + '<p class="ks-info" id="ks-kb-belum">Buku kasbon belum aktif: saldo awal kasbon per orang belum diisi. ' +
       'Sesudah disimpan, sisa kasbon tiap orang dihitung dari saldo awal itu, kasbon buku kas, dan potongan gajian.</p>' + pesan + ksKbAwalHtml_() + '</div>' + ksTtHtml_();
     return;
   }
+  // Urutan kartunya (Femri 14 Des 2026): judul + tombol catat, ringkasan, sub-tab, isi, lalu penjelasan & tombol yang jarang dipakai di kaki.
+  // Penjelasan panjang tidak lagi berdiri di atas angkanya; semua formnya di kartu melayang.
+  const ring = ksKbRingkas_([
+    { label: 'Sisa kasbon <small>per ' + ksEsc_(ksKbTgl_(d.hariIni)) + '</small>', nilai: 'Rp ' + ksRp(r.sisa || 0), ket: (r.orang || 0) + ' orang &#183; ' + (r.pinjamanAktif || 0) + ' pinjaman aktif' },
+    { label: 'Potongan ' + ksEsc_(ksKbPeriode_(d.periodeBerikut)), nilai: 'Rp ' + ksRp(r.usulan || 0) },
+    { label: 'Dibanding buku kas <small>akun 122</small>', nilai: ksKbCocok_(d.predikat) }
+  ], "");
   const isi = KS_KB_SUB === "pinjaman" ? ksKbPinjamanHtml_() : KS_KB_SUB === "usulan" ? ksKbUsulanHtml_() : ksKbOrangHtml_();
-  el.innerHTML = '<div class="ks-kartu" id="ks-kb-kartu">' + judul + info + ring + awas +
-    '<div class="ks-kb-bilah"><div class="rjd-beli-tabs">' + tab("orang", "Per orang") + tab("pinjaman", "Daftar pinjaman") + tab("usulan", "Usulan potongan") + '</div>' +
-    '<div class="ks-kb-bilah-aksi">' + (KS_KB_AWAL.buka ? '' : '<button type="button" class="ks-btn" data-aksi="awal-buka" id="ks-kb-awal-buka">Saldo awal &amp; pendaftaran</button>') +
-    (KS_KB_FORM ? '' : '<button type="button" class="ks-btn ks-btn-utama" data-aksi="form" id="ks-kb-tambah">+ Catat kasbon baru</button>') + '</div></div>' +
-    (KS_KB_AWAL.buka ? ksKbAwalHtml_() : '') + (KS_KB_FORM ? ksKbFormHtml_() : '') + pesan + isi +
-    '<div class="ks-aksi"><button class="ks-btn" type="button" data-aksi="muat">Muat ulang</button></div></div>' + ksTtHtml_();   // v452: kartu kedua, titipan gaji
-  if (KS_KB_FORM) ksKbFormPasang_();
+  el.innerHTML = '<div class="ks-kartu ks-kb-baru" id="ks-kb-kartu"><div class="ks-kb-atas">' + judul +
+    '<button type="button" class="ks-btn ks-btn-utama" data-aksi="form" id="ks-kb-tambah">+ Catat kasbon</button></div>' + ring + awas + ksKbSegmen_() + pesan + isi +
+    '<div class="ks-kb-kaki"><details class="ks-kb-jelas"><summary>Cara hitung</summary><p>Saldo awal per ' + ksEsc_(ksKbTgl_(d.cutoff)) +
+    '; sesudahnya pinjaman &amp; bayar tunai dari buku kas, potongan gaji dari Buku Gaji (HCM). Potongan dan bayar masuk ke pinjaman <b>tertua</b> dulu.</p>' +
+    '<p>Potongan yang diusulkan = cicilan per gaji pinjaman aktif, paling banyak sebesar sisanya. Saat impor gajian, potongan yang berbeda dari usulan ditandai dan yang melebihi sisa ditolak.</p></details>' +
+    '<div class="ks-kb-kaki-aksi"><button type="button" class="ks-btn" data-aksi="awal-buka" id="ks-kb-awal-buka">Saldo awal &amp; pendaftaran</button>' +
+    '<button class="ks-btn" type="button" data-aksi="muat">Muat ulang</button></div></div></div>' + ksTtHtml_();   // v452: kartu kedua, titipan gaji
+  ksKbPesanTampak_();
+}
+/** Ringkasan kartu Kasbon & Titipan: satu angka besar (yang dicari), lalu baris-baris pendampingnya. */
+function ksKbRingkas_(sel, id) {
+  return '<div class="ks-kb-ringkas"' + (id ? ' id="' + id + '"' : '') + '>' + sel.map(function (s, i) {
+    return '<div' + (i ? '' : ' class="ks-kb-besar"') + '><span>' + s.label + '</span><b>' + s.nilai + '</b>' + (s.ket ? '<em>' + s.ket + '</em>' : '') + '</div>';
+  }).join("") + '</div>';
+}
+function ksKbCocok_(pr) { return pr ? (pr.cocok ? '<span class="ks-jt-cocok">COCOK</span>' : '<span class="ks-jt-beda">BEDA ' + ksRp(pr.beda) + '</span>') : '-'; }
+/** Tiga sub-tab selalu satu baris: label panjang di layar lega, pendek di HP. */
+function ksKbSegmen_() {
+  const r = KS_KB.ringkas || {}, potong = (KS_KB.usulan || []).filter(function (x) { return Number(x.usulan) > 0; }).length;
+  const t = function (k, pendek, panjang, n) {
+    return '<button type="button" class="ks-kb-seg' + (KS_KB_SUB === k ? ' active' : '') + '" data-aksi="sub" data-sub="' + k + '" aria-pressed="' + (KS_KB_SUB === k) + '">' +
+      '<span class="ks-kb-lega">' + panjang + '</span><span class="ks-kb-hp">' + pendek + '</span> <i>' + n + '</i></button>';
+  };
+  return '<div class="ks-kb-segmen">' + t("orang", "Orang", "Per orang", r.orang || 0) + t("pinjaman", "Pinjaman", "Daftar pinjaman", r.pinjamanAktif || 0) + t("usulan", "Potongan", "Usulan potongan", potong) + '</div>';
 }
 
 // ---------- per orang ----------
-function ksKbOrangHtml_() {
-  return '<div class="ks-saring ks-kb-saring"><input id="ks-kb-cari" type="search" placeholder="cari nama" autocomplete="off" aria-label="Cari nama" value="' + ksEsc_(KS_KB_CARI) + '">' +
-    '<label class="ks-sr-cek"><input id="ks-kb-lunas" type="checkbox"' + (KS_KB_LUNAS ? ' checked' : '') + '> tampilkan yang sudah lunas</label></div>' +
-    '<div id="ks-kb-orang-tabel">' + ksKbOrangTabel_() + '</div>';
+function ksKbSaring_(id, labelCentang) {
+  return '<div class="ks-saring ks-kb-saring"><input id="' + id + '" type="search" placeholder="Cari nama" autocomplete="off" aria-label="Cari nama" value="' + ksEsc_(KS_KB_CARI) + '">' +
+    '<label class="ks-sr-cek"><input id="ks-kb-lunas" type="checkbox"' + (KS_KB_LUNAS ? ' checked' : '') + '> ' + labelCentang + '</label></div>';
 }
+function ksKbOrangHtml_() { return ksKbSaring_("ks-kb-cari", "Tampilkan yang lunas") + '<div id="ks-kb-orang-tabel">' + ksKbOrangTabel_() + '</div>'; }
+function ksKbCocokNama_(nama) { const q = KS_KB_CARI.trim().toLowerCase(); return !q || String(nama).toLowerCase().indexOf(q) !== -1; }
 function ksKbOrangTersaring_() {
-  const q = KS_KB_CARI.trim().toLowerCase();
-  return (KS_KB.orang || []).filter(function (o) { return (KS_KB_LUNAS || o.sisa > 0) && (!q || String(o.nama).toLowerCase().indexOf(q) !== -1); });
+  return (KS_KB.orang || []).filter(function (o) { return (KS_KB_LUNAS || o.sisa > 0) && ksKbCocokNama_(o.nama); });
+}
+/** "gajian Mei 2027 (6x lagi)" dari server -> bulan dan sisa kalinya terpisah. Bentuk lain ditampilkan apa adanya. */
+function ksKbLunas_(teks) {
+  const m = /^gajian (.+?) \((\d+x) lagi\)$/.exec(String(teks || ""));
+  return !teks ? '' : m ? '<b>' + ksEsc_(m[1]) + '</b> <span>' + m[2] + ' lagi</span>' : ksEsc_(teks);
+}
+/** Cicilan per gaji satu orang; yang tidak dipotong gajian berikut menyebut SEBABNYA (catatan usulan server), bukan tanda strip. */
+function ksKbCicilan_(o) {
+  if (o.cicilan) return ksRp(o.cicilan) + '<small> / gaji</small>';
+  if (!(o.sisa > 0)) return '-';
+  const c = String(((KS_KB.usulan || []).filter(function (x) { return x.nama === o.nama; })[0] || {}).catatan || "");
+  if (!c || /belum ada/.test(c)) return '<span class="ks-kb-lencana ks-kb-kuning">belum ada cicilan</span>';
+  return '<span class="ks-kb-sebab">' + ksEsc_(c.replace(/^mulai dipotong gajian /, "mulai ")) + '</span>';
+}
+function ksKbTandaHtml_(o) {
+  const t = (o.tanda || []).filter(function (x) { return o.cicilan || !/tanpa rencana cicilan/.test(x); });   // tanpa cicilan sama sekali sudah tertulis di kolom cicilannya
+  return t.length ? '<span class="ks-kb-tanda">' + t.map(function (x) { return '<span class="ks-kb-lencana' + (/tidak berkurang/.test(x) ? '' : ' ks-kb-kuning') + '">' + ksEsc_(x.replace("tanpa rencana cicilan", "belum punya cicilan")) + '</span>'; }).join("") + '</span>' : '';
 }
 function ksKbOrangTabel_() {
   const baris = ksKbOrangTersaring_(), semua = (KS_KB.orang || []).length;
   if (!baris.length) return '<p class="ks-info" id="ks-kb-kosong">' + (semua ? "Tidak ada nama yang cocok." : "Belum ada kasbon.") + '</p>';
-  return '<p class="ks-info">' + baris.length + ' orang &#183; klik nama untuk riwayat &amp; daftar pinjamannya</p>' +
-    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-kb-tabel" id="ks-kb-orang"><thead><tr><th>Nama</th><th class="ks-td-rp" title="pinjaman aktif">Pinjaman</th>' +
-    '<th class="ks-td-rp">Sisa</th><th class="ks-td-rp">Cicilan / gaji</th><th>Perkiraan lunas</th><th>Terakhir</th></tr></thead><tbody>' +
+  return '<table class="ks-tabel rjd-beli-tabel ks-kb-tabel" id="ks-kb-orang"><thead><tr><th>Nama</th><th class="ks-td-rp">Sisa</th><th class="ks-td-rp">Cicilan</th>' +
+    '<th>Perkiraan lunas</th><th>Kejadian terakhir</th><th></th></tr></thead><tbody>' +
     baris.map(function (o) {
       const buka = KS_KB_BUKA === o.nama;
-      return '<tr class="ks-kb-baris' + (buka ? ' ks-kb-terbuka' : '') + (o.sisa > 0 ? '' : ' ks-kb-lunas') + '" data-aksi="buka" data-nama="' + ksEsc_(o.nama) + '" aria-expanded="' + buka + '">' +
-        '<td class="ks-kb-c-nama"><b>' + ksEsc_(o.nama) + '</b>' + ((o.tanda || []).length ? '<div class="ks-kb-tanda">' + o.tanda.map(ksEsc_).join(" &#183; ") + '</div>' : '') + '</td>' +
-        '<td class="ks-td-rp ks-kb-c-n">' + (o.pinjamanAktif || 0) + '</td><td class="ks-td-rp ks-kb-c-sisa"><b>' + (o.sisa > 0 ? ksRp(o.sisa) : 'Lunas') + '</b></td>' +
-        '<td class="ks-td-rp ks-kb-c-cic" data-label="cicilan">' + (o.cicilan ? ksRp(o.cicilan) : '-') + '</td><td class="ks-kb-c-lunas" data-label="lunas">' + ksEsc_(o.perkiraanLunas || "-") + '</td>' +
-        '<td class="ks-kb-c-akhir" data-label="terakhir">' + (o.terakhir ? ksEsc_(ksKbTgl_(o.terakhir.tanggal)) + ' &#183; ' + ksEsc_(o.terakhir.jenis) + ' ' + ksRp(o.terakhir.jumlah) : '-') + '</td></tr>' +
+      return '<tr class="ks-kb-baris' + (buka ? ' ks-kb-terbuka' : '') + (o.sisa > 0 ? '' : ' ks-kb-lunas') + '" data-aksi="buka" data-nama="' + ksEsc_(o.nama) + '">' +
+        '<td class="ks-kb-c-nama"><button type="button" class="ks-kb-nama" aria-expanded="' + buka + '">' + ksEsc_(o.nama) + '</button>' + ksKbTandaHtml_(o) + '</td>' +
+        '<td class="ks-td-rp ks-kb-c-sisa"><b>' + (o.sisa > 0 ? ksRp(o.sisa) : 'Lunas') + '</b></td>' +
+        '<td class="ks-td-rp ks-kb-c-cic">' + ksKbCicilan_(o) + '</td><td class="ks-kb-c-lunas">' + (ksKbLunas_(o.perkiraanLunas) || '<span class="ks-kb-lega">-</span>') + '</td>' +
+        '<td class="ks-kb-c-akhir">' + (o.terakhir ? ksEsc_(ksKbTgl_(o.terakhir.tanggal)) + ' <span>' + ksEsc_(o.terakhir.jenis) + ' ' + ksRp(o.terakhir.jumlah) + '</span>' : '-') + '</td>' +
+        '<td class="ks-kb-c-panah">' + KS_KB_PANAH + '</td></tr>' +
         (buka ? '<tr class="ks-kb-rinci-baris"><td colspan="6">' + ksKbRinciHtml_(o) + '</td></tr>' : '');
-    }).join("") + '</tbody></table></div>';
+    }).join("") + '</tbody></table>';
 }
+const KS_KB_PANAH = '<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function ksKbBesar_(t) { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); }
+/** Kalimat server dipendekkan jadi judul yang muat satu baris di HP; sisanya jadi baris kecil di bawahnya. */
+function ksKbKejadian_(x) {
+  const t = String(x.keterangan || ""), g = /^Potongan gaji \(gajian (.+)\)$/.exec(t), a = x.jenis === "awal" ? /^(.+?) \((.+)\)$/.exec(t) : null;
+  return g ? { judul: "Potongan gajian " + g[1], kecil: "" } : a ? { judul: a[1], kecil: a[2] } : { judul: t.replace(" -- ", ": "), kecil: "" };
+}
+/** Rincian satu orang: tombolnya, pinjamannya, lalu riwayat TERBARU DI ATAS (urutan yang sama dengan tabel buku kas). */
 function ksKbRinciHtml_(o) {
-  const m = (KS_KB.mutasi || {})[o.nama] || [];
+  const m = ((KS_KB.mutasi || {})[o.nama] || []).slice().reverse();
   const pj = (KS_KB.pinjaman || []).filter(function (p) { return p.nama === o.nama && p.status !== "Dibatalkan"; });
   return '<div class="ks-kb-rinci" id="ks-kb-rinci">' +
-    '<div class="ks-kb-rinci-kepala"><div><b>' + ksEsc_(o.nama) + '</b> &#183; sisa <b>Rp ' + ksRp(o.sisa || 0) + '</b>' +
+    '<div class="ks-kb-rinci-kepala"><div class="ks-kb-cetak-saja"><b>' + ksEsc_(o.nama) + '</b> &#183; sisa kasbon <b>Rp ' + ksRp(o.sisa || 0) + '</b>' +
       (o.cicilan ? ' &#183; cicilan Rp ' + ksRp(o.cicilan) + ' per gaji' : '') + (o.perkiraanLunas ? ' &#183; lunas ' + ksEsc_(o.perkiraanLunas) : '') + '</div>' +
       '<div class="ks-kb-rinci-aksi"><button type="button" class="ks-btn" data-aksi="tunai" data-nama="' + ksEsc_(o.nama) + '">Catat bayar tunai</button>' +
       '<button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-kb-rinci">Cetak</button></div></div>' +
-    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-kb-mutasi"><thead><tr><th>Tanggal</th><th>Kejadian</th><th>Ref</th>' +
+    '<div class="ks-kb-subjudul">Pinjaman</div>' + ksKbPinjamanTabel_(pj, true) +
+    '<div class="ks-kb-subjudul">Riwayat <small>terbaru di atas</small></div>' +
+    '<table class="ks-tabel rjd-beli-tabel ks-kb-mutasi"><thead><tr><th>Tanggal</th><th>Kejadian</th>' +
       '<th class="ks-td-rp">Pinjam</th><th class="ks-td-rp">Kembali</th><th class="ks-td-rp">Saldo</th></tr></thead><tbody>' +
       m.map(function (x) {
-        return '<tr><td class="ks-td-tgl ks-kb-m-tgl">' + ksEsc_(ksKbTgl_(x.tanggal)) + '</td><td class="ks-kb-m-ket">' + ksEsc_(x.keterangan) + (x.alokasi ? '<div class="ks-kb-alokasi">ke ' + ksEsc_(x.alokasi) + '</div>' : '') +
-          '</td><td class="ks-mono ks-kb-m-ref">' + ksEsc_(x.ref || "") + '</td><td class="ks-td-rp ks-kb-m-jml"' + (x.pinjam ? ' data-label="pinjam"' : '') + '>' + (x.pinjam ? ksRp(x.pinjam) : '') + '</td>' +
-          '<td class="ks-td-rp ks-kb-m-jml"' + (x.kembali ? ' data-label="kembali"' : '') + '>' + (x.kembali ? ksRp(x.kembali) : '') + '</td><td class="ks-td-rp ks-kb-m-saldo" data-label="saldo"><b>' + ksRp(x.saldo) + '</b></td></tr>';
-      }).join("") + '</tbody></table></div>' +
-    '<div class="ks-kb-subjudul">Pinjaman ' + ksEsc_(o.nama) + '</div>' + ksKbPinjamanTabel_(pj, true) + '</div>';
+        const k = ksKbKejadian_(x), kecil = [k.kecil, x.alokasi ? "ke " + x.alokasi : "", x.ref || ""].filter(Boolean);
+        return '<tr><td class="ks-kb-m-tgl">' + ksEsc_(ksKbTgl_(x.tanggal)) + '</td><td class="ks-kb-m-ket">' + ksEsc_(k.judul) +
+          (kecil.length ? '<small class="ks-kb-m-ref">' + kecil.map(ksEsc_).join(" &#183; ") + '</small>' : '') + '</td>' +
+          '<td class="ks-td-rp ks-kb-m-jml ks-kb-m-pinjam">' + (x.pinjam ? ksRp(x.pinjam) : '') + '</td><td class="ks-td-rp ks-kb-m-jml ks-kb-m-kembali">' + (x.kembali ? ksRp(x.kembali) : '') + '</td>' +
+          '<td class="ks-td-rp ks-kb-m-saldo"><b>' + ksRp(x.saldo) + '</b></td></tr>';
+      }).join("") + '</tbody></table></div>';
 }
 
 // ---------- daftar pinjaman ----------
-function ksKbPinjamanHtml_() {
-  const daftar = (KS_KB.pinjaman || []).filter(function (p) { return KS_KB_LUNAS || p.status === "Aktif"; });
-  return '<div class="ks-saring ks-kb-saring"><label class="ks-sr-cek"><input id="ks-kb-lunas" type="checkbox"' + (KS_KB_LUNAS ? ' checked' : '') +
-    '> tampilkan yang lunas &amp; dibatalkan</label></div>' + ksKbPinjamanTabel_(daftar, false);
+function ksKbPinjamanHtml_() { return ksKbSaring_("ks-kb-cari", "Tampilkan yang lunas &amp; batal") + '<div id="ks-kb-pinjaman-tabel">' + ksKbPinjamanIsi_() + '</div>'; }
+/** Terbaru di atas: pinjaman yang baru dicatat langsung terlihat, saldo awal berkumpul di bawah. */
+function ksKbPinjamanIsi_() {
+  const daftar = (KS_KB.pinjaman || []).filter(function (p) { return (KS_KB_LUNAS || p.status === "Aktif") && ksKbCocokNama_(p.nama); });
+  daftar.sort(function (a, b) { return a.tanggal === b.tanggal ? 0 : a.tanggal < b.tanggal ? 1 : -1; });
+  return ksKbPinjamanTabel_(daftar, false);
 }
 function ksKbPinjamanTabel_(daftar, satuOrang) {
   if (!daftar.length) return '<p class="ks-info">Tidak ada pinjaman.</p>';
-  return '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-kb-pinjaman"><thead><tr><th>No</th><th>Tanggal</th>' + (satuOrang ? '' : '<th>Nama</th>') +
-    '<th>Keperluan</th><th class="ks-td-rp">Jumlah</th><th class="ks-td-rp">Terbayar</th><th class="ks-td-rp">Sisa</th><th class="ks-td-rp">Cicilan per gaji</th><th>Status</th><th></th></tr></thead><tbody>' +
+  return '<table class="ks-tabel rjd-beli-tabel ks-kb-pinjaman' + (satuOrang ? ' ks-kb-satu' : '') + '"><thead><tr><th>' + (satuOrang ? 'Pinjaman' : 'Nama') + '</th>' + (satuOrang ? '' : '<th>Keperluan</th>') +
+    '<th>Terbayar</th><th class="ks-td-rp">Sisa</th><th class="ks-td-rp">Cicilan</th><th></th></tr></thead><tbody>' +
     daftar.map(function (p) {
-      const awal = p.jenis === "Saldo awal", aktif = p.status === "Aktif";
-      return '<tr data-no="' + ksEsc_(p.no) + '"' + (aktif ? '' : ' class="ks-kb-selesai"') + '><td class="ks-mono ks-kb-p-no">' + ksEsc_(p.no) + (awal ? ' <span class="ks-kb-awal">saldo awal</span>' : '') + '</td>' +
-        '<td class="ks-td-tgl ks-kb-p-tgl">' + ksEsc_(ksKbTgl_(p.tanggal)) + '</td>' + (satuOrang ? '' : '<td class="ks-kb-p-nama">' + ksEsc_(p.nama) + '</td>') +
-        '<td class="ks-kb-p-kep' + (p.keperluan ? '' : ' ks-kb-kosong') + '">' + ksEsc_(p.keperluan || "-") + '</td>' +
-        '<td class="ks-td-rp ks-kb-p-jml" data-label="jumlah">' + ksRp(p.jumlah) + '</td><td class="ks-td-rp ks-kb-p-byr" data-label="terbayar">' + ksRp(p.terbayar || 0) + '</td>' +
-        '<td class="ks-td-rp ks-kb-p-sisa" data-label="sisa"><b>' + ksRp(p.sisa || 0) + '</b></td>' +
-        '<td class="ks-td-rp ks-kb-p-cic" data-label="cicilan / gaji">' + (p.cicilan ? ksRp(p.cicilan) : '-') + (p.caraBayar === "Tunai" ? ' <small>tunai</small>' : '') + '</td><td class="ks-kb-p-st">' + ksEsc_(p.status) + '</td>' +
-        '<td class="ks-kb-aksi-sel">' + (aktif ? '<button type="button" class="ks-btn-kecil" data-aksi="rencana" data-no="' + ksEsc_(p.no) + '">Ubah cicilan</button>' +
-          (!awal && !(p.terbayar > 0) ? '<button type="button" class="ks-btn-kecil ks-btn-bahaya ks-kb-batal" data-aksi="batal" data-no="' + ksEsc_(p.no) + '">Batalkan</button>' : '') : '') + '</td></tr>';
-    }).join("") + '</tbody></table></div>';
+      const awal = p.jenis === "Saldo awal", aktif = p.status === "Aktif", E = ksEsc_, tunai = p.caraBayar === "Tunai";
+      const persen = p.jumlah > 0 ? Math.max(0, Math.min(100, Math.round((p.terbayar || 0) / p.jumlah * 100))) : 0;
+      const judul = satuOrang ? ksKbBesar_(p.keperluan || (awal ? "Saldo awal" : "Pinjaman")) : p.nama;
+      const sub = '<small class="ks-kb-p-sub"><span class="ks-kb-p-no">' + E(p.no || "belum bernomor") + '</span><i> &#183; </i><span class="ks-kb-p-tgl">' + E(ksKbTgl_(p.tanggal)) + '</span></small>';
+      const nanti = p.mulai && KS_KB.periodeBerikut && ksKbUrutPeriode_(p.mulai) > ksKbUrutPeriode_(KS_KB.periodeBerikut) ? ksKbPeriode_(p.mulai).replace("gajian ", "mulai ") : "";
+      const cic = !aktif ? '<span class="ks-kb-lencana">' + E(p.status) + '</span>' : p.cicilan ? ksRp(p.cicilan) + '<small> / gaji</small>' + (nanti ? '<small class="ks-kb-nanti">' + E(nanti) + '</small>' : '') :
+        tunai ? '<span class="ks-kb-sebab">dibayar tunai</span>' : '<span class="ks-kb-lencana ks-kb-kuning">belum ada cicilan</span>';
+      return '<tr data-no="' + E(p.no) + '"' + (aktif ? '' : ' class="ks-kb-selesai"') + '><td class="ks-kb-p-nama"><b>' + E(judul) + '</b>' + sub + '</td>' +
+        (satuOrang ? '' : '<td class="ks-kb-p-kep' + (p.keperluan && !awal ? '' : ' ks-kb-kosong') + '">' + E(p.keperluan || (awal ? "saldo awal" : "-")) + '</td>') +
+        '<td class="ks-kb-p-byr' + (p.terbayar > 0 ? '' : ' ks-kb-kosong') + '">' + (p.terbayar > 0 ? '<span class="ks-kb-bar" style="--p:' + persen + '%"></span><small>' + ksRp(p.terbayar) + ' dari ' + ksRp(p.jumlah) + '</small>' : '<small>belum ada</small>') + '</td>' +
+        '<td class="ks-td-rp ks-kb-p-sisa"><b>' + ksRp(p.sisa || 0) + '</b></td><td class="ks-td-rp ks-kb-p-cic">' + cic + '</td>' +
+        '<td class="ks-kb-aksi-sel">' + (aktif && p.no ? (!awal && !(p.terbayar > 0) ? '<button type="button" class="ks-btn-kecil ks-btn-bahaya ks-kb-batal" data-aksi="batal" data-no="' + E(p.no) + '">Batalkan</button>' : '') +
+          '<button type="button" class="ks-btn-kecil" data-aksi="rencana" data-no="' + E(p.no) + '" aria-haspopup="dialog">' + (p.cicilan || tunai ? 'Ubah cicilan' : 'Isi cicilan') + '</button>' : '') + '</td></tr>';
+    }).join("") + '</tbody></table>';
 }
+function ksKbUrutPeriode_(p) { const m = /^(\d{4}) (\d{1,2})$/.exec(String(p || "")); return m ? Number(m[1]) * 12 + Number(m[2]) : 0; }
 
 // ---------- usulan potongan ----------
+/* Tiga kelompok, bukan satu daftar bercampur: yang DIPOTONG (beserta totalnya), pinjaman yang BELUM PUNYA CICILAN (perlu diisi, tombolnya di barisnya),
+   dan orang yang memang tidak dipotong bulan ini (mulai nanti, dibayar tunai). Sebelum ini ketiganya dihitung 'belum punya rencana cicilan'. */
 function ksKbUsulanHtml_() {
-  const u = KS_KB.usulan || [], total = u.reduce(function (t, x) { return t + (Number(x.usulan) || 0); }, 0);
-  const nAda = u.filter(function (x) { return Number(x.usulan) > 0; }).length, nNol = u.length - nAda;
-  return '<p class="ks-info">Usulan potongan kasbon untuk <b>' + ksEsc_(ksKbPeriode_(KS_KB.periodeBerikut)) + '</b> = cicilan per gaji pinjaman aktif, paling banyak sebesar sisanya. ' +
-    'Salin ke kolom <b>Potongan</b> sheet HCM. Saat impor gajian, potongan yang berbeda dari usulan ditandai dan yang melebihi sisa ditolak.' +
-    (nNol ? ' <b>' + nNol + ' orang</b> bersisa kasbon tapi belum punya rencana cicilan (usulan 0, tidak ikut tersalin) -- isi lewat <b>Ubah cicilan</b> di Daftar pinjaman.' : '') + '</p>' +
-    (u.length ? '<div class="ks-gulir ks-kb-usulan-bungkus" id="ks-kb-usulan-bungkus"><table class="ks-tabel rjd-beli-tabel ks-kb-usulan" id="ks-kb-usulan"><thead><tr><th>Nama</th>' +
-      '<th class="ks-td-rp">Sisa</th><th class="ks-td-rp">Cicilan per gaji</th><th class="ks-td-rp">Usulan potongan</th><th>Catatan</th></tr></thead><tbody>' +
-      u.map(function (x) {
-        const ada = Number(x.usulan) > 0;
-        return '<tr' + (ada ? '' : ' class="ks-kb-nol"') + '><td class="ks-kb-u-nama">' + ksEsc_(x.nama) + '</td><td class="ks-td-rp ks-kb-u-sisa" data-label="sisa">' + ksRp(x.sisa) + '</td>' +
-          '<td class="ks-td-rp ks-kb-u-cic" data-label="cicilan">' + (x.cicilan ? ksRp(x.cicilan) : '-') + '</td>' +
-          '<td class="ks-td-rp ks-kb-u-usul">' + (ada ? '<b>' + ksRp(x.usulan) + '</b>' : '-') + '</td><td class="ks-kb-u-cat">' + ksEsc_(x.catatan || "") + '</td></tr>';
-      }).join("") + '</tbody><tfoot><tr><td class="ks-kb-u-nama"><b>Total</b></td><td class="ks-kb-u-sisa"></td><td class="ks-kb-u-cic"></td><td class="ks-td-rp ks-kb-u-usul"><b>' + ksRp(total) + '</b></td>' +
-      '<td class="ks-kb-u-cat">' + nAda + ' orang dipotong</td></tr></tfoot></table></div>' +
-      '<div class="ks-aksi"><button type="button" class="ks-btn" data-aksi="salin" id="ks-kb-salin">Salin untuk HCM</button>' +
-      '<button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-kb-usulan-bungkus">Cetak</button></div>'
-      : '<p class="ks-info">Tidak ada potongan yang diusulkan.</p>');
+  const u = KS_KB.usulan || [], E = ksEsc_, total = u.reduce(function (t, x) { return t + (Number(x.usulan) || 0); }, 0);
+  if (!u.length) return '<p class="ks-info">Tidak ada potongan yang diusulkan.</p>';
+  const ada = u.filter(function (x) { return Number(x.usulan) > 0; });
+  const tanpa = (KS_KB.pinjaman || []).filter(function (p) { return p.status === "Aktif" && !(p.cicilan > 0) && p.caraBayar !== "Tunai"; }).sort(function (a, b) { return a.nama < b.nama ? -1 : a.nama > b.nama ? 1 : 0; });
+  const orangTanpa = tanpa.map(function (p) { return p.nama; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+  const tidak = u.filter(function (x) { return !(Number(x.usulan) > 0) && orangTanpa.indexOf(x.nama) < 0; });
+  const periode = ksKbPeriode_(KS_KB.periodeBerikut).replace("gajian ", "");
+  const catatan = function (x) {   // yang belum punya cicilan sudah punya kelompoknya sendiri
+    const c = /belum punya cicilan/.test(x.catatan || "") ? "" : x.catatan || "";
+    return c || (x.cicilan && Number(x.cicilan) !== Number(x.usulan) ? "cicilan " + ksRp(x.cicilan) : "");
+  };
+  const samping = (tanpa.length ? '<div class="ks-kb-kel ks-kb-kel-awas" id="ks-kb-tanpa"><h4>Belum punya cicilan <i>' + tanpa.length + '</i></h4><p>Pinjaman ini belum ikut dipotong sampai cicilannya diisi.</p><ul>' +
+      tanpa.map(function (p) {
+        return '<li data-no="' + E(p.no) + '"><div><b>' + E(p.nama) + '</b><small>sisa ' + ksRp(p.sisa) + ' &#183; ' + E(p.no || "belum bernomor") + '</small></div>' +
+          (p.no ? '<button type="button" class="ks-btn-kecil" data-aksi="rencana" data-no="' + E(p.no) + '" aria-haspopup="dialog">Isi cicilan</button>' : '<span>daftarkan dulu</span>') + '</li>';
+      }).join("") + '</ul></div>' : '') +
+    (tidak.length ? '<div class="ks-kb-kel" id="ks-kb-tidak"><h4>Tidak dipotong bulan ini <i>' + tidak.length + '</i></h4><ul>' +
+      tidak.map(function (x) { return '<li><div><b>' + E(x.nama) + '</b><small>sisa ' + ksRp(x.sisa) + '</small></div><span>' + E(String(x.catatan || "").replace("dipotong ", "")) + '</span></li>'; }).join("") + '</ul></div>' : '');
+  return '<div class="ks-kb-usulan-bungkus" id="ks-kb-usulan-bungkus"><div class="ks-kb-usul-kepala"><div><b>Gajian ' + E(periode) + '</b><span>' + ada.length + ' orang dipotong</span></div>' +
+      '<div class="ks-kb-rinci-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="salin" id="ks-kb-salin"' + (ada.length ? '' : ' disabled') + '>Salin untuk HCM</button>' +
+      '<button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-kb-usulan-bungkus">Cetak</button></div></div>' +
+    (tanpa.length ? '<button type="button" class="ks-kb-lihat" data-aksi="lihat-tanpa"><span><b>' + tanpa.length + ' pinjaman</b> (' + orangTanpa.length + ' orang) belum punya cicilan</span><u>Lihat</u></button>' : '') +
+    '<div class="ks-kb-dua' + (samping ? '' : ' ks-kb-satu-kolom') + '"><div>' + (ada.length ? '<table class="ks-tabel rjd-beli-tabel ks-kb-usulan" id="ks-kb-usulan"><thead><tr><th>Nama</th>' +
+      '<th class="ks-td-rp">Sisa kasbon</th><th class="ks-td-rp">Potongan</th></tr></thead><tbody>' +
+      ada.map(function (x) {
+        const c = catatan(x);
+        return '<tr><td class="ks-kb-u-nama"><b>' + E(x.nama) + '</b>' + (c ? '<small>' + E(c) + '</small>' : '') + '</td><td class="ks-td-rp ks-kb-u-sisa">' + ksRp(x.sisa) + '</td><td class="ks-td-rp ks-kb-u-usul"><b>' + ksRp(x.usulan) + '</b></td></tr>';
+      }).join("") + '</tbody><tfoot><tr><td class="ks-kb-u-nama"><b>Total</b></td><td class="ks-kb-u-sisa"></td><td class="ks-td-rp ks-kb-u-usul"><b>' + ksRp(total) + '</b></td></tr></tfoot></table>'
+      : '<p class="ks-info">Belum ada yang dipotong.</p>') + '</div>' + (samping ? '<div>' + samping + '</div>' : '') + '</div></div>';
 }
 function ksKbSalin_() {
   const TAB = String.fromCharCode(9), BRS = String.fromCharCode(10);
@@ -2882,11 +2949,54 @@ function ksKbSalin_() {
   try { navigator.clipboard.writeText(teks).then(function () { selesai(true); }, function () { selesai(false); }); } catch (e) { selesai(false); }
 }
 
+// ---------- kartu melayang: satu <dialog> untuk semua form tab Kasbon ----------
+/* Femri 14 Des 2026: "Bagaimana kalau semua form dibuat melayang". Catat kasbon, cicilan, Batalkan, saldo awal kasbon, dan saldo awal titipan
+ * memakai kartu yang sama, satu form sekali waktu. Letaknya di badan halaman, di luar wadah kasbon: daftar di belakangnya boleh digambar ulang tanpa membuang isian.
+ * Klik & ketikan di dalamnya ditangani pendengar yang SAMA dengan wadah (data-aksi, id), dan selama ia terbuka ksKbPesan_ / ksTtPesan_ menulis ke
+ * bilah pesannya -- pesan di kartu tertutup alas. Menutupnya selalu boleh, juga selagi menyimpan: jawabannya lalu tampil di kartu. */
+function ksKbMl_() {
+  let el = document.getElementById("ks-kb-ml"); if (el) return el;
+  el = document.createElement("dialog"); el.id = "ks-kb-ml"; el.setAttribute("aria-labelledby", "ks-kb-ml-judul");
+  el.innerHTML = '<div class="ks-ml-isi"></div><div id="ks-kb-ml-pesan" class="hidden" role="alert"></div><button type="button" class="ks-ml-x" data-aksi="ml-tutup" aria-label="Tutup">&#215;</button>';
+  document.body.appendChild(el);
+  el.addEventListener("change", ksKbUbah_);
+  el.addEventListener("input", function (e) { ksKbMlPesan_(""); ksKbKetik_(e); });
+  el.addEventListener("submit", function (e) { e.preventDefault(); if (e.target.id === "ks-kb-batalkan") ksKbBatalKirim_(); else ksKbCicSimpan_(); });
+  let luar = false; el.addEventListener("mousedown", function (e) { luar = e.target === el; });
+  el.addEventListener("click", function (e) { if (e.target !== el) ksKbKlik_(e); else if (luar && !ksKbMlTerisi_()) el.close(); });   // ketukan di luar kartu menutupnya, kecuali sudah ada isian
+  el.addEventListener("close", function () { if (!el.open) el.firstChild.innerHTML = ""; });
+  const v = window.visualViewport, ukur = function () { el.style.setProperty("--tinggi", Math.round(v.height) + "px"); };   // bagian layar yang tidak tertutup papan ketik
+  if (v) { ukur(); v.addEventListener("resize", ukur); }
+  return el;
+}
+/** Kartu ditutup selagi formnya masih menyimpan: form berikutnya menunggu, supaya jawaban yang terlambat tidak muncul di form yang salah. */
+function ksKbSibuk_() {
+  if (!KS_KB_SIBUK && !KS_TT_AWAL.sibuk && !KS_KB_AWAL.sibuk) return false;
+  ksKbPesan_("Yang tadi masih diproses, tunggu sebentar.", false); return true;
+}
+/** Membuka kartu berisi form ini. Pemanggilnya sudah lewat ksKbSibuk_, jadi kartu yang ditutup jawaban server selalu kartu pengirimnya. */
+function ksKbMlBuka_(html, lebar) {
+  ksKbPesan_("", false); ksTtPesan_("", false);
+  const el = ksKbMl_(), isi = el.firstChild; el.classList.toggle("ks-ml-lebar", !!lebar); isi.innerHTML = html;
+  if (!el.open) el.showModal(); isi.scrollTop = 0; ksKbMlPesan_("");
+  Array.prototype.forEach.call(isi.querySelectorAll("input, select, textarea"), function (x) { x.dataset.awal = ksKbMlNilai_(x); });
+}
+function ksKbMlTutup_() { const el = document.getElementById("ks-kb-ml"); if (el && el.open) el.close(); }
+function ksKbMlNilai_(x) { return x.type === "checkbox" ? String(x.checked) : x.value; }
+function ksKbMlTerisi_() {
+  return Array.prototype.some.call(document.querySelectorAll("#ks-kb-ml .ks-ml-isi :is(input, select, textarea)"), function (x) { return x.dataset.awal !== undefined && x.dataset.awal !== ksKbMlNilai_(x); });
+}
+/** Menulis ke bilah pesan kartu. true = kartunya terbuka, jadi pesannya sudah terlihat di sana. */
+function ksKbMlPesan_(teks, galat) {
+  const el = document.getElementById("ks-kb-ml"), p = document.getElementById("ks-kb-ml-pesan"); if (!el || !el.open) return false;
+  p.textContent = teks || ""; p.classList.toggle("hidden", !teks); p.classList.toggle("ks-ml-galat", !!galat); return true;
+}
+
 // ---------- form catat kasbon baru ----------
 function ksKbFormHtml_() {
   const akun = (KS_DATA.akun || []).filter(function (a) { return a.aktif; }), nama = KS_KB.namaBaku || [], per = KS_KB.periodeDaftar || [];
   const fld = function (label, kontrol, lebar) { return '<div class="rjd-beli-field' + (lebar ? ' rjd-beli-lebar' : '') + '"><label>' + label + '</label>' + kontrol + '</div>'; };
-  return '<div class="ks-kb-form" id="ks-kb-form"><div class="ks-kb-form-judul">Catat kasbon baru</div><div class="rjd-beli-form">' +
+  return '<div class="ks-kb-form" id="ks-kb-form"><div class="ks-kb-form-judul" id="ks-kb-ml-judul">Catat kasbon baru</div><div class="rjd-beli-form">' +
     fld("Nama karyawan", '<select id="ks-kb-nama" aria-label="Nama karyawan"><option value="">-- pilih nama --</option>' +
       nama.map(function (n) { return '<option value="' + ksEsc_(n) + '">' + ksEsc_(n) + '</option>'; }).join("") + '</select>') +
     fld("Tanggal diberikan", '<input id="ks-kb-tanggal" type="date" value="' + ksEsc_(KS_KB.hariIni || "") + '">') +
@@ -2895,10 +3005,14 @@ function ksKbFormHtml_() {
     fld("Cara bayar", '<select id="ks-kb-cara"><option value="Potong gaji">Potong gaji</option><option value="Tunai">Dibayar tunai</option></select>') +
     fld("Cicilan per gaji (Rp)", '<input id="ks-kb-cicilan" type="text" inputmode="decimal" placeholder="mis. 200.000" autocomplete="off">') +
     fld("Mulai dipotong", '<select id="ks-kb-mulai">' + per.map(function (p) { return '<option value="' + ksEsc_(p) + '">' + ksEsc_(ksKbPeriode_(p)) + '</option>'; }).join("") + '</select>') +
-    fld("Keperluan", '<input id="ks-kb-keperluan" type="text" placeholder="opsional, mis. biaya sekolah" autocomplete="off">', true) +
+    fld("Keperluan", '<input id="ks-kb-keperluan" type="text" placeholder="opsional, mis. berobat" autocomplete="off">', true) +
     '</div><div id="ks-kb-form-ringkas" class="ks-kb-form-ringkas"></div>' +
-    '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="simpan" id="ks-kb-simpan"' + (KS_KB_SIBUK ? ' disabled' : '') + '>' +
-      (KS_KB_SIBUK ? 'Menyimpan...' : 'Simpan kasbon') + '</button><button type="button" class="ks-btn" data-aksi="tutup-form">Batal</button></div></div>';
+    '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="simpan" id="ks-kb-simpan">Simpan kasbon</button><button type="button" class="ks-btn" data-aksi="ml-tutup">Batal</button></div></div>';
+}
+function ksKbFormBuka_() {
+  if (ksKbSibuk_()) return;
+  ksKbMlBuka_(ksKbFormHtml_()); ksKbFormPasang_();
+  const c = document.getElementById("ks-kb-nama-cari") || document.getElementById("ks-kb-nama"); if (c) c.focus();
 }
 function ksKbFormPasang_() {
   const sel = document.getElementById("ks-kb-nama");
@@ -2959,7 +3073,7 @@ function ksKbSimpan_() {
   KS_KB_SIBUK = true; const b = document.getElementById("ks-kb-simpan"); if (b) { b.disabled = true; b.textContent = "Menyimpan..."; }
   ksKirim_("catatKasbon", { payload: payload }).then(function (d) {
     KS_KB_SIBUK = false; if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-kb");
-    KS_KB_FORM = false;
+    ksKbMlTutup_();
     KS_KB_PESAN = { teks: "Kasbon " + (d.no || "") + (d.sudahTercatat ? " sudah tercatat sebelumnya" : d.dipulihkan ? " dipulihkan (baris buku kasnya baru ditulis)" : " tercatat") + (d.idKas ? " -- buku kas " + d.idKas : "") + ".", galat: false };
     ksKbSegarkan_();
   }).catch(function (e) {
@@ -2977,10 +3091,10 @@ function ksKbSimpan_() {
    Server menghitung ULANG rencananya di dalam lock dan hanya menulis yang "baru" (dan "beda" bila Ganti), jadi pratinjau di layar bukan
    sumber kebenaran dan Simpan dua kali aman. Teks/tanggal yang diubah sesudah pratinjau MEMBUANG pratinjaunya (tombol Simpan hilang):
    yang disimpan selalu yang terakhir dilihat. */
-let KS_KB_AWAL = { buka: false, teks: "", tanggal: "", hasil: null, sibuk: "", ganti: false };
+let KS_KB_AWAL = { teks: "", tanggal: "", hasil: null, sibuk: "", ganti: false };
 function ksKbAwalHtml_() {
   const a = KS_KB_AWAL, d = KS_KB || {}, tgl = a.tanggal || d.cutoff || "2026-08-31";
-  return '<div class="ks-kb-form ks-kb-awal-panel" id="ks-kb-awal"><div class="ks-kb-form-judul">Saldo awal kasbon &amp; pendaftaran</div>' +
+  return '<div class="ks-kb-form ks-kb-awal-panel" id="ks-kb-awal"><div class="ks-kb-form-judul" id="ks-kb-ml-judul">Saldo awal kasbon &amp; pendaftaran</div>' +
     '<p class="ks-info">Tempel daftar saldo kasbon per tanggal di bawah (posisi <b>sebelum</b> potongan gajian Agustus), satu orang per baris: <b>nama</b> lalu <b>saldo</b>, ' +
     'boleh ditambah <b>cicilan per gaji</b> -- mis. <span class="ks-mono">Karyawan A 2.000.000 500.000</span>. Tanpa cicilan dipakai potongan HCM terakhir orangnya. ' +
     'Kasbon di buku kas sejak ' + ksEsc_(ksKbTgl_(d.mulaiKas || "2026-09-01")) + ' ikut didaftarkan bernomor KSB.</p>' +
@@ -2988,7 +3102,7 @@ function ksKbAwalHtml_() {
     '<textarea id="ks-kb-awal-teks" rows="7" spellcheck="false" placeholder="Karyawan A 2.000.000&#10;Karyawan B 1.500.000 250.000">' + ksEsc_(a.teks) + '</textarea></div>' +
     '<div class="rjd-beli-field"><label for="ks-kb-awal-tanggal">Saldo per tanggal</label><input id="ks-kb-awal-tanggal" type="date" value="' + ksEsc_(tgl) + '"></div></div>' +
     '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="awal-pratinjau" id="ks-kb-awal-pratinjau"' + (a.sibuk ? ' disabled' : '') + '>' +
-    (a.sibuk === "pratinjau" ? 'Memeriksa...' : 'Pratinjau') + '</button>' + (d.aktif ? '<button type="button" class="ks-btn" data-aksi="awal-tutup">Tutup</button>' : '') + '</div>' +
+    (a.sibuk === "pratinjau" ? 'Memeriksa...' : 'Pratinjau') + '</button>' + (d.aktif ? '<button type="button" class="ks-btn" data-aksi="ml-tutup">Tutup</button>' : '') + '</div>' +
     '<div id="ks-kb-awal-hasil">' + ksKbAwalHasilHtml_() + '</div></div>';
 }
 function ksKbAwalSt_(st) {
@@ -3030,15 +3144,21 @@ function ksKbAwalBaca_() {
   const t = document.getElementById("ks-kb-awal-teks"), g = document.getElementById("ks-kb-awal-tanggal");
   if (t) KS_KB_AWAL.teks = t.value; if (g) KS_KB_AWAL.tanggal = g.value;
 }
+/** Panelnya digambar ulang di tempatnya: kartu melayang, atau kartu kasbon selama bukunya belum aktif (di sana panel ini satu-satunya isi). */
+function ksKbAwalGambar_() {
+  const w = document.querySelector("#ks-kb-ml[open] .ks-ml-isi");
+  if (!w || !w.querySelector("#ks-kb-awal")) { if (!KS_KB || !KS_KB.aktif) ksKasbonRender_(); return; }
+  const y = w.scrollTop; w.innerHTML = ksKbAwalHtml_(); w.scrollTop = y;
+}
 function ksKbAwalPratinjau_() {
   const a = KS_KB_AWAL; if (a.sibuk) return;
   ksKbAwalBaca_();
   if (!String(a.teks || "").trim()) { ksKbPesan_("Tempel daftar saldo awal dulu.", true); return; }
-  a.sibuk = "pratinjau"; a.hasil = null; ksKbPesan_("", false); ksKasbonRender_();
+  a.sibuk = "pratinjau"; a.hasil = null; ksKbPesan_("", false); ksKbAwalGambar_();
   ksKirim_("getSaldoAwalKasbon", { payload: { teks: a.teks, tanggal: a.tanggal } }).then(function (d) {
-    a.sibuk = ""; a.hasil = d; a.ganti = false; ksKasbonRender_();
+    a.sibuk = ""; a.hasil = d; a.ganti = false; ksKbAwalGambar_();
   }).catch(function (e) {
-    a.sibuk = ""; ksKbPesan_(e && e.server ? String(e.message) : "Pratinjau tidak sampai ke server -- sambungan terputus. Coba lagi.", true); ksKasbonRender_();
+    a.sibuk = ""; ksKbPesan_(e && e.server ? String(e.message) : "Pratinjau tidak sampai ke server -- sambungan terputus. Coba lagi.", true); ksKbAwalGambar_();
   });
 }
 function ksKbAwalSimpan_() {
@@ -3048,41 +3168,139 @@ function ksKbAwalSimpan_() {
   if (!window.confirm("Simpan " + n + " baris ke Buku Kasbon?" + (a.ganti && R.awalBeda ? " " + R.awalBeda + " saldo awal lama DIBATALKAN dan diganti." : "") + " Sesudah ini kasbon baru dicatat lewat tab Kasbon.")) return;
   const payload = { teks: a.teks, tanggal: a.tanggal || a.hasil.tanggal, ganti: !!a.ganti };
   payload.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_("ks-kb-awal", payload) : "";
-  a.sibuk = "simpan"; ksKasbonRender_();
+  a.sibuk = "simpan"; ksKbAwalGambar_();
   ksKirim_("simpanSaldoAwalKasbon", { payload: payload }).then(function (d) {
     if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-kb-awal");
-    KS_KB_AWAL = { buka: false, teks: "", tanggal: "", hasil: null, sibuk: "", ganti: false };
-    KS_KB = null; KS_KB_PESAN = { teks: "Tersimpan " + (d.ditulis || 0) + " baris di Buku Kasbon" + (d.dibatalkan ? " (" + d.dibatalkan + " saldo awal lama diganti)" : "") + ".", galat: false };
+    KS_KB_AWAL = { teks: "", tanggal: "", hasil: null, sibuk: "", ganti: false };
+    ksKbMlTutup_(); KS_KB = null; KS_KB_PESAN = { teks: "Tersimpan " + (d.ditulis || 0) + " baris di Buku Kasbon" + (d.dibatalkan ? " (" + d.dibatalkan + " saldo awal lama diganti)" : "") + ".", galat: false };
     ksKasbonMuat();
   }).catch(function (e) {
     a.sibuk = ""; if (e && e.server && typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-kb-awal");
-    ksKbPesan_(e && e.server ? String(e.message) : "Tidak sampai ke server -- tekan Simpan lagi (aman: yang sudah tersimpan dilewati).", true); ksKasbonRender_();
+    ksKbPesan_(e && e.server ? String(e.message) : "Tidak sampai ke server -- tekan Simpan lagi (aman: yang sudah tersimpan dilewati).", true); ksKbAwalGambar_();
   });
 }
 
 // ---------- aksi per pinjaman & per orang ----------
-function ksKbUbahRencana_(no) {
-  const p = (KS_KB.pinjaman || []).filter(function (x) { return x.no === no; })[0]; if (!p) return;
-  const baru = window.prompt("Cicilan per gaji baru untuk " + no + " (" + p.nama + ", sisa Rp " + ksRp(p.sisa) + "):", p.cicilan ? ksRpIsian_(p.cicilan) : "");
-  if (baru === null) return;
-  const n = ksParseRp_(String(baru).trim()); if (isNaN(n) || n < 0) { ksKbPesan_("Cicilan tidak terbaca.", true); return; }
-  const alasan = window.prompt("Alasan mengubah cicilan " + no + ":", ""); if (!alasan || !String(alasan).trim()) { ksKbPesan_("Alasan wajib diisi.", true); return; }
-  ksKbAksi_("ubahRencanaKasbon", { no: no, cicilan: n, alasan: String(alasan).trim() }, "Cicilan " + no + " diubah.");
+/* ISI / UBAH CICILAN (Femri 14 Des 2026), dari ketiga tempat tombolnya: daftar pinjaman, rincian orang, kelompok "Belum punya cicilan". Menggantikan dua
+ * window.prompt. Cara bayar ikut di sini: server menolkan cicilan pinjaman "Tunai" TANPA galat, jadi mengisi cicilannya saja dulu dijawab "diubah"
+ * padahal tidak ada yang tertulis. Yang dikirim hanya yang berubah (+ cicilan dan alasan, yang diwajibkan server). */
+const KS_KB_ALASAN_MIN = 5;   // = KASBON_ALASAN_MIN di buku-kasbon.js
+function ksKbCicBuka_(no) {
+  const p = no ? (KS_KB.pinjaman || []).filter(function (x) { return x.no === no; })[0] : null; if (!p || ksKbMenunggu_()) return;
+  if (ksKbSibuk_()) return;
+  const kini = KS_KB.periodeBerikut || "", tunai = p.caraBayar === "Tunai";
+  KS_KB_CIC = { p: p, cara: tunai ? "Tunai" : "Potong gaji", mulai: p.mulai && ksKbUrutPeriode_(p.mulai) > ksKbUrutPeriode_(kini) ? p.mulai : kini };
+  ksKbMlBuka_(ksKbCicHtml_(p, KS_KB_CIC)); ksKbCicKetik_();
+  const k = document.getElementById(tunai ? "ks-kb-cic-cara" : "ks-kb-cic-jumlah"); if (k) { k.focus(); if (k.select) k.select(); }
 }
+function ksKbCicHtml_(p, awal) {
+  const E = ksEsc_, per = (KS_KB.periodeDaftar || []).slice(); if (awal.mulai && per.indexOf(awal.mulai) < 0) per.push(awal.mulai);
+  const fld = function (id, label, kontrol) { return '<div class="rjd-beli-field"><label for="' + id + '">' + label + '</label>' + kontrol + '</div>'; };
+  const pilih = function (id, daftar, nilai) { return '<select id="' + id + '">' + daftar.map(function (x) { return '<option value="' + E(x[0]) + '"' + (x[0] === nilai ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join("") + '</select>'; };
+  return '<form class="ks-kb-form" id="ks-kb-cic" novalidate><div class="ks-kb-form-judul" id="ks-kb-ml-judul">' + (p.cicilan || awal.cara === "Tunai" ? "Ubah cicilan" : "Isi cicilan") + '</div>' +
+    '<p class="ks-kb-cic-siapa"><b>' + E(p.nama) + '</b> &#183; ' + E(p.no) + ' &#183; sisa Rp ' + ksRp(p.sisa) + '</p><div class="rjd-beli-form">' +
+    fld("ks-kb-cic-jumlah", "Cicilan per gaji (Rp)", '<input id="ks-kb-cic-jumlah" type="text" inputmode="decimal" autocomplete="off" placeholder="mis. 200.000" value="' + (p.cicilan ? E(ksRp(p.cicilan)) : '') + '">') +
+    fld("ks-kb-cic-mulai", "Mulai gajian", pilih("ks-kb-cic-mulai", per.map(function (x) { return [x, ksKbPeriode_(x).replace("gajian ", "")]; }), awal.mulai)) +
+    fld("ks-kb-cic-cara", "Cara bayar", pilih("ks-kb-cic-cara", [["Potong gaji", "Potong gaji"], ["Tunai", "Dibayar tunai"]], awal.cara)) +
+    fld("ks-kb-cic-alasan", "Alasan", '<input id="ks-kb-cic-alasan" type="text" autocomplete="off" maxlength="300" placeholder="mis. disepakati bersama" value="' + (p.cicilan || awal.cara === "Tunai" ? '' : 'Cicilan baru diisi') + '">') +
+    '</div><div class="ks-kb-form-ringkas" id="ks-kb-cic-ringkas"></div><div class="rjd-beli-aksi">' +
+    '<button type="submit" class="ks-btn ks-btn-utama" id="ks-kb-cic-simpan">Simpan cicilan</button><button type="button" class="ks-btn" data-aksi="ml-tutup">Batal</button></div></form>';
+}
+function ksKbCicIsi_() {
+  const v = function (id) { const e = document.getElementById(id); return e ? String(e.value).trim() : ""; };
+  return { cicilan: v("ks-kb-cic-jumlah"), mulai: v("ks-kb-cic-mulai"), cara: v("ks-kb-cic-cara"), alasan: v("ks-kb-cic-alasan") };
+}
+/** Isiannya sama dengan yang sudah tercatat? (alasan tidak dihitung) */
+function ksKbCicSama_(x) {
+  const c = KS_KB_CIC; if (!c || x.cara !== c.cara) return !c;
+  return x.cara === "Tunai" || ((x.cicilan ? ksParseRp_(x.cicilan) : 0) === (c.p.cicilan || 0) && x.mulai === c.mulai);
+}
+/** Akibat isiannya dalam satu kalimat. "Nx, lunas ..." hanya untuk yang pinjamannya satu: potongan masuk ke pinjaman tertua orangnya dulu. */
+function ksKbCicRingkas_(p, x) {
+  const n = ksParseRp_(x.cicilan), bulan = function (b) { return ksEsc_(ksKbPeriode_(b).replace("gajian ", "")); };
+  if (x.cara === "Tunai") return "Dibayar tunai oleh karyawan, tidak dipotong dari gaji.";
+  if (!x.cicilan || isNaN(n) || n < 0) return "";
+  if (n === 0) return p.cicilan ? "Tidak dipotong dari gaji sampai cicilannya diisi lagi." : "";
+  const teks = "Dipotong <b>Rp " + ksRp(n) + "</b> tiap gajian mulai " + bulan(x.mulai), m = /^(\d{4}) (\d{1,2})$/.exec(x.mulai);
+  if ((KS_KB.pinjaman || []).filter(function (y) { return y.nama === p.nama && y.status === "Aktif"; }).length > 1) return teks + ". Potongan masuk ke pinjaman tertua dulu.";
+  if (!m) return teks + ".";
+  const kali = Math.ceil(p.sisa / n), akhir = new Date(Number(m[1]), Number(m[2]) - 1 + kali - 1, 1);
+  return teks + ": <b>" + kali + "x</b>, lunas " + bulan(akhir.getFullYear() + " " + (akhir.getMonth() + 1)) + ".";
+}
+function ksKbCicKetik_() {
+  const x = ksKbCicIsi_(), r = document.getElementById("ks-kb-cic-ringkas"); if (!KS_KB || !KS_KB_CIC || !r) return;
+  ["ks-kb-cic-jumlah", "ks-kb-cic-mulai"].forEach(function (id) { document.getElementById(id).closest(".rjd-beli-field").classList.toggle("hidden", x.cara === "Tunai"); });
+  r.innerHTML = ksKbCicRingkas_(KS_KB_CIC.p, x);
+}
+function ksKbCicSimpan_() {
+  const c = KS_KB_CIC; if (!c || !document.getElementById("ks-kb-cic") || KS_KB_SIBUK) return;
+  const p = c.p, x = ksKbCicIsi_(), tunai = x.cara === "Tunai", n = tunai || !x.cicilan ? 0 : ksParseRp_(x.cicilan);
+  const salah = !tunai && (!x.cicilan || (n === 0 && !p.cicilan)) ? "Isi cicilan per gajinya." : isNaN(n) || n < 0 ? ksGalatRp_(x.cicilan) :
+    n > p.jumlah ? "Cicilan lebih besar dari jumlah pinjamannya (Rp " + ksRp(p.jumlah) + ")." : ksKbCicSama_(x) ? "Belum ada yang diubah." :
+    x.alasan.length < KS_KB_ALASAN_MIN ? "Tulis alasannya (minimal " + KS_KB_ALASAN_MIN + " huruf)." : "";
+  if (salah) { ksKbPesan_(salah, true); return; }
+  const payload = { no: p.no, alasan: x.alasan };
+  if (!tunai) payload.cicilan = n;
+  if (x.cara !== c.cara) payload.caraBayar = x.cara;
+  if (!tunai && (x.mulai !== c.mulai || c.cara === "Tunai")) payload.mulaiPotong = x.mulai;
+  ksKbAksi_("ubahRencanaKasbon", payload, document.getElementById("ks-kb-cic-simpan"), "Cicilan " + p.nama + " (" + p.no + ") belum tersimpan", function () {
+    ksKbPesan_("Cicilan " + p.nama + " (" + p.no + ") tersimpan: " + (tunai ? "dibayar tunai" : n ? "Rp " + ksRp(n) + " per gaji" : "tidak dipotong") + ".", false);
+    ksKbMuatDiTempat_();
+  });
+}
+/** Muat ulang buku kasbon TANPA membongkar kartunya: yang tampil diredupkan dan tidak bisa diklik sampai jawaban baru tiba, jadi gulirannya tetap dan
+ *  angka lama tidak terbaca sebagai yang berlaku. Buku kas tidak ikut dimuat: rencana cicilan tidak menyentuhnya. Gagal = angka lamanya dibuang. */
+function ksKbMuatDiTempat_() {
+  const urut = ++KS_KB_URUT; KS_KB_TUNGGU = urut; ksKbRedup_();
+  ksKirim_("getBukuKasbon").then(function (d) {
+    if (urut !== KS_KB_URUT) return;
+    KS_KB_TUNGGU = 0; KS_KB = d; KS_KB_STATUS = ""; ksKasbonRender_();
+  }).catch(function () {
+    if (urut !== KS_KB_URUT) return;
+    const sudah = KS_KB_PESAN && !KS_KB_PESAN.galat ? KS_KB_PESAN.teks + " " : "";
+    KS_KB_TUNGGU = 0; KS_KB = null; KS_KB_PESAN = null; KS_KB_STATUS = sudah + "Daftarnya gagal dimuat ulang. Tekan Coba lagi."; ksKasbonRender_();
+  });
+}
+function ksKbMenunggu_() { return !!KS_KB && !!KS_KB_TUNGGU && KS_KB_TUNGGU === KS_KB_URUT; }
+function ksKbRedup_() {
+  const el = document.getElementById("ks-kasbon"), k = ksKbMenunggu_(); if (!el) return;
+  el.classList.toggle("ks-memuat", k); if (k) el.setAttribute("aria-busy", "true"); else el.removeAttribute("aria-busy");
+}
+/** Pesan hasil simpan ada di kartunya; kalau bagian itu tidak sedang terlihat, ia juga tampil sebagai kabar melayang di bawah layar. Sekali per pesan. */
+function ksKbPesanTampak_() {
+  [["ks-kb-pesan", KS_KB_PESAN], ["ks-tt-pesan", KS_TT_PESAN]].forEach(function (x) {
+    const el = document.getElementById(x[0]), p = x[1]; if (!el || !p || p.dilihat) return;
+    p.dilihat = true; const r = el.getBoundingClientRect();
+    if (r.width && (r.top < 110 || r.bottom > window.innerHeight) && typeof rjdCariKabar_ === "function") rjdCariKabar_(p.teks, p.galat, 6000);
+  });
+}
+/** Batalkan kasbon: satu isian (alasan) di kartu yang sama, menggantikan kotak tanya + kotak isian browser. */
 function ksKbBatal_(no) {
-  const p = (KS_KB.pinjaman || []).filter(function (x) { return x.no === no; })[0]; if (!p) return;
-  if (!window.confirm("Batalkan kasbon " + no + " (" + p.nama + ", Rp " + ksRp(p.jumlah) + ")? Baris buku kasnya ikut dibalik.")) return;
-  const alasan = window.prompt("Alasan membatalkan " + no + ":", ""); if (!alasan || !String(alasan).trim()) { ksKbPesan_("Alasan wajib diisi.", true); return; }
-  ksKbAksi_("batalkanKasbon", { no: no, alasan: String(alasan).trim() }, "Kasbon " + no + " dibatalkan.");
+  const p = no ? (KS_KB.pinjaman || []).filter(function (x) { return x.no === no; })[0] : null; if (!p || ksKbMenunggu_() || ksKbSibuk_()) return;
+  KS_KB_CIC = { p: p };
+  ksKbMlBuka_('<form class="ks-kb-form" id="ks-kb-batalkan" novalidate><div class="ks-kb-form-judul" id="ks-kb-ml-judul">Batalkan kasbon</div>' +
+    '<p class="ks-kb-cic-siapa"><b>' + ksEsc_(p.nama) + '</b> &#183; ' + ksEsc_(p.no) + ' &#183; Rp ' + ksRp(p.jumlah) + '</p>' +
+    '<p class="ks-info">Pinjamannya dibatalkan dan baris buku kasnya ikut dibalik.</p><div class="rjd-beli-form"><div class="rjd-beli-field rjd-beli-lebar">' +
+    '<label for="ks-kb-batal-alasan">Alasan</label><input id="ks-kb-batal-alasan" type="text" autocomplete="off" maxlength="300" placeholder="mis. salah catat nama"></div></div>' +
+    '<div class="rjd-beli-aksi"><button type="submit" class="ks-btn ks-btn-bahaya" id="ks-kb-batal-kirim">Batalkan kasbon</button><button type="button" class="ks-btn" data-aksi="ml-tutup">Tidak jadi</button></div></form>');
+  document.getElementById("ks-kb-batal-alasan").focus();
 }
-function ksKbAksi_(aksi, payload, teksOk) {
-  if (KS_KB_SIBUK) return; KS_KB_SIBUK = true;
-  ksKirim_(aksi, { payload: payload }).then(function () {
-    KS_KB_SIBUK = false; KS_KB_PESAN = { teks: teksOk, galat: false }; ksKbSegarkan_();
-  }).catch(function (e) { KS_KB_SIBUK = false; ksKbPesan_(e && e.server ? String(e.message) : "Tidak sampai ke server -- coba lagi.", true); });
+function ksKbBatalKirim_() {
+  const p = (KS_KB_CIC || {}).p, x = document.getElementById("ks-kb-batal-alasan"); if (!p || !x || KS_KB_SIBUK) return;
+  const alasan = x.value.trim(); if (alasan.length < KS_KB_ALASAN_MIN) { ksKbPesan_("Tulis alasannya (minimal " + KS_KB_ALASAN_MIN + " huruf).", true); return; }
+  ksKbAksi_("batalkanKasbon", { no: p.no, alasan: alasan }, document.getElementById("ks-kb-batal-kirim"), "Kasbon " + p.no + " belum dibatalkan", function () {
+    KS_KB_PESAN = { teks: "Kasbon " + p.nama + " (" + p.no + ") dibatalkan.", galat: false }; ksKbSegarkan_();
+  });
 }
-/** Sesudah TULIS dari tab Kasbon: buku kasbon lama dibuang, buku kas dimuat ulang (ksMuat sesudahTulis memuat kasbon lagi lewat ksRender);
- *  kalau buku kas GAGAL dimuat, kasbon dimuat sendiri -- satu getBukuKasbon di kedua jalan, dan angka lama tidak tertinggal di layar. */
+/** Kirim dari kartu melayang: tombolnya terkunci, berhasil = kartu ditutup lalu `berhasil`, gagal = sebabnya tampil dan isiannya utuh. */
+function ksKbAksi_(aksi, payload, tombol, gagal, berhasil) {
+  const label = tombol.textContent;
+  KS_KB_SIBUK = true; ksKbPesan_("", false); tombol.disabled = true; tombol.textContent = "Menyimpan...";
+  ksKirim_(aksi, { payload: payload }).then(function () { KS_KB_SIBUK = false; ksKbMlTutup_(); berhasil(); }, function (e) {
+    KS_KB_SIBUK = false; tombol.disabled = false; tombol.textContent = label;
+    ksKbPesan_((tombol.isConnected ? "" : gagal + ": ") + (e && e.server ? String(e.message) : "Tidak sampai ke server, sambungan terputus. Coba lagi."), true);
+  });
+}
 function ksKbSegarkan_() {
   KS_KB = null; KS_KB_STATUS = ""; KS_KB_URUT++;
   const lanjut = function () { if (!KS_KB && KS_KB_STATUS !== "memuat") ksKasbonMuat(); };
@@ -3114,59 +3332,56 @@ function ksKbCetak_(id) {
    aktif -- dan tidak digambar sama sekali kalau server belum mengirim medannya (gs < @485).
    Cairkan = baris buku kas Keluar "Pencairan titipan gaji" (pola Catat bayar tunai kasbon): pindah ke tab Buku kas, form terisi; server
    menolak yang melebihi saldo. Saldo awal: satu per orang; angka lain hanya dengan centang Ganti. */
-let KS_TT_BUKA = "", KS_TT_AWAL = { buka: false, sibuk: false }, KS_TT_PESAN = null;   // pesan kartu ini DISIMPAN: kartunya digambar ulang sesudah tiap tulisan
+let KS_TT_BUKA = "", KS_TT_AWAL = { sibuk: false }, KS_TT_PESAN = null;   // pesan kartu ini DISIMPAN: kartunya digambar ulang sesudah tiap tulisan
 function ksTtHtml_() {
   const t = KS_KB && KS_KB.titipan; if (!t) return "";
-  const orang = t.orang || [], pr = t.predikat || null, E = ksEsc_;
-  const judul = '<div class="ks-kartu-judul">Titipan gaji <small>gaji yang ditabung karyawan &#8212; utang RJD kepada mereka</small></div>';
-  const info = '<p class="ks-info" id="ks-tt-info">Baris HCM berketerangan <b>' + E(t.keteranganHCM || "Ditabung") + '</b> tidak keluar dari bank saat Bayar gajian: jumlah Release-nya masuk ke sini. ' +
-    'Saat karyawan mengambilnya, tekan <b>Cairkan</b> (buku kas, kategori ' + E(t.kategoriKeluar || "") + ').</p>';
+  const orang = t.orang || [], E = ksEsc_;
   const awasKat = t.kategoriAda === false ? '<div class="ks-jt-awas" id="ks-tt-kategori"><b>Kategori kas titipan belum ada di SD Kategori Kas.</b> Bayar gajian yang memuat gaji ditabung dan pencairan akan ditolak sampai ' +
     '<b>jalankanMigrasiKategoriKas()</b> (berkas migrasi-kategori-kas.js) dijalankan dari editor Apps Script.</div>' : '';
-  const ring = '<div class="rjd-beli-ringkas ks-kb-ringkas" id="ks-tt-ringkas"><div>Saldo titipan<b>Rp ' + ksRp((t.ringkas || {}).saldo || 0) + '</b></div><div>Orang<b>' + ((t.ringkas || {}).orang || 0) + '</b></div>' +
-    '<div>Akun ' + E(t.akun || "213") + ' vs saldo per orang<b>' + (pr ? (pr.cocok ? '<span class="ks-jt-cocok">COCOK</span>' : '<span class="ks-jt-beda">BEDA ' + ksRp(pr.beda) + '</span>') : '-') + '</b></div></div>';
+  const ring = ksKbRingkas_([
+    { label: 'Saldo titipan', nilai: 'Rp ' + ksRp((t.ringkas || {}).saldo || 0), ket: ((t.ringkas || {}).orang || 0) + ' orang menabung' },
+    { label: 'Dibanding buku kas <small>akun ' + E(t.akun || "213") + '</small>', nilai: ksKbCocok_(t.predikat) }
+  ], "ks-tt-ringkas");
   const awas = (t.peringatan || []).length ? '<div class="ks-jt-awas" id="ks-tt-awas"><b>Perlu dirapikan:</b><ul>' + t.peringatan.map(function (p) { return '<li>' + E(p.pesan) + '</li>'; }).join("") + '</ul></div>' : '';
   const tabel = !orang.length ? '<p class="ks-info" id="ks-tt-kosong">Belum ada titipan gaji.</p>' :
-    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-tt-tabel" id="ks-tt-orang"><thead><tr><th>Nama</th><th class="ks-td-rp">Saldo awal</th><th class="ks-td-rp">Ditabung</th>' +
-    '<th class="ks-td-rp">Dicairkan</th><th class="ks-td-rp">Saldo</th><th>Terakhir</th><th></th></tr></thead><tbody>' +
+    '<table class="ks-tabel rjd-beli-tabel ks-tt-tabel" id="ks-tt-orang"><thead><tr><th>Nama</th><th class="ks-td-rp">Saldo</th><th class="ks-td-rp">Saldo awal</th><th class="ks-td-rp">Ditabung</th>' +
+    '<th class="ks-td-rp">Dicairkan</th><th></th><th></th></tr></thead><tbody>' +
     orang.map(function (o) {
-      const buka = KS_TT_BUKA === o.nama, jenis = { awal: "saldo awal", tabung: "ditabung", cair: "dicairkan" };
-      return '<tr class="ks-tt-baris' + (buka ? ' ks-kb-terbuka' : '') + '" data-aksi="tt-buka" data-nama="' + E(o.nama) + '" aria-expanded="' + buka + '" title="Klik untuk riwayat">' +
-        '<td><b>' + E(o.nama) + '</b>' + (o.dikenal === false ? '<div class="ks-kb-tanda">nama tidak dikenal &#8212; tambah padanan</div>' : '') + '</td>' +
-        '<td class="ks-td-rp">' + (o.saldoAwal ? ksRp(o.saldoAwal) : '-') + '</td><td class="ks-td-rp">' + (o.ditabung ? ksRp(o.ditabung) : '-') + '</td><td class="ks-td-rp">' + (o.dicairkan ? ksRp(o.dicairkan) : '-') + '</td>' +
+      const buka = KS_TT_BUKA === o.nama;
+      return '<tr class="ks-tt-baris' + (buka ? ' ks-kb-terbuka' : '') + '" data-aksi="tt-buka" data-nama="' + E(o.nama) + '">' +
+        '<td class="ks-tt-nama"><button type="button" class="ks-kb-nama" aria-expanded="' + buka + '">' + E(o.nama) + '</button>' + (o.dikenal === false ? '<span class="ks-kb-tanda"><span class="ks-kb-lencana ks-kb-kuning">nama tidak dikenal, tambah padanan</span></span>' : '') + '</td>' +
         '<td class="ks-td-rp ks-tt-saldo' + (o.saldo < 0 ? ' ks-minus' : '') + '"><b>' + ksRp(o.saldo || 0) + '</b></td>' +
-        '<td class="ks-tt-akhir">' + (o.terakhir ? E(ksKbTgl_(o.terakhir.tanggal)) + ' &#183; ' + E(jenis[o.terakhir.jenis] || o.terakhir.jenis) + ' ' + ksRp(o.terakhir.jumlah) : '-') + '</td>' +
-        '<td class="ks-tt-aksi">' + (o.saldo > 0 ? '<button type="button" class="ks-btn" data-aksi="tt-cair" data-nama="' + E(o.nama) + '">Cairkan</button>' : '') + '</td></tr>' +
+        '<td class="ks-td-rp ks-tt-sub" data-label="saldo awal">' + (o.saldoAwal ? ksRp(o.saldoAwal) : '-') + '</td><td class="ks-td-rp ks-tt-sub" data-label="ditabung">' + (o.ditabung ? ksRp(o.ditabung) : '-') + '</td>' +
+        '<td class="ks-td-rp ks-tt-sub" data-label="dicairkan">' + (o.dicairkan ? ksRp(o.dicairkan) : '-') + '</td>' +
+        '<td class="ks-tt-aksi">' + (o.saldo > 0 ? '<button type="button" class="ks-btn" data-aksi="tt-cair" data-nama="' + E(o.nama) + '">Cairkan</button>' : '') + '</td><td class="ks-kb-c-panah">' + KS_KB_PANAH + '</td></tr>' +
         (buka ? '<tr class="ks-kb-rinci-baris"><td colspan="7">' + ksTtRinciHtml_(o) + '</td></tr>' : '');
-    }).join("") + '</tbody></table></div>';
-  const a = KS_TT_AWAL, nama = (KS_KB.namaBaku || []);
-  const form = !a.buka ? '' : '<div class="ks-kb-form" id="ks-tt-awal"><div class="ks-kb-form-judul">Saldo awal titipan gaji</div>' +
-    '<p class="ks-info">Gaji yang sudah ditabung <b>sebelum</b> ' + E(ksKbTgl_(KS_KB.mulaiKas || "")) + ' (di luar buku SIMPRO), per ' + E(ksKbTgl_(t.tanggalAwal || "")) + '. Satu angka per orang; yang sesudah itu dicatat otomatis saat Bayar gajian.</p>' +
-    '<div class="rjd-beli-form"><div class="rjd-beli-field"><label for="ks-tt-nama">Nama karyawan</label><select id="ks-tt-nama"><option value="">-- pilih nama --</option>' +
-    nama.map(function (n) { return '<option value="' + E(n) + '">' + E(n) + '</option>'; }).join("") + '</select></div>' +
-    '<div class="rjd-beli-field"><label for="ks-tt-jumlah">Saldo awal (Rp)</label><input id="ks-tt-jumlah" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>' +
-    '<label class="ks-sr-cek ks-tt-cek"><input id="ks-tt-ganti" type="checkbox"> ganti saldo awal yang sudah ada (yang lama dibatalkan; isi 0 untuk menghapusnya)</label>' +
-    '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="tt-awal-simpan" id="ks-tt-simpan"' + (a.sibuk ? ' disabled' : '') + '>' + (a.sibuk ? 'Menyimpan...' : 'Simpan saldo awal') + '</button>' +
-    '<button type="button" class="ks-btn" data-aksi="tt-awal-tutup">Batal</button></div></div>';
-  const terdaftar = (t.awal || []).length ? '<p class="ks-info" id="ks-tt-terdaftar">Saldo awal tercatat: ' + t.awal.map(function (x) { return E(x.nama) + ' Rp ' + ksRp(x.jumlah) + ' (' + E(x.no) + ')'; }).join("; ") + '.</p>' : '';
-  return '<div class="ks-kartu ks-tt-kartu" id="ks-tt-kartu">' + judul + info + awasKat + ring + awas +
-    '<div class="ks-kb-bilah"><div></div><div class="ks-kb-bilah-aksi">' + (a.buka ? '' : '<button type="button" class="ks-btn" data-aksi="tt-awal-buka" id="ks-tt-awal-buka">Saldo awal titipan</button>') + '</div></div>' +
-    form + '<div id="ks-tt-pesan" class="rjd-beli-pesan' + (KS_TT_PESAN ? (KS_TT_PESAN.galat ? ' rjd-beli-galat' : ' rjd-beli-ok') : '') + '">' + (KS_TT_PESAN ? E(KS_TT_PESAN.teks) : '') + '</div>' + tabel + terdaftar + '</div>';
+    }).join("") + '</tbody></table>';
+  const terdaftar = (t.awal || []).length ? '<p id="ks-tt-terdaftar">Saldo awal tercatat: ' + t.awal.map(function (x) { return E(x.nama) + ' Rp ' + ksRp(x.jumlah) + ' (' + E(x.no) + ')'; }).join("; ") + '.</p>' : '';
+  return '<div class="ks-kartu ks-tt-kartu ks-kb-baru" id="ks-tt-kartu"><div class="ks-kb-atas"><div><div class="ks-kartu-judul">Titipan gaji</div><p class="ks-kb-anak">Gaji yang ditabung karyawan, utang RJD kepada mereka</p></div></div>' + awasKat + ring + awas +
+    '<div id="ks-tt-pesan" class="rjd-beli-pesan' + (KS_TT_PESAN ? (KS_TT_PESAN.galat ? ' rjd-beli-galat' : ' rjd-beli-ok') : '') + '">' + (KS_TT_PESAN ? E(KS_TT_PESAN.teks) : '') + '</div>' + tabel +
+    '<div class="ks-kb-kaki"><details class="ks-kb-jelas" id="ks-tt-info"><summary>Cara kerja</summary><p>Baris HCM berketerangan <b>' + E(t.keteranganHCM || "Ditabung") + '</b> tidak keluar dari bank saat Bayar gajian: jumlah Release-nya masuk ke sini. ' +
+    'Saat karyawan mengambilnya, tekan <b>Cairkan</b> (buku kas, kategori ' + E(t.kategoriKeluar || "") + ').</p>' + terdaftar + '</details>' +
+    '<div class="ks-kb-kaki-aksi"><button type="button" class="ks-btn" data-aksi="tt-awal-buka" id="ks-tt-awal-buka">Saldo awal titipan</button></div></div></div>';
 }
 function ksTtRinciHtml_(o) {
-  const m = ((KS_KB.titipan || {}).mutasi || {})[o.nama] || [];
-  return '<div class="ks-kb-rinci" id="ks-tt-rinci"><div class="ks-kb-rinci-kepala"><div><b>' + ksEsc_(o.nama) + '</b> &#183; saldo titipan <b>Rp ' + ksRp(o.saldo || 0) + '</b></div>' +
-    '<div class="ks-kb-rinci-aksi"><button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-tt-rinci">Cetak</button></div></div>' +
-    '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel ks-tt-mutasi"><thead><tr><th>Tanggal</th><th>Kejadian</th><th>Ref</th><th class="ks-td-rp">Ditabung</th><th class="ks-td-rp">Dicairkan</th><th class="ks-td-rp">Saldo</th></tr></thead><tbody>' +
+  const m = (((KS_KB.titipan || {}).mutasi || {})[o.nama] || []).slice().reverse();
+  return '<div class="ks-kb-rinci" id="ks-tt-rinci"><div class="ks-kb-rinci-kepala"><div class="ks-kb-cetak-saja"><b>' + ksEsc_(o.nama) + '</b> &#183; saldo titipan <b>Rp ' + ksRp(o.saldo || 0) + '</b></div>' +
+    '<div class="ks-kb-subjudul">Riwayat <small>terbaru di atas</small></div><div class="ks-kb-rinci-aksi"><button type="button" class="ks-btn" data-aksi="cetak" data-cetak="ks-tt-rinci">Cetak</button></div></div>' +
+    '<table class="ks-tabel rjd-beli-tabel ks-kb-mutasi ks-tt-mutasi"><thead><tr><th>Tanggal</th><th>Kejadian</th><th class="ks-td-rp">Ditabung</th><th class="ks-td-rp">Dicairkan</th><th class="ks-td-rp">Saldo</th></tr></thead><tbody>' +
     m.map(function (x) {
-      return '<tr><td class="ks-td-tgl">' + ksEsc_(ksKbTgl_(x.tanggal)) + '</td><td class="ks-tt-ket">' + ksEsc_(x.keterangan) + '</td><td class="ks-mono">' + ksEsc_(x.ref || "") + '</td>' +
-        '<td class="ks-td-rp">' + (x.masuk ? ksRp(x.masuk) : '') + '</td><td class="ks-td-rp">' + (x.keluar ? ksRp(x.keluar) : '') + '</td><td class="ks-td-rp"><b>' + ksRp(x.saldo) + '</b></td></tr>';
-    }).join("") + '</tbody></table></div></div>';
+      const ket = String(x.keterangan || ""), g = / \(gajian (GJN\d+)\)$/.exec(ket), kecil = [x.ref || "", g ? g[1] : ""].filter(Boolean);
+      const judul = (g ? ket.slice(0, g.index) : ket).replace(/(\d{4}) (\d{2})$/, function (s, th, bl) { return ksKbPeriode_(th + " " + bl).replace("gajian ", ""); });
+      return '<tr><td class="ks-kb-m-tgl">' + ksEsc_(ksKbTgl_(x.tanggal)) + '</td><td class="ks-kb-m-ket ks-tt-ket">' + ksEsc_(ksKbBesar_(judul)) +
+        (kecil.length ? '<small class="ks-kb-m-ref">' + kecil.map(ksEsc_).join(" &#183; ") + '</small>' : '') + '</td>' +
+        '<td class="ks-td-rp ks-kb-m-jml ks-kb-m-pinjam">' + (x.masuk ? ksRp(x.masuk) : '') + '</td><td class="ks-td-rp ks-kb-m-jml ks-kb-m-kembali">' + (x.keluar ? ksRp(x.keluar) : '') + '</td><td class="ks-td-rp ks-kb-m-saldo"><b>' + ksRp(x.saldo) + '</b></td></tr>';
+    }).join("") + '</tbody></table></div>';
 }
 function ksTtPesan_(teks, galat) {
+  if (ksKbMlPesan_(teks, galat)) return;
   KS_TT_PESAN = teks ? { teks: teks, galat: !!galat } : null;
   const el = document.getElementById("ks-tt-pesan");
   if (el) { el.textContent = teks || ""; el.className = "rjd-beli-pesan" + (teks ? (galat ? " rjd-beli-galat" : " rjd-beli-ok") : ""); }
+  ksKbPesanTampak_();
 }
 /** Cairkan = form buku kas terisi (Keluar, kategori pencairan, Pihak = orangnya). Jumlah & akun diisi orang; server menolak > saldo. */
 function ksTtCairkan_(nama) {
@@ -3184,6 +3399,17 @@ function ksTtCairkan_(nama) {
   ksPesan_("Form kas terisi untuk pencairan titipan gaji " + nama + " (saldo Rp " + ksRp(o.saldo || 0) + "). Isi jumlah & akun, lalu Simpan -- server menolak yang melebihi saldonya.", false);
   const f = document.getElementById("ks-in-jumlah"); if (f) { try { f.scrollIntoView({ block: "center" }); } catch (e) { /* browser tua */ } f.focus(); }
 }
+function ksTtAwalHtml_() {
+  const t = KS_KB.titipan || {}, E = ksEsc_, nama = KS_KB.namaBaku || [];
+  return '<div class="ks-kb-form" id="ks-tt-awal"><div class="ks-kb-form-judul" id="ks-kb-ml-judul">Saldo awal titipan gaji</div>' +
+    '<p class="ks-info">Gaji yang sudah ditabung <b>sebelum</b> ' + E(ksKbTgl_(KS_KB.mulaiKas || "")) + ' (di luar buku SIMPRO), per ' + E(ksKbTgl_(t.tanggalAwal || "")) + '. Satu angka per orang; yang sesudah itu dicatat otomatis saat Bayar gajian.</p>' +
+    '<div class="rjd-beli-form"><div class="rjd-beli-field"><label for="ks-tt-nama">Nama karyawan</label><select id="ks-tt-nama"><option value="">-- pilih nama --</option>' +
+    nama.map(function (n) { return '<option value="' + E(n) + '">' + E(n) + '</option>'; }).join("") + '</select></div>' +
+    '<div class="rjd-beli-field"><label for="ks-tt-jumlah">Saldo awal (Rp)</label><input id="ks-tt-jumlah" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>' +
+    '<label class="ks-sr-cek ks-tt-cek"><input id="ks-tt-ganti" type="checkbox"> ganti saldo awal yang sudah ada (yang lama dibatalkan; isi 0 untuk menghapusnya)</label>' +
+    '<div class="rjd-beli-aksi"><button type="button" class="ks-btn ks-btn-utama" data-aksi="tt-awal-simpan" id="ks-tt-simpan">Simpan saldo awal</button>' +
+    '<button type="button" class="ks-btn" data-aksi="ml-tutup">Batal</button></div></div>';
+}
 function ksTtAwalSimpan_() {
   if (KS_TT_AWAL.sibuk) return;
   const v = function (id) { const e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
@@ -3194,7 +3420,7 @@ function ksTtAwalSimpan_() {
   KS_TT_AWAL.sibuk = true; const b = document.getElementById("ks-tt-simpan"); if (b) { b.disabled = true; b.textContent = "Menyimpan..."; }
   ksKirim_("simpanSaldoAwalTitipan", { payload: payload }).then(function (d) {
     if (typeof rjdKunciLepas_ === "function") rjdKunciLepas_("ks-tt-awal");
-    KS_TT_AWAL = { buka: false, sibuk: false };
+    KS_TT_AWAL.sibuk = false; ksKbMlTutup_();
     KS_TT_PESAN = { teks: d.sudahTercatat ? "Saldo awal titipan " + (d.nama || x.nama) + " sudah tercatat (" + (d.no || "") + ")." :
       (d.jumlah ? "Saldo awal titipan " + (d.nama || x.nama) + " Rp " + ksRp(d.jumlah) + " tercatat (" + (d.no || "") + ")" + (d.dibatalkan ? ", menggantikan yang lama" : "") + "." : "Saldo awal titipan " + (d.nama || x.nama) + " dihapus."), galat: false };
     ksKbSegarkan_();
@@ -3205,23 +3431,28 @@ function ksTtAwalSimpan_() {
     ksTtPesan_(e && e.server ? String(e.message) : "Saldo awal tidak sampai ke server -- sambungan terputus. Tekan Simpan lagi (aman: tidak tercatat dua kali).", true);
   });
 }
-/** Menggambar ulang KARTU TITIPAN saja: form "Catat kasbon baru" / panel saldo awal kasbon yang sedang diisi di kartu atas tidak ikut dibuang. */
-function ksTtGambar_() {
-  const k = document.getElementById("ks-tt-kartu"); if (!k) { ksKasbonRender_(); return; }
-  k.outerHTML = ksTtHtml_();
-  const s = document.getElementById("ks-tt-nama"); if (s && typeof ksKomboPasang_ === "function") ksKomboPasang_(s);   // nama dicari dengan mengetik (kombo v449)
-}
+/** Menggambar ulang KARTU TITIPAN saja: kartu kasbon di atasnya (baris yang terbuka, kotak cari) tidak ikut dibongkar. */
+function ksTtGambar_() { const k = document.getElementById("ks-tt-kartu"); if (k) k.outerHTML = ksTtHtml_(); else ksKasbonRender_(); }
 /** Klik di bagian titipan (dipanggil ksKbKlik_). true = sudah ditangani. */
 function ksTtKlik_(a, t) {
-  if (a === "tt-buka") { const n = t.getAttribute("data-nama"); KS_TT_BUKA = KS_TT_BUKA === n ? "" : n; ksTtGambar_(); return true; }
+  if (a === "tt-buka") { const n = t.getAttribute("data-nama"); const fokus = t.contains(document.activeElement); KS_TT_BUKA = KS_TT_BUKA === n ? "" : n; ksTtGambar_(); if (fokus) ksKbFokusNama_("ks-tt-orang", n); return true; }
   if (a === "tt-cair") { ksTtCairkan_(t.getAttribute("data-nama")); return true; }
-  if (a === "tt-awal-buka") { KS_TT_AWAL = { buka: true, sibuk: false }; KS_TT_PESAN = null; ksTtGambar_(); const j = document.getElementById("ks-tt-jumlah"); if (j) j.inputMode = "decimal"; return true; }
-  if (a === "tt-awal-tutup") { KS_TT_AWAL = { buka: false, sibuk: false }; KS_TT_PESAN = null; ksTtGambar_(); return true; }
+  if (a === "tt-awal-buka") {
+    if (ksKbSibuk_()) return true;
+    ksKbMlBuka_(ksTtAwalHtml_());
+    const s = document.getElementById("ks-tt-nama"); if (typeof ksKomboPasang_ === "function") ksKomboPasang_(s);   // nama dicari dengan mengetik (kombo v449)
+    const c = document.getElementById("ks-tt-nama-cari") || s; c.focus(); return true;
+  }
   if (a === "tt-awal-simpan") { ksTtAwalSimpan_(); return true; }
   return false;
 }
 
 // ---------- pendengar (satu per wadah) ----------
+/** Barisnya digambar ulang saat dibuka / ditutup: fokus papan tik dikembalikan ke nama yang sama. */
+function ksKbFokusNama_(id, nama) {
+  const b = Array.prototype.filter.call(document.querySelectorAll("#" + id + " > tbody > tr[data-nama]"), function (x) { return x.getAttribute("data-nama") === nama; })[0];
+  const t = b && b.querySelector(".ks-kb-nama"); if (t) t.focus({ preventScroll: true });
+}
 function ksKbKlik_(e) {
   const t = e.target && e.target.closest ? e.target.closest("[data-aksi]") : null; if (!t) return;
   const a = t.getAttribute("data-aksi");
@@ -3229,40 +3460,49 @@ function ksKbKlik_(e) {
   if (a === "muat") { KS_KB = null; KS_KB_STATUS = ""; KS_KB_PESAN = null; ksKasbonMuat(); }
   else if (a === "sub") { KS_KB_SUB = t.getAttribute("data-sub"); ksKasbonRender_(); }
   else if (a === "buka") {
-    const n = t.getAttribute("data-nama"); KS_KB_BUKA = KS_KB_BUKA === n ? "" : n;
+    const n = t.getAttribute("data-nama"), fokus = t.contains(document.activeElement); KS_KB_BUKA = KS_KB_BUKA === n ? "" : n;
     const w = document.getElementById("ks-kb-orang-tabel"); if (w) w.innerHTML = ksKbOrangTabel_();
+    if (fokus) ksKbFokusNama_("ks-kb-orang", n);
   }
-  else if (a === "form") { KS_KB_FORM = true; KS_KB_PESAN = null; ksKasbonRender_(); const c = document.getElementById("ks-kb-nama-cari") || document.getElementById("ks-kb-nama"); if (c) c.focus(); }
-  else if (a === "tutup-form") { KS_KB_FORM = false; ksKasbonRender_(); }
+  else if (a === "lihat-tanpa") { const k = document.getElementById("ks-kb-tanpa"); if (k) k.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  else if (a === "form") ksKbFormBuka_();
+  else if (a === "ml-tutup") ksKbMlTutup_();
   else if (a === "simpan") ksKbSimpan_();
   else if (a === "tunai") ksKbBayarTunai_(t.getAttribute("data-nama"));
   else if (a === "cetak") ksKbCetak_(t.getAttribute("data-cetak"));
   else if (a === "salin") ksKbSalin_();
-  else if (a === "rencana") ksKbUbahRencana_(t.getAttribute("data-no"));
+  else if (a === "rencana") ksKbCicBuka_(t.getAttribute("data-no"));
   else if (a === "batal") ksKbBatal_(t.getAttribute("data-no"));
-  else if (a === "awal-buka") { KS_KB_AWAL.buka = true; KS_KB_FORM = false; ksKasbonRender_(); const x = document.getElementById("ks-kb-awal-teks"); if (x) x.focus(); }
-  else if (a === "awal-tutup") { KS_KB_AWAL = { buka: false, teks: "", tanggal: "", hasil: null, sibuk: "", ganti: false }; ksKasbonRender_(); }
+  else if (a === "awal-buka") {
+    if (ksKbSibuk_()) return;
+    KS_KB_AWAL.hasil = null; ksKbMlBuka_(ksKbAwalHtml_(), true); document.getElementById("ks-kb-awal-teks").focus();
+  }
   else if (a === "awal-pratinjau") ksKbAwalPratinjau_();
   else if (a === "awal-simpan") ksKbAwalSimpan_();
 }
+/** Kotak cari & centang lunas menulis ulang TABELNYA saja, jadi fokus kotak carinya tetap. */
+function ksKbTabelUlang_() {
+  const o = document.getElementById("ks-kb-orang-tabel"), p = document.getElementById("ks-kb-pinjaman-tabel");
+  if (o) o.innerHTML = ksKbOrangTabel_(); if (p) p.innerHTML = ksKbPinjamanIsi_();
+}
 function ksKbKetik_(e) {
   const id = e.target && e.target.id;
-  if (id === "ks-kb-cari") { KS_KB_CARI = e.target.value; const w = document.getElementById("ks-kb-orang-tabel"); if (w) w.innerHTML = ksKbOrangTabel_(); return; }
+  if (id === "ks-kb-cari") { KS_KB_CARI = e.target.value; ksKbTabelUlang_(); return; }
   if (id === "ks-kb-awal-teks" || id === "ks-kb-awal-tanggal") {   // isian berubah sesudah pratinjau = pratinjaunya dibuang (Simpan ikut hilang)
     ksKbAwalBaca_();
     if (KS_KB_AWAL.hasil) { KS_KB_AWAL.hasil = null; const w = document.getElementById("ks-kb-awal-hasil"); if (w) w.innerHTML = '<p class="ks-info" id="ks-kb-awal-basi">Daftar berubah -- tekan Pratinjau lagi.</p>'; }
     return;
   }
-  if (id && id.indexOf("ks-kb-") === 0 && document.getElementById("ks-kb-form")) ksKbFormRingkas_();
+  if (id && id.indexOf("ks-kb-cic-") === 0) ksKbCicKetik_();
+  else if (id && id.indexOf("ks-kb-") === 0 && document.getElementById("ks-kb-form")) ksKbFormRingkas_();
 }
 function ksKbUbah_(e) {
   const id = e.target && e.target.id;
   if (id === "ks-kb-awal-ganti") { KS_KB_AWAL.ganti = !!e.target.checked; const w = document.getElementById("ks-kb-awal-hasil"); if (w) w.innerHTML = ksKbAwalHasilHtml_(); return; }
   if (id === "ks-kb-awal-tanggal") { ksKbAwalBaca_(); if (KS_KB_AWAL.hasil) { KS_KB_AWAL.hasil = null; const w = document.getElementById("ks-kb-awal-hasil"); if (w) w.innerHTML = '<p class="ks-info" id="ks-kb-awal-basi">Daftar berubah -- tekan Pratinjau lagi.</p>'; } return; }
   if (id === "ks-kb-lunas") {
-    KS_KB_LUNAS = !!e.target.checked;
-    if (KS_KB_SUB === "orang") { const w = document.getElementById("ks-kb-orang-tabel"); if (w) w.innerHTML = ksKbOrangTabel_(); } else ksKasbonRender_();
-    return;
+    KS_KB_LUNAS = !!e.target.checked; ksKbTabelUlang_(); return;
   }
-  if (id && id.indexOf("ks-kb-") === 0 && document.getElementById("ks-kb-form")) ksKbFormRingkas_();
+  if (id && id.indexOf("ks-kb-cic-") === 0) ksKbCicKetik_();
+  else if (id && id.indexOf("ks-kb-") === 0 && document.getElementById("ks-kb-form")) ksKbFormRingkas_();
 }
