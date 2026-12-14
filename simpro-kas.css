@@ -42,18 +42,57 @@
 .ks-minus { color: #8f2c22; }
 .ks-saldo-info { font-size: 12px; color: var(--ink-soft, #5F6B7A); margin: 0 4px 14px; }
 
-/* ---------- form ---------- */
-/* v449: overflow:hidden DICABUT -- ia memotong daftar kategori yang melayang (lihat blok v441 di bawah). Peninggalan unggahan pertama
-   tanpa alasan tertulis; tidak ada anak berlatar yang perlu dipotong sudut bulatnya (diukur jalan160 L & AUDIT). */
-.ks-form-wrap { background: #fff; border: 1px solid var(--line, #E5E0D6); border-radius: 14px; margin-bottom: 14px; }
-.ks-form-wrap { scroll-margin-top: 132px; }   /* Koreksi menggulir ke sini: kepala halaman 68 + kartu tab 52 + jarak 12 */
-.ks-form-wrap > summary { list-style: none; cursor: pointer; padding: 11px 16px; font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 13.5px; color: var(--navy, #17212F); display: flex; align-items: center; gap: 8px; }
+/* ---------- form: MELAYANG (Femri 14 Des 2026) ----------
+   Perilakunya di simpro-kas.js, blok "FORM CATAT TRANSAKSI MELAYANG". Di bawah 1250 px lembar dari dasar layar dengan latar redup, di atasnya kartu di kanan
+   bawah dan daftarnya menyempit. Batasnya sama dengan KS_CATAT_LEBAR di JS dan terukur: tabel buku kas paling sempit 689 px (tanpa cadangan kolom
+   tindakan), kartunya 470, jaraknya 16, tepi halaman 20 + 20, bilah gulir Windows 15 = 1230. */
+#ks-isi > .ks-form-wrap, #ks-catat { display: none; }   /* yang pertama: markup template sebelum dipindah JS. Buku kas yang gagal dimuat tidak menawarkan form tanpa akun */
+body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; }
+#ks-catat::-webkit-scrollbar { display: none; }
+.ks-form-wrap { position: relative; flex: none; background: #fff; }
+.ks-form-wrap > summary { display: block; list-style: none; padding: 14px 56px 10px 18px; font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.3; color: var(--navy, #17212F); pointer-events: none; }
 .ks-form-wrap > summary::-webkit-details-marker { display: none; }
-.ks-form-wrap > summary::before { content: "+"; font-size: 16px; line-height: 1; width: 14px; }
-.ks-form-wrap[open] > summary::before { content: "\2013"; }
-/* Satu kisi untuk kedua baris isian (Femri 13 Des 2026): .ks-form-baris template dilebur (display: contents), jadi kolom atas dan bawah sejajar dan
-   semua kotak setinggi. Laptop empat kolom, tablet dua, HP Tanggal | Akun lalu satu isian per baris. */
-.ks-form { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .9fr); gap: 14px; padding: 4px 18px 18px; }
+#ks-catat-silang { position: absolute; top: 4px; right: 8px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--navy, #172134); cursor: pointer; }
+#ks-catat-silang > svg { width: 16px; height: 16px; stroke-width: 1.3; }   /* ikon silang label saringan (12 px) dibesarkan: garisnya ikut menebal kalau tidak ditahan */
+#ks-catat-tombol { float: right; position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 18px 0 14px; border: 1px solid var(--navy, #172134); border-radius: 9999px; background: var(--navy, #172134); color: #fff; box-shadow: 0 2px 6px rgba(15, 22, 35, .18);
+  font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }   /* z-index: #ks-saring di belakangnya position: relative selebar halaman dan menelan kliknya */
+#ks-catat-tombol > svg { width: 17px; height: 17px; }
+#ks-catat-tombol:focus-visible, #ks-catat-silang:focus-visible { outline: 2px solid var(--navy, #172134); outline-offset: 2px; }
+@media (hover: hover) { #ks-catat-tombol:hover { background: var(--navy-soft, #2A3754); } #ks-catat-silang:hover { background: var(--cream, #F6F1E7); } }
+@media (min-width: 1001px) and (pointer: coarse) { #ks-catat-tombol { height: 42px; } }   /* setinggi kotak cari di sebelahnya */
+#ks-buku tr.ks-r-koreksi > td { background: #EEF3FB; }   /* baris yang sedang dikoreksi: warna bilah koreksi di formnya */
+
+@media screen and (max-width: 1249.98px) {   /* ,98: lebar jendela bisa pecahan (Windows berskala 125 %), dan di antara dua batas bulat halamannya terkunci tanpa lembar */
+  html.ks-catat-kunci { overflow: hidden; overscroll-behavior: none; }   /* di html, bukan body: global.css memberi html overflow-x sendiri. none: lembar yang ditarik ke bawah tidak memuat ulang halaman beserta isiannya */
+  body.ks-catat-buka #ks-catat { z-index: 60; top: var(--ks-catat-y, 0px); left: 0; right: 0; height: var(--ks-catat-t, 100dvh); }   /* di atas kepala halaman (40), di bawah kotak Cari (300) */
+  body.ks-catat-buka #ks-catat::before { content: ""; position: fixed; z-index: -1; inset: 0; background: rgba(15, 22, 35, .5); }
+  #ks-catat > .ks-form-wrap { box-sizing: border-box; width: 100%; max-width: 620px; margin: auto auto 0; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 34px rgba(15, 22, 35, .22); }
+}
+@media screen and (max-width: 1000px) {   /* HP dan tablet: tombolnya menetap di kanan bawah */
+  #ks-catat-tombol { position: fixed; z-index: 13; right: 14px; bottom: 16px; height: 44px; padding: 0 17px 0 14px; font-size: 13.5px; box-shadow: 0 8px 22px rgba(15, 22, 35, .34); }   /* 13: di bawah alas kartu saringan (14), jadi "Tampilkan N transaksi" di dasar layar tidak tertimpa. Baris total tetap bisa digulir ke atasnya: ruang bawah .ks-wrap lebih tinggi daripada tombol ini dengan jaraknya */
+  .ks-catat-sisa { display: none; }
+  #rjd-cari-kabar { bottom: 72px; }
+  #ks-buku tr.ks-r-buka .ks-aksi-isi { z-index: 13; }   /* bilah tindakan baris di dasar layar: di atas tombol ini, kalau tidak Batalkan dan silangnya tertimpa */
+}
+@media screen and (min-width: 1250px) {
+  body.ks-catat-buka #ks-catat { z-index: 35; right: 20px; bottom: 16px; box-sizing: border-box; width: 470px; max-height: calc(100vh - 96px); border: 1px solid var(--line, #E5E0D6); border-radius: 16px; background: #fff; box-shadow: 0 20px 60px rgba(15, 22, 35, .28), 0 2px 8px rgba(15, 22, 35, .12); }
+  .ks-tabbilah:has(.ks-periode.buka) { z-index: 36; }   /* kartu pilihan bulan membuka di tempat yang sama */
+  body.ks-catat-buka #ks-catat-tombol { visibility: hidden; }
+  body.ks-catat-buka :is(#ks-peringatan, #ks-pra-tulis, #ks-arsip-bilah, .rjd-snap-bar, #ks-saring, #ks-buku) { margin-right: max(0px, 506px - max(20px, (100vw - 1375px) / 2)); }   /* 506 = kartu dengan kedua jaraknya; yang dikurangkan = tepi halaman yang sudah ada */
+}
+@media screen and (min-width: 1250px) and (max-width: 1535px) { body.ks-catat-buka #ks-buku td.ks-td-aksi { width: auto; min-width: 0; } }   /* 216 px cadangannya dipakai kolom kategori; bilah tindakan yang dibuka menimpa Jumlah barisnya sendiri, seperti di layar 1100 px ke bawah */
+@media (prefers-reduced-motion: no-preference) {
+  body.ks-catat-buka #ks-catat::before { animation: ksCatatRedup .2s ease-out; }
+  #ks-catat > .ks-form-wrap { animation: ksCatatNaik .2s ease-out; }
+}
+@keyframes ksCatatRedup { from { opacity: 0; } }
+@keyframes ksCatatNaik { from { opacity: 0; transform: translateY(40px); } }
+
+/* v449: form ini tidak ber-overflow:hidden -- daftar kategorinya melayang di atas isian berikutnya. Sejak formnya melayang, yang membatasi tinggi daftar itu
+   ksKatRuang_ (dasar form yang terlihat), dijaga jalan160 L dan jalan221.
+   Satu kisi untuk kedua baris isian (Femri 13 Des 2026): .ks-form-baris template dilebur (display: contents), jadi kolom atas dan bawah sejajar dan
+   semua kotak setinggi. Dua kolom; HP Tanggal | Akun lalu satu isian per baris. */
+.ks-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; padding: 2px 18px 18px; }
 .ks-form-baris { display: contents; }
 .ks-form > .ks-arah, .ks-form-aksi { grid-column: 1 / -1; }
 .ks-form label { display: flex; flex-direction: column; align-self: start; gap: 5px; font-size: 12px; line-height: 16px; color: var(--ink-soft, #5F6B7A); min-width: 0; }
@@ -68,22 +107,18 @@
 /* Jenis transaksi SATU BARIS, di HP juga (Femri 13 Des 2026). Lingkaran radionya tidak digambar -- yang terpilih sudah terisi navy -- tetapi
    kotaknya tetap ada selebar pilnya: papan tik, pembaca layar dan ketukan tetap mengenai radio yang asli. */
 .ks-form .ks-arah { flex-wrap: nowrap; }
-.ks-form .ks-arah label { position: relative; justify-content: center; padding: 8px 16px; white-space: nowrap; }
+.ks-form .ks-arah label { position: relative; flex: 1 1 auto; box-sizing: border-box; justify-content: center; min-height: 34px; padding: 0 2px; white-space: nowrap; }
+.ks-arah-sisa { display: none; }   /* "Transfer antar-akun": empat pilihan sebaris */
 .ks-form .ks-arah input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ks-form .ks-arah label:has(input:focus-visible) { outline: 2px solid var(--navy, #17212F); outline-offset: 2px; }
-@media (max-width: 571px) {
-  .ks-form .ks-arah { gap: 5px; }
-  .ks-form .ks-arah label { flex: 1 1 auto; box-sizing: border-box; min-height: 38px; padding: 0 2px; }
-  .ks-arah-sisa { display: none; }
-}
+@media (max-width: 571px) { .ks-form .ks-arah { gap: 5px; } .ks-form .ks-arah label { min-height: 38px; } }
 /* v441: kategori dicari dengan mengetik (ksPasangCariKategori_). <select> asli tetap ada sebagai sumber nilai, disembunyikan
    VISUAL (bukan display:none -- select_option & jalur .value tetap bekerja). (0,2,1) mengalahkan .ks-form select (0,1,1).
-   v449: daftar MELAYANG di bawah kotaknya (dulu ikut aliran dan mendorong seluruh baris form ~400 px). z-index 15: di atas isi form &
-   tabel di bawahnya, di BAWAH bilah tab melekat (20) dan header (40) -- daftar yang menutupi bilah tab saat digulir terbaca rusak. */
+   v449: daftar MELAYANG di bawah kotaknya (dulu ikut aliran dan mendorong seluruh baris form ~400 px). z-index 15: di atas isi form. */
 .ks-f-kat { position: relative; }
 .ks-form select.ks-kat-asli { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
 .ks-kat-cari-wrap { position: relative; }
-.ks-kat-daftar { position: absolute; z-index: 15; top: calc(100% + 4px); left: 0; right: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--line, #E5E0D6); border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgba(23, 33, 52, .16); }
+.ks-kat-daftar { position: absolute; z-index: 15; top: calc(100% + 4px); left: -2px; right: -2px; max-height: 320px; overflow-y: auto; border: 1px solid var(--line, #E5E0D6); border-radius: 10px; background: linear-gradient(#fff, #fff); box-shadow: 0 10px 28px rgba(23, 33, 52, .16); }   /* 2 px lebih lebar dan latar gradien: di layar berskala pecahan tulisan form dan tepi tombol Simpan di belakangnya tembus sebagai garis rambut di tepi kiri */
 .ks-kat-opsi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--line, #E5E0D6); }
 .ks-kat-opsi:last-child { border-bottom: 0; }
 .ks-kat-opsi.aktif, .ks-kat-opsi:hover { background: var(--cream, #F6F1E7); }
@@ -91,14 +126,13 @@
 .ks-kat-akun { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--ink-soft, #5F6B7A); }
 .ks-kat-ket { flex: 1 1 100%; font-size: 11.5px; line-height: 1.4; color: var(--ink-soft, #5F6B7A); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ks-kat-kosong { padding: 8px 10px; font-size: 12px; color: var(--ink-soft, #5F6B7A); }
-.ks-f-ket { grid-column: span 2; }
 .ks-form .ks-f-rp input { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 /* "+ Ref" | "Foto bukti": isian yang jarang dipakai. Kolomnya mengikuti isi, jadi tombol yang tinggal satu mengisi barisnya. */
-.ks-form-opsi { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 8px; align-self: end; align-items: start; }
+.ks-form-opsi { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 14px; align-self: end; align-items: start; }
+.ks-form-opsi:not(.foto-saja) { grid-column: 1 / -1; }   /* keduanya = sebaris penuh, sejajar kolom di atasnya; sesudah Ref dibuka fotonya di sebelah kotak Ref */
 .ks-tambah { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 38px; padding: 4px 10px; border: 1px dashed #85795E; border-radius: 10px; background: #FCFAF5;
   font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--navy, #172134); cursor: pointer; }
 .ks-tambah > svg { flex: 0 0 auto; width: 16px; height: 16px; }
-#ks-ref-buka, .ks-bukti-nama { white-space: nowrap; }   /* kolomnya tinggal 185 px di laptop 1.001 px */
 .ks-tambah.siap { border: 1px solid #2F6B3A; background: #F1F7F2; color: #2F6B3A; }
 .ks-tambah.galat { border: 1px solid #8f2c22; background: #FBF0EE; color: #8f2c22; }
 .ks-form .ks-tambah .ks-bukti-info { font-size: inherit; color: inherit; overflow-wrap: anywhere; }
@@ -107,26 +141,29 @@
 .ks-f-bukti > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }   /* berkasnya tetap diketuk langsung; rupanya .ks-tambah di bawahnya */
 .ks-tambah:focus-visible, .ks-f-bukti > input:focus-visible + .ks-tambah { outline: 2px solid var(--navy, #172134); outline-offset: 2px; }
 @media (hover: hover) { .ks-tambah:not(.siap):not(.galat):hover, .ks-f-bukti:hover > .ks-tambah:not(.siap):not(.galat) { background: #F3EEE3; border-color: var(--navy, #172134); } }
-@media (max-width: 1000px) {
-  .ks-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ks-f-ket { grid-column: auto; }
-  .ks-form-opsi { gap: 14px; }
-  .ks-form-opsi:not(.foto-saja) { grid-column: 1 / -1; }
-}
 @media (max-width: 571px) {
-  .ks-form { gap: 11px 10px; padding: 2px 16px 16px; }
+  .ks-form-wrap > summary { padding-left: 16px; }
+  .ks-form-wrap > .ks-koreksi-bar { margin-left: 16px; margin-right: 16px; }
+  #ks-koreksi-batal { margin-left: 0; }   /* di HP ia turun ke barisnya sendiri: rata dengan tulisan di atasnya */
+  .ks-form { gap: 11px 10px; padding: 2px 16px 10px; }
   .ks-form-baris > .ks-form-opsi { grid-column: 1 / -1; gap: 10px; }
   .ks-form-baris > label:not(.ks-f-tgl, .ks-f-akun), .ks-form-baris > #ks-in-tujuan-wrap { grid-column: 1 / -1; }
-  .ks-form-aksi > .ks-btn-utama { width: 100%; min-height: 44px; font-size: 14px; }
 }
 /* Lantai 16px: di bawahnya iOS memperbesar halaman saat kotaknya disentuh (PF-12). Layar sentuh selebar apa pun, dan HP. */
 @media (max-width: 760px), (pointer: coarse) {
   .ks-form select, .ks-form input[type=text], .ks-form input[type=date] { height: 42px; font-size: 16px; }
   .ks-form .ks-f-rp input { font-size: 18px; }
-  .ks-tambah { min-height: 42px; }
+  .ks-tambah, .ks-form-aksi > .ks-btn-utama { min-height: 42px; }
 }
 @media (max-width: 571px) { .ks-form select { padding: 0 24px 0 11px; background-position: right 9px center; } }
-.ks-form-aksi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ks-form-aksi { display: flex; align-items: center; gap: 12px; }
+.ks-form-aksi > .ks-btn { flex: none; }
+#ks-form-pesan { width: auto; min-width: 0; margin: 0 0 0 auto; }
+@media (max-width: 571px) {   /* pesannya di bawah tombol, di ruang yang sudah disediakan: tombolnya tidak bergerak saat jawabannya datang */
+  .ks-form-aksi { display: grid; grid-template-rows: auto minmax(18px, auto); gap: 6px; }
+  .ks-form-aksi > .ks-btn-utama { width: 100%; min-height: 44px; font-size: 14px; }
+  #ks-form-pesan { margin: 0; line-height: 18px; }
+}
 /* GARIS NAVY (Femri 10 Des 2026, "Kas + Cutting"; dipilih dari pratinjau sekarang / garis navy / krem). Laporan Femri: tombol Kas kurang
    jelas. Terukur di v502: tombol putih di kartu putih bergaris var(--line) = garis 1,23 - 1,46 : 1 terhadap latarnya, di bawah ambang
    batas komponen WCAG 1.4.11 (3 : 1); 382 dari 422 tombol yang tampak di lima tab. Sekarang isi putih + garis navy-soft #2A3754
@@ -284,7 +321,7 @@
 .ks-ubah-alasan { flex: 1 1 260px; } .ks-ubah-alasan input { width: 100%; }
 .ks-ubah-panel input:disabled { background: #F3F1EC; color: var(--ink-soft, #5F6B7A); cursor: not-allowed; }
 .ks-ubah-catatan { flex: 1 1 100%; }
-.ks-koreksi-bar { background: #EEF3FB; border: 1px solid #CFD6E4; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 12.5px; color: #2F4A7A; line-height: 1.6; }
+.ks-koreksi-bar { margin: 0 18px 12px; padding: 8px 12px; background: #EEF3FB; border: 1px solid #CFD6E4; border-radius: 12px; font-size: 12.5px; color: #2F4A7A; line-height: 1.5; }
 .ks-btn-kecil-netral { padding: 3px 8px; font-size: 11px; margin-left: 6px; }
 .ks-tabel-arus td:first-child { min-width: 180px; }
 .ks-r-grup td { background: #F6F3EC; font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft, #5F6B7A); }
@@ -314,7 +351,7 @@
   .ks-saring .ks-kombo { flex: 1 1 40%; }   /* pilihan klien di Biaya per PO: tanpa ini bilahnya tiga baris di HP */
 }
 @media print {
-  .db-header, .ks-form-wrap, .bg-canvas, .hero, .ks-bulan button, .ks-saring { display: none !important; }
+  .db-header, #ks-catat, #ks-catat-tombol, .bg-canvas, .hero, .ks-bulan button, .ks-saring { display: none !important; }
 }
 
 /* @K17 WK-5 (v362): bilah "angka di bawah dari SEBELUM perubahan terakhir". Disuntik JS sebagai
@@ -643,11 +680,11 @@ tr.ks-r-buka .ks-aksi-isi .ks-btn-ubah, tr.ks-r-buka .ks-aksi-isi .ks-btn-koreks
      persis #lo-app. Tanpa ini gradasi & bentuk melayang digambar DI ATAS kartu putih dan kartunya tampak tembus. Konsekuensi
      tumpukan (terukur, jalan191 L1 / L2): bilah tab menempel (z 20) dan daftar melayang (z 15) kini bertumpuk DI DALAM .ks-wrap, jadi
      terhadap kepala halaman (z 40) dan menu (z 79+) mereka tetap di bawah seperti sebelumnya. Yang
-     position:fixed di dalam .ks-wrap = alas kartu pilihan bulan (.ks-periode.buka::after) dan alas saringan (#ks-saring.buka::before), dan keduanya memang di bawah kepala halaman; kalau
-     suatu hari ditambah modal, taruh di body. */
+     position:fixed di dalam .ks-wrap = alas kartu pilihan bulan (.ks-periode.buka::after) dan alas saringan (#ks-saring.buka::before), serta form melayang bentuk kartu (#ks-catat di laptop); ketiganya memang di bawah
+     kepala halaman. Bentuk lembarnya menutupi kepala halaman, jadi ksCatatSuai_ memindahkannya ke body. */
   .ks-wrap { position: relative; z-index: 1; }
   /* semua kartu: sudut & bayangan kartu Laporan SPT */
-  .ks-kartu, .ks-saldo-kartu, .ks-form-wrap, .ks-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
+  .ks-kartu, .ks-saldo-kartu, .ks-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
   .ks-tabel th {
     font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
     color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6);

@@ -7478,7 +7478,7 @@ var RJD_CARI_TUJUAN = [
   ["kas-tab-laporan", "/p/kas.html", "Buku Kas \u203A Laporan & KPI", "arus kas, margin, biaya po", [["f", "ksPilihTab", "laporan"]]],
   ["kas-tab-beli", "/p/kas.html", "Buku Kas \u203A Pembelian & stok", "supplier, utang, persediaan", [["f", "ksPilihTab", "beli"]], {"p": "full|finance"}],
   ["kas-saldo", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Saldo per akun", "saldo bank, saldo kas", [["f", "ksPilihTab", "buku"], ["g", "#ks-saldo"]]],
-  ["kas-catat", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Catat transaksi", "uang masuk, uang keluar, pindah akun, kategori, foto bukti", [["f", "ksPilihTab", "buku"], ["g", "#ks-form-wrap"]]],
+  ["kas-catat", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Catat transaksi", "uang masuk, uang keluar, pindah akun, kategori, foto bukti", [["f", "ksPilihTab", "buku"], ["f", "ksCatatBuka_"]]],
   ["kas-saring", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Saring buku kas", "cari transaksi, filter kas, kategori, rentang tanggal", [["f", "ksPilihTab", "buku"], ["g", "#ks-saring"]]],
   ["kas-tabel-buku", "/p/kas.html", "Buku Kas \u203A Buku kas \u203A Tabel buku kas", "daftar transaksi, koreksi, batalkan transaksi", [["f", "ksPilihTab", "buku"], ["g", "#ks-buku"]]],
   ["kas-kasbon-buku", "/p/kas.html", "Buku Kas \u203A Kasbon \u203A Buku kasbon karyawan", "sisa kasbon, catat kasbon baru, saldo awal kasbon", [["f", "ksPilihTab", "kasbon"], ["g", "#ks-kasbon"]], {"p": "full|finance"}],

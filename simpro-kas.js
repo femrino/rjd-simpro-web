@@ -114,6 +114,7 @@ function ksSaldoBulan_() {
 function ksShow(id) {
   ["ks-login-box", "ks-loading", "ks-isi"].forEach(function (x) { const el = document.getElementById(x); if (el) el.classList.add("hidden"); });
   const t = document.getElementById(id); if (t) t.classList.remove("hidden");
+  if (id !== "ks-isi") ksCatatTutup_();   // form melayang ada di luar #ks-isi: sesudah Keluar ia tidak boleh tertinggal di atas layar masuk
 }
 function ksNamaAkun(kode) {
   const a = (KS_DATA && KS_DATA.akun || []).filter(function (x) { return x.kode === kode; })[0];
@@ -129,7 +130,7 @@ function ksSimpanSesi_(token) {
 }
 function ksHandleGoogleLogin(response) { KS_ID_TOKEN = response.credential; ksSimpanSesi_(response.credential); ksMulai(); }
 function ksLogout() {
-  KS_ID_TOKEN = null; try { localStorage.removeItem("db_session"); } catch (e) { /* private mode */ }
+  KS_ID_TOKEN = null; KS_MUAT_URUT++; try { localStorage.removeItem("db_session"); } catch (e) { /* private mode */ }   // urut naik: jawaban getKas yang masih di jalan dibuang, tidak membuka buku kas lagi di layar masuk
   if (typeof google !== "undefined" && google.accounts) google.accounts.id.disableAutoSelect();
   const b = document.getElementById("ks-nav-logout"); if (b) b.classList.add("hidden");
   ksShow("ks-login-box");
@@ -250,6 +251,7 @@ function ksBilahPraTulis_(pasang) {
 }
 
 function ksMuat(bulan, opsi) {
+  if (!KS_ID_TOKEN) return Promise.resolve();   // Keluar ditekan selagi catatannya dikirim: baca-ulang sesudahnya tidak dijalankan
   const urut = ++KS_MUAT_URUT;
   if (opsi && opsi.sesudahTulis) KS_PRA_TULIS = true;
   // v229r2: `null` EKSPLISIT = jangan pakai KS_BULAN, biar server memilih bulan
@@ -259,6 +261,7 @@ function ksMuat(bulan, opsi) {
   const gen = KS_INGATAN_GEN;
   return ksKirim_("getKas", { bulan: (bulan === null ? undefined : (bulan || KS_BULAN || undefined)) })
     .then(function (d) {
+      d.diterima = Date.now();   // ikut ke salinan halaman dan ke ingatan per bulan; dipakai ksHariIni_
       // v406: disimpan juga kalau sudah disusul -- jawabannya tetap benar untuk bulannya -- KECUALI ingatan dibuang sesudah dikirim.
       // Jawaban yang lebih TUA (nomor urut lebih kecil) tidak boleh menimpa yang lebih baru untuk bulan yang sama (@K17 WK-5 lomba).
       if (gen === KS_INGATAN_GEN && d && d.bulan && !(KS_INGATAN[d.bulan] && KS_INGATAN[d.bulan].urut > urut)) KS_INGATAN[d.bulan] = { d: d, t: Date.now(), urut: urut };
@@ -338,7 +341,7 @@ function ksRender() {
  * menelusuri tiap klik tab). Alamat menang atas ingatan: tautan yang dikirim orang harus membuka tab yang disebutnya.
  * ========================================================================== */
 const KS_TAB_PETA = [
-  ["buku", "Buku kas", ["ks-saldo", "ks-saldo-info", "ks-form-wrap", "ks-saring", "ks-buku"]],
+  ["buku", "Buku kas", ["ks-saldo", "ks-saldo-info", "ks-catat-tombol", "ks-saring", "ks-buku"]],   // formnya sendiri melayang (#ks-catat), ditutup ksPilihTab
   ["kasbon", "Kasbon", ["ks-kasbon"]],   // Buku Kasbon (RANCANGAN-GAJI-KASBON 6, Femri 28 Nov 2026)
   ["tutup", "Tutup bulan", ["ks-rekon", "ks-jurnal", "ks-laporan"]],
   ["laporan", "Laporan & KPI", ["ks-kpi", "ks-arus-judul", "ks-arus", "ks-biaya"]],
@@ -379,7 +382,7 @@ function ksTabPasangBilah_() {
     const per = document.getElementById("ks-peringatan");
     const sesudah = (per && per.parentNode === isi) ? per.nextSibling : isi.firstChild;
     isi.insertBefore(jangkar, sesudah); isi.insertBefore(bilah, sesudah);
-    if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("hashchange", function () { const t = ksTabDariAlamat_(); if (t && t !== KS_TAB) ksPilihTab(t); });
+    if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("hashchange", function () { const t = ksTabDariAlamat_() || (location.hash ? null : "buku"); if (t && t !== KS_TAB) ksPilihTab(t); });   // tanpa nama tab: mundur ke entri form melayang, yang hanya dibuka di Buku kas
   }
   // .ks-bulan (template) pindah SEKALI ke bilah; ksPasangPilihBulan_ mencari judulnya lewat id, jadi tempatnya bebas.
   const bulan = isi.querySelector(":scope > .ks-bulan"); if (bulan) bilah.appendChild(bulan);
@@ -408,10 +411,11 @@ function ksTerapkanTab_() {
   const tanpaBulan = KS_TAB === "beli" || KS_TAB === "kasbon", bulan = bilah.querySelector(".ks-bulan");   // kasbon: rekap per hari ini, tidak berbulan
   if (bulan) { bulan.classList.toggle("ks-bulan-mati", tanpaBulan); bulan.querySelectorAll(":scope > .ks-btn, #ks-periode-tombol").forEach(function (b) { b.disabled = tanpaBulan; }); }
 }
-/** Pindah tab. opsi.tanpaGulir: pemanggil akan menggulir sendiri (mis. Bayar tagihan -> form kas). */
-function ksPilihTab(t, opsi) {
+/** Pindah tab. Dipanggil juga oleh yang membuka form kas dari tab lain (Bayar tagihan, kasbon tunai, pencairan titipan). */
+function ksPilihTab(t) {
   if (!KS_TAB_ALAMAT[t] || !ksTabBoleh_(t)) return;
   const ganti = t !== KS_TAB; KS_TAB = t;
+  if (t !== "buku" || ksCatatLembar_()) ksCatatTutup_(t !== "buku");   // sebelum alamatnya ditulis (ksCatatJejakLepas_). Lembar di HP menutupi halaman yang dituju kotak Cari
   try { localStorage.setItem(KS_TAB_SIMPAN, t); } catch (e) { /* penyimpanan diblokir: tab tidak diingat, halaman tetap jalan */ }
   try { if (history.replaceState) history.replaceState(null, "", "#" + KS_TAB_ALAMAT[t]); } catch (e) { /* file:// atau sandbox */ }
   ksTerapkanTab_();
@@ -419,7 +423,7 @@ function ksPilihTab(t, opsi) {
   if (t === "kasbon") ksRenderKasbon_();   // Buku Kasbon dimuat malas, pola KPI
   if (ganti) ksSaringBuka_(false);
   if (ganti) ksMasuk_();   // v494
-  if (!ganti || (opsi && opsi.tanpaGulir)) return;
+  if (!ganti) return;
   // Halaman sudah digulir jauh ke bawah (mis. di ujung tabel buku): tab baru dimulai dari atas isinya, bukan dari posisi gulir
   // tab lama -- yang terakhir mendarat di tengah tab yang lebih pendek, atau di ruang kosong.
   const jangkar = document.getElementById("ks-tabjangkar"), kepala = document.querySelector(".db-header");
@@ -434,7 +438,7 @@ function ksPilihTab(t, opsi) {
  * batal, koreksi dan ganti bulan -- animasi di sana = kedip tiap aksi. Ganti bulan SENGAJA tidak beranimasi: ia sudah punya tandanya
  * sendiri (redup .ks-memuat, v406). Baris tabel tidak ada di peta: tabel Kas beranimasi lewat CSS-nya sendiri sejak v489, dan buku kas
  * sengaja tidak (keputusan Femri). ":scope >" pada kartu: kotak .ks-kartu DI DALAM kartu tidak ikut bergerak sendiri. */
-const KS_MASUK_PETA = { kartu: ".ks-saldo-kartu, .ks-kpi-ubin", blok: ":scope > .ks-kartu, .ks-form-wrap, .ks-saring, .ks-bagian" };
+const KS_MASUK_PETA = { kartu: ".ks-saldo-kartu, .ks-kpi-ubin", blok: ":scope > .ks-kartu, #ks-catat-tombol, .ks-saring, .ks-bagian" };
 let KS_MASUK_SUDAH = false, KS_MASUK_TUNGGU = "";
 function ksMasuk_(hanyaId) {
   if (typeof rjdMasuk_ !== "function" || !KS_TAB) return;
@@ -473,7 +477,7 @@ function ksRenderSaldo_() {
     return;
   }
   info.innerHTML = (d.adaSaldoAwal ? 'Saldo per hari ini, ' + ksEsc_(ksTgl(d.hariIni)) + ' ' + d.hariIni.slice(0, 4) + '.'
-    : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat form di bawah (arah "Saldo Awal", hanya owner/finance).') + status;
+    : '<b>Saldo awal belum diisi.</b> Catat saldo tiap akun per ' + ksEsc_(ksTgl(d.tanggalMulai)) + ' ' + d.tanggalMulai.slice(0, 4) + ' lewat tombol Catat transaksi (pilih Saldo awal, hanya owner/finance).') + status;
 }
 
 function ksRenderForm_() {
@@ -485,25 +489,36 @@ function ksRenderForm_() {
   const opsiAkun = (d.akun || []).filter(function (a) { return a.aktif; }).map(function (a) { return '<option value="' + ksEsc_(a.kode) + '">' + ksEsc_(a.nama) + '</option>'; }).join("");
   if (selAkun && !selAkun.options.length) selAkun.innerHTML = opsiAkun;
   if (selTujuan && !selTujuan.options.length) selTujuan.innerHTML = '<option value="">-- akun tujuan --</option>' + opsiAkun;
-  // @K19: di bulan ARSIP tanggal bawaan = tanggal 1 bulan yang DIBUKA, dan kotaknya dibatasi ke bulan itu. Kalau
-  // dibiarkan "hari ini", mencatat pengeluaran Juli dari layar Juli akan tersimpan bertanggal September -- diterima
-  // server (bulan hidup memang terbuka) dan salah bulan diam-diam. Salah tanggal DI DALAM bulan yang benar jauh
-  // lebih murah: ia terlihat saat rekonsiliasi bulan itu.
-  const tgl = document.getElementById("ks-in-tanggal");
-  if (tgl) {
-    if (ksArsip_()) {
-      const awal = KS_BULAN + "-01", akhir = ksAkhirBulan_(KS_BULAN);
-      if (!tgl.value || tgl.value < awal || tgl.value > akhir) tgl.value = awal;
-      tgl.min = awal; tgl.max = akhir;
-    } else {
-      tgl.removeAttribute("min"); tgl.removeAttribute("max");
-      if (!tgl.value) tgl.value = d.hariIni;
-    }
-  }
   const saldoAwal = document.getElementById("ks-arah-saldoawal-wrap"); if (saldoAwal) saldoAwal.classList.toggle("hidden", !d.bisaFinance);
   ksRapikanForm_();
   ksRapikanArah_();
-  ksFormArahBerubah();
+  ksCatatPasang_();
+  ksFormArahBerubah();   // juga tanggal bawaannya
+}
+/** Hari ini menurut server, dimajukan sebanyak hari yang lewat di perangkat ini sejak jawabannya diterima: halaman yang dibuka dari salinan kemarin, atau
+ *  dibiarkan terbuka semalam, masih memegang tanggal yang lama. */
+function ksHariIni_() {
+  const d = KS_DATA, hari = function (t) { const x = new Date(t); return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5; };
+  const lewat = d.diterima ? hari(Date.now()) - hari(d.diterima) : 0;
+  return lewat > 0 && d.hariIni ? new Date(Date.parse(d.hariIni) + lewat * 864e5).toISOString().slice(0, 10) : d.hariIni;
+}
+/**
+ * Tanggal bawaan form = hari ini. @K19: di bulan ARSIP tanggal 1 bulan yang DIBUKA, dan kotaknya dibatasi ke bulan itu. Kalau dibiarkan "hari ini",
+ * mencatat pengeluaran Juli dari layar Juli akan tersimpan bertanggal September -- diterima server (bulan hidup memang terbuka) dan salah bulan
+ * diam-diam. Salah tanggal DI DALAM bulan yang benar jauh lebih murah: ia terlihat saat rekonsiliasi bulan itu. Saldo awal = tanggal mulai bukunya.
+ * Yang dipasang di sini diingat (dataset.bawaan), dan hanya itu yang boleh diganti: tanggal yang dipilih orang tetap. Sampai v517 kotak yang sudah berisi
+ * tidak pernah diganti -- halaman yang dibuka pagi hari dari salinan kemarin mencatat transaksi hari ini bertanggal kemarin.
+ */
+function ksTanggalBawaan_() {
+  const tgl = document.getElementById("ks-in-tanggal"), d = KS_DATA; if (!tgl || !d) return;
+  const saldoAwal = (document.querySelector('input[name="ks-arah"]:checked') || {}).value === "Saldo Awal";
+  if (KS_KOREKSI && !saldoAwal) return;   // tanggal barisnya
+  const arsip = ksArsip_(), dariArsip = !!tgl.min, awal = KS_BULAN + "-01", akhir = ksAkhirBulan_(KS_BULAN);
+  if (arsip) { tgl.min = awal; tgl.max = akhir; } else { tgl.removeAttribute("min"); tgl.removeAttribute("max"); }
+  const luar = arsip ? tgl.value < awal || tgl.value > akhir : dariArsip;   // tanggal milik buku yang baru saja ditinggalkan
+  if (!saldoAwal && tgl.value && !luar && tgl.value !== tgl.dataset.bawaan) return;   // dipilih orang
+  // @K19: "Saldo Awal" di bulan arsip = saldo pembuka BUKU ARSIP (1 Jun, dari neraca 31 Mei), bukan 1 Sep.
+  tgl.value = tgl.dataset.bawaan = saldoAwal ? (arsip && d.tanggalArsip || d.tanggalMulai) : arsip ? awal : ksHariIni_();
 }
 /**
  * Baris kedua form (Femri 13 Des 2026, pratinjau "B": Ref jadi tombol). Markupnya template, jadi disusun ulang dari sini, sekali:
@@ -522,7 +537,7 @@ function ksRapikanForm_() {
     if (teks) teks.textContent = nama;
     inp.placeholder = contoh; return l;
   };
-  const ket = isian("ks-in-ket", "Keterangan", "Untuk apa"), pihak = isian("ks-in-pihak", "Pihak", "Supplier, penerima, atau klien");
+  const ket = isian("ks-in-ket", "Keterangan", "Untuk apa"), pihak = isian("ks-in-pihak", "Pihak", "Supplier, penerima, klien");
   const ref = isian("ks-in-ref", "Ref", "ID PO, invoice, atau periode upah"), baris = ref.parentNode, lFoto = foto.closest("label");
   const opsi = document.createElement("div"); opsi.id = "ks-form-opsi"; opsi.className = "ks-form-opsi";
   opsi.innerHTML = '<button type="button" class="ks-tambah" id="ks-ref-buka">' + KS_IKON_TAMBAH + 'Ref</button>';
@@ -546,7 +561,7 @@ function ksRefSinkron_() {
   if (document.activeElement === inp) KS_REF_BUKA = true;   // dikosongkan sambil diketik: kotaknya tidak boleh hilang dari bawah jari
   const tampak = KS_REF_BUKA || KS_REF_DIMINTA || !!inp.value.trim();
   inp.closest("label").classList.toggle("hidden", !tampak); tombol.classList.toggle("hidden", tampak);
-  document.getElementById("ks-form-opsi").classList.toggle("foto-saja", tampak);   // di tablet Foto bukti mengisi kolom di sebelah Ref
+  document.getElementById("ks-form-opsi").classList.toggle("foto-saja", tampak);   // Foto bukti mengisi kolom di sebelah Ref
 }
 /** Tulisan tombol foto: kosong = "Foto bukti" (CSS yang memilih), selain itu keadaan fotonya. */
 function ksBuktiInfo_(teks, keadaan) {
@@ -557,13 +572,22 @@ function ksBuktiInfo_(teks, keadaan) {
 /** Isian yang milik SATU transaksi dikosongkan (sesudah Simpan, Simpan koreksi, Batalkan koreksi). Fotonya ikut: foto yang tertinggal akan
  *  menempel diam-diam di transaksi berikutnya. Tanggal, akun, dan kategori tetap. */
 function ksFormKosongkan_() {
+  KS_CATAT_GAGAL = "";
   ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ""; });
   const foto = document.getElementById("ks-in-bukti"); if (foto) foto.value = ""; KS_BUKTI_JALAN = false;
   KS_BUKTI = null; KS_BUKTI_URUT++; ksBuktiInfo_("");
-  ksRefSinkron_();
+  ksRefSinkron_(); ksCatatLabel_();
 }
-/** Jenis transaksi satu baris (Femri 13 Des 2026). Tulisan pilihannya markup template, jadi dibungkus dari sini: "antar-akun" disembunyikan CSS
- *  di HP, dan teks yang dibaca kode lain serta pembaca layar tetap utuh. */
+/** Form akan dipakai untuk transaksi LAIN: Koreksi, Bayar tagihan supplier, kasbon tunai, pencairan titipan. Yang masih ada di dalamnya dilepas dulu beserta
+ *  FOTONYA -- sampai v517 foto catatan yang belum disimpan ikut terkirim sebagai bukti transaksi yang lain itu. Catatan biasa ditanyakan dulu; koreksi tidak,
+ *  barisnya masih ada di daftar. false = jangan diisi. */
+function ksFormLepas_() {
+  if (KS_SIBUK) { if (typeof rjdCariKabar_ === "function") rjdCariKabar_("Catatan sebelumnya masih dikirim. Tunggu sebentar, lalu coba lagi.", false, 5000); return false; }
+  if (!KS_KOREKSI && ksCatatAda_() && !window.confirm("Form masih berisi catatan yang belum disimpan. Buang catatan itu dan lanjutkan?")) return false;
+  ksKoreksiLepas_(); ksTandaiKoreksi_(); return true;
+}
+/** Jenis transaksi satu baris (Femri 13 Des 2026). Tulisan pilihannya markup template, jadi dibungkus dari sini: "antar-akun" disembunyikan CSS,
+ *  dan teks yang dibaca kode lain tetap utuh. */
 function ksRapikanArah_() {
   document.querySelectorAll(".ks-form .ks-arah label").forEach(function (l) {
     if (l.querySelector("span")) return;
@@ -572,6 +596,139 @@ function ksRapikanArah_() {
     n.innerHTML = m ? m[1] + '<span class="ks-arah-sisa">' + m[2] + '</span>' : ksEsc_(teks);
     l.appendChild(n);
   });
+}
+
+/* ============================================================================
+ * FORM CATAT TRANSAKSI MELAYANG (Femri 14 Des 2026, di atas pratinjau: "Ya, bangun untuk HP dan laptop").
+ * Sampai v517 formnya selalu terbuka di atas daftar, jadi transaksi pertama baru terbaca di y 1.188 di HP (412 x 832) dan y 747 di laptop
+ * (1366 x 650): selalu di layar kedua. Sekarang ia dibuka tombol #ks-catat-tombol.
+ *
+ * Formnya TETAP <details id="ks-form-wrap"> milik template dengan isian yang sama; ia hanya dipindah, sekali, ke #ks-catat.
+ *   di bawah 1250 px: LEMBAR dari dasar layar. Latarnya redup, halaman di belakangnya diam (inert, tidak menggulir), tombol Kembali menutupnya.
+ *   1250 px ke atas : KARTU di kanan bawah. Daftarnya menyempit supaya kolom Jumlah tetap terbaca, dan halamannya tetap bisa dipakai.
+ * Induk #ks-catat ikut berganti (ksCatatSuai_): lembar harus di atas kepala halaman, jadi ia anak <body>; kartu harus di BAWAH kartu pilihan
+ * bulan yang membuka di tempat yang sama, jadi ia anak .ks-wrap -- tumpukannya sendiri, seluruhnya di bawah kepala halaman.
+ *
+ * Sesudah Simpan formnya tetap terbuka: 20 hari pencatatan terakhir berisi 2 - 28 catatan (median 7,5). Ditutup sebelum disimpan = isiannya
+ * ditahan dan tombolnya bertuliskan "Lanjutkan" -- form yang tertutup tidak memperlihatkan catatan yang terlupa. Ditutup saat Koreksi = koreksinya
+ * batal: keadaan koreksi yang tertinggal di form yang tidak terlihat akan membalik baris itu pada Simpan berikutnya. Yang sedang dikirim tidak batal.
+ * ========================================================================== */
+const KS_CATAT_LEBAR = "(min-width: 1250px)";   // sama dengan @media di simpro-kas.css
+const KS_IKON_PENSIL = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5z"/></svg>';
+const KS_CATAT_TAHAN = 400;   // ms sesudah form dibuka, klik di dalamnya belum diterima
+let KS_CATAT_SEJAK = 0, KS_CATAT_GAGAL = "";   // kapan terakhir dibuka; sebab kiriman terakhir ditolak, sampai formnya dikosongkan
+function ksCatatTerbuka_() { return document.body.classList.contains("ks-catat-buka"); }
+function ksCatatLembar_() { return !(window.matchMedia && window.matchMedia(KS_CATAT_LEBAR).matches); }
+function ksCatatPasang_() {
+  const form = document.getElementById("ks-form-wrap"), buku = document.getElementById("ks-buku");
+  if (!form || !buku || document.getElementById("ks-catat")) return;
+  const judul = form.querySelector("summary"), wadah = document.createElement("div"), silang = document.createElement("button"), tombol = document.createElement("button");
+  form.open = true; judul.id = "ks-catat-judul"; judul.tabIndex = -1;
+  judul.addEventListener("click", function (e) { e.preventDefault(); });   // <details>-nya tidak melipat lagi: yang menutup form silangnya
+  silang.type = "button"; silang.id = "ks-catat-silang"; silang.setAttribute("aria-label", "Tutup form"); silang.innerHTML = KS_IKON_SILANG;
+  silang.addEventListener("click", function () { ksCatatTutup_(); });
+  form.insertBefore(silang, judul.nextSibling);
+  wadah.id = "ks-catat"; wadah.tabIndex = -1; wadah.setAttribute("role", "dialog"); wadah.setAttribute("aria-labelledby", "ks-catat-judul");
+  wadah.appendChild(form); document.body.appendChild(wadah);
+  tombol.type = "button"; tombol.id = "ks-catat-tombol"; tombol.setAttribute("aria-haspopup", "dialog");
+  tombol.addEventListener("click", function () { ksCatatBuka_(); });
+  buku.parentNode.insertBefore(tombol, document.getElementById("ks-saring") || buku);
+  ksCatatLabel_();
+  // Ketukan kedua dari ketukan ganda yang membuka formnya jatuh di atas form yang baru datang -- di HP tepat di tombol Simpan. detail 0 = papan tik.
+  ["mousedown", "click"].forEach(function (n) {
+    wadah.addEventListener(n, function (e) { if (e.detail && Date.now() - KS_CATAT_SEJAK < KS_CATAT_TAHAN) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  });
+  // Ketukan di latar redup menutup; jari yang turun di dalam form lalu lepas di latarnya (menyorot tulisan) tidak.
+  let turun = null;
+  wadah.addEventListener("pointerdown", function (e) { turun = e.target; });
+  wadah.addEventListener("click", function (e) { if (e.target === wadah && turun === wadah && ksCatatLembar_()) ksCatatTutup_(); });
+  wadah.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); ksCatatTutup_(); } });   // daftar kategori yang terbuka menutup dirinya lebih dulu
+  window.addEventListener("popstate", ksCatatMundur_);
+  if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, ksCatatUkur_); });
+  try { window.matchMedia(KS_CATAT_LEBAR).addEventListener("change", ksCatatSuai_); } catch (e) { /* peramban tua: bentuknya menyesuaikan saat dibuka lagi */ }
+}
+/** Membuka form. Juga dipanggil kotak Cari (simpro-global.js, "kas-catat"). */
+function ksCatatBuka_() {
+  const wadah = document.getElementById("ks-catat"); if (!wadah) return;
+  ksSaringBuka_(false); ksAksiTutup_();
+  if (typeof rjdCariKabar_ === "function") rjdCariKabar_("");   // di HP ia di atas tombol Simpan
+  if (!ksCatatTerbuka_()) ksCatatAlih_(true);
+  KS_CATAT_SEJAK = Date.now(); wadah.scrollTop = 0; if (!KS_KOREKSI) ksTanggalBawaan_();
+  if (!KS_SIBUK) ksPesan_(KS_CATAT_GAGAL, !!KS_CATAT_GAGAL);   // "Tercatat ..." milik catatan sebelumnya terbaca seperti jawaban untuk yang ini; sebab gagalnya tidak boleh hilang
+  wadah.focus({ preventScroll: true });   // wadahnya, bukan isiannya: di HP papan ketik tidak muncul sebelum diminta
+}
+/** Menutup form; isiannya tetap. pindahTab: lihat ksCatatJejakLepas_. */
+function ksCatatTutup_(pindahTab) {
+  const wadah = document.getElementById("ks-catat"); if (!wadah || !ksCatatTerbuka_()) return;
+  if (pindahTab) ksCatatJejakLepas_();
+  // Koreksinya dibatalkan (yang itu memanggil ini lagi), kecuali sedang dikirim: kalau server menolak, ketikannya masih ada di "Lanjutkan".
+  if (KS_KOREKSI && !KS_SIBUK) { ksBatalKoreksi(); return; }
+  const diDalam = wadah.contains(document.activeElement);
+  ksKatTutup_(); ksCatatAlih_(false); ksCatatLabel_();
+  if (diDalam) document.getElementById("ks-catat-tombol").focus({ preventScroll: true });
+}
+/** Daftar yang menyempit atau melebar mengubah tinggi barisnya. Baris yang dikoreksi -- kalau tidak ada, baris teratas yang terbaca -- dikembalikan ke
+ *  tempatnya di layar. */
+function ksCatatAlih_(ya) {
+  const bilah = document.getElementById("ks-tabbilah"), atas = bilah ? bilah.getBoundingClientRect().bottom : 0;
+  const terbaca = Array.from(document.querySelectorAll("#ks-buku tbody tr")).filter(function (r) { const q = r.getBoundingClientRect(); return q.bottom > atas && q.top < window.innerHeight; });
+  const acuan = terbaca.find(function (r) { return r.classList.contains("ks-r-koreksi"); }) || terbaca[0];
+  const y = acuan ? acuan.getBoundingClientRect().top : 0;
+  document.body.classList.toggle("ks-catat-buka", ya); ksCatatSuai_();
+  const geser = acuan ? acuan.getBoundingClientRect().top - y : 0; if (!geser) return;
+  try { window.scrollBy({ top: geser, left: 0, behavior: "instant" }); } catch (e) { window.scrollBy(0, geser); }
+}
+/** Menyamakan halaman dengan bentuk formnya. Dipanggil saat dibuka, ditutup, dan saat lebar layar melewati batas lembar / kartu. */
+function ksCatatSuai_() {
+  const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_(), lembar = buka && ksCatatLembar_();
+  const induk = (!lembar && document.querySelector(".ks-wrap")) || document.body, akar = document.documentElement;
+  if (buka && wadah.parentNode !== induk) induk.appendChild(wadah);
+  wadah.setAttribute("aria-modal", String(lembar));
+  akar.style.scrollbarGutter = lembar && window.innerWidth > akar.clientWidth ? "stable" : "";   // bilah gulir yang hilang bersama kuncinya dicadangkan: halamannya tidak bergeser. Dibaca sebelum dikunci
+  akar.classList.toggle("ks-catat-kunci", lembar);
+  Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-cari/.test(x.id)) x.inert = lembar; });   // kotak Cari (Ctrl+K) tetap bisa dipakai di atasnya
+  ksCatatUkur_(); ksCatatJejak_(lembar);
+}
+/** Papan ketik HP menutup bagian bawah layar TANPA mengecilkan halaman (pola rjdCariUkurLayar_): lembarnya berdiri di atas papan ketik, dan kotak yang
+ *  sedang diisi dibawa ke bagian yang terlihat. */
+function ksCatatUkur_() {
+  const v = window.visualViewport, wadah = document.getElementById("ks-catat"); if (!v || !ksCatatTerbuka_() || !ksCatatLembar_() || v.scale > 1.01) return;   // dibesarkan dua jari: bukan papan ketik
+  const t = Math.round(v.height) + "px", lama = wadah.style.getPropertyValue("--ks-catat-t"), isian = document.activeElement;
+  wadah.style.setProperty("--ks-catat-t", t); wadah.style.setProperty("--ks-catat-y", Math.round(v.offsetTop) + "px");
+  if (lama === t || isian === wadah || !wadah.contains(isian)) return;
+  isian.scrollIntoView({ block: "center" }); ksKatRuang_();
+}
+/**
+ * Lembar form punya satu entri riwayat, supaya tombol Kembali HP menutup formnya dan bukan meninggalkan halaman beserta isiannya. Ditutup lewat jalan
+ * lain = entrinya dibuang lagi dengan history.back(). Kartu di laptop tidak punya: halamannya masih terbaca, Kembali tetap berarti pergi.
+ */
+let KS_CATAT_JEJAK = false, KS_CATAT_MUNDUR = false;   // entrinya ada di puncak; history.back() sudah diminta tetapi popstate-nya belum tiba
+function ksCatatJejak_(ya) {
+  if (ya === KS_CATAT_JEJAK || KS_CATAT_MUNDUR) return;
+  try {
+    // manual: saat mundur peramban mengembalikan posisi gulir yang lama, padahal sesudah Simpan daftarnya sudah berganti.
+    if (ya) { history.scrollRestoration = "manual"; history.pushState({ ksCatat: 1 }, ""); } else { KS_CATAT_MUNDUR = true; history.back(); }
+    KS_CATAT_JEJAK = ya;
+  } catch (e) { KS_CATAT_MUNDUR = false; }   // sandbox: Kembali meninggalkan halaman, seperti sebelum formnya melayang
+}
+/** Pindah tab menulis alamatnya ke entri yang di puncak. history.back() sesudah itu membawa alamat LAMA kembali, dan tabnya ikut: entrinya ditinggal. */
+function ksCatatJejakLepas_() { if (KS_CATAT_JEJAK) { KS_CATAT_JEJAK = false; history.scrollRestoration = "auto"; } }
+function ksCatatMundur_() {
+  if (!KS_CATAT_JEJAK && !KS_CATAT_MUNDUR) return;
+  const olehKode = KS_CATAT_MUNDUR; KS_CATAT_JEJAK = KS_CATAT_MUNDUR = false; history.scrollRestoration = "auto";
+  if (olehKode) ksCatatJejak_(ksCatatTerbuka_() && ksCatatLembar_());   // sudah dibuka lagi sebelum jawabannya tiba
+  else ksCatatTutup_();
+}
+function ksCatatAda_() { return !!KS_BUKTI || KS_BUKTI_JALAN || ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].some(function (id) { return !!document.getElementById(id).value.trim(); }); }
+function ksCatatLabel_() {
+  const b = document.getElementById("ks-catat-tombol"); if (!b) return;
+  b.innerHTML = (ksCatatAda_() ? KS_IKON_PENSIL + '<span>Lanjutkan<span class="ks-catat-sisa">' + (KS_KOREKSI ? " koreksi" : " catatan") + '</span>' : KS_IKON_TAMBAH + '<span>Catat<span class="ks-catat-sisa"> transaksi</span>') + '</span>';
+}
+/** Baris yang sedang dikoreksi ditandai di daftarnya, dan judul formnya mengatakannya. Dipanggil juga tiap daftarnya digambar ulang. */
+function ksTandaiKoreksi_() {
+  const id = KS_KOREKSI ? KS_KOREKSI.id : "", judul = document.getElementById("ks-catat-judul");
+  if (judul) judul.textContent = id ? "Koreksi transaksi" : "Catat transaksi";
+  document.querySelectorAll("#ks-buku tr.ks-r").forEach(function (r) { r.classList.toggle("ks-r-koreksi", !!id && r.dataset.id === id); });
 }
 
 /** Kategori mengikuti arah. Transfer: tanpa kategori, tampilkan akun tujuan. */
@@ -613,9 +770,7 @@ function ksFormArahBerubah() {
   }
   const lblAkun = document.getElementById("ks-in-akun-label");
   if (lblAkun) lblAkun.textContent = arah === "Transfer" ? "Dari akun" : (arah === "Masuk" ? "Masuk ke akun" : (arah === "Saldo Awal" ? "Akun" : "Dibayar dari akun"));
-  const tglIn = document.getElementById("ks-in-tanggal");
-  // @K19: "Saldo Awal" di bulan arsip = saldo pembuka BUKU ARSIP (1 Jun, dari neraca 31 Mei), bukan 1 Sep.
-  if (tglIn && arah === "Saldo Awal" && KS_DATA) tglIn.value = ksArsip_() ? (KS_DATA.tanggalArsip || KS_DATA.tanggalMulai) : KS_DATA.tanggalMulai;
+  ksTanggalBawaan_();
 }
 
 /**
@@ -733,8 +888,14 @@ function ksKatRender_(q) {
       '<span class="ks-kat-nama">' + ksEsc_(x.nilai) + '</span>' + (x.akun ? '<span class="ks-kat-akun">' + ksEsc_(x.akun) + '</span>' : '') +
       (x.ket ? '<span class="ks-kat-ket">' + ksEsc_(x.ket) + '</span>' : '') + '</div>';
   }).join("") : '<div class="ks-kat-kosong">Tidak ada kategori yang cocok dengan "' + ksEsc_(String(q).trim()) + '".</div>';
-  box.classList.remove("hidden"); inp.setAttribute("aria-expanded", "true");
+  box.classList.remove("hidden"); inp.setAttribute("aria-expanded", "true"); ksKatRuang_();
   if (hasil.length) inp.setAttribute("aria-activedescendant", "ks-kat-opsi-0"); else inp.removeAttribute("aria-activedescendant");
+}
+/** Daftarnya berhenti di dasar form yang terlihat: di HP itu tepi atas papan ketik, di laptop tepi kartunya. */
+function ksKatRuang_() {
+  const box = document.getElementById("ks-kat-daftar"), wadah = document.getElementById("ks-catat"); if (!box || !wadah || box.classList.contains("hidden")) return;
+  const ruang = wadah.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 12;
+  box.style.maxHeight = Math.max(150, Math.min(320, Math.floor(ruang))) + "px";
 }
 function ksKatTombol_(e) {
   const box = document.getElementById("ks-kat-daftar"), inp = document.getElementById("ks-kat-cari"); if (!box || !inp) return;
@@ -847,12 +1008,20 @@ function ksUbahFotoDipilih(input) {
 function ksPesan_(teks, galat) {
   const el = document.getElementById("ks-form-pesan"); if (!el) return;
   el.textContent = teks || ""; el.classList.toggle("ks-form-galat", !!galat); el.classList.toggle("hidden", !teks);
+  if (KS_SIBUK && galat) KS_CATAT_GAGAL = teks;   // selagi mengirim, yang merah adalah penolakannya
+  if (!teks) return;
+  if (ksCatatTerbuka_()) el.scrollIntoView({ block: "nearest" });   // layar pendek: pesannya di bawah Simpan, di luar yang terlihat
+  else if (typeof rjdCariKabar_ === "function") rjdCariKabar_(teks, galat, 9000);   // koreksi yang baru tersimpan, jawaban yang tiba sesudah formnya ditutup, batas buku dari panah bulan
 }
 /** @K17 WK-8 (v362): kategori dinonaktifkan di sheet sementara tab ini masih terbuka -- server
  *  menolak, tapi dropdown tetap menawarkannya sampai halaman dimuat ulang. Galat keluarga ini =
  *  daftar kategori di tab BASI, jadi dimuat ulang (ksRenderForm_ tidak mengosongkan isian). */
 function ksGalatKategori_(e) { return /nonaktif|tidak ada untuk arah/i.test(String((e && e.message) || "")); }
-function ksSibuk_(v) { KS_SIBUK = v; const b = document.getElementById("ks-btn-simpan"); if (b) b.disabled = v; }
+function ksSibuk_(v) {
+  KS_SIBUK = v; const b = document.getElementById("ks-btn-simpan"); if (!b) return;
+  if (v && document.activeElement === b) document.getElementById("ks-catat").focus({ preventScroll: true });   // tombol yang mati selagi berfokus melempar fokusnya ke <body>: Esc tidak sampai lagi ke form
+  b.disabled = v;
+}
 
 function ksSimpan() {
   if (KS_SIBUK) return;
@@ -992,17 +1161,16 @@ function ksUbahCatatanSimpan(id) {
  * nilai yang pasti ditolak.
  */
 function ksKoreksi(btn) {
-  // @K17 WK-D4 (v362): selama kirim berjalan form TIDAK boleh ditimpa -- `.then` koreksi yang
-  // sedang berjalan memanggil ksBatalKoreksi() dan akan menghapus keadaan koreksi yang baru.
-  if (KS_SIBUK) return;
-  ksAksiTutup_();   // v364
   const id = btn.getAttribute("data-id");
   const t = (KS_DATA.transaksi || []).filter(function (x) { return x.id === id; })[0];
-  if (!t) return;
+  // @K17 WK-D4 (v362): selama kirim berjalan form TIDAK boleh ditimpa -- `.then` koreksi yang
+  // sedang berjalan memanggil ksBatalKoreksi() dan akan menghapus keadaan koreksi yang baru.
+  if (!t || !ksFormLepas_()) return;
+  ksAksiTutup_();   // v364
   const radio = document.querySelector('input[name="ks-arah"][value="' + t.arah + '"]');
   if (radio) { radio.checked = true; ksFormArahBerubah(); }
   const isi = function (elId, v) { const el = document.getElementById(elId); if (el) el.value = v; };
-  isi("ks-in-tanggal", KS_DATA.tertutup ? KS_DATA.hariIni : t.tanggal);
+  isi("ks-in-tanggal", KS_DATA.tertutup ? ksHariIni_() : t.tanggal);
   isi("ks-in-akun", t.akun); isi("ks-in-tujuan", t.akunTujuan || "");
   isi("ks-in-kategori", t.kategori); isi("ks-in-jumlah", ksRpIsian_(t.jumlah));   // @K16: koma desimal
   isi("ks-in-ref", t.ref); isi("ks-in-pihak", t.pihak); isi("ks-in-ket", t.keterangan);
@@ -1017,25 +1185,29 @@ function ksKoreksi(btn) {
     const wrap = document.getElementById("ks-form-wrap");
     if (!wrap) return;
     bar = document.createElement("div"); bar.id = "ks-koreksi-bar"; bar.className = "ks-koreksi-bar";
-    wrap.insertBefore(bar, wrap.firstChild);
+    wrap.insertBefore(bar, wrap.querySelector(".ks-form"));
   }
   bar.innerHTML = 'Mengoreksi <b class="ks-mono">' + ksEsc_(id) + '</b> -- ubah yang salah, lalu Simpan koreksi. Baris lama dibalik otomatis, tidak dihapus.' +
     (KS_DATA.tertutup ? " Bulan ini sudah ditutup: koreksinya bertanggal hari ini." : "") +
     (katHilang ? ' <b id="ks-koreksi-kat-hilang">Kategori lama "' + ksEsc_(t.kategori) + '" sudah tidak aktif -- pilih penggantinya.</b>' : "") +
     ' <button id="ks-koreksi-batal" class="ks-btn ks-btn-kecil-netral" type="button" onclick="ksBatalKoreksi()">Batalkan koreksi</button>';
   const simpan = document.getElementById("ks-btn-simpan"); if (simpan) simpan.textContent = "Simpan koreksi";
-  const wrapEl = document.getElementById("ks-form-wrap"); if (wrapEl && wrapEl.scrollIntoView) wrapEl.scrollIntoView({ block: "start" });
+  ksTandaiKoreksi_(); ksCatatBuka_();   // formnya datang ke baris itu; dulu halamannya yang digulir ke form di atas
 }
 
-function ksBatalKoreksi() {
-  KS_KOREKSI = null;
+/** Form kosong yang siap untuk transaksi baru: koreksinya dilupakan, isiannya dikosongkan. */
+function ksKoreksiLepas_() {
+  const tadi = KS_KOREKSI; KS_KOREKSI = null;
   const bar = document.getElementById("ks-koreksi-bar"); if (bar) bar.remove();
   const simpan = document.getElementById("ks-btn-simpan"); if (simpan) simpan.textContent = "Simpan";
   ksFormKosongkan_();
   // Tanggal ikut dikembalikan: terlihat di potret, sesudah koreksi dibatalkan form masih
   // memegang tanggal baris lama, dan entri manual berikutnya akan diam-diam bertanggal itu.
-  const tglEl = document.getElementById("ks-in-tanggal"); if (tglEl && KS_DATA && KS_DATA.hariIni) tglEl.value = KS_DATA.hariIni;
-  ksPesan_("");
+  if (tadi) { document.getElementById("ks-in-tanggal").value = ""; ksTanggalBawaan_(); }
+}
+function ksBatalKoreksi() {
+  ksKoreksiLepas_();
+  ksPesan_(""); ksCatatTutup_(); ksTandaiKoreksi_();   // tandanya dilepas terakhir: ksCatatAlih_ menahan baris itu di tempatnya
 }
 
 function ksKirimKoreksi_(data) {
@@ -1158,7 +1330,7 @@ function ksYAwalIsi_() {
   if (!bilah || !awal || typeof window.scrollTo !== "function") return -1;
   return Math.max(0, awal.getBoundingClientRect().top + (window.scrollY || 0) - (kepala ? kepala.offsetHeight : 0) - (buku ? bilah.offsetHeight + 12 : 0));
 }
-/** Bulan diganti dari tengah halaman (kartu tabnya melekat, di HP juga): isi bulan barunya dibaca dari awal. Yang sedang di atasnya (form, saldo)
+/** Bulan diganti dari tengah halaman (kartu tabnya melekat, di HP juga): isi bulan barunya dibaca dari awal. Yang sedang di atasnya (saldo)
  *  tidak digeser. */
 function ksKeAwalIsi_() {
   const y = ksYAwalIsi_();
@@ -1584,6 +1756,7 @@ function ksRenderBuku_() {
   }).join("");
   el.innerHTML = '<div class="ks-kartu ks-kartu-tabel"><table class="ks-tabel"><thead><tr><th>Tgl</th><th>Arah</th><th>Akun</th><th>Kategori / pihak</th><th>Ref</th><th class="ks-td-rp">Jumlah</th><th></th></tr></thead><tbody>' + baris + '</tbody>' +
     '<tfoot><tr><td colspan="5">' + (aktif ? 'Tersaring <b>' + trx.length + '</b> dari ' + semua.length + ' &middot; ' : '') + 'Masuk <b>Rp ' + ksRp(masuk) + '</b> · Keluar <b>Rp ' + ksRp(keluar) + '</b> · Bersih <b>Rp ' + ksRp(masuk - keluar) + '</b></td><td colspan="2"></td></tr></tfoot></table></div>';
+  ksTandaiKoreksi_();
 }
 
 /** v364: buka/tutup bilah tindakan satu baris (semua lebar sejak Des 2026; dulu layar sempit saja). Hanya SATU baris terbuka pada satu waktu. */
@@ -2171,19 +2344,20 @@ function ksBeliBatalTS_(btn) {
 /** Tombol Bayar: mengisi FORM KAS (bukan mengirim) -- arah Keluar, kategori Bayar tagihan supplier, Ref = ID TS, jumlah = sisa,
  *  pihak = supplier. Orang tinggal memilih akun & menekan Simpan; servernya (pbPeriksaBayarTagihan_) menjaga Ref & sisa. */
 function ksBeliBayar_(btn) {
-  const id = btn.dataset.id, t = (KS_BELI.ts || []).filter(function (x) { return x["ID TS"] === id; })[0]; if (!t) return;
+  const id = btn.dataset.id, t = (KS_BELI.ts || []).filter(function (x) { return x["ID TS"] === id; })[0]; if (!t || !ksFormLepas_()) return;
   if (typeof ksAksiTutup_ === "function") ksAksiTutup_();
-  // v448: daftar tagihan di tab "Pembelian & stok", form kas di tab "Buku kas" -- pindah DULU: elemen di tab tersembunyi
-  // tidak bisa digulir ke layar maupun difokus, dan form yang terisi diam-diam di tab lain terbaca seperti tombol yang mati.
-  if (typeof ksPilihTab === "function") ksPilihTab("buku", { tanpaGulir: true });
+  // v448: daftar tagihan di tab "Pembelian & stok", form kas di tab "Buku kas" -- pindah DULU: di belakang formnya yang terlihat harus buku
+  // kasnya, tempat pembayaran itu muncul sesudah Simpan. Form melayangnya dibuka ksCatatBuka_ di bawah.
+  if (typeof ksPilihTab === "function") ksPilihTab("buku");
   const radio = document.querySelector('input[name="ks-arah"][value="Keluar"]'); if (radio) { radio.checked = true; if (typeof ksFormArahBerubah === "function") ksFormArahBerubah(); }
   const isi = function (elId, v) { const el = document.getElementById(elId); if (el) el.value = v; };
   isi("ks-in-kategori", KS_BELI.kategoriBayar || "Bayar tagihan supplier"); isi("ks-in-jumlah", ksRpIsian_(t.sisa)); isi("ks-in-ref", id); isi("ks-in-pihak", t["Nama Supplier"] || ""); isi("ks-in-ket", "Bayar faktur " + (t["No Faktur"] || "") + " " + (t["Nama Supplier"] || ""));
   if (typeof ksPanduanKategori_ === "function") ksPanduanKategori_();
+  ksCatatBuka_();   // sebelum pesannya: dibuka = pesan lama dikosongkan
   const selKat = document.getElementById("ks-in-kategori");
   if (selKat && selKat.value !== (KS_BELI.kategoriBayar || "Bayar tagihan supplier")) { ksPesan_("Kategori 'Bayar tagihan supplier' belum ada di SD Kategori Kas -- jalankan siapkanPembelian() di editor dulu.", true); return; }
   ksPesan_("Form kas terisi untuk " + id + " (sisa " + ksRp(t.sisa) + "). Pilih akun, periksa jumlah, lalu Simpan.", false);
-  const f = document.getElementById("ks-in-akun"); if (f && f.scrollIntoView) { try { f.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { /* browser tua */ } f.focus(); }
+  const f = document.getElementById("ks-in-akun"); if (f) f.focus();
 }
 
 /* ============================================================================
@@ -3309,13 +3483,15 @@ function ksKbSegarkan_() {
 }
 /** Bayar tunai = baris buku kas Masuk "Pengembalian kasbon" (pola Bayar tagihan supplier v448): pindah ke tab Buku kas, isi form. */
 function ksKbBayarTunai_(nama) {
-  if (typeof ksPilihTab === "function") ksPilihTab("buku", { tanpaGulir: true });
+  if (!ksFormLepas_()) return;
+  if (typeof ksPilihTab === "function") ksPilihTab("buku");
   const radio = document.querySelector('input[name="ks-arah"][value="Masuk"]'); if (radio) { radio.checked = true; if (typeof ksFormArahBerubah === "function") ksFormArahBerubah(); }
   const isi = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   isi("ks-in-kategori", "Pengembalian kasbon"); isi("ks-in-pihak", nama); isi("ks-in-ket", "Bayar tunai kasbon " + nama); isi("ks-in-jumlah", "");
   if (typeof ksPanduanKategori_ === "function") ksPanduanKategori_();
+  ksCatatBuka_();
   ksPesan_("Form kas terisi untuk pengembalian kasbon " + nama + ". Isi jumlah & akun, lalu Simpan -- buku kasbon mengalokasikannya ke pinjaman tertua.", false);
-  const f = document.getElementById("ks-in-jumlah"); if (f) { try { f.scrollIntoView({ block: "center" }); } catch (e) { /* browser tua */ } f.focus(); }
+  const f = document.getElementById("ks-in-jumlah"); if (f) f.focus();
 }
 function ksKbCetak_(id) {
   const el = document.getElementById(id); if (!el) return;
@@ -3391,13 +3567,15 @@ function ksTtCairkan_(nama) {
   // memilih kategori lain). Kategori ini baru ada sesudah jalankanMigrasiKategoriKas() -- kalau belum, katakan itu DI SINI, jangan pindah tab.
   const adaKat = !!(KS_DATA && (KS_DATA.kategori || []).some(function (k) { return k.arah === "Keluar" && k.kategori === kat && k.aktif !== false; }));
   if (!adaKat) { ksTtPesan_('Kategori kas "' + kat + '" belum ada di buku kas -- jalankan jalankanMigrasiKategoriKas() (berkas migrasi-kategori-kas.js) dari editor Apps Script, lalu muat ulang halaman ini.', true); return; }
-  if (typeof ksPilihTab === "function") ksPilihTab("buku", { tanpaGulir: true });
+  if (!ksFormLepas_()) return;
+  if (typeof ksPilihTab === "function") ksPilihTab("buku");
   const radio = document.querySelector('input[name="ks-arah"][value="Keluar"]'); if (radio) { radio.checked = true; if (typeof ksFormArahBerubah === "function") ksFormArahBerubah(); }
   const isi = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   isi("ks-in-kategori", kat); isi("ks-in-pihak", nama); isi("ks-in-ket", "Pencairan titipan gaji " + nama); isi("ks-in-jumlah", "");
   if (typeof ksPanduanKategori_ === "function") ksPanduanKategori_();
+  ksCatatBuka_();
   ksPesan_("Form kas terisi untuk pencairan titipan gaji " + nama + " (saldo Rp " + ksRp(o.saldo || 0) + "). Isi jumlah & akun, lalu Simpan -- server menolak yang melebihi saldonya.", false);
-  const f = document.getElementById("ks-in-jumlah"); if (f) { try { f.scrollIntoView({ block: "center" }); } catch (e) { /* browser tua */ } f.focus(); }
+  const f = document.getElementById("ks-in-jumlah"); if (f) f.focus();
 }
 function ksTtAwalHtml_() {
   const t = KS_KB.titipan || {}, E = ksEsc_, nama = KS_KB.namaBaku || [];
