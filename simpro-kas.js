@@ -655,6 +655,12 @@ function ksCatatPasang_() {
   wadah.addEventListener("click", function (e) { if (e.target === wadah && turun === wadah && ksCatatLembar_()) ksCatatTutup_(); });
   wadah.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); ksCatatTutup_(); } });   // daftar kategori yang terbuka menutup dirinya lebih dulu
   window.addEventListener("popstate", ksCatatMundur_);
+  let gulirY = window.scrollY;   // HP dan tablet (CSS): digulir ke bawah = tombolnya menyingkir dari angka yang sedang dibaca, ke atas sedikit = muncul lagi sebagai bulatan
+  window.addEventListener("scroll", function () {
+    const y = Math.max(0, window.scrollY), k = document.body.classList; if (ksCatatTerbuka_()) { gulirY = y; return; }
+    k.toggle("ks-catat-susut", y > 120); if (y <= 120) k.remove("ks-catat-singkir"); else if (Math.abs(y - gulirY) < 12) return; else k.toggle("ks-catat-singkir", y > gulirY);
+    gulirY = y;
+  }, { passive: true });
   if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, ksCatatUkur_); });
   try { window.matchMedia(KS_CATAT_LEBAR).addEventListener("change", ksCatatSuai_); } catch (e) { /* peramban tua: bentuknya menyesuaikan saat dibuka lagi */ }
 }
@@ -733,6 +739,7 @@ function ksCatatMundur_() {
 function ksCatatAda_() { return !!KS_BUKTI || KS_BUKTI_JALAN || ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].some(function (id) { return !!document.getElementById(id).value.trim(); }); }
 function ksCatatLabel_() {
   const b = document.getElementById("ks-catat-tombol"); if (!b) return;
+  b.classList.toggle("lanjut", ksCatatAda_());
   b.innerHTML = (ksCatatAda_() ? KS_IKON_PENSIL + '<span>Lanjutkan<span class="ks-catat-sisa">' + (KS_KOREKSI ? " koreksi" : " catatan") + '</span>' : KS_IKON_TAMBAH + '<span>Catat<span class="ks-catat-sisa"> transaksi</span>') + '</span>';
 }
 /** Baris yang sedang dikoreksi ditandai di daftarnya, dan judul formnya mengatakannya. Dipanggil juga tiap daftarnya digambar ulang. */
@@ -1097,6 +1104,7 @@ function ksUbahCatatan(btn) {
   if (!t) return;
   const lama = document.querySelector("tr.ks-r-ubah"); if (lama) lama.remove();
   ksAksiTutup_();   // v364
+  const rinci = btn.closest("tr.ks-r-rinci"); if (rinci) ksRinciBuka(rinci);   // isinya sekarang ada di kotak-kotak di bawahnya
   KS_UBAH_FOTO = null;   // foto milik panel sebelumnya tidak boleh ikut terkirim
   const tr = btn.closest("tr"); if (!tr) return;
   const kolom = tr.children.length;
@@ -1720,9 +1728,13 @@ const KS_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 function ksHariNama_(iso) { const p = String(iso || "").split("-"); return KS_HARI[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] || ""; }
 
 /**
- * DAFTAR BUKU KAS (Femri 14 Des 2026, dari pratinjau: "Pilih A, bangun dan rilis"). Satu markup, tiga bentuk, dipilih CSS menurut lebar daftarnya
- * sendiri (@container kasbuku), bukan lebar layar -- di laptop daftar ini menyempit selama form Catat transaksi terbuka:
- *   > 1100 px  tabel 7 kolom.   <= 1100 px  satu transaksi satu blok, tanggalnya di kiri.   <= 600 px (HP)  tanggalnya jadi judul hari.
+ * DAFTAR BUKU KAS. Satu markup, tiga susunan, dipilih CSS menurut lebar daftarnya sendiri (@container kasbuku), bukan lebar layar -- di laptop
+ * daftar ini menyempit selama form Catat transaksi terbuka:
+ *   > 1100 px  satu baris berkolom.   <= 1100 px  dua baris, tanggalnya di kiri.   <= 600 px (HP)  tanggalnya jadi judul hari.
+ * Di barisnya hanya kategori, jumlah, dan satu baris "pihak · keterangan" (Femri 15 Des 2026: "kelihatan penuh", lalu "Pilih versi 3"); akun
+ * masih punya tempat di tablet dan laptop, di HP ia ikut ke RINCIAN (.ks-td-ref). Rincian dan titik tiganya terbuka saat barisnya diketuk
+ * ("ketuk baris memunculkan detail dan titik tiga"); titik tiga itu yang membuka Ubah catatan, Koreksi, dan Batalkan. Di kertas rinciannya
+ * jadi kolom Ref & bukti.
  * Arah tidak punya kolom: tandanya + dan - di depan angka, namanya di title angka itu. Merah hanya untuk yang perlu
  * diperhatikan (saldo minus, Batalkan, baris yang dibatalkan), bukan untuk tiap pengeluaran. Masuk / Keluar / Bersih di ATAS daftarnya dan
  * mengikuti saringan; jumlah barisnya ditulis "N dari M" selama tersaring, supaya tidak terbaca sebagai total bulan.
@@ -1735,6 +1747,8 @@ function ksRenderBuku_() {
   const trx = semua.filter(ksSaringCocok_), aktif = ksSaringAktif_(), bulan = ksEsc_(ksNamaBulan(KS_BULAN));
   ksSaringInfo_(trx.length, semua.length, aktif); ksSaldoTandai_();
   let masuk = 0, keluar = 0, tglLalu = "";
+  // Jawaban server menyusul salinan yang lebih dulu tampil, dan saringan menggambar ulang tiap ketikan: baris yang sedang dibaca tetap terbuka.
+  const terbuka = Array.prototype.map.call(el.querySelectorAll("tr.ks-r-rinci"), function (r) { return r.dataset.id; });
   // @K14: baris asli yang DIKOREKSI menunjuk penggantinya, supaya labelnya 'dikoreksi' bukan 'dibatalkan' -- dua kejadian berbeda. Dicari di
   // SEMUA baris, bukan yang tersaring: penggantinya yang sedang tersembunyi tidak mengubah koreksi menjadi pembatalan.
   const penggantiDari = {};
@@ -1743,18 +1757,25 @@ function ksRenderBuku_() {
     const batal = !!t.dibatalkanOleh, pembalik = t.status === "Pembalik", menambah = t.arah === "Masuk" || t.arah === "Saldo Awal", pindah = t.arah === "Transfer";
     if (!batal && !pembalik) { if (t.arah === "Masuk") masuk += t.jumlah; else if (t.arah === "Keluar") keluar += t.jumlah; }
     const hariBaru = t.tanggal !== tglLalu; tglLalu = t.tanggal;
-    const id = ksEsc_(t.id), bisa = !batal && !pembalik && t.sumber === "kas", hari = ksHariNama_(t.tanggal), cip = [];
-    if (t.ref) cip.push('<span class="ks-mono">' + ksEsc_(t.ref) + '</span>');
-    if (t.sumber === "pelunasan") cip.push('<span class="ks-cip" title="Tercatat sendiri dari pembayaran invoice (SD Pelunasan)">otomatis</span>');
-    if (t.koreksiDari) cip.push('<span class="ks-cip">koreksi dari ' + ksEsc_(t.koreksiDari) + '</span>');
-    if (pembalik) cip.push('<span class="ks-cip">pembalik' + (t.membatalkan ? " " + ksEsc_(t.membatalkan) : "") + '</span>');
-    if (batal) cip.push('<span class="ks-cip ks-cip-batal">' + (penggantiDari[t.id] ? "dikoreksi → " + ksEsc_(penggantiDari[t.id]) : "dibatalkan") + '</span>');
-    if (t.bukti) cip.push('<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '">' + KS_IKON_KLIP + 'Foto</a>');
-    return '<tr class="ks-r' + (hariBaru ? " ks-r-hari" : "") + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "") + '" data-id="' + id + '">' +
+    const id = ksEsc_(t.id), bisa = !batal && !pembalik && t.sumber === "kas", hari = ksHariNama_(t.tanggal), pengganti = penggantiDari[t.id], dibaca = terbuka.indexOf(t.id) >= 0;
+    const rinci = function (label, isi, kelas) { return '<div class="ks-rd' + (kelas || "") + '"><span>' + label + '</span> <div>' + isi + '</div></div>'; };
+    const akun = ksEsc_(ksNamaAkun(t.akun)) + (pindah ? " → " + ksEsc_(ksNamaAkun(t.akunTujuan)) : "");
+    const ket = [t.pihak, t.keterangan].filter(Boolean).join(" · ");   // kosong keduanya: di HP akunnya yang ditulis, supaya barisnya tidak tinggal kategori
+    const rincian = rinci("Akun", akun, " ks-rd-akun ks-rd-layar") +
+      (t.ref ? rinci("Ref", ksEsc_(t.ref), " ks-rd-ref") : "") +
+      (t.sumber === "pelunasan" ? rinci("Asal", '<span title="Tercatat sendiri dari pembayaran invoice (SD Pelunasan)">otomatis dari pembayaran invoice</span>') : "") +
+      (t.koreksiDari ? rinci("Koreksi dari", ksEsc_(t.koreksiDari)) : "") +
+      (pembalik && t.membatalkan ? rinci("Pembalik dari", ksEsc_(t.membatalkan)) : "") +
+      (pengganti ? rinci("Diganti", ksEsc_(pengganti)) : "") +
+      rinci("Nomor", id, " ks-rd-layar") +
+      (t.bukti ? rinci("Bukti", '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '">' + KS_IKON_KLIP + 'Foto</a>') : "");
+    const tanda = batal ? (pengganti ? "dikoreksi" : "dibatalkan") : pembalik ? "pembalik" : "";
+    return '<tr class="ks-r' + (hariBaru ? " ks-r-hari" : "") + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "") + (dibaca ? " ks-r-rinci" : "") + '" data-id="' + id + '">' +
       '<td class="ks-td-tgl"><b>' + ksEsc_(ksTgl(t.tanggal)) + '</b> <span data-pendek="' + hari.slice(0, 3) + '">' + hari + '</span></td>' +
-      '<td class="ks-td-kat">' + ksEsc_(t.kategori || t.arah) + '</td>' +
-      '<td class="ks-td-rinci">' + (t.pihak ? '<b>' + ksEsc_(t.pihak) + '</b>' : "") + (t.pihak && t.keterangan ? " · " : "") + ksEsc_(t.keterangan) + '</td>' +
-      '<td class="ks-td-ref">' + cip.join("") + '</td>' +
+      '<td class="ks-td-kat"><button class="ks-rinci-buka" type="button" onclick="ksRinciBuka(this)" aria-expanded="' + dibaca + '">' + ksEsc_(t.kategori || t.arah) + '</button></td>' +
+      '<td class="ks-td-rinci">' + (ket ? '<span class="ks-rk">' + ksEsc_(ket) + '</span>' : '<span class="ks-rk ks-rk-akun">' + akun + '</span>') +
+        (tanda ? '<span class="ks-tanda">' + tanda + '</span>' : "") + (t.bukti ? '<span class="ks-ada-foto" role="img" aria-label="ada foto bukti" title="Ada foto bukti, ketuk barisnya">' + KS_IKON_KLIP + '</span>' : "") + '</td>' +
+      '<td class="ks-td-ref">' + rincian + '</td>' +
       '<td class="ks-td-akun"><span>' + ksEsc_(ksNamaAkun(t.akun)) + '</span>' + (pindah ? ' <span>→ ' + ksEsc_(ksNamaAkun(t.akunTujuan)) + '</span>' : "") + '</td>' +
       '<td class="ks-td-rp ' + (menambah ? "ks-jml-masuk" : pindah ? "ks-jml-pindah" : "ks-jml-keluar") + '" title="' + ksEsc_(t.arah) + '">' + (menambah ? "+" : pindah ? "" : "−") + ksRp(t.jumlah) + '</td>' +
       // Satu tombol membuka dan menutup tindakannya. Tindakannya TETAP di DOM & di sel yang sama: hak akses per peran tidak berubah.
@@ -1765,17 +1786,17 @@ function ksRenderBuku_() {
         (KS_DATA.bisaFinance ? '<button class="ks-btn-koreksi" data-id="' + id + '" onclick="ksKoreksi(this)" type="button">Koreksi</button>' +
           '<button class="ks-btn-kecil ks-btn-bahaya" data-id="' + id + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : "") + '</span>' : "") + '</td></tr>';
   }).join("");
-  const bersih = masuk - keluar, tanda = function (n, t) { return (n ? t : "") + ksRp(Math.abs(n)); };
+  const bersih = masuk - keluar, rp = function (n, t) { return (n ? t : "") + ksRp(Math.abs(n)); };
   // Layar yang lencana Terbuka / Ditutup-nya tidak muat di kartu tab membaca statusnya di sini (.ks-info-status, CSS yang memilih salah satu).
-  const kepala = '<div class="ks-bk-ringkas"><p><b>' + bulan + '</b><span class="ks-info-status"><span class="ks-bk-status' + (KS_DATA.tertutup ? ' tutup">Ditutup' : '">Terbuka') + '</span></span>' +
-    '<span class="ks-bk-jumlah">' + (aktif ? '<b>' + trx.length + '</b> dari ' + semua.length : trx.length) + ' transaksi</span></p>' +
-    '<div><span>Masuk</span><b class="ks-jml-masuk">' + tanda(masuk, "+") + '</b></div><div><span>Keluar</span><b>' + tanda(keluar, "−") + '</b></div>' +
-    '<div><span>Bersih</span><b>' + tanda(bersih, bersih < 0 ? "−" : "+") + '</b></div></div>';
-  const isi = trx.length ? '<table class="ks-tabel ks-bk-tabel"><thead><tr><th>Tanggal</th><th>Kategori</th><th>Pihak / keterangan</th><th>Ref &amp; bukti</th><th>Akun</th><th class="ks-td-rp">Jumlah</th>' +
+  const kepala = '<div class="ks-bk-ringkas"><p><b>' + bulan + '</b><span class="ks-bk-jumlah"><span class="ks-info-status"><span class="ks-bk-status' + (KS_DATA.tertutup ? ' tutup">Ditutup' : '">Terbuka') + '</span> · </span>' +
+    (aktif ? '<b>' + trx.length + '</b> dari ' + semua.length : trx.length) + ' transaksi</span></p>' +
+    '<div><span>Masuk</span><b class="ks-jml-masuk">' + rp(masuk, "+") + '</b></div><div><span>Keluar</span><b>' + rp(keluar, "−") + '</b></div>' +
+    '<div><span>Bersih</span><b>' + rp(bersih, bersih < 0 ? "−" : "+") + '</b></div></div>';
+  const isi = trx.length ? '<table class="ks-tabel ks-bk-tabel"><thead><tr><th>Tanggal</th><th>Kategori</th><th>Pihak / keterangan</th><th class="ks-th-ref">Ref &amp; bukti</th><th>Akun</th><th class="ks-td-rp">Jumlah</th>' +
       '<th aria-label="Tindakan"></th></tr></thead><tbody>' + baris + '</tbody></table>'
     : '<p class="ks-info">' + (!semua.length ? 'Belum ada transaksi di ' + bulan + '.' : 'Tidak ada transaksi di ' + bulan + ' yang cocok dengan saringan (' + semua.length +
       ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus saringan</button>') + '</p>';
-  el.innerHTML = '<div class="ks-kartu ks-bk">' + kepala + isi + '</div>';
+  el.innerHTML = '<div class="ks-kartu ks-bk">' + kepala + isi + '</div>'; el.onclick = ksBukuKlik_;
   ksTandaiKoreksi_();
 }
 
@@ -1785,12 +1806,30 @@ function ksAksiBuka(btn) {
   const buka = !tr.classList.contains("ks-r-buka");
   ksAksiTutup_(); if (!buka) return;
   tr.classList.add("ks-r-buka"); btn.setAttribute("aria-expanded", "true");
-  // HP dan tablet: tindakannya terbuka DI BAWAH barisnya. Baris di dasar layar dinaikkan secukupnya, supaya tindakannya tidak keluar layar atau
-  // tertindih tombol Catat yang menetap di sana.
-  const isi = tr.querySelector(".ks-aksi-isi"), catat = document.getElementById("ks-catat-tombol"), q = isi.getBoundingClientRect();
-  const k = catat && getComputedStyle(catat).position === "fixed" && getComputedStyle(catat).visibility !== "hidden" ? catat.getBoundingClientRect() : null;
-  const lebih = q.bottom + 10 - (k && k.height && q.right > k.left ? k.top : window.innerHeight);
+  ksNaikkan_(tr.querySelector(".ks-aksi-isi"));
+}
+/** Yang baru terbuka di bawah barisnya dinaikkan secukupnya kalau ia keluar layar atau tertindih tombol Catat di dasar layar HP dan tablet (juga selagi tombol
+ *  itu menyingkir: ia muncul lagi begitu layarnya digulir naik sedikit). */
+function ksNaikkan_(isi) {
+  const catat = document.getElementById("ks-catat-tombol"), q = isi.getBoundingClientRect();
+  const k = catat && getComputedStyle(catat).position === "fixed" ? catat.getBoundingClientRect() : null;
+  const lebih = q.bottom + 10 - (k && k.height && q.right > k.left ? Math.min(k.top, window.innerHeight - k.height - 16) : window.innerHeight);
   if (lebih > 0) window.scrollBy(0, lebih);
+}
+/** Rincian satu baris. Baris lain dibiarkan seperti adanya: menutupnya akan menggeser baris yang sedang diketuk. */
+function ksRinciBuka(di) {
+  const tr = di.closest("tr.ks-r"), buka = tr.classList.toggle("ks-r-rinci");
+  if (!buka && tr.classList.contains("ks-r-buka")) ksAksiTutup_();   // tindakannya ada di dalam rinciannya
+  tr.querySelector(".ks-rinci-buka").setAttribute("aria-expanded", String(buka));
+  if (buka) ksNaikkan_(tr.querySelector(".ks-td-ref"));
+}
+/** Seluruh baris membuka rinciannya, kecuali tombol dan tautan di dalamnya, judul hari di HP, isi rinciannya sendiri (nomornya disalin orang), dan
+ *  klik yang mengakhiri sorotan teks. */
+function ksBukuKlik_(e) {
+  const tr = e.target.closest("tr.ks-r"), tgl = e.target.closest(".ks-td-tgl");
+  if (!tr || e.target.closest("button, a, .ks-td-ref, .ks-aksi-isi") || (tgl && tgl.offsetWidth >= tr.offsetWidth - 8)) return;
+  if (String(window.getSelection ? window.getSelection() : "")) return;
+  ksRinciBuka(tr);
 }
 function ksAksiTutup_() {
   Array.prototype.forEach.call(document.querySelectorAll("#ks-buku tr.ks-r-buka"), function (tr) {
