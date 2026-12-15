@@ -1190,3 +1190,41 @@ input[type=date] { min-width: 0; }
   input[type=date] { -webkit-appearance: none; appearance: none; }
   input[type=date]::-webkit-date-and-time-value { text-align: left; }
 }
+
+/* ============================================================
+ * FOTO BUKTI MELAYANG (Femri 15 Des 2026: "sebaiknya lampiran juga ditampilkan melayang, saat ini terbuka sebagai tab baru"; web v527).
+ * Perilaku dan alasannya di ksFotoBuka_ (simpro-kas.js). Rupanya = kartu melayang lain (#ks-catat, #ks-kb-ml): garis 1 px, sudut 16, bayangan
+ * 0 18 50 .28, latar .42. Lebar kartunya mengikuti fotonya, jadi ukuran foto ditulis dengan satuan layar, bukan persen dari kartu yang mengikuti isinya.
+ * 79 px = kepala kartu, jarak di sekitar tombolnya, dan garisnya; --ks-foto-tombol = tinggi tombolnya. Foto dipusatkan dengan margin auto, bukan place-items: yang itu memotong tepi kiri dan atas foto yang diperbesar.
+ * ============================================================ */
+#ks-foto { --ks-foto-tepi: 12px; --ks-foto-tombol: 40px; box-sizing: border-box; width: fit-content; min-width: min(340px, calc(100vw - 2 * var(--ks-foto-tepi))); max-width: calc(100vw - 2 * var(--ks-foto-tepi)); max-height: calc(100dvh - 2 * var(--ks-foto-tepi));
+  margin: auto; padding: 0; border: 1px solid var(--line, #E5E0D6); border-radius: 16px; overflow: hidden; background: #fff; color: var(--ink, #17212F); font-family: 'Public Sans', sans-serif; text-align: left; box-shadow: 0 18px 50px rgba(15, 22, 35, .28); }
+#ks-foto[open] { display: flex; flex-direction: column; }
+#ks-foto::backdrop { background: rgba(15, 22, 35, .42); }
+.ks-foto-kepala { flex: none; display: grid; gap: 2px; width: 0; min-width: 100%; box-sizing: border-box; padding: 12px 56px 10px 16px; }   /* width 0: tulisan yang panjang tidak melebarkan kartunya */
+#ks-foto-judul { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.3; color: var(--navy, #17212F); }
+.ks-foto-kepala > span { overflow: hidden; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft, #5F6B7A); text-overflow: ellipsis; white-space: nowrap; }
+.ks-foto-kepala > span > b { font-weight: 600; color: var(--ink, #17212F); }
+#ks-foto > .ks-ml-x { display: grid; place-items: center; }
+#ks-foto > .ks-ml-x > svg { width: 16px; height: 16px; stroke-width: 1.3; }
+.ks-foto-bidang { display: flex; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; background: #F2EFE8; }
+.ks-foto-bidang::-webkit-scrollbar { display: none; }
+.ks-foto-bidang > img { display: block; flex: none; width: auto; height: auto; max-width: min(900px, calc(100vw - 2 * var(--ks-foto-tepi) - 2px)); max-height: calc(100dvh - 2 * var(--ks-foto-tepi) - 79px - var(--ks-foto-tombol)); margin: auto; cursor: zoom-in; }
+.ks-foto-penuh > .ks-foto-bidang > img { max-width: none; max-height: none; cursor: zoom-out; }
+.ks-foto-pas > .ks-foto-bidang > img { cursor: default; }
+.ks-foto-bidang > p { display: none; align-self: center; max-width: 260px; margin: 0 auto; padding: 24px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--ink-soft, #5F6B7A); }
+:is(.ks-foto-tunggu, .ks-foto-gagal) > .ks-foto-bidang > p { display: block; }
+.ks-foto-tunggu > .ks-foto-bidang { min-height: min(400px, calc(100dvh - 2 * var(--ks-foto-tepi) - 79px - var(--ks-foto-tombol))); }
+.ks-foto-gagal > .ks-foto-bidang { min-height: 150px; }
+.ks-foto-kaki { flex: none; display: flex; gap: 8px; padding: 8px 10px; }
+.ks-foto-kaki > .ks-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--ks-foto-tombol); text-decoration: none; }
+.ks-foto-kaki > a { margin-left: auto; }
+:is(.ks-foto-tunggu, .ks-foto-gagal, .ks-foto-pas) > .ks-foto-kaki > button { display: none; }
+#ks-buku tr.ks-r { -webkit-tap-highlight-color: transparent; }   /* Chrome Android melukis sorotan ketukan di atas segalanya: kilatan biru selebar barisnya menimpa foto yang baru terbuka */
+@media (min-width: 761px) { #ks-foto { --ks-foto-tepi: 24px; } }   /* 761 = batas #rjd-ml dan #ks-catat */
+@media (min-width: 1001px) { #ks-foto { --ks-foto-tombol: 34px; } }   /* sampai 1000 = layar sentuh, seperti tombol Catat */
+@media (prefers-reduced-motion: no-preference) {
+  #ks-foto[open] { animation: ksCatatMuncul .2s ease-out; }
+  #ks-foto[open]::backdrop, .ks-foto-bidang > img { animation: ksCatatRedup .2s ease-out; }
+}
+@media print { #ks-foto { display: none !important; } }

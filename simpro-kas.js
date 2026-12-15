@@ -114,7 +114,7 @@ function ksSaldoBulan_() {
 function ksShow(id) {
   ["ks-login-box", "ks-loading", "ks-isi"].forEach(function (x) { const el = document.getElementById(x); if (el) el.classList.add("hidden"); });
   const t = document.getElementById(id); if (t) t.classList.remove("hidden");
-  if (id !== "ks-isi") ksCatatTutup_();   // form melayang ada di luar #ks-isi: sesudah Keluar ia tidak boleh tertinggal di atas layar masuk
+  if (id !== "ks-isi") { ksCatatTutup_(); ksFotoTutup_(); }   // form melayang dan foto bukti ada di luar #ks-isi: sesudah Keluar keduanya tidak boleh tertinggal di atas layar masuk
 }
 function ksNamaAkun(kode) {
   const a = (KS_DATA && KS_DATA.akun || []).filter(function (x) { return x.kode === kode; })[0];
@@ -687,12 +687,16 @@ function ksCatatTutup_(pindahTab) {
  *  dikoreksi (atau baris teratas yang terbaca) dikembalikan ke tempatnya di layar. Kartu di tengah tidak menyempitkan apa pun, jadi penahannya dibuang;
  *  yang menjaga halamannya diam tinggal scrollbar-gutter di ksCatatSuai_ (jalan221 G1, K). */
 function ksCatatAlih_(ya) { document.body.classList.toggle("ks-catat-buka", ya); ksCatatSuai_(); }
+/** Halaman di belakang kartu melayang diam (form ini, foto bukti). Bilah gulir yang hilang bersama kuncinya dicadangkan: halamannya tidak bergeser. */
+function ksKunciHalaman_(ya) {
+  const akar = document.documentElement;
+  akar.style.scrollbarGutter = ya && window.innerWidth > akar.clientWidth ? "stable" : "";   // dibaca sebelum dikunci
+  akar.classList.toggle("ks-catat-kunci", ya);
+}
 /** Menyamakan halaman dengan formnya. Dipanggil saat dibuka dan ditutup. */
 function ksCatatSuai_() {
-  const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_(), akar = document.documentElement;
-  wadah.setAttribute("aria-modal", String(buka));
-  akar.style.scrollbarGutter = buka && window.innerWidth > akar.clientWidth ? "stable" : "";   // bilah gulir yang hilang bersama kuncinya dicadangkan: halamannya tidak bergeser. Dibaca sebelum dikunci
-  akar.classList.toggle("ks-catat-kunci", buka);
+  const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_();
+  wadah.setAttribute("aria-modal", String(buka)); ksKunciHalaman_(buka);
   Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-cari/.test(x.id)) x.inert = buka; });   // kotak Cari (Ctrl+K) tetap bisa dipakai di atasnya
   ksCatatUkur_(); ksCatatJejak_(buka);
 }
@@ -708,6 +712,7 @@ function ksCatatUkur_() {
 /**
  * Form yang terbuka punya satu entri riwayat, supaya tombol Kembali (HP, juga laptop) menutup formnya dan bukan meninggalkan halaman beserta isiannya.
  * Ditutup lewat jalan lain = entrinya dibuang lagi dengan history.back(). Sampai v524 kartu di laptop tidak punya: halamannya masih bisa dipakai.
+ * Foto bukti memakai entri yang sama (v527); keduanya tidak pernah terbuka bersamaan, masing-masing menutupi tombol pembuka yang lain.
  */
 let KS_CATAT_JEJAK = false, KS_CATAT_MUNDUR = false;   // entrinya ada di puncak; history.back() sudah diminta tetapi popstate-nya belum tiba
 function ksCatatJejak_(ya) {
@@ -723,8 +728,8 @@ function ksCatatJejakLepas_() { if (KS_CATAT_JEJAK) { KS_CATAT_JEJAK = false; hi
 function ksCatatMundur_() {
   if (!KS_CATAT_JEJAK && !KS_CATAT_MUNDUR) return;
   const olehKode = KS_CATAT_MUNDUR; KS_CATAT_JEJAK = KS_CATAT_MUNDUR = false; history.scrollRestoration = "auto";
-  if (olehKode) ksCatatJejak_(ksCatatTerbuka_());   // sudah dibuka lagi sebelum jawabannya tiba
-  else ksCatatTutup_();
+  if (olehKode) ksCatatJejak_(ksCatatTerbuka_() || !!KS_FOTO);   // sudah dibuka lagi sebelum jawabannya tiba
+  else { ksFotoTutup_(); ksCatatTutup_(); }
 }
 function ksCatatAda_() { return !!KS_BUKTI || KS_BUKTI_JALAN || ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].some(function (id) { return !!document.getElementById(id).value.trim(); }); }
 function ksCatatLabel_() {
@@ -1106,7 +1111,7 @@ function ksUbahCatatan(btn) {
     '<label>Ref<input id="ks-ub-ref" type="text" value="' + ksEsc_(t.ref) + '"' + kunci + '></label>' +
     '<label class="ks-ubah-ket">Keterangan<input id="ks-ub-ket" type="text" value="' + ksEsc_(t.keterangan) + '"></label>' +
     // @K14b: foto. Kalau baris sudah berfoto, tautannya ditampilkan dan foto baru MENGGANTINYA.
-    '<label class="ks-ubah-foto">' + (t.bukti ? 'Ganti foto (<a href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener">lihat yang ada</a>)' : 'Tambah foto bukti') +
+    '<label class="ks-ubah-foto">' + (t.bukti ? 'Ganti foto (<a href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" data-foto="' + ksEsc_(id) + '">lihat yang ada</a>)' : 'Tambah foto bukti') +
       '<input id="ks-ub-bukti" type="file" accept="image/*" onchange="ksUbahFotoDipilih(this)"><span id="ks-ub-bukti-info" class="ks-sub"></span></label>' +
     (fin ? '<label class="ks-ubah-alasan">Alasan (wajib kalau Pihak/Ref berubah)<input id="ks-ub-alasan" type="text" placeholder="mis. salah nama penerima kasbon"></label>'
          : '<span class="ks-ubah-catatan ks-sub">Pihak &amp; Ref hanya bisa diubah finance/owner.</span>') +
@@ -1758,7 +1763,7 @@ function ksRenderBuku_() {
       (pembalik && t.membatalkan ? rinci("Pembalik dari", ksEsc_(t.membatalkan)) : "") +
       (pengganti ? rinci("Diganti", ksEsc_(pengganti)) : "") +
       rinci("Nomor", id, " ks-rd-layar") +
-      (t.bukti ? rinci("Bukti", '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '">' + KS_IKON_KLIP + 'Foto</a>') : "");
+      (t.bukti ? rinci("Bukti", '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '" data-foto="' + id + '">' + KS_IKON_KLIP + 'Foto</a>') : "");
     const tanda = batal ? (pengganti ? "dikoreksi" : "dibatalkan") : pembalik ? "pembalik" : "";
     return '<tr class="ks-r' + (hariBaru ? " ks-r-hari" : "") + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "") + (dibaca ? " ks-r-rinci" : "") + '" data-id="' + id + '">' +
       '<td class="ks-td-tgl"><b>' + ksEsc_(ksTgl(t.tanggal)) + '</b> <span data-pendek="' + hari.slice(0, 3) + '">' + hari + '</span></td>' +
@@ -1816,6 +1821,8 @@ function ksRinciBuka(di) {
 /** Seluruh baris membuka rinciannya, kecuali tombol dan tautan di dalamnya, judul hari di HP, isi rinciannya sendiri (nomornya disalin orang), dan
  *  klik yang mengakhiri sorotan teks. */
 function ksBukuKlik_(e) {
+  const foto = e.target.closest("a[data-foto]");
+  if (foto && !e.ctrlKey && !e.metaKey && !e.shiftKey && ksFotoBuka_(foto)) { e.preventDefault(); return; }   // Ctrl / Shift + klik: orangnya memang minta tab atau jendela baru
   const tr = e.target.closest("tr.ks-r"), tgl = e.target.closest(".ks-td-tgl");
   if (!tr || e.target.closest("button, a, .ks-td-ref, .ks-aksi-isi") || (tgl && tgl.offsetWidth >= tr.offsetWidth - 8)) return;
   if (String(window.getSelection ? window.getSelection() : "")) return;
@@ -1825,6 +1832,70 @@ function ksAksiTutup_() {
   Array.prototype.forEach.call(document.querySelectorAll("#ks-buku tr.ks-r-buka"), function (tr) {
     tr.classList.remove("ks-r-buka"); const b = tr.querySelector(".ks-aksi-buka"); if (b) b.setAttribute("aria-expanded", "false");
   });
+}
+
+/* ============================================================================
+ * FOTO BUKTI MELAYANG (Femri 15 Des 2026: "sebaiknya lampiran juga ditampilkan melayang, saat ini terbuka sebagai tab baru"; web v527).
+ * Tautannya tetap tautan ke Drive: Ctrl + klik, klik tengah, dan "salin alamat" jalan seperti biasa. Klik biasa dicegat ksBukuKlik_ dan fotonya tampil
+ * di kartu di tengah layar, bersama jumlah dan tanggal transaksinya supaya bisa langsung dicocokkan dengan notanya.
+ * Gambarnya thumbnail Drive selebar 1600. Foto yang disimpan halaman ini paling besar 1280 px (ksKecilkanFoto_), jadi itu ukuran penuhnya.
+ * BERGANTUNG PADA IZIN BERKASNYA: "siapa pun dengan tautan". Kalau folder Bukti Kas kelak dinyalakan privat (drive-privat.js; KH-2 di TUNGGU-FEMRI),
+ * peramban yang memblokir cookie pihak ketiga tidak bisa memuatnya di sini -- kartunya mengatakan itu, dan "Buka di Drive" tetap jalan.
+ * <dialog>: Esc, fokus yang terkurung, dan latar yang tidak bisa disentuh datang dari peramban. Jejak riwayatnya dari form Catat (ksCatatJejak_): di tab
+ * baru orang keluar dari fotonya lewat Kembali, jadi di sini Kembali juga hanya menutup fotonya.
+ * ========================================================================== */
+let KS_FOTO = null, KS_FOTO_SEJAK = 0;   // gambar yang sedang ditunggu atau tampil (null = kartunya tertutup): jawaban foto yang sudah ditutup atau diganti tidak menyentuh kartunya
+function ksFotoKartu_() {
+  let el = document.getElementById("ks-foto"); if (el) return el;
+  el = document.createElement("dialog"); el.id = "ks-foto"; el.setAttribute("aria-labelledby", "ks-foto-judul");
+  el.innerHTML = '<div class="ks-foto-kepala"><b id="ks-foto-judul">Foto bukti</b><span></span></div><div class="ks-foto-bidang"><p role="status"></p></div>' +
+    '<div class="ks-foto-kaki"><button class="ks-btn" type="button" aria-pressed="false">Perbesar</button><a class="ks-btn" target="_blank" rel="noopener">Buka di Drive</a></div>' +
+    '<button class="ks-ml-x" type="button" aria-label="Tutup" autofocus>' + KS_IKON_SILANG + '</button>';
+  document.body.appendChild(el);
+  let turun = [0, 0];
+  el.addEventListener("pointerdown", function (e) { turun = [e.clientX, e.clientY]; });
+  el.addEventListener("click", function (e) {
+    if (e.detail && Date.now() - KS_FOTO_SEJAK < KS_CATAT_TAHAN) { e.preventDefault(); return; }   // klik ganda di "Foto": ketukan keduanya jatuh di latar (menutup lagi) atau di fotonya
+    if (e.target.closest(".ks-ml-x")) el.close();
+    else if (e.target.closest("button")) ksFotoUkur_(e);
+    else if (Math.hypot(e.clientX - turun[0], e.clientY - turun[1]) > 6) return;   // diseret, bukan diketuk
+    else if (e.target === el) el.close();   // latar redupnya
+    else if (e.target === KS_FOTO) ksFotoUkur_(e);
+  });
+  el.addEventListener("close", function () { if (el.open) return; if (KS_FOTO) KS_FOTO.remove(); KS_FOTO = null; ksKunciHalaman_(false); ksCatatJejak_(false); });
+  return el;
+}
+/** Membuka foto dari tautannya. false = bukan berkas Drive, atau peramban tanpa <dialog>: tautannya dibiarkan bekerja seperti biasa. */
+function ksFotoBuka_(tautan) {
+  const berkas = rjdDriveFileId_(tautan.href); if (!berkas || typeof HTMLDialogElement !== "function") return false;
+  const t = ((KS_DATA && KS_DATA.transaksi) || []).filter(function (x) { return x.id === tautan.dataset.foto; })[0], el = ksFotoKartu_(), siapa = el.querySelector(".ks-foto-kepala > span");
+  const bidang = el.querySelector(".ks-foto-bidang"), kabar = bidang.querySelector("p"), img = new Image();
+  siapa.innerHTML = t ? "<b>Rp " + ksRp(t.jumlah) + "</b>" + [ksTgl(t.tanggal), t.kategori || t.arah, t.pihak].filter(Boolean).map(function (x) { return " · " + ksEsc_(x); }).join("") : "";
+  siapa.title = siapa.textContent;   // di kartu yang sempit ujungnya terpotong titik-titik
+  el.querySelector(".ks-foto-kaki > a").href = tautan.href;
+  if (KS_FOTO) KS_FOTO.remove();
+  KS_FOTO = img; el.className = "ks-foto-tunggu"; kabar.textContent = "Memuat foto..."; ksFotoTombol_(false);
+  img.alt = "Foto bukti " + tautan.dataset.foto; img.draggable = false;
+  img.onload = function () {
+    if (img !== KS_FOTO) return;
+    bidang.appendChild(img); el.className = "";
+    if (img.naturalWidth < img.offsetWidth * 1.15) el.className = "ks-foto-pas";   // sudah tampil seukuran aslinya: tidak ada yang bisa diperbesar
+  };
+  img.onerror = function () { if (img !== KS_FOTO) return; el.className = "ks-foto-gagal"; kabar.textContent = "Fotonya tidak bisa ditampilkan di sini. Coba buka di Drive."; };
+  img.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(berkas) + "&sz=w1600";
+  KS_FOTO_SEJAK = Date.now(); ksKunciHalaman_(true); if (!el.open) el.showModal(); ksCatatJejak_(true);
+  return true;
+}
+function ksFotoTutup_() { const el = document.getElementById("ks-foto"); if (el && el.open) el.close(); }
+function ksFotoTombol_(penuh) { const b = document.querySelector(".ks-foto-kaki > button"); b.textContent = penuh ? "Kecilkan" : "Perbesar"; b.setAttribute("aria-pressed", String(penuh)); }
+/** Pas di layar <-> ukuran aslinya. Bagian yang diketuk tetap di bawah jarinya; lewat tombolnya bagian tengah fotonya. */
+function ksFotoUkur_(e) {
+  const el = document.getElementById("ks-foto"), bidang = el.querySelector(".ks-foto-bidang"), img = KS_FOTO;
+  if (!img || !img.isConnected || el.className === "ks-foto-pas") return;
+  const r = img.getBoundingClientRect(), diFoto = e.target === img, x = diFoto ? e.clientX : r.left + r.width / 2, y = diFoto ? e.clientY : r.top + r.height / 2;
+  const penuh = el.classList.toggle("ks-foto-penuh"); ksFotoTombol_(penuh); if (!penuh) return;
+  const b = bidang.getBoundingClientRect();
+  bidang.scrollLeft = (x - r.left) / r.width * img.offsetWidth - (x - b.left); bidang.scrollTop = (y - r.top) / r.height * img.offsetHeight - (y - b.top);
 }
 
 function ksBatalkan(btn) {
