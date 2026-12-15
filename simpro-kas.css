@@ -1228,3 +1228,74 @@ input[type=date] { min-width: 0; }
   #ks-foto[open]::backdrop, .ks-foto-bidang > img { animation: ksCatatRedup .2s ease-out; }
 }
 @media print { #ks-foto { display: none !important; } }
+
+/* ============================================================
+ * REF PO (ksPoBuat_, 15 Des 2026): PO dipilih dari daftar, satu nota boleh dipecah ke beberapa PO. Dipasang di form Catat transaksi,
+ * panel Ubah catatan, dan kartu Pilih PO; kotaknya memakai gaya isian wadahnya masing-masing, di sini hanya susunannya.
+ * Daftarnya selebar bloknya, bukan selebar kotaknya: di baris pecahan kotak PO hanya setengah layar HP.
+ * ============================================================ */
+.ks-po { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; }
+.ks-form .ks-po { grid-column: 1 / -1; }
+.ks-ubah-panel .ks-po { flex: 2 1 340px; gap: 4px; }
+.ks-ubah-panel:has(.ks-po) { align-items: flex-start; }   /* pemilihnya lebih tinggi daripada isian di sebelahnya */
+.ks-ubah-panel .ks-po-label { line-height: inherit; }
+.ks-po-label { font-size: 12px; line-height: 16px; color: var(--ink-soft, #5F6B7A); }
+.ks-po-baris { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 6px; }
+.ks-po-pecahan .ks-po-baris { grid-template-columns: minmax(0, 1fr) 124px 34px; }   /* kotak jumlahnya muat 999.999.999 */
+.ks-po .ks-kombo { position: static; display: block; }
+.ks-po .ks-kombo::after { content: none; }
+.ks-po .ks-kombo-input { width: 100%; text-overflow: ellipsis; }
+.ks-po .ks-kombo.ks-kombo-aktif .ks-kombo-input { background: #fff; color: var(--ink, #17212F); font-weight: 400; }
+.ks-po .ks-kombo.ks-kombo-aktif .ks-kombo-input:not(:focus) { border-color: var(--line, #E5E0D6); }
+.ks-po .ks-kombo-daftar { left: -2px; right: -2px; width: auto; min-width: 0; max-width: none; }
+.ks-po .ks-po-baris select.ks-kombo-asli { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
+.ks-po .ks-po-baris .ks-po-jml { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.ks-po .ks-po-jml::placeholder { font-weight: 400; }
+.ks-po-hapus { display: grid; place-items: center; width: 34px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-soft, #5F6B7A); cursor: pointer; }
+.ks-po-hapus svg { width: 16px; height: 16px; }
+.ks-po-kaki { display: flex; align-items: flex-start; justify-content: space-between; gap: 2px 14px; min-height: 22px; font-size: 12px; line-height: 16px; color: var(--ink-soft, #5F6B7A); }
+.ks-po-pecahan .ks-po-kaki { flex-direction: row-reverse; }
+.ks-po-ket { flex: 1 1 0; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
+.ks-po-pecahan .ks-po-ket { text-align: right; }
+.ks-po-ket.galat, .ks-po-gagal { color: #8f2c22; }
+.ks-po-utuh { grid-column: 1 / -1; margin-top: -2px; font-size: 12px; line-height: 16px; color: var(--ink-soft, #5F6B7A); overflow-wrap: anywhere; }
+.ks-po-utuh:empty { display: none; }
+.ks-po-gagal { margin: 0; font-size: 12.5px; line-height: 18px; }
+.ks-po-tautan { flex: none; margin: 0; padding: 3px 0; border: 0; background: none; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--navy, #172134); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ks-po-hapus:focus-visible, .ks-po-tautan:focus-visible { outline: 2px solid var(--navy, #172134); outline-offset: 2px; border-radius: 6px; }
+@media (hover: hover) { .ks-po-hapus:hover { background: var(--cream, #F6F1E7); color: var(--ink, #17212F); } }
+@media (max-width: 760px), (pointer: coarse) {
+  .ks-po-pecahan .ks-po-baris { grid-template-columns: minmax(0, 1fr) 128px 30px; gap: 4px; }
+  .ks-po-hapus { width: 30px; height: 42px; }
+  .ks-po-tautan { padding: 12px 0; margin: -6px 0 -8px; }   /* bidang ketuk 40 px tanpa menambah tinggi baris */
+  .ks-po.ks-po-pecahan .ks-po-baris :is(.ks-kombo-input, .ks-po-jml) { padding-left: 8px; padding-right: 8px; }
+}
+/* Kartu Pilih PO (rjdKartu_) memotong isinya di tepi kartu, jadi daftarnya dilepas dari sana; letak dan lebarnya ditulis ksKatRuang_ */
+#rjd-ml .ks-po { gap: 4px; }
+#rjd-ml .ks-po-label { font-size: 12.5px; font-weight: 600; }
+#rjd-ml .ks-po select.ks-kombo-asli { min-height: 0; }
+#rjd-ml .ks-po .ks-kombo-daftar { position: fixed; right: auto; box-sizing: border-box; }
+.ks-bk:has(tr.ks-r-ubah) { overflow: visible; }   /* daftar PO di panel Ubah catatan melayang melewati tepi kartunya */
+
+/* ---------- transaksi lama yang belum menyebut PO (kartu Biaya & margin per PO) ---------- */
+#ks-po-sisa:not(:empty) { margin: 0 0 14px; }
+.ks-po-sisa-kel { border: 1px solid var(--line, #E5E0D6); border-radius: 12px; background: #fff; }
+.ks-po-sisa-kel + .ks-po-sisa-kel { margin-top: 8px; }
+.ks-po-sisa-perluPO { border-color: #D8B98C; background: #FFFAF1; }
+.ks-po-sisa-kel > summary { padding: 11px 14px; font-size: 13px; line-height: 1.45; color: var(--ink-soft, #5F6B7A); cursor: pointer; }
+.ks-po-sisa-kel > summary b { color: var(--navy, #172134); }
+.ks-po-sisa-kel > ul { margin: 0; padding: 0; list-style: none; }
+.ks-po-sisa-kel li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 10px 14px; border-top: 1px solid var(--line, #E5E0D6); font-size: 13px; line-height: 1.45; }
+.ks-po-sisa-isi { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.ks-po-sisa-isi > span { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }
+.ks-po-sisa-rp { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.ks-po-sisa-kel li > .ks-btn { min-height: 36px; margin: 0; }
+@media (max-width: 571px) {
+  .ks-po-sisa-kel li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ks-po-sisa-isi { grid-row: span 2; }
+  .ks-po-sisa-kel li > .ks-btn { justify-self: end; }
+}
+.ks-rd-ref .ks-awas { color: #8A5D1F; font-weight: 600; }
+@media print { .ks-rd-ref:has(.ks-awas) { display: none; } }   /* cetakan tidak menulis label "Ref": "belum dipilih" sendirian tidak berarti apa-apa */
+.ks-rd-po { display: block; }
+.ks-rd-po b { margin-left: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }

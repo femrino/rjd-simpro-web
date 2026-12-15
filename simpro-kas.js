@@ -553,6 +553,7 @@ function ksRapikanForm_() {
   const opsi = document.createElement("div"); opsi.id = "ks-form-opsi"; opsi.className = "ks-form-opsi";
   opsi.innerHTML = '<button type="button" class="ks-tambah" id="ks-ref-buka">' + KS_IKON_TAMBAH + 'Ref</button>';
   [ket, pihak, ref, opsi].forEach(function (x) { baris.appendChild(x); });
+  ksPoFormPasang_(ket);
   // Input berkasnya tetap yang asli (onchange, accept, capture dari template) dan tetap di dalam <label>: ketukan di mana pun membukanya.
   Array.from(lFoto.childNodes).forEach(function (n) { if (n.nodeType === 3) n.remove(); });
   foto.setAttribute("aria-label", "Foto bukti");
@@ -564,14 +565,14 @@ function ksRapikanForm_() {
   ksRefSinkron_();
 }
 /** Kotak Ref tampil kalau dibuka orang, berisi (Koreksi, Bayar tagihan supplier: nilai yang ikut tersimpan tidak boleh tersembunyi), ATAU diminta
- *  petunjuk kategorinya ("Wajib isi Ref dengan ID PO": kain, sub konveksi, sablon) -- tanpa Ref itu biayanya tidak masuk ke PO mana pun. Yang dibuka
- *  orang tetap terbuka sesudah Simpan, supaya mencatat beberapa transaksi ber-Ref berturut-turut tidak mengetuk tombolnya tiap kali. */
+ *  petunjuk kategorinya. Yang dibuka orang tetap terbuka sesudah Simpan, supaya mencatat beberapa transaksi ber-Ref berturut-turut tidak mengetuk tombolnya
+ *  tiap kali. Kategori biaya PO memakai pemilih PO (#ks-po) sebagai gantinya; kotaknya sendiri baru muncul kalau daftar PO gagal dimuat. */
 let KS_REF_BUKA = false, KS_REF_DIMINTA = false;
 function ksRefSinkron_() {
   const inp = document.getElementById("ks-in-ref"), tombol = document.getElementById("ks-ref-buka"); if (!inp || !tombol) return;
   if (document.activeElement === inp) KS_REF_BUKA = true;   // dikosongkan sambil diketik: kotaknya tidak boleh hilang dari bawah jari
-  const tampak = KS_REF_BUKA || KS_REF_DIMINTA || !!inp.value.trim();
-  inp.closest("label").classList.toggle("hidden", !tampak); tombol.classList.toggle("hidden", tampak);
+  const po = !!(KS_PO_FORM && KS_PO_FORM.kategori && KS_PO_FORM.bentuk !== "gagal"), tampak = !po && (KS_REF_BUKA || KS_REF_DIMINTA || !!inp.value.trim());
+  inp.closest("label").classList.toggle("hidden", !tampak); tombol.classList.toggle("hidden", tampak || po);
   document.getElementById("ks-form-opsi").classList.toggle("foto-saja", tampak);   // Foto bukti mengisi kolom di sebelah Ref
 }
 /** Tulisan tombol foto: kosong = "Foto bukti" (CSS yang memilih), selain itu keadaan fotonya. */
@@ -587,6 +588,7 @@ function ksFormKosongkan_() {
   ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ""; });
   const foto = document.getElementById("ks-in-bukti"); if (foto) foto.value = ""; KS_BUKTI_JALAN = false;
   KS_BUKTI = null; KS_BUKTI_URUT++; ksBuktiInfo_("");
+  ksPoKosong_(KS_PO_FORM);
   ksRefSinkron_(); ksCatatLabel_();
 }
 /** Form akan dipakai untuk transaksi LAIN: Koreksi, Bayar tagihan supplier, kasbon tunai, pencairan titipan. Yang masih ada di dalamnya dilepas dulu beserta
@@ -670,6 +672,7 @@ function ksCatatBuka_() {
   if (typeof rjdCariKabar_ === "function") rjdCariKabar_("");   // di HP ia di atas tombol Simpan
   if (!ksCatatTerbuka_()) ksCatatAlih_(true);
   KS_CATAT_SEJAK = Date.now(); wadah.scrollTop = 0; if (!KS_KOREKSI) ksTanggalBawaan_();
+  ksPoMuat_();   // daftar PO sudah ada saat kategorinya dipilih
   if (!KS_SIBUK) ksPesan_(KS_CATAT_GAGAL, !!KS_CATAT_GAGAL);   // "Tercatat ..." milik catatan sebelumnya terbaca seperti jawaban untuk yang ini; sebab gagalnya tidak boleh hilang
   wadah.focus({ preventScroll: true });   // wadahnya, bukan isiannya: di HP papan ketik tidak muncul sebelum diminta
 }
@@ -820,6 +823,7 @@ function ksPanduanKategori_() {
   const teks = k ? String(k.keterangan || "").trim() : "";
   d.textContent = teks;
   d.classList.toggle("hidden", !teks);
+  ksPoFormSinkron_();
   KS_REF_DIMINTA = /(^|[^A-Za-z])Ref([^A-Za-z]|$)/.test(teks); ksRefSinkron_();   // kata "Ref" utuh: "Refund" bukan permintaan. Ref yang diisi kode (Koreksi, Bayar tagihan) juga tampil lewat sini
   ksKatSinkron_();   // v441: semua jalur yang mengubah <select> kategori lewat sini (pengisian arah, Koreksi, Bayar tagihan)
 }
@@ -904,9 +908,15 @@ function ksKatRender_(q) {
   box.classList.remove("hidden"); inp.setAttribute("aria-expanded", "true"); ksKatRuang_();
   if (hasil.length) inp.setAttribute("aria-activedescendant", "ks-kat-opsi-0"); else inp.removeAttribute("aria-activedescendant");
 }
-/** Daftarnya berhenti di dasar form yang terlihat: di HP itu tepi atas papan ketik, di laptop tepi kartunya. */
+/** Daftar yang terbuka di form (kategori atau PO) berhenti di dasar form yang terlihat: di HP itu tepi atas papan ketik, di laptop tepi layarnya. Di kartu
+ *  Pilih PO (#rjd-ml) daftarnya lepas dari kartunya (fixed), jadi letak dan lebarnya ikut ditulis di sini. */
 function ksKatRuang_() {
-  const box = document.getElementById("ks-kat-daftar"), wadah = document.getElementById("ks-catat"); if (!box || !wadah || box.classList.contains("hidden")) return;
+  const kartu = document.querySelector("#rjd-ml .ks-po .ks-kombo-daftar:not(.hidden)"), v = window.visualViewport;
+  if (kartu) {
+    const r = kartu.closest(".ks-po-baris").getBoundingClientRect(), y = r.bottom + 4, bawah = v ? v.offsetTop + v.height : window.innerHeight;
+    Object.assign(kartu.style, { left: r.left - 2 + "px", top: y + "px", width: r.width + 4 + "px", maxHeight: Math.max(150, Math.min(320, Math.floor(bawah - y - 12))) + "px" }); return;
+  }
+  const wadah = document.getElementById("ks-catat"), box = wadah && wadah.querySelector(":is(.ks-kat-daftar, .ks-kombo-daftar):not(.hidden)"); if (!box) return;
   const ruang = wadah.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 12;
   box.style.maxHeight = Math.max(150, Math.min(320, Math.floor(ruang))) + "px";
 }
@@ -960,6 +970,246 @@ function ksKatSinkron_(paksa) {
   if (!inp || !sel) return;
   if (!paksa && document.activeElement === inp) return;
   inp.value = sel.value;
+}
+
+/* ============================================================================
+ * REF PO: PO-nya DIPILIH dari daftar, bukan diketik (15 Des 2026, butuh gs >= @516). Keputusan Femri hari itu: "Setuju memakai A" (daftar yang bisa dicari,
+ * satu nota boleh dipecah), "Pilihan Bersama" untuk belanja yang dipakai semua line, dan "Aksesoris lama jadi Bersama".
+ * Berlaku untuk kategori yang ditandai server `wajibPO` (subkon, sablon & bordir, kain, aksesoris, refund belanja produksi); `bolehBersama` = aksesoris dan
+ * refundnya. Kategori tanpa tanda itu, dan server lama, memakai kotak Ref biasa seperti sebelumnya.
+ *
+ * Kotak Ref yang asli TETAP penyimpan nilainya (#ks-in-ref, #ks-ub-ref, #rjd-ml-ref): Simpan, Koreksi, dan kode lain membaca dan menulis ke sana. Bentuk
+ * teksnya milik server (kas-po.js): "261029/Nama", "Bersama", atau "261029/Nama=1500000; Bersama=250000". Pemilihnya satu, ksPoBuat_, dipasang di tiga
+ * tempat: form Catat transaksi, panel Ubah catatan (finance), dan kartu "Pilih PO" untuk transaksi lama yang belum menyebut PO.
+ * Isian yang belum lengkap ditulis berakhiran "belum lengkap": server pasti menolaknya, jadi ia tidak bisa tersimpan sebagai alokasi yang salah.
+ * Daftar PO yang gagal dimuat tidak menghalangi pencatatan: kotak Ref biasa muncul lagi, ID-nya ditulis tangan, dan server yang memeriksa. jalan226.
+ * ========================================================================== */
+const KS_PO = { daftar: null, peta: {}, opsi: "", bersama: "Bersama", sejak: 0, memuat: false, gagal: "" };
+const KS_PO_SEGAR_MS = 5 * 60 * 1000;   // daftar yang lebih tua dimuat ulang saat formnya dibuka
+let KS_PO_FORM = null, KS_PO_UBAH = null, KS_PO_KARTU = null;
+
+function ksPoPerlu_() { return ((KS_DATA && KS_DATA.kategori) || []).some(function (k) { return k.wajibPO === true; }); }
+function ksPoKategori_(arah, nama) { return ((KS_DATA && KS_DATA.kategori) || []).filter(function (k) { return k.wajibPO === true && k.arah === arah && k.kategori === nama; })[0] || null; }
+
+/** Daftar PO dari server. Dimuat begitu form dibuka, supaya sudah ada saat kategorinya dipilih. Pemuatan ulang yang gagal membiarkan daftar lama dipakai. */
+function ksPoMuat_(paksa) {
+  if (KS_PO.memuat || !ksPoPerlu_() || (!paksa && KS_PO.daftar && Date.now() - KS_PO.sejak < KS_PO_SEGAR_MS)) return;
+  KS_PO.memuat = true; KS_PO.gagal = "";
+  ksKirim_("getPilihanPOKas").then(ksPoTerima_, function (e) { KS_PO.gagal = e instanceof TypeError ? "sambungan ke server terputus" : String((e && e.message) || e); })
+    .then(function () { KS_PO.memuat = false; ksPoSegarkan_(); });   // galat menggambar sengaja tidak ditangkap: ia bukan kegagalan memuat
+}
+/** PO yang berjalan dulu, lalu Selesai, lalu Cancel; di dalamnya urutan server: terbaru di atas. */
+function ksPoTerima_(d) {
+  const tingkat = function (x) { const s = String(x.status || "").toLowerCase(); return s === "cancel" ? 2 : s === "selesai" ? 1 : 0; };
+  KS_PO.daftar = (d.po || []).map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return tingkat(a.x) - tingkat(b.x) || a.i - b.i; }).map(function (y) { return y.x; });
+  KS_PO.peta = Object.create(null); KS_PO.daftar.forEach(function (x) { KS_PO.peta[x.id] = x; });
+  KS_PO.opsi = KS_PO.daftar.map(function (x) { return '<option value="' + ksEsc_(x.id) + '">' + ksEsc_(x.id) + '</option>'; }).join("");
+  KS_PO.bersama = d.bersama || "Bersama"; KS_PO.sejak = Date.now(); KS_PO.gagal = "";
+}
+/** Daftarnya baru tiba, atau gagal. Tidak memuat lagi dari sini: daftar yang gagal akan diminta ulang tanpa henti. */
+function ksPoSegarkan_() {
+  if (KS_PO_FORM && KS_PO_FORM.kategori) { ksPoSamakan_(KS_PO_FORM); ksPoTulis_(KS_PO_FORM); ksRefSinkron_(); }
+  [KS_PO_UBAH, KS_PO_KARTU].forEach(function (st) { if (st && st.wadah.isConnected) ksPoSamakan_(st); });
+}
+/** Status dan klien satu pilihan: ditulis di daftarnya, ikut dicari, dan diulang di bawah kotaknya. Nama pesanan hanya kalau belum ada di ID-nya. */
+function ksPoMeta_(v) {
+  if (v === KS_PO.bersama) return { akun: "", ket: "Dipakai semua line, dibagi ke semua PO" };
+  const x = KS_PO.peta[v]; if (!x) return null;
+  return { akun: x.status, ket: [x.klien, v.indexOf(x.pesanan || "") === -1 ? x.pesanan : ""].filter(Boolean).join(" · ") };
+}
+/** Teks Ref -> baris pemilih; null kalau ada bagiannya yang bukan PO di daftar (atau Bersama di kategori yang tidak membolehkannya). */
+function ksPoBaca_(teks, bolehBersama) {
+  const pecah = /[=;]/.test(teks), baris = (pecah ? teks.split(";").map(function (s) { return s.trim(); }).filter(Boolean) : [teks]).map(function (s) {
+    const m = pecah ? /^(.+?)\s*=\s*(\d+(?:\.\d{1,2})?)$/.exec(s) : [s, s, ""]; if (!m) return null;
+    const bersama = m[1].toLowerCase() === KS_PO.bersama.toLowerCase();
+    return (bersama ? bolehBersama : KS_PO.peta[m[1]]) ? { po: bersama ? KS_PO.bersama : m[1], jml: m[2] ? ksRp(Number(m[2])) : "" } : null;
+  });
+  if (!baris.length || !baris.every(Boolean)) return null;
+  if (baris.length === 1) baris[0].jml = "";
+  return baris;
+}
+
+/** Isian pemilih dihitung -> { teks untuk kotak Ref, sebab ("" = siap disimpan), galat: sebabnya kesalahan dan bukan petunjuk, sisa: bagian kotak jumlah yang
+ *  dikosongkan }. Satu kotak jumlah boleh kosong: ia mendapat sisa notanya, dan ikut berubah kalau Jumlah-nya diganti. */
+function ksPoHitung_(st) {
+  const b = st.baris, total = Number(st.o.jumlah()) || 0, bulat = function (n) { return Math.round(n * 100) / 100; };
+  if (b.length === 1) return { teks: b[0].po || st.mentah, galat: false, sisa: 0, sebab: b[0].po ? "" : !KS_PO.daftar ? "Daftar PO masih dimuat, tunggu sebentar."
+    : "Pilih PO-nya" + (st.o.bersama() ? ", atau Bersama kalau dipakai semua line." : ".") };
+  const n = b.map(function (x) { return x.jml.trim() ? ksParseRp_(x.jml) : null; }), kosong = n.filter(function (x) { return x === null; }).length;
+  const sisa = bulat(total - n.reduce(function (t, x) { return t + (x || 0); }, 0)), salah = b.filter(function (x, i) { return n[i] !== null && isNaN(n[i]); })[0];
+  let sebab = "", galat = true;
+  if (salah) sebab = ksGalatRp_(salah.jml);
+  else if (n.some(function (x) { return x !== null && x <= 0; })) sebab = "Jumlah tiap PO harus lebih dari 0.";
+  else if (b.some(function (x, i) { return x.po && b.some(function (y, j) { return j < i && y.po === x.po; }); })) sebab = "PO yang sama dipilih dua kali.";
+  else if (total <= 0) { sebab = "Isi Jumlah notanya dulu."; galat = false; }
+  else if (sisa < 0) sebab = "Lebih Rp\u00a0" + ksRp(-sisa) + " dari Jumlah.";
+  else if (kosong > 1) { sebab = "Isi jumlahnya, satu boleh kosong untuk sisanya."; galat = false; }
+  else if (kosong && !sisa) sebab = "Jumlahnya sudah habis terbagi, satu baris belum kebagian.";
+  else if (!kosong && sisa) sebab = "Kurang Rp\u00a0" + ksRp(sisa) + " dari Jumlah.";
+  else if (!b.every(function (x) { return x.po; })) { sebab = "Pilih PO di tiap baris."; galat = false; }
+  const bagian = b.map(function (x, i) { const v = n[i] === null ? (kosong === 1 && sisa > 0 ? sisa : 0) : n[i]; return x.po + (v > 0 ? "=" + v : ""); }).filter(Boolean);
+  return { teks: b.some(function (x) { return x.po || x.jml.trim(); }) ? bagian.join("; ") + (sebab ? "; belum lengkap" : "") : st.mentah, sebab: sebab, galat: galat && !!sebab, sisa: kosong === 1 && sisa > 0 ? sisa : 0 };
+}
+/** Pilihan -> kotak Ref, dan kalimat di bawahnya. Menjawab sebab belum lengkap ("" = boleh disimpan). */
+function ksPoTulis_(st) {
+  if (st.bentuk === "gagal") return st.o.ref.value.trim() ? "" : "Tulis ID PO-nya di kotak Ref" + (st.o.bersama() ? ", atau Bersama kalau dipakai semua line." : ".");
+  const h = ksPoHitung_(st); st.o.ref.value = st.tulis = h.teks; ksPoKet_(st, h); return h.sebab;
+}
+function ksPoKet_(st, h) {
+  const ket = st.wadah.querySelector(".ks-po-ket"), satu = st.baris.length === 1, po = st.baris[0].po, m = satu && po ? ksPoMeta_(po) : null; if (!ket) return;
+  ket.textContent = !satu ? h.sebab || (h.sisa ? "Kotak yang kosong mendapat sisanya, Rp\u00a0" + ksRp(h.sisa) + "." : "Pas dengan Jumlah.") : m ? [m.ket, m.akun].filter(Boolean).join(" · ") : !KS_PO.daftar ? "Memuat daftar PO..." : st.mentah ? 'Ref lama "' + st.mentah + '" bukan ID PO.' : "";
+  ket.classList.toggle("galat", h.galat || (satu && !m && !!KS_PO.daftar && !!st.mentah));
+  st.wadah.querySelectorAll(".ks-po-jml").forEach(function (x) { x.placeholder = h.sisa ? ksRp(h.sisa) : "Jumlah"; });
+  // Kotak yang sempit memotong ujung ID-nya, padahal ujung itulah yang membedakan dua PO seorder (A33 / A34): yang terpotong ditulis utuh di bawahnya.
+  st.wadah.querySelectorAll(".ks-po-baris").forEach(function (x, i) {
+    const c = x.querySelector(".ks-kombo-input"); x.querySelector(".ks-po-utuh").textContent = st.baris[i].po && c.scrollWidth > c.clientWidth + 1 ? st.baris[i].po : "";
+  });
+}
+
+/** Satu pemilih PO. o = { id: awalan ID-nya, ref: kotak Ref yang menyimpan nilainya, jumlah(): angka notanya, bersama(): Bersama boleh dipilih,
+ *  kotak(tampak): kotak Ref-nya sendiri perlu terlihat (daftar PO gagal dimuat), lepas(): tempat fokus sesudah PO dipilih dengan ketukan (boleh kosong) }.
+ *  `mentah` = isi Ref yang bukan PO (nomor transfer di baris lama): ia tetap isinya sampai orang memilih PO. */
+function ksPoBuat_(wadah, o) {
+  const st = { wadah: wadah, o: o, kategori: null, baris: [{ po: "", jml: "" }], mentah: "", tulis: null, baca: false, bentuk: "" };
+  wadah.classList.add("ks-po"); wadah.setAttribute("role", "group"); wadah.setAttribute("aria-label", "Ref PO");
+  wadah.addEventListener("change", function (e) { const i = e.target.getAttribute("data-po-ke"); if (i === null) return; st.baris[i].po = e.target.value; ksKomboSinkron_(e.target, true); ksPoTulis_(st); });
+  wadah.addEventListener("input", function (e) { const i = e.target.getAttribute("data-jml-ke"); if (i === null) return; st.baris[i].jml = e.target.value; ksPoTulis_(st); });
+  wadah.addEventListener("click", function (e) {
+    const t = e.target.closest("[data-po-aksi]"), aksi = t && t.getAttribute("data-po-aksi"); if (!t) return;
+    if (aksi === "ulang") { ksPoMuat_(true); ksPoSegarkan_(); return; }
+    if (aksi === "tambah") st.baris.push({ po: "", jml: "" }); else st.baris.splice(Number(t.getAttribute("data-ke")), 1);
+    if (st.baris.length === 1) st.baris[0].jml = "";   // kembali satu PO: seluruh notanya
+    ksPoGambar_(st); ksPoTulis_(st);
+    // Barisnya digambar ulang, jadi fokusnya hilang. Laptop: langsung ke kotak PO yang baru. Layar sentuh: ke tombolnya, papan ketik tidak muncul sebelum diminta.
+    const baru = aksi === "tambah" && !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const tuju = baru ? document.getElementById(o.id + "-" + (st.baris.length - 1) + "-cari") : wadah.querySelector('[data-po-aksi="tambah"]'); if (tuju) tuju.focus();
+  });
+  return st;
+}
+/** Kotak Ref yang diisi kode lain (Koreksi, baris lama) atau diketik orang di kategori lain dibaca jadi pilihan. Pilihan yang tidak berlaku lagi dilepas:
+ *  PO yang hilang dari daftar, dan Bersama sesudah kategorinya jadi kain. */
+function ksPoSamakan_(st) {
+  const v = st.o.ref.value.trim();
+  if (v !== st.tulis) { st.mentah = st.tulis = v; st.baca = !!v; }
+  if (KS_PO.daftar) {
+    if (st.baca) { const b = ksPoBaca_(st.mentah, st.o.bersama()); st.baca = false; if (b) { st.baris = b; st.mentah = ""; } }
+    st.baris.forEach(function (x) { if (x.po && !(x.po === KS_PO.bersama ? st.o.bersama() : KS_PO.peta[x.po])) x.po = ""; });
+  }
+  ksPoGambar_(st);
+}
+/** Markupnya ditulis ulang hanya kalau jumlah barisnya berganti: daftar PO yang tiba selagi orang mengetik tidak boleh menghapus ketikannya. */
+function ksPoGambar_(st) {
+  const gagal = !KS_PO.daftar && !KS_PO.memuat && !!KS_PO.gagal, bentuk = gagal ? "gagal" : String(st.baris.length), w = st.wadah, id = st.o.id, pecah = st.baris.length > 1;
+  if (st.bentuk !== bentuk) {
+    st.bentuk = bentuk; w.classList.toggle("ks-po-pecahan", pecah && !gagal);
+    w.innerHTML = '<span class="ks-po-label">Ref PO</span>' + (gagal ? '<p class="ks-po-gagal"><span></span> <button type="button" class="ks-po-tautan" data-po-aksi="ulang">Coba lagi</button></p>'
+      : st.baris.map(function (x, i) {
+        return '<div class="ks-po-baris"><select id="' + id + '-' + i + '" data-po-ke="' + i + '" aria-label="' + (pecah ? 'PO ke-' + (i + 1) : 'PO untuk nota ini') + '"></select>' + (pecah ?
+          '<input class="ks-po-jml" type="text" inputmode="numeric" autocomplete="off" data-jml-ke="' + i + '" aria-label="Jumlah untuk PO ke-' + (i + 1) + '" value="' + ksEsc_(x.jml) + '">' +
+          '<button type="button" class="ks-po-hapus" data-po-aksi="hapus" data-ke="' + i + '" aria-label="Hapus PO ke-' + (i + 1) + '">' + KS_IKON_SILANG + '</button>' : "") + '<span class="ks-po-utuh"></span></div>';
+      }).join("") + '<div class="ks-po-kaki"><span class="ks-po-ket" role="status"></span><button type="button" class="ks-po-tautan" data-po-aksi="tambah">' + (pecah ? "Tambah PO" : "Pecah ke beberapa PO") + '</button></div>');
+    if (!gagal) st.baris.forEach(function (x, i) {
+      ksKomboPasang_(document.getElementById(id + "-" + i), { meta: ksPoMeta_, contoh: "Cari PO atau klien", ketik: true, lepas: st.o.lepas,
+        boleh: function (v) { return !st.baris.some(function (y, j) { return j !== i && y.po === v; }); },   // PO yang sudah dipakai baris lain tidak ditawarkan lagi
+        kosong: function () { return !KS_PO.daftar ? "Memuat daftar PO..." : "Tidak ada PO yang cocok."; } });
+    });
+    st.o.kotak(gagal);
+  }
+  if (gagal) { w.querySelector(".ks-po-gagal > span").textContent = "Daftar PO tidak termuat: " + KS_PO.gagal.replace(/\.$/, "") + ". Tulis ID PO-nya di kotak Ref, atau"; return; }
+  const versi = KS_PO.sejak + (st.o.bersama() ? "b" : "");
+  st.baris.forEach(function (x, i) {
+    const sel = document.getElementById(id + "-" + i);
+    if (sel.dataset.versi !== versi) { sel.innerHTML = (KS_PO.daftar && st.o.bersama() ? '<option value="' + ksEsc_(KS_PO.bersama) + '">' + ksEsc_(KS_PO.bersama) + '</option>' : "") + KS_PO.opsi; sel.dataset.versi = versi; }
+    sel.value = x.po; sel.dispatchEvent(new Event("ks-segar"));
+  });
+  ksPoKet_(st, ksPoHitung_(st));
+}
+
+/** Form Catat transaksi: bloknya dipasang sekali (ksRapikanForm_), di antara Jumlah dan Keterangan. */
+function ksPoFormPasang_(sebelum) {
+  const el = document.createElement("div"), jml = document.getElementById("ks-in-jumlah"); el.id = "ks-po"; el.className = "hidden"; sebelum.parentNode.insertBefore(el, sebelum);
+  KS_PO_FORM = ksPoBuat_(el, { id: "ks-po", ref: document.getElementById("ks-in-ref"), jumlah: function () { return ksParseRp_(jml.value); }, kotak: ksRefSinkron_,
+    bersama: function () { return !!(KS_PO_FORM.kategori && KS_PO_FORM.kategori.bolehBersama); },
+    lepas: function () { document.getElementById("ks-catat").focus({ preventScroll: true }); } });   // fokus yang jatuh ke halaman membuat Esc tidak sampai lagi ke form
+  jml.addEventListener("input", function () { if (KS_PO_FORM.kategori) ksPoTulis_(KS_PO_FORM); });
+}
+/** Dipanggil tiap kategorinya berganti (ksPanduanKategori_). Pilihan PO ditahan selagi orang melihat kategori lain, dan kotak Ref kembali ke isinya sendiri. */
+function ksPoFormSinkron_() {
+  const st = KS_PO_FORM; if (!st) return;
+  const dulu = st.kategori, arah = (document.querySelector('input[name="ks-arah"]:checked') || {}).value || "Keluar";
+  st.kategori = ksPoKategori_(arah, document.getElementById("ks-in-kategori").value); st.wadah.classList.toggle("hidden", !st.kategori);
+  if (st.kategori) { ksPoMuat_(); ksPoSamakan_(st); ksPoTulis_(st); }
+  else if (dulu && st.o.ref.value.trim() === st.tulis) st.o.ref.value = st.tulis = st.mentah;
+}
+/** Sesudah Simpan, batal koreksi, atau form dipakai transaksi lain. */
+function ksPoKosong_(st) {
+  if (!st) return; st.baris = [{ po: "", jml: "" }]; st.mentah = st.tulis = ""; st.baca = false;
+  if (st.kategori) ksPoGambar_(st); else st.bentuk = "";
+}
+
+/** Isi baris Ref di rincian buku kas: nota yang dipecah ditulis satu PO per baris, dan belanja yang seharusnya ber-PO tetapi belum disebut begitu. */
+function ksPoRincian_(t, berlaku) {
+  const k = ksPoKategori_(t.arah, t.kategori), ref = String(t.ref || "").trim(); if (!k) return ref ? ["Ref", ksEsc_(ref)] : null;
+  if (!ref) return berlaku && !k.bolehBersama ? ["Ref PO", '<span class="ks-awas">belum dipilih</span>'] : null;
+  const bagian = ref.split(";").map(function (s) { return /^\s*(.+?)\s*=\s*(\d+(?:\.\d{1,2})?)\s*$/.exec(s); });
+  if (bagian.every(Boolean)) return ["Ref PO", bagian.map(function (m) { return '<span class="ks-rd-po">' + ksEsc_(m[1]) + ' <b>' + ksRp(Number(m[2])) + '</b></span>'; }).join("")];
+  return [/^\d{6}\/|^bersama$/i.test(ref) ? "Ref PO" : "Ref", ksEsc_(ref)];   // nomor transfer di baris lama bukan PO
+}
+
+/* ---------- Transaksi lama yang belum menyebut PO: daftar di kartu Biaya & margin per PO, untuk finance ----------
+ * `perluPO` (kain, sablon & bordir, subkon) tidak masuk biaya PO mana pun sampai PO-nya dipilih; `bersamaOtomatis` (aksesoris) sementara itu dihitung Bersama.
+ * Dimuat bersama rekapnya. Yang dipilih di sini disimpan lewat Ubah catatan: baris kasnya tidak bergerak, dan alasannya tercatat di Log Ubah Kas. */
+let KS_PO_SISA = null, KS_PO_SISA_URUT = 0;
+const KS_PO_SISA_BUKA = {};
+function ksPoSisaMuat_() {
+  const urut = ++KS_PO_SISA_URUT; if (!ksPoPerlu_() || !KS_DATA.bisaFinance) { KS_PO_SISA = null; return; }
+  ksKirim_("getPilihanPOKas", { baris: true }).then(function (d) { ksPoTerima_(d); return { perluPO: d.perluPO || [], bersamaOtomatis: d.bersamaOtomatis || [] }; },
+    function (e) { return { gagal: e instanceof TypeError ? "sambungan ke server terputus" : String((e && e.message) || e) }; })
+    .then(function (x) { if (urut === KS_PO_SISA_URUT) { KS_PO_SISA = x; ksPoSisaGambar_(); } });
+}
+function ksPoSisaGambar_() {
+  const el = document.getElementById("ks-po-sisa"), s = KS_PO_SISA; if (!el) return;
+  if (!s) { el.innerHTML = ""; return; }
+  if (s.gagal) { el.innerHTML = '<p class="ks-info">Daftar transaksi kas tanpa PO tidak termuat: ' + ksEsc_(s.gagal.replace(/\.$/, "")) + '. <button type="button" class="ks-po-tautan" onclick="ksPoSisaMuat_()">Coba lagi</button></p>'; return; }
+  const kel = function (kunci, judul, ket) {
+    const b = s[kunci]; if (!b.length) return "";
+    const rp = b.reduce(function (t, x) { return t + (x.arah === "Masuk" ? -1 : 1) * x.jumlah; }, 0);
+    return '<details class="ks-po-sisa-kel ks-po-sisa-' + kunci + '"' + (KS_PO_SISA_BUKA[kunci] ? ' open' : '') + ' ontoggle="KS_PO_SISA_BUKA.' + kunci + '=this.open"><summary><b>' + b.length + ' ' + judul + '</b> <span>Rp ' + ksRp(rp) + ' ' + ket + '</span></summary><ul>' +
+      b.map(function (x) {
+        return '<li data-id="' + ksEsc_(x.id) + '"><div class="ks-po-sisa-isi"><b>' + ksEsc_(x.kategori) + '</b><span>' + [ksEsc_(ksPoTgl_(x.tanggal)), ksEsc_(x.pihak), ksEsc_(x.keterangan)].filter(Boolean).join(" · ") + '</span>' +
+          (x.ref ? '<span>Ref sekarang: ' + ksEsc_(x.ref) + '</span>' : '') + '</div><b class="ks-po-sisa-rp">' + (x.arah === "Masuk" ? "+" : "") + ksRp(x.jumlah) + '</b>' +
+          '<button type="button" class="ks-btn" onclick="ksPoPilih(\'' + rjdAttrJs_(x.id) + '\')">Pilih PO</button></li>';
+      }).join("") + '</ul></details>';
+  };
+  el.innerHTML = kel("perluPO", "transaksi kas belum menyebut PO", "belum masuk ke biaya PO mana pun") + kel("bersamaOtomatis", "belanja aksesoris dihitung Bersama", "dibagi ke semua PO selama PO-nya belum dipilih");
+}
+function ksPoTgl_(iso) { return iso ? ksTgl(iso) + " " + iso.slice(0, 4) : ""; }
+/** Kartu "Pilih PO" satu transaksi lama. Yang berubah hanya Ref-nya. */
+function ksPoPilih(id) {
+  const x = KS_PO_SISA && (KS_PO_SISA.perluPO || []).concat(KS_PO_SISA.bersamaOtomatis || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  const k = ksPoKategori_(x.arah, x.kategori) || {}, kabar = function (teks) { if (typeof rjdCariKabar_ === "function") rjdCariKabar_(teks, true, 9000); };
+  const el = rjdKartu_({ id: "ks-po-kartu", judul: "Pilih PO", siapa: "<b>" + ksEsc_(x.kategori) + " · Rp " + ksRp(x.jumlah) + "</b><br>" + [ksEsc_(ksPoTgl_(x.tanggal)), ksEsc_(x.pihak), ksEsc_(x.keterangan)].filter(Boolean).join(" · "),
+    isian: [{ nama: "ref", label: "Ref", wajib: false, awal: x.ref }, { nama: "alasan", label: "Alasan", awal: "Melengkapi PO", min: KS_ALASAN_UBAH_MIN }], fokus: false, utama: true, tombol: "Simpan", diLuar: kabar,
+    periksa: function (n) { const sebab = ksPoTulis_(KS_PO_KARTU); n.ref = ref.value.trim(); return sebab || (n.ref === String(x.ref || "").trim() ? "Pilih PO-nya dulu." : ""); },
+    kirim: function (n) {
+      return ksKirim_("ubahCatatanKas", { id: x.id, perubahan: { ref: n.ref, alasan: n.alasan } }).then(function () {
+        ["perluPO", "bersamaOtomatis"].forEach(function (g) { if (KS_PO_SISA && KS_PO_SISA[g]) KS_PO_SISA[g] = KS_PO_SISA[g].filter(function (y) { return y.id !== x.id; }); });
+        ksPoSisaGambar_(); ksBiayaPesan_(x.kategori + " Rp " + ksRp(x.jumlah) + " sekarang ber-Ref " + n.ref + ". Rekapnya ikut berubah sesudah Hitung ulang.", false);
+        if ((KS_DATA.transaksi || []).some(function (t) { return t.id === x.id; })) ksMuat(KS_BULAN, { sesudahTulis: true });   // barisnya sedang tampil di buku kas
+        return true;
+      }, function (e) {
+        if (!(e instanceof TypeError)) return e.message;
+        ksPoSisaMuat_(); return "Jawaban server tidak sampai. Daftarnya dimuat ulang. Tutup kartu ini, lalu lihat apakah transaksinya masih ada di sana.";
+      });
+    } });
+  const ref = document.getElementById("rjd-ml-ref"), medan = ref.parentNode, wadah = document.createElement("div"); wadah.id = "ks-po-k"; wadah.className = "rjd-beli-field";
+  medan.parentNode.insertBefore(wadah, medan); medan.classList.add("hidden");
+  wadah.addEventListener("change", function () { rjdMlPesan_(""); });
+  el.firstChild.onscroll = ksKatRuang_; if (window.visualViewport) window.visualViewport.onresize = ksKatRuang_;   // daftarnya lepas dari kartu: ikut kotaknya, dan berhenti di atas papan ketik
+  KS_PO_KARTU = ksPoBuat_(wadah, { id: "ks-po-k", ref: ref, jumlah: function () { return x.jumlah; }, bersama: function () { return !!k.bolehBersama; }, kotak: function (tampak) { medan.classList.toggle("hidden", !tampak); } });
+  ksPoMuat_(); ksPoSamakan_(KS_PO_KARTU);
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) { if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); }
+  else { const c = document.getElementById("ks-po-k-0-cari"); if (c) c.focus(); }
 }
 
 /**
@@ -1039,6 +1289,7 @@ function ksSibuk_(v) {
 function ksSimpan() {
   if (KS_SIBUK) return;
   const arah = (document.querySelector('input[name="ks-arah"]:checked') || {}).value || "";
+  const sebabPO = KS_PO_FORM && KS_PO_FORM.kategori ? ksPoTulis_(KS_PO_FORM) : "";   // menulis #ks-in-ref: dibaca di bawahnya
   const data = {
     tanggal: document.getElementById("ks-in-tanggal").value, arah: arah,
     akun: document.getElementById("ks-in-akun").value, akunTujuan: document.getElementById("ks-in-tujuan").value,
@@ -1054,6 +1305,7 @@ function ksSimpan() {
   if (isNaN(data.jumlah)) { ksPesan_(ksGalatRp_(document.getElementById("ks-in-jumlah").value), true); return; }
   if (!data.jumlah) { ksPesan_("Isi jumlah.", true); return; }
   if ((arah === "Masuk" || arah === "Keluar") && !data.kategori) { ksPesan_("Pilih kategori.", true); return; }
+  if (sebabPO) { ksPesan_("Ref PO belum lengkap. " + sebabPO, true); return; }
   if (arah === "Transfer" && !data.akunTujuan) { ksPesan_("Pilih akun tujuan.", true); return; }
   if (KS_BUKTI_JALAN) { ksPesan_("Fotonya masih diperkecil. Tunggu sampai tombolnya bertuliskan Foto siap, lalu tekan Simpan lagi.", true); return; }
   // @K14: saat mengoreksi baris yang SUDAH berfoto, fotonya diwariskan server -- jangan tanya lagi.
@@ -1105,10 +1357,11 @@ function ksUbahCatatan(btn) {
   const kolom = tr.children.length;
   const fin = !!(KS_DATA && KS_DATA.bisaFinance);
   const kunci = fin ? '' : ' disabled title="Pihak &amp; Ref hanya bisa diubah finance/owner"';
+  const kpo = fin ? ksPoKategori_(t.arah, t.kategori) : null;   // kategori biaya PO: Ref-nya dipilih dari daftar
   tr.insertAdjacentHTML("afterend",
     '<tr class="ks-r-ubah" data-id="' + ksEsc_(id) + '"><td colspan="' + kolom + '"><div class="ks-ubah-panel">' +
     '<label>Pihak<input id="ks-ub-pihak" type="text" value="' + ksEsc_(t.pihak) + '"' + kunci + '></label>' +
-    '<label>Ref<input id="ks-ub-ref" type="text" value="' + ksEsc_(t.ref) + '"' + kunci + '></label>' +
+    '<label' + (kpo ? ' class="hidden"' : '') + '>Ref<input id="ks-ub-ref" type="text" value="' + ksEsc_(t.ref) + '"' + kunci + '></label>' + (kpo ? '<div id="ks-ub-po"></div>' : '') +
     '<label class="ks-ubah-ket">Keterangan<input id="ks-ub-ket" type="text" value="' + ksEsc_(t.keterangan) + '"></label>' +
     // @K14b: foto. Kalau baris sudah berfoto, tautannya ditampilkan dan foto baru MENGGANTINYA.
     '<label class="ks-ubah-foto">' + (t.bukti ? 'Ganti foto (<a href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" data-foto="' + ksEsc_(id) + '">lihat yang ada</a>)' : 'Tambah foto bukti') +
@@ -1119,6 +1372,10 @@ function ksUbahCatatan(btn) {
     '<button id="ks-ub-batal" class="ks-btn" type="button" onclick="document.querySelector(\'tr.ks-r-ubah\').remove()">Batal</button></span>' +
     '<div id="ks-ub-pesan" class="ks-sub"></div></div></td></tr>');
   const k = document.getElementById("ks-ub-ket"); if (k) k.focus();
+  const ref = document.getElementById("ks-ub-ref");
+  KS_PO_UBAH = !kpo ? null : ksPoBuat_(document.getElementById("ks-ub-po"), { id: "ks-ub-po", ref: ref, jumlah: function () { return t.jumlah; }, bersama: function () { return !!kpo.bolehBersama; },
+    kotak: function (tampak) { ref.closest("label").classList.toggle("hidden", !tampak); } });
+  if (kpo) { ksPoMuat_(); ksPoSamakan_(KS_PO_UBAH); }
 }
 
 function ksUbahCatatanSimpan(id) {
@@ -1132,6 +1389,10 @@ function ksUbahCatatanSimpan(id) {
     const v = String(el.value || "").trim();
     if (v !== String(t[p[0]] || "").trim()) perubahan[p[0]] = v;
   });
+  if (perubahan.ref !== undefined && KS_PO_UBAH) {
+    const sebab = ksPoTulis_(KS_PO_UBAH); if (sebab) { if (pesan) pesan.textContent = "Ref PO belum lengkap. " + sebab; return; }
+    perubahan.ref = document.getElementById("ks-ub-ref").value.trim();
+  }
   // @K14b: foto dihitung sebagai perubahan walau tidak ada teks yang berganti.
   if (KS_UBAH_FOTO) { perubahan.buktiBase64 = KS_UBAH_FOTO.base64; perubahan.buktiMime = KS_UBAH_FOTO.mime; }
   if (!Object.keys(perubahan).length) { if (pesan) pesan.textContent = "Tidak ada yang berubah."; return; }
@@ -1634,25 +1895,28 @@ function ksSaringMetaKat_(nama) {
 }
 function ksKomboPasang_(sel, opsiKombo) {
   if (!sel || !sel.parentNode || sel.dataset.kombo) return;   // idempoten
-  const meta = (opsiKombo && opsiKombo.meta) || function () { return null; };
+  // contoh = tulisan di kotak kosong; ketik = papan ketik selalu muncul; boleh(v) = pilihan yang ditawarkan; kosong() = tulisan daftar tanpa hasil; lepas() = tempat fokus sesudah pilihan diketuk
+  const atur = Object.assign({ meta: function () { return null; }, contoh: "", ketik: false, boleh: function () { return true; }, kosong: function () { return "Tidak ada yang cocok."; } }, opsiKombo);
+  const meta = atur.meta, pilihan = function () { return ksKomboOpsi_(sel).filter(function (o) { return atur.boleh(o.v); }); };
   sel.dataset.kombo = "1";
   const id = sel.id, w = document.createElement("span");
   w.className = "ks-kombo"; w.id = id + "-kombo";
   w.innerHTML = '<input id="' + id + '-cari" class="ks-kombo-input" type="text" autocomplete="off" spellcheck="false" role="combobox"' +
-    ' aria-autocomplete="list" aria-expanded="false" aria-controls="' + id + '-daftar" aria-label="' + ksEsc_(sel.getAttribute("aria-label") || "") + '"/>' +
-    '<div id="' + id + '-daftar" class="ks-kombo-daftar hidden" role="listbox"></div>';
+    ' aria-autocomplete="list" aria-expanded="false" aria-controls="' + id + '-daftar" aria-label="' + ksEsc_(sel.getAttribute("aria-label") || "") + '"' +
+    (atur.contoh ? ' placeholder="' + ksEsc_(atur.contoh) + '"' : '') + '/><div id="' + id + '-daftar" class="ks-kombo-daftar hidden" role="listbox"></div>';
   sel.parentNode.insertBefore(w, sel); w.appendChild(sel);
   sel.classList.add("ks-kombo-asli"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
   const inp = w.querySelector(".ks-kombo-input"), box = w.querySelector(".ks-kombo-daftar");
-  let aktif = 0, hasil = [];
-  try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) inp.dataset.sentuh = "1"; } catch (e) { /* browser tua */ }   // inputMode diputuskan ksKomboSinkron_
+  let aktif = 0, hasil = [], ketikan = "";   // ketikan = teks yang daftarnya sedang tampil
+  try { if (!atur.ketik && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) inp.dataset.sentuh = "1"; } catch (e) { /* browser tua */ }   // inputMode diputuskan ksKomboSinkron_
   const tutup = function () { box.classList.add("hidden"); box.innerHTML = ""; inp.setAttribute("aria-expanded", "false"); };
   const render = function (q) {
+    ketikan = q;
     // Tingkat SAMA dengan ksKatCocok_ (kategori form): 0 nama berawalan teks utuh, 1 nama memuat semua kata, 2 cocok lewat
     // penjelasan/kode akun (hanya pilihan bermeta -- filter kategori). Di dalam tingkat: urutan pilihan aslinya.
     const kata = ksKatNorm_(q).split(" ").filter(String), utuh = kata.join(" ");
-    const semua = ksKomboOpsi_(sel).map(function (o, i) { const m = o.v ? meta(o.v) : null; return { v: o.v, t: o.t, m: m, i: i }; });
-    if (!kata.length) { hasil = semua; aktif = Math.max(0, semua.map(function (o) { return o.v; }).indexOf(sel.value)); }
+    const semua = pilihan().map(function (o, i) { const m = o.v ? meta(o.v) : null; return { v: o.v, t: o.t, m: m, i: i }; });
+    if (!kata.length) { hasil = semua; aktif = semua.map(function (o) { return o.v; }).indexOf(sel.value); }   // -1 = belum ada pilihan: Enter tidak memilih apa pun
     else {
       const tingkat = function (o) {
         const nm = ksKatNorm_(o.t), lain = o.m ? " " + ksKatNorm_(o.m.ket) + " " + ksKatNorm_(o.m.akun) : "";
@@ -1669,8 +1933,9 @@ function ksKomboPasang_(sel, opsiKombo) {
         (o.m.ket ? '<span class="ks-kat-ket">' + ksEsc_(o.m.ket) + '</span>' : '') : ksEsc_(o.t);
       return '<div class="ks-kombo-opsi' + (o.m ? ' ks-kombo-opsi-kaya' : '') + (i === aktif ? ' aktif' : '') + (o.v === sel.value ? ' terpilih' : '') +
         '" role="option" aria-selected="' + (o.v === sel.value) + '" data-nilai="' + ksEsc_(o.v) + '">' + isi + '</div>';
-    }).join("") : '<div class="ks-kombo-kosong">Tidak ada yang cocok.</div>';
+    }).join("") : '<div class="ks-kombo-kosong">' + ksEsc_(atur.kosong()) + '</div>';
     box.classList.remove("hidden", "ks-kombo-kanan"); inp.setAttribute("aria-expanded", "true");
+    ksKatRuang_();
     const lebar = window.innerWidth || document.documentElement.clientWidth;
     if (box.getBoundingClientRect().right > lebar - 4) box.classList.add("ks-kombo-kanan");   // jangan sampai halaman meluber
   };
@@ -1681,13 +1946,14 @@ function ksKomboPasang_(sel, opsiKombo) {
   };
   inp.addEventListener("focus", function () { try { inp.select(); } catch (e) { /* browser tua */ } render(""); });
   inp.addEventListener("input", function () { render(inp.value); });
+  sel.addEventListener("ks-segar", function () { ksKomboSinkron_(sel); if (!box.classList.contains("hidden")) render(ketikan); });   // pilihannya baru tiba selagi daftarnya terbuka
   inp.addEventListener("keydown", function (e) {
     const buka = !box.classList.contains("hidden");
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!buka) { render(""); return; }
       const opsi = box.querySelectorAll(".ks-kombo-opsi"); if (!opsi.length) return;
-      aktif = (aktif + (e.key === "ArrowDown" ? 1 : -1) + opsi.length) % opsi.length;
+      aktif = (Math.max(aktif, e.key === "ArrowDown" ? -1 : 0) + (e.key === "ArrowDown" ? 1 : -1) + opsi.length) % opsi.length;
       Array.prototype.forEach.call(opsi, function (o, i) { o.classList.toggle("aktif", i === aktif); });
       if (opsi[aktif].scrollIntoView) opsi[aktif].scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter") {
@@ -1701,7 +1967,7 @@ function ksKomboPasang_(sel, opsiKombo) {
       if (document.activeElement === inp) return;
       if (box.classList.contains("hidden")) { ksKomboSinkron_(sel, true); return; }
       const n = ksKatNorm_(inp.value);
-      const persis = n ? ksKomboOpsi_(sel).filter(function (o) { return ksKatNorm_(o.t) === n; })[0] : null;
+      const persis = n ? pilihan().filter(function (o) { return ksKatNorm_(o.t) === n; })[0] : null;
       if (!n) pilih("");                       // dikosongkan = "Semua ..."
       else if (persis) pilih(persis.v);        // diketik persis nama pilihan
       else { tutup(); ksKomboSinkron_(sel, true); }   // teks bebas: kembali ke pilihan terakhir
@@ -1712,6 +1978,7 @@ function ksKomboPasang_(sel, opsiKombo) {
     e.preventDefault();
     const o = e.target && e.target.closest ? e.target.closest(".ks-kombo-opsi") : null;
     if (o) { pilih(o.getAttribute("data-nilai")); inp.blur(); }
+    if (o && atur.lepas) atur.lepas();
   });
   ksKomboSinkron_(sel, true);
 }
@@ -1756,8 +2023,9 @@ function ksRenderBuku_() {
     const rinci = function (label, isi, kelas) { return '<div class="ks-rd' + (kelas || "") + '"><span>' + label + '</span> <div>' + isi + '</div></div>'; };
     const akun = ksEsc_(ksNamaAkun(t.akun)) + (pindah ? " → " + ksEsc_(ksNamaAkun(t.akunTujuan)) : "");
     const ket = [t.pihak, t.keterangan].filter(Boolean).join(" · ");   // kosong keduanya: di HP akunnya yang ditulis, supaya barisnya tidak tinggal kategori
+    const refPO = ksPoRincian_(t, !batal && !pembalik);
     const rincian = rinci("Akun", akun, " ks-rd-akun ks-rd-layar") +
-      (t.ref ? rinci("Ref", ksEsc_(t.ref), " ks-rd-ref") : "") +
+      (refPO ? rinci(refPO[0], refPO[1], " ks-rd-ref") : "") +
       (t.sumber === "pelunasan" ? rinci("Asal", '<span title="Tercatat sendiri dari pembayaran invoice (SD Pelunasan)">otomatis dari pembayaran invoice</span>') : "") +
       (t.koreksiDari ? rinci("Koreksi dari", ksEsc_(t.koreksiDari)) : "") +
       (pembalik && t.membatalkan ? rinci("Pembalik dari", ksEsc_(t.membatalkan)) : "") +
@@ -2597,12 +2865,12 @@ function ksRenderBiaya_() {
   if (!KS_DATA || !KS_DATA.bisaFinance) { el.innerHTML = ""; KS_BIAYA = null; return; }
   if (KS_BIAYA || KS_BIAYA_STATUS) { ksBiayaRender_(); return; }
   el.innerHTML = '<div class="ks-kartu"><div class="ks-kartu-judul">Biaya &amp; margin per PO</div>' +
-    '<p class="ks-info">Margin kontribusi NYATA per order: pendapatan invoice dikurangi kain, aksesoris, upah, subkon, sablon, dan alokasi overhead -- dibaca dari ledger masing-masing (stok, arsip produksi x tarif, buku kas), bukan estimasi. Rekap dihitung tiap malam; Hitung ulang memperbaruinya sekarang.</p>' +
+    '<p class="ks-info">Margin kontribusi per PO: pendapatan invoice dikurangi kain, aksesoris, dan sablon (buku kas menurut Ref PO, dan stok), upah (gaji yang dibayar, dibagi menurut menit kerja), subkon (setoran x tarif), dan biaya bersama. Dihitung tiap malam; Hitung ulang memperbaruinya sekarang.</p>' +
     '<div class="ks-aksi"><button id="ks-biaya-buka" class="ks-btn" type="button" onclick="ksBiayaMuat()">Buka rekap</button></div></div>';
 }
 function ksBiayaMuat() {
   const urut = ++KS_BIAYA_URUT;
-  KS_BIAYA_STATUS = "memuat"; KS_BIAYA_RINCI = null; ksBiayaRender_();
+  KS_BIAYA_STATUS = "memuat"; KS_BIAYA_RINCI = null; ksBiayaRender_(); ksPoSisaMuat_();
   ksKirim_("getBiayaPO").then(function (d) { if (urut !== KS_BIAYA_URUT) return; KS_BIAYA = d; KS_BIAYA_STATUS = ""; ksBiayaRender_(); })
     .catch(function (e) { if (urut !== KS_BIAYA_URUT) return; KS_BIAYA_STATUS = /Failed to fetch|NetworkError|jaringan/i.test(String(e && e.message || e)) ? "Rekap biaya tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : String(e && e.message || e); ksBiayaRender_(); });
 }
@@ -2699,9 +2967,9 @@ function ksBiayaRender_() {
   const pesan = '<div id="ks-biaya-pesan" class="' + (KS_BIAYA_PESAN ? KS_BIAYA_PESAN.kelas : 'rjd-beli-pesan') + '">' + (KS_BIAYA_PESAN ? ksEsc_(KS_BIAYA_PESAN.teks) : '') + '</div>';
   const tombolHitung = '<button id="ks-biaya-hitung" class="ks-btn" type="button" onclick="ksBiayaHitung()"' + (KS_BIAYA_SIBUK ? ' disabled' : '') + '>' + (KS_BIAYA_SIBUK ? 'Menghitung...' : 'Hitung ulang') + '</button>';
   if (!KS_BIAYA.adaCache) {
-    el.innerHTML = '<div class="ks-kartu">' + judul + '<p class="ks-info" id="ks-biaya-belum">Rekap belum pernah dihitung (cache kosong). Hitung sekarang -- membaca stok, arsip produksi, buku kas, dan invoice; 2-3 menit.</p>' +
+    el.innerHTML = '<div class="ks-kartu">' + judul + '<p class="ks-info" id="ks-biaya-belum">Rekap belum pernah dihitung. Hitung sekarang: invoice, stok, buku kas, slip gaji, dan setoran subkon dibaca ulang; 2-3 menit.</p><div id="ks-po-sisa"></div>' +
       pesan + '<div class="ks-aksi">' + tombolHitung + '</div></div>';
-    return;
+    ksPoSisaGambar_(); return;
   }
   const rekap = KS_BIAYA.rekap || [], lengkap = rekap.filter(function (r) { return r.Lengkap === "Ya"; }).length;
   const klien = []; rekap.forEach(function (r) { const k = String(r["ID Klien"] || ""); if (k && klien.indexOf(k) === -1) klien.push(k); }); klien.sort();
@@ -2715,11 +2983,12 @@ function ksBiayaRender_() {
   el.innerHTML = '<div class="ks-kartu">' + judul +
     '<div class="rjd-beli-ringkas"><div>PO di rekap<b>' + rekap.length + '</b></div><div>Lengkap<b>' + lengkap + ' dari ' + rekap.length + '</b></div>' +
     '<div>Diperbarui<b>' + ksEsc_(KS_BIAYA.diperbarui || "-") + '</b></div><div>Tutup biaya<b>kirim terakhir + ' + ksEsc_(String(KS_BIAYA.tutupHari || 30)) + ' hari</b></div></div>' +
-    '<div class="rjd-beli-tabs">' + tab("po", "Per PO") + tab("klien", "Per klien") + '</div>' + pesan + isi + ksBiayaRinciHtml_() +
+    '<div id="ks-po-sisa"></div><div class="rjd-beli-tabs">' + tab("po", "Per PO") + tab("klien", "Per klien") + '</div>' + pesan + isi + ksBiayaRinciHtml_() +
     '<div class="ks-aksi">' + tombolHitung + '<button class="ks-btn" type="button" onclick="ksBiayaMuat()">Muat ulang</button></div></div>';
   // v449 (Femri 28 Nov 2026): filter klien dicari dengan mengetik, sama dengan filter buku kas. Kartu ini digambar ulang lewat
   // innerHTML, jadi kombonya dipasang ulang tiap render (idempoten per ELEMEN -- select yang baru lahir belum bertanda).
   ksKomboPasang_(document.getElementById("ks-biaya-klien"));
+  ksPoSisaGambar_();
 }
 
 
