@@ -102,6 +102,7 @@ function krMulaiIsi_() {
     if(el) el.classList.remove("hidden");
   });
   window.KR_DAFTAR = null;
+  krUmPasang_(); krUmSegarkan_();   // masuk lagi: daftar milik orang sebelumnya tidak dipakai
   krMuat();
 
   // ============================================================
@@ -277,6 +278,7 @@ function krRefresh(){
   if(ikon) ikon.classList.add("spinning");
   window.KR_DAFTAR = null;
   krShow("kr-loading");
+  krUmSegarkan_();
   krMuat();
   setTimeout(function(){ if(ikon) ikon.classList.remove("spinning"); }, 1200);
 }
@@ -476,14 +478,17 @@ function krToggleRincian(i){
  * ============================================================ */
 
 function krSwitchTab(tab) {
+  krUmPasang_();   // kotak Cari bisa meminta tab "umum" sebelum tabnya dipasang
   var panelTuju_ = document.getElementById("kr-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".kr-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
   document.getElementById("kr-panel-daftar").classList.toggle("hidden", tab !== "daftar");
   document.getElementById("kr-panel-buat").classList.toggle("hidden", tab !== "buat");
+  if (document.getElementById("kr-panel-umum")) document.getElementById("kr-panel-umum").classList.toggle("hidden", tab !== "umum");
   if (ganti_) krMasukTab_(tab);   // v494
   if (tab === "buat" && !window.KR_DAFTAR_PO) krMuatDaftarPO();
+  if (tab === "umum") krUmBuka_();
 }
 
 function krMuatDaftarPO() {
@@ -1188,6 +1193,301 @@ function krSetPOCek_(){
     (ok.length ? '<div class="kr-setpo-ok">Akan tercetak per set &#8212; ' + ok.map(rjdEscapeHtml_).join(" &#183; ") + '</div>' : '') +
     (awas.length ? '<ul class="kr-setpo-awas">' + awas.map(function (t) { return '<li>' + rjdEscapeHtml_(t) + '</li>'; }).join("") + '</ul>' : '');
   return awas.length;
+}
+
+/* ============================================================
+ * SURAT JALAN UMUM (15 Des 2026, butuh gs sj-umum.js -- keputusan Femri "A, ikut saran" butir 4)
+ * ============================================================
+ * Kertas pengantar untuk kiriman yang BUKAN barang jadi ke klien: kain, potongan, aksesoris, sampel ke konveksi lain, sablon, supplier, siapa pun.
+ * Penerima dan isinya bebas, PO boleh kosong. Tidak masuk invoice, tidak mengubah stok, potongan, atau sisa kirim -- kalimat itu tertulis di tabnya,
+ * supaya orang yang butuh angkanya berubah membuka tempat yang benar.
+ *
+ * Tab dan panelnya dipasang dari sini (krUmPasang_), bukan dari template Blogger: rilisnya cukup lewat berkas ini. Semua staf melihat & mencetak;
+ * tombol yang menulis hanya tampil untuk bagian gudang (kelas rjd-bagian-gudang), gerbangnya tetap di server.
+ *
+ * Formnya kartu melayang di tengah (<dialog id="kr-um">, bentuk #rjd-ml). Ditutup lewat silang atau Esc = isiannya ditahan dan tombolnya berkata
+ * "Lanjutkan"; "Tidak jadi" mengosongkannya. Daftarnya selalu dimuat ulang dari server sesudah menulis.
+ * ============================================================ */
+let KR_UM = { data: null, galat: "", urut: 0, semua: false, masuk: true, jalan: false }, KR_UM_KIRIM = false;
+const KR_UM_TAMPIL = 30;
+const KR_UM_BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function krUmHariIni_() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }   // WIB, sama dengan server
+function krUmTgl_(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Number(m[3]) + " " + KR_UM_BULAN[Number(m[2]) - 1] + " " + m[1] : (iso || ""); }
+function krUmQ_(n) { return Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 3 }); }
+function krUmPost_(aksi, payload) {
+  return fetch(KR_API_URL, { method: "POST", body: JSON.stringify({ idToken: KR_ID_TOKEN, action: aksi, payload: payload || {} }) }).then(function (r) { return r.json(); });
+}
+
+function krUmPasang_() {
+  const tab = document.querySelector("#kr-isi .kr-tabs"), daftar = document.getElementById("kr-panel-daftar");
+  if (!tab || !daftar || document.getElementById("kr-panel-umum")) return;
+  const b = document.createElement("button"), p = document.createElement("div");
+  b.type = "button"; b.className = "kr-tab"; b.dataset.tab = "umum"; b.textContent = "Surat Jalan Umum";
+  b.addEventListener("click", function () { krSwitchTab("umum"); });
+  tab.appendChild(b);
+  p.id = "kr-panel-umum"; p.className = "hidden";
+  p.innerHTML = '<div class="kr-um-kepala"><p class="kr-buat-info">Untuk mengirim kain, potongan, aksesoris, atau sampel ke konveksi lain, sablon, atau supplier. ' +
+      'Hanya kertas pengantar: tidak masuk invoice dan tidak mengurangi stok.</p>' +
+    '<button type="button" class="kr-um-baru rjd-bagian-gudang rjd-bagian-inline" id="kr-um-baru" aria-haspopup="dialog">Buat surat jalan umum</button></div>' +
+    '<div class="kr-um-kabar hidden" id="kr-um-kabar" role="status"></div>' +
+    '<div class="kr-alat"><input id="kr-um-cari" type="text" autocomplete="off" placeholder="Cari nomor, penerima, barang, atau PO..." aria-label="Cari surat jalan umum"/>' +
+      '<select id="kr-um-status" aria-label="Saring surat jalan umum"><option value="">Semua</option><option value="belum">Belum kembali</option><option value="batal">Dibatalkan</option></select></div>' +
+    '<div id="kr-um-daftar"></div>';
+  daftar.parentNode.insertBefore(p, daftar.nextSibling);
+  document.getElementById("kr-um-baru").addEventListener("click", krUmForm_);
+  document.getElementById("kr-um-cari").addEventListener("input", krUmRender_);
+  document.getElementById("kr-um-status").addEventListener("change", krUmRender_);
+  document.getElementById("kr-um-daftar").addEventListener("click", function (e) {
+    const t = e.target.closest ? e.target.closest("[data-um]") : null; if (!t) return;
+    if (t.dataset.um === "lagi") krUmMuat_();
+    else if (t.dataset.um === "semua") { KR_UM.semua = true; krUmRender_(); }
+    else if (t.dataset.um === "kembali") krUmKembali_(t.dataset.id);
+    else if (t.dataset.um === "urung") krUmUrung_(t.dataset.id);
+    else if (t.dataset.um === "batal") krUmBatal_(t.dataset.id);
+  });
+}
+/** Tab dibuka: data dimuat sekali; Refresh dan sesudah menulis memuat ulang. */
+function krUmBuka_() { if (!KR_UM.data && !KR_UM.jalan) krUmMuat_(); if (!window.KR_DAFTAR_PO) krMuatDaftarPO(); }
+/** Refresh halaman / masuk lagi: data lama dilepas; kalau tabnya sedang terbuka langsung dimuat lagi. */
+function krUmSegarkan_() {
+  const p = document.getElementById("kr-panel-umum"); KR_UM.urut++; KR_UM.jalan = false; KR_UM.data = null; KR_UM.galat = ""; krUmKabar_("");
+  if (p && !p.classList.contains("hidden")) krUmMuat_();
+}
+function krUmMuat_() {
+  const urut = ++KR_UM.urut; KR_UM.jalan = true; KR_UM.data = null; KR_UM.galat = ""; KR_UM.masuk = true; krUmRender_();
+  const gagal = function (t) { if (urut !== KR_UM.urut) return; KR_UM.jalan = false; KR_UM.galat = t; krUmRender_(); };
+  krUmPost_("getSJUmum").then(function (d) {
+    if (urut !== KR_UM.urut) return;
+    if (!d || !d.success) { gagal((d && d.error) || "Daftar surat jalan umum gagal dimuat."); return; }
+    KR_UM.jalan = false; KR_UM.data = d;
+  }, function () { gagal("Tidak sampai ke server, sambungan terputus."); })
+    .then(function () { if (urut === KR_UM.urut && KR_UM.data) krUmRender_(); });   // cacat menggambar tidak menyamar jadi "tidak sampai ke server"
+}
+function krUmStatus_(o) {
+  if (o.batal) return ["batal", "Dibatalkan"];
+  if (!o.harusKembali) return null;
+  if (o.tanggalKembali) return ["ok", "Kembali " + krUmTgl_(o.tanggalKembali)];
+  if (o.rencanaKembali && o.rencanaKembali < krUmHariIni_()) return ["telat", "Lewat, rencana " + krUmTgl_(o.rencanaKembali)];
+  return ["belum", "Belum kembali" + (o.rencanaKembali ? ", rencana " + krUmTgl_(o.rencanaKembali) : "")];
+}
+function krUmKartuHtml_(o) {
+  const e = rjdEscapeHtml_, s = krUmStatus_(o), id = e(o.idSuratJalan);
+  const tombol = function (um, t, bahaya) {
+    return '<button type="button" class="kr-um-btn' + (bahaya ? ' bahaya' : '') + ' rjd-bagian-gudang rjd-bagian-inline" data-um="' + um + '" data-id="' + id + '">' + t + '</button>';
+  };
+  const ket = [o.keperluan === "Lainnya" ? o.keterangan : o.keperluan, o.idPurchaseOrder ? "PO " + o.idPurchaseOrder : "", o.oleh ? "dibuat " + o.oleh : ""].filter(Boolean).join(" · ");
+  return '<article class="kr-um-item' + (o.batal ? ' batal' : '') + '" data-sju="' + id + '"><div class="kr-um-atas"><span class="kr-um-no">' + id + '</span><span class="kr-um-tgl">' + e(krUmTgl_(o.tanggal)) + '</span>' +
+      (s ? '<span class="kr-um-tanda ' + s[0] + '">' + e(s[1]) + '</span>' : '') + '</div>' +
+    '<div class="kr-um-ke">' + e(o.penerima) + '</div><div class="kr-um-ket">' + e(ket) + '</div>' +
+    '<ul class="kr-um-isi">' + o.items.map(function (x) {
+      return '<li><span>' + e(x.nama) + (x.keterangan ? ' <i>' + e(x.keterangan) + '</i>' : '') + '</span><b>' + krUmQ_(x.jumlah) + ' ' + e(x.satuan) + '</b></li>';
+    }).join("") + '</ul>' +
+    (o.batal ? '<div class="kr-um-ket">Dibatalkan' + (o.dibatalkanOleh ? ' oleh ' + e(o.dibatalkanOleh) : '') + ': ' + e(o.alasanBatal) + '</div>' : '') +
+    (o.catatanKembali ? '<div class="kr-um-ket">Catatan kembali: ' + e(o.catatanKembali) + '</div>' : '') +
+    '<div class="kr-um-aksi"><a class="kr-um-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(o.idSuratJalan) + '">Cetak</a>' +
+      (o.batal ? '' : (o.harusKembali && !o.tanggalKembali ? tombol("kembali", "Catat kembali") : '') + (o.tanggalKembali ? tombol("urung", "Urungkan kembali") : tombol("batal", "Batalkan", true))) +
+    '</div></article>';
+}
+function krUmRender_() {
+  const el = document.getElementById("kr-um-daftar"); if (!el) return;
+  if (KR_UM.galat) { el.innerHTML = '<div class="kr-buat-galat">' + rjdEscapeHtml_(KR_UM.galat) + '</div><button type="button" class="kr-um-btn kr-um-lagi" data-um="lagi">Coba lagi</button>'; return; }
+  if (!KR_UM.data) { el.innerHTML = '<p class="kr-buat-info">Memuat surat jalan umum...</p>'; return; }
+  const q = document.getElementById("kr-um-cari").value.trim().toLowerCase(), st = document.getElementById("kr-um-status").value, semua = KR_UM.data.daftar || [];
+  const cocok = semua.filter(function (o) {
+    if (st === "belum" && (o.batal || !o.harusKembali || o.tanggalKembali)) return false;
+    if (st === "batal" && !o.batal) return false;
+    return !q || [o.idSuratJalan, o.penerima, o.keperluan, o.keterangan, o.idPurchaseOrder, o.catatan].concat(o.items.map(function (x) { return x.nama + " " + x.keterangan; })).join(" ").toLowerCase().indexOf(q) !== -1;
+  });
+  if (!cocok.length) { el.innerHTML = '<p class="kr-buat-info">' + (semua.length ? "Tidak ada yang cocok dengan pencarian ini." : "Belum ada surat jalan umum.") + '</p>'; return; }
+  const tampil = KR_UM.semua ? cocok : cocok.slice(0, KR_UM_TAMPIL);
+  el.innerHTML = tampil.map(krUmKartuHtml_).join("") + (cocok.length > tampil.length ? '<button type="button" class="kr-um-btn" data-um="semua">Tampilkan semua (' + cocok.length + ')</button>' : '');
+  if (KR_UM.masuk && typeof rjdMasuk_ === "function") rjdMasuk_(el, { blok: ".kr-um-item" });
+  KR_UM.masuk = false;
+}
+function krUmKabar_(html) { const k = document.getElementById("kr-um-kabar"); if (k) { k.innerHTML = html || ""; k.classList.toggle("hidden", !html); } }
+
+/** Aksi pada satu surat jalan lewat kartu tanya. Server mengenali kiriman ulang, jadi jawaban yang hilang cukup dicoba lagi. */
+function krUmAksi_(id, kartu, aksi, isi, kabar) {
+  const o = ((KR_UM.data && KR_UM.data.daftar) || []).filter(function (x) { return x.idSuratJalan === id; })[0]; if (!o) return;
+  rjdKartu_(Object.assign({ siapa: '<b>' + rjdEscapeHtml_(id) + '</b> &#183; ' + rjdEscapeHtml_(o.penerima), diLuar: function (t) { alert(id + ": " + t); },
+    kirim: function (n) {
+      return krUmPost_(aksi, Object.assign({ idSuratJalan: id }, isi(n))).then(function (h) {
+        if (!h || !h.success) return (h && h.error) || "Belum tersimpan. Coba lagi.";
+        krUmKabar_('<b>' + rjdEscapeHtml_(id) + '</b> ' + kabar); krUmMuat_(); return true;
+      }, function () { return "Jawaban server tidak sampai, belum pasti tersimpan. Tekan lagi: yang sudah tercatat tidak dicatat dua kali."; });
+    } }, kartu));
+}
+function krUmKembali_(id) {
+  krUmAksi_(id, { id: "kr-um-kembali", judul: "Barang sudah kembali", tombol: "Simpan", utama: true, fokus: false,
+    isian: [{ nama: "tanggal", label: "Tanggal kembali", jenis: "tanggal", awal: krUmHariIni_() }, { nama: "catatan", label: "Catatan (boleh kosong)", wajib: false, maks: 200, petunjuk: "mis. kurang 2 pcs" }] },
+    "kembaliSJUmum", function (n) { return { tanggal: n.tanggal, catatan: n.catatan }; }, "dicatat sudah kembali.");
+}
+function krUmUrung_(id) {
+  krUmAksi_(id, { id: "kr-um-urung", judul: "Urungkan catatan kembali", ket: "Surat jalan ini akan tercatat belum kembali lagi.", tombol: "Urungkan" },
+    "kembaliSJUmum", function () { return { urungkan: true }; }, "tercatat belum kembali lagi.");
+}
+function krUmBatal_(id) {
+  krUmAksi_(id, { id: "kr-um-batal", judul: "Batalkan surat jalan", ket: "Nomornya tidak dipakai ulang.", tombol: "Batalkan surat jalan", bahaya: true,
+    isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 200, petunjuk: "mis. salah penerima" }] },
+    "batalkanSJUmum", function (n) { return { alasan: n.alasan }; }, "dibatalkan.");
+}
+
+// ---------- form ----------
+function krUmEl_(id) { return document.getElementById("kr-um-" + id); }
+function krUmBarisHtml_() {
+  const sat = (KR_UM.data && KR_UM.data.satuan) || ["pcs"];
+  return '<div class="kr-um-baris"><input class="kr-um-nama" type="text" autocomplete="off" maxlength="120" placeholder="Nama barang" aria-label="Nama barang"/>' +
+    '<input class="kr-um-jml" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Jumlah" aria-label="Jumlah"/>' +
+    '<select class="kr-um-sat" aria-label="Satuan">' + sat.map(function (s) { return '<option>' + rjdEscapeHtml_(s) + '</option>'; }).join("") + '</select>' +
+    '<input class="kr-um-kt" type="text" autocomplete="off" maxlength="200" placeholder="Keterangan (boleh kosong)" aria-label="Keterangan barang"/>' +
+    '<button type="button" class="kr-um-hapus" aria-label="Hapus baris ini">&#215;</button></div>';
+}
+function krUmDialogHtml_() {
+  const kotak = function (id, label, isi, kelas) { return '<div class="kr-um-f' + (kelas ? ' ' + kelas : '') + '"><label for="kr-um-' + id + '">' + label + '</label>' + isi + '</div>'; };
+  const teks = function (id, maks, ph) { return '<input id="kr-um-' + id + '" type="text" autocomplete="off" maxlength="' + maks + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '/>'; };
+  const tgl = function (id) { return '<input id="kr-um-' + id + '" type="date"/>'; };
+  return '<form class="rjd-ml-isi" novalidate><div class="rjd-ml-judul" id="kr-um-judul" tabindex="-1" autofocus>Surat jalan umum</div><div class="kr-um-grid">' +
+      kotak("penerima", "Penerima", teks("penerima", 120, "Nama konveksi, toko, atau orang") + '<div class="kr-um-saran" id="kr-um-saran-penerima" hidden></div>', "penuh") +
+      kotak("alamat", "Alamat (boleh kosong)", teks("alamat", 250), "penuh") +
+      kotak("kontak", "Kontak (boleh kosong)", teks("kontak", 60)) + kotak("tanggal", "Tanggal kirim", tgl("tanggal")) +
+      kotak("keperluan", "Keperluan", '<select id="kr-um-keperluan"></select>', "penuh") +
+      kotak("keterangan", "Keterangan keperluan", teks("keterangan", 200, "mis. tukar warna kain"), "penuh") +
+      '<div class="kr-um-f penuh"><span class="kr-um-label">Barang yang dikirim</span><div id="kr-um-barang"></div><button type="button" class="kr-um-btn" id="kr-um-tambah">Tambah barang</button></div>' +
+      '<label class="kr-um-centang penuh"><input id="kr-um-harus" type="checkbox"/><span>Barang ini harus kembali ke RJD</span></label>' +
+      kotak("rencana", "Rencana kembali (boleh kosong)", tgl("rencana"), "penuh") +
+      kotak("po", "Untuk PO (boleh kosong)", teks("po", 80, "Cari PO atau klien") + '<div class="kr-um-saran" id="kr-um-saran-po" hidden></div>') +
+      kotak("kurir", "Kurir (boleh kosong)", teks("kurir", 60)) + kotak("catatan", "Catatan (boleh kosong)", teks("catatan", 300), "penuh") +
+    '</div><div class="rjd-ml-aksi"><button type="submit" class="rjd-ml-btn rjd-ml-btn-utama" id="kr-um-simpan">Simpan surat jalan</button>' +
+      '<button type="button" class="rjd-ml-btn" id="kr-um-buang">Tidak jadi</button></div></form>' +
+    '<div id="kr-um-pesan" role="alert" hidden></div><button type="button" class="rjd-ml-x" id="kr-um-x" aria-label="Tutup, isian tetap disimpan">&#215;</button>';
+}
+function krUmDialog_() {
+  let el = document.getElementById("kr-um"); if (el) return el;
+  el = document.createElement("dialog"); el.id = "kr-um"; el.setAttribute("aria-labelledby", "kr-um-judul"); el.innerHTML = krUmDialogHtml_();
+  document.body.appendChild(el);
+  const f = el.firstChild;
+  f.addEventListener("submit", function (e) { e.preventDefault(); krUmSimpan_(); });
+  f.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); });   // Enter di kotak barang bukan "simpan"
+  f.addEventListener("input", function (e) { krUmPesan_(""); e.target.classList.remove("kr-um-salah"); });
+  f.addEventListener("change", krUmSuai_);
+  krUmEl_("tambah").addEventListener("click", function () { krUmEl_("barang").insertAdjacentHTML("beforeend", krUmBarisHtml_()); krUmEl_("barang").lastElementChild.firstChild.focus(); });
+  krUmEl_("barang").addEventListener("click", function (e) {
+    const t = e.target.closest ? e.target.closest(".kr-um-hapus") : null; if (!t) return;
+    t.parentNode.remove(); if (!krUmEl_("barang").children.length) krUmEl_("barang").innerHTML = krUmBarisHtml_();
+    krUmPesan_("");
+  });
+  krUmEl_("buang").addEventListener("click", function () { if (!KR_UM_KIRIM) krUmKosongkan_(); el.close(); });
+  krUmEl_("x").addEventListener("click", function () { el.close(); });
+  el.addEventListener("close", krUmLabel_);
+  krUmSaranPasang_("penerima", function (q) {
+    return ((KR_UM.data && KR_UM.data.penerima) || []).filter(function (x) { return !q || x.nama.toLowerCase().indexOf(q) !== -1; })
+      .map(function (x) { return { nilai: x.nama, sub: [x.alamat, x.kontak].filter(Boolean).join(" · "), isi: { alamat: x.alamat, kontak: x.kontak } }; });
+  });
+  krUmSaranPasang_("po", function (q) {
+    return !q ? [] : (window.KR_DAFTAR_PO || []).filter(function (p) { return [p.idPurchaseOrder, p.noSO, p.namaKlien, (p.artikel || []).join(" ")].join(" ").toLowerCase().indexOf(q) !== -1; })
+      .map(function (p) { return { nilai: p.idPurchaseOrder, sub: p.namaKlien || "" }; });
+  });
+  const v = window.visualViewport, ukur = function () { el.style.setProperty("--tinggi", Math.round(v.height) + "px"); };   // bagian layar yang tidak tertutup papan ketik
+  if (v) { ukur(); v.addEventListener("resize", ukur); }
+  krUmKosongkan_();
+  return el;
+}
+/** Pilihan melayang di bawah satu kotak teks: saran, bukan syarat -- isinya tetap boleh diketik bebas. */
+function krUmSaranPasang_(id, cari) {
+  const inp = krUmEl_(id), kotak = krUmEl_("saran-" + id); let ada = [];
+  const gambar = function () {
+    const q = inp.value.trim().toLowerCase(); ada = cari(q).slice(0, 12);
+    if (ada.length === 1 && ada[0].nilai.toLowerCase() === q) ada = [];
+    kotak.innerHTML = ada.map(function (o, i) { return '<button type="button" tabindex="-1" data-i="' + i + '"><b>' + rjdEscapeHtml_(o.nilai) + '</b>' + (o.sub ? '<span>' + rjdEscapeHtml_(o.sub) + '</span>' : '') + '</button>'; }).join("");
+    kotak.hidden = !ada.length; kotak.scrollTop = 0;
+  };
+  inp.addEventListener("focus", gambar); inp.addEventListener("input", gambar);
+  inp.addEventListener("blur", function () { kotak.hidden = true; });
+  inp.addEventListener("keydown", function (e) { if (e.key === "Escape" && !kotak.hidden) { e.preventDefault(); e.stopPropagation(); kotak.hidden = true; } });
+  kotak.addEventListener("mousedown", function (e) { e.preventDefault(); });   // kotaknya tidak kehilangan fokus sebelum pilihannya terambil
+  kotak.addEventListener("click", function (e) {
+    const t = e.target.closest ? e.target.closest("[data-i]") : null, o = t && ada[Number(t.dataset.i)]; if (!o) return;
+    inp.value = o.nilai; inp.classList.remove("kr-um-salah"); kotak.hidden = true; krUmPesan_("");
+    Object.keys(o.isi || {}).forEach(function (k) { if (o.isi[k] && !krUmEl_(k).value.trim()) krUmEl_(k).value = o.isi[k]; });   // yang sudah diketik orang tidak ditimpa
+  });
+}
+function krUmPesan_(teks, galat) { const p = krUmEl_("pesan"); if (!p) return; p.textContent = teks || ""; p.hidden = !teks; p.classList.toggle("rjd-ml-galat", !!galat); }
+/** Kotak yang bergantung pilihan lain: keterangan hanya untuk "Lainnya", rencana kembali hanya kalau harus kembali. */
+function krUmSuai_() {
+  krUmEl_("keterangan").parentNode.hidden = krUmEl_("keperluan").value !== "Lainnya"; krUmEl_("rencana").parentNode.hidden = !krUmEl_("harus").checked;
+}
+function krUmKosongkan_() {
+  ["penerima", "alamat", "kontak", "keterangan", "po", "kurir", "catatan", "rencana"].forEach(function (k) { krUmEl_(k).value = ""; });
+  krUmEl_("tanggal").value = krUmHariIni_(); krUmEl_("harus").checked = false;
+  krUmEl_("keperluan").innerHTML = '<option value="">Pilih keperluan</option>' + ((KR_UM.data && KR_UM.data.keperluan) || []).map(function (k) { return '<option>' + rjdEscapeHtml_(k) + '</option>'; }).join("");
+  krUmEl_("barang").innerHTML = krUmBarisHtml_(); krUmPesan_(""); krUmSuai_();
+  document.querySelectorAll("#kr-um .kr-um-salah").forEach(function (x) { x.classList.remove("kr-um-salah"); });
+}
+function krUmIsian_() {
+  const v = function (k) { return krUmEl_(k).value.trim(); }, harus = krUmEl_("harus").checked, kep = v("keperluan");
+  return { tanggal: v("tanggal"), penerima: v("penerima"), alamat: v("alamat"), kontak: v("kontak"), keperluan: kep, keterangan: kep === "Lainnya" ? v("keterangan") : "", idPurchaseOrder: v("po"),
+    harusKembali: harus, rencanaKembali: harus ? v("rencana") : "", kurir: v("kurir"), catatan: v("catatan"),
+    items: Array.from(document.querySelectorAll("#kr-um-barang .kr-um-baris")).map(function (b) {
+      const n = function (k) { return b.querySelector(k).value.trim(); };
+      return { nama: n(".kr-um-nama"), jumlah: n(".kr-um-jml"), satuan: n(".kr-um-sat"), keterangan: n(".kr-um-kt") };
+    }) };
+}
+function krUmTerisi_() {
+  if (!document.getElementById("kr-um")) return false;
+  const d = krUmIsian_();
+  return !!(d.penerima || d.alamat || d.kontak || d.keperluan || d.idPurchaseOrder || d.kurir || d.catatan || d.items.some(function (x) { return x.nama || x.jumlah || x.keterangan; }));
+}
+function krUmLabel_() { const b = document.getElementById("kr-um-baru"); if (b) b.textContent = krUmTerisi_() ? "Lanjutkan surat jalan" : "Buat surat jalan umum"; }
+function krUmForm_() {
+  // pilihan keperluan & satuan datang bersama daftarnya; form yang sudah pernah dibuka tidak membutuhkannya lagi
+  if (!KR_UM.data && !document.getElementById("kr-um")) { if (!KR_UM.jalan) krUmMuat_(); krUmKabar_("Daftarnya masih dimuat. Tunggu sebentar, lalu tekan lagi."); return; }
+  krUmKabar_("");
+  const el = krUmDialog_(); if (KR_UM.data && !krUmTerisi_() && !KR_UM_KIRIM) krUmKosongkan_();
+  if (!el.open) el.showModal();
+  el.firstChild.scrollTop = 0;
+}
+/** "" = sah; selain itu sebabnya. Kotak yang salah ditandai. Server memeriksa ulang semuanya. */
+function krUmPeriksa_(d) {
+  let sebab = "", pertama = null;
+  const salah = function (x, t) { x.classList.add("kr-um-salah"); if (!sebab) { sebab = t; pertama = x; } };
+  if (d.penerima.length < 2) salah(krUmEl_("penerima"), "Penerima wajib diisi.");
+  if (!d.tanggal) salah(krUmEl_("tanggal"), "Tanggal kirim belum lengkap.");
+  if (!d.keperluan) salah(krUmEl_("keperluan"), "Pilih keperluannya.");
+  if (d.keperluan === "Lainnya" && d.keterangan.length < 4) salah(krUmEl_("keterangan"), "Tulis keterangan keperluannya.");
+  const baris = document.querySelectorAll("#kr-um-barang .kr-um-baris"); let isi = 0;
+  d.items.forEach(function (x, i) {
+    if (!x.nama && !x.jumlah && !x.keterangan) return;
+    isi++;
+    if (!x.nama) salah(baris[i].querySelector(".kr-um-nama"), "Nama barang baris " + (i + 1) + " belum diisi.");
+    const q = baris[i].querySelector(".kr-um-jml");
+    if (!x.jumlah) salah(q, "Jumlah " + (x.nama || "baris " + (i + 1)) + " belum diisi.");
+    else if (/^\d{1,3}[.,]000$|^[1-9]\d{0,2}[.,]\d{3}$/.test(x.jumlah)) salah(q, "Jumlah " + x.jumlah + " bisa berarti dua hal. Untuk ribuan tulis " + x.jumlah.replace(/[.,]/, "") + " tanpa titik.");
+    else if (!/^\d+([.,]\d+)?$/.test(x.jumlah) || !(Number(x.jumlah.replace(",", ".")) > 0)) salah(q, "Jumlah " + x.jumlah + " tidak terbaca. Contoh: 12 atau 12,5.");
+  });
+  if (!isi) salah(baris[0].querySelector(".kr-um-nama"), "Belum ada barang yang diisi.");
+  if (d.rencanaKembali && d.rencanaKembali < d.tanggal) salah(krUmEl_("rencana"), "Rencana kembali lebih awal dari tanggal kirim.");
+  if (pertama) { pertama.focus({ preventScroll: true }); pertama.scrollIntoView({ block: "center" }); }
+  return sebab;
+}
+function krUmSimpan_() {
+  if (KR_UM_KIRIM) return;
+  const el = document.getElementById("kr-um"), btn = krUmEl_("simpan"), d = krUmIsian_(), sebab = krUmPeriksa_(d);
+  if (sebab) { krUmPesan_(sebab, true); return; }
+  const dikirim = JSON.stringify(d);
+  d.idPermintaan = rjdKunciIsian_("sjumum", d);   // isian sama = kunci sama: kirim ulang tidak membuat surat jalan kedua
+  KR_UM_KIRIM = true; btn.disabled = true; btn.textContent = "Menyimpan..."; krUmPesan_("");
+  const selesai = function () { KR_UM_KIRIM = false; btn.disabled = false; btn.textContent = "Simpan surat jalan"; };
+  const gagal = function (t) { selesai(); krUmPesan_(t, true); if (!el.open) alert("Surat jalan untuk " + d.penerima + ": " + t); };
+  krUmPost_("simpanSJUmum", d).then(function (h) {
+    rjdKunciLepas_("sjumum");
+    if (!h || !h.success) { gagal((h && h.error) || "Belum tersimpan. Coba lagi."); return; }
+    selesai();
+    if (JSON.stringify(krUmIsian_()) === dikirim) { krUmKosongkan_(); if (el.open) el.close(); }   // isian yang diubah selagi menyimpan milik surat jalan berikutnya
+    krUmLabel_();
+    krUmKabar_('<b>' + rjdEscapeHtml_(h.idSuratJalan) + '</b> ' + (h.sudahTercatat ? 'sudah tersimpan sebelumnya, tidak dibuat dua kali.' : 'tersimpan.') +
+      ' <a class="kr-um-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(h.idSuratJalan) + '">Cetak</a>');
+    krUmMuat_();
+  }, function () { gagal("Jawaban server tidak sampai, belum pasti tersimpan. Tekan Simpan lagi tanpa mengubah isian: tidak akan jadi dua surat jalan."); });
 }
 
 function krSetupTombolGoogle(){

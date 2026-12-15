@@ -128,6 +128,8 @@ function ckFetchData(){
     // "SJK..." (dari SD Potongan Keluar) atau ID gelaran Panel Klien --
     // backend yang membedakannya dari bentuk ID, jadi tautannya satu bentuk.
     "sjpotongan",
+    // surat jalan umum (15 Des 2026, butuh gs sj-umum.js): kain/potongan/aksesoris ke siapa pun, tanpa invoice. ?id= SJU-...
+    "sjumum",
     // v210: laporan cutting per PO -- ringkasan potong, konsumsi kain, sisa
     // roll, rincian gelaran, mutu potong. ?id= = ID Purchase Order.
     "laporancutting",
@@ -144,7 +146,7 @@ function ckFetchData(){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak" };
+  const CK_ACTION_MAP = { sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   fetch(CK_API_URL, {
     method: "POST",
@@ -170,6 +172,7 @@ function ckFetchData(){
       else if(CK_JENIS === "konfirmasiorder") ckRenderKonfirmasiOrder(data.data);
       else if(CK_JENIS === "rekapline") ckRenderRekapLine(data.data);
       else if(CK_JENIS === "sjpotongan") ckRenderSuratJalanPotongan(data.data);
+      else if(CK_JENIS === "sjumum") ckRenderSuratJalanUmum(data.data);
       else if(CK_JENIS === "laporancutting") ckRenderLaporanCutting(data.data);
       else if(CK_JENIS === "laporanproduksi") ckRenderLaporanProduksi(data.data);
       else if(CK_JENIS === "packing") ckRenderPacking(data.data);
@@ -1882,6 +1885,33 @@ function ckRenderSuratJalanPotongan(d){
 
   document.getElementById("ck-isi").innerHTML = html;
   document.title = "Surat Jalan Potongan " + (d.noSuratJalan || "") + " -- RJD Apparel";
+}
+
+/**
+ * SURAT JALAN UMUM (15 Des 2026) -- kertas pengantar kain/potongan/aksesoris ke konveksi lain, sablon, supplier, siapa pun. Tidak terhubung ke
+ * invoice. Satuannya boleh campur, jadi totalnya per satuan (60 pcs + 12,5 yard tidak dijumlah). Yang batal tetap bisa dicetak staf, bertanda.
+ */
+function ckRenderSuratJalanUmum(d){
+  const e = rjdEscapeHtml_, q = function(n){ return Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 3 }); }, total = {}, urut = [];
+  const rows = (d.items || []).map(function(it, i){
+    if(!(it.satuan in total)){ total[it.satuan] = 0; urut.push(it.satuan); }
+    total[it.satuan] += Number(it.jumlah) || 0;
+    return '<tr><td class="num">' + (i + 1) + '</td><td>' + e(it.nama) + '</td><td>' + e(it.keterangan || "") + '</td><td class="num">' + q(it.jumlah) + ' ' + e(it.satuan) + '</td></tr>';
+  }).join("");
+  const detail = [["Keperluan", d.keperluan === "Lainnya" ? d.keterangan : d.keperluan], ["Kode Order", d.idPurchaseOrder], ["Metode", d.metode], ["Kurir", d.kurir]]
+    .filter(function(x){ return x[1]; }).map(function(x){ return x[0] + ": " + e(x[1]); }).join("<br/>");
+  const batal = d.batal ? '<div class="ck-sj-batal"><b>DIBATALKAN</b>' + (d.waktuDibatalkan ? ' ' + e(d.waktuDibatalkan) : '') + (d.dibatalkanOleh ? ' oleh ' + e(d.dibatalkanOleh) : '') +
+    (d.alasanBatal ? '<br/>Alasan: ' + e(d.alasanBatal) : '') + '</div>' : '';
+  document.getElementById("ck-isi").innerHTML = '<div class="ck-dok">' + ckHeaderHtml("SURAT JALAN", e(d.idSuratJalan), e(d.tanggal)) + batal +
+      ckPihakHtml({ klien: { nama: d.penerima, alamat: d.alamat, telepon: d.kontak } }, "Detail Pengiriman", detail) +
+      '<div class="ck-sj-gulir ck-gulir-lepas"><table class="ck-dok-tabel"><thead><tr><th class="num">No</th><th>Nama Barang</th><th>Keterangan</th><th class="num">Jumlah</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div style="text-align:right;font-weight:700;font-size:14px;margin-bottom:20px">Total: ' + urut.map(function(s){ return q(total[s]) + " " + e(s); }).join(" + ") + '</div>' +
+      (d.harusKembali ? '<div class="ck-dok-catatan"><b>Harus kembali:</b> barang di surat jalan ini dikembalikan ke RJD Apparel' + (d.rencanaKembali ? ', paling lambat ' + e(d.rencanaKembali) : '') + '.</div>' : '') +
+      (d.catatan ? '<div class="ck-dok-catatan"><b>Catatan:</b> ' + e(d.catatan) + '</div>' : '') +
+      '<div class="ck-dok-ttd"><div class="kolom">Dikirim oleh,<div class="garis"></div><div class="nama-ttd">RJD Apparel</div></div>' +
+        '<div class="kolom">Diterima oleh,<div class="garis"></div><div class="nama-ttd">' + e(d.penerima) + '</div></div></div>' +
+    '</div>';
+  document.title = (d.batal ? "BATAL -- " : "") + "Surat Jalan " + d.idSuratJalan + " -- RJD Apparel";
 }
 
 /**

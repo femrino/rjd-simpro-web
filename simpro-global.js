@@ -7617,6 +7617,7 @@ var RJD_CARI_TUJUAN = [
   ["invoice-bayar-split", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Split Transfer", "satu transfer banyak invoice, bagi transfer", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "split"]]],
   ["pengiriman-daftar", "/p/pengiriman.html", "Pengiriman \u203A Status Kirim", "daftar pengiriman, surat jalan, resi, sudah dikirim, sj, cetak surat jalan, batalkan surat jalan, sisa kirim, belum dikirim", [["f", "krSwitchTab", "daftar"]]],
   ["pengiriman-buat", "/p/pengiriman.html", "Pengiriman \u203A Buat Surat Jalan", "sj baru, kirim barang, kurir, sj", [["f", "krSwitchTab", "buat"]], {"b": "gudang"}],
+  ["pengiriman-umum", "/p/pengiriman.html", "Pengiriman \u203A Surat Jalan Umum", "kirim kain, kirim potongan, kirim aksesoris, konveksi lain, sablon, bordir, retur supplier, barang kembali, tanpa invoice, sju", [["f", "krSwitchTab", "umum"]]],
   ["omset-spt", "/p/laporan-omset.html", "Laporan SPT \u203A Laporan SPT", "omset pajak, pph final, export csv, cetak laporan, excel, ekspor", [["f", "loGantiTab", "spt"]]],
   ["omset-hpp", "/p/laporan-omset.html", "Laporan SPT \u203A HPP & Harga", "harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
   ["omset-kalk", "/p/laporan-omset.html", "Laporan SPT \u203A Kalkulator Harga", "simulasi harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
