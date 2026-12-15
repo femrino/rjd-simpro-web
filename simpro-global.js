@@ -5458,6 +5458,120 @@ function rjdEditPOSesudahSimpan_() {
   if (c && typeof c.sesudahSimpan === "function") { try { c.sesudahSimpan(); } catch (e) { console.warn("sesudahSimpan gagal:", e); } }
 }
 
+/* ============================================================
+ * v536 -- SUSUNAN FORM EDIT ORDER (Femri 15 Des 2026: "Pakai versi 2, tab berjalan, bangun ke halaman aslinya")
+ * ============================================================
+ * dbRenderEditPO tetap membangun SEMUA isian seperti dulu; dbepSusun_ dipanggil di ujungnya dan hanya MENATA ULANG yang sudah
+ * ada: satu bagian per tab (Umum | tiap item | + Item), panel order/artikel dilipat, jumlah per item, tanda perubahan yang
+ * belum disimpan. Tidak ada isian yang dibuat, dihapus, atau diganti namanya di sini, jadi dbSimpanEditPO mengumpulkan
+ * kiriman yang persis sama (bagian yang tersembunyi tetap di halaman; `hidden` bukan `disabled`).
+ * Yang sengaja TIDAK ikut: form order Portal Klien dan modal proofing (kelas of-* yang sama, pembangun lain).
+ * Gayanya .ox-form di simpro-global.css, supaya halaman Produksi membuka form yang sama rupanya (jalan128 C).
+ * ============================================================ */
+const DBEP_GARIS_ = function (d, kelas) { return '<svg class="' + kelas + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+const DBEP_IKON = { bawah: DBEP_GARIS_('<path d="M6 9l6 6 6-6"/>', "ox-panah"), gembok: DBEP_GARIS_('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', "ox-gembok") };
+/** Selisih hari dari hari ini (WIB) ke tanggal yyyy-mm-dd; null kalau bukan tanggal. */
+function rjdHariLagi_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); if (!m) return null;
+  const k = new Date(Date.now() + 7 * 3600000);
+  return Math.round((Date.UTC(m[1], m[2] - 1, m[3]) - Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate())) / 86400000);
+}
+function dbepN_(n) { return Number(n || 0).toLocaleString("id-ID"); }
+/** Hanya menulis kalau isinya berubah: pengamat di dbepSusun_ tidak boleh terpicu oleh tulisannya sendiri. */
+function dbepIsi_(el, html) { if (el && el.__h !== html) { el.__h = html; el.innerHTML = html; } }
+function dbepBanyak_(w, s, satuan) { const n = w.querySelectorAll(s).length; return n ? n + " " + satuan : ""; }
+function dbepLipat_(w, judul, ket, ringkas) {
+  if (!w) return;
+  const h = w.querySelector("h4"), d = document.createElement("details"), s = document.createElement("summary"), isi = ringkas(w).filter(Boolean).join(", "), b = document.createElement("div");
+  if (h) h.remove();
+  d.className = "ox-lipat"; s.innerHTML = '<span><b>' + judul + '</b><small>' + ket + '</small></span><em>' + (isi || "belum diisi") + '</em>' + DBEP_IKON.bawah; d.appendChild(s);
+  while (w.firstChild) b.appendChild(w.firstChild);
+  d.appendChild(b); w.appendChild(d);
+  if (w.querySelector(".dbep-belum-terdaftar")) d.open = true;   // petunjuk "artikel belum terdaftar, isi di panel ini" harus terbaca tanpa dibuka dulu (jalan157)
+  d.addEventListener("toggle", function () { if (d.open && typeof rjdAutoGrow === "function") d.querySelectorAll("textarea.rjd-autogrow").forEach(rjdAutoGrow); });
+}
+/** Sidik isi tiap bagian: nilai semua isian, berurutan. Baris yang ditambah atau dihapus ikut mengubahnya. */
+function dbepSidik_() {
+  return [].map.call(document.querySelectorAll("#db-editpo-body > .ox-bagian"), function (el) {
+    return [].map.call(el.querySelectorAll("input, select, textarea"), function (f) { return f.type === "checkbox" || f.type === "radio" ? (f.checked ? 1 : 0) : f.value; }).join("\u0001");
+  });
+}
+/** Per bagian: berubah atau tidak sejak form digambar. Bagian "+ Item" tidak dihitung: ia punya tombol simpannya sendiri. */
+function dbepBerubah_() { const kini = dbepSidik_(), n = kini.length - 1, awal = window.DBEP_AWAL || []; return kini.map(function (s, i) { return i < n && s !== awal[i]; }); }
+function dbepHitung_() {
+  const badan = document.getElementById("db-editpo-body"), ov = document.getElementById("db-editpo-overlay"); if (!badan || !ov || !ov.classList.contains("ox-form")) return;
+  const deret = ov.querySelector(".ox-ft"), ubah = dbepBerubah_(), akhir = badan.children.length - 1; let total = 0;
+  [].forEach.call(badan.children, function (el, n) {
+    const t = deret.children[n]; if (!t) return;
+    let q = null;
+    if (n > 0 && n < akhir) {
+      q = 0; el.querySelectorAll(".dbep-qty").forEach(function (f) { q += Number(f.value) || 0; }); total += q;
+      dbepIsi_(el.querySelector(".ox-ring"), '<b>' + dbepN_(q) + ' pcs</b><span>' + el.querySelectorAll(".of-warna-wrap tbody tr").length + ' warna</span><span>' + el.querySelectorAll(".dbep-size-cb:checked").length + ' ukuran</span>');
+    }
+    dbepIsi_(t, rjdEscapeHtml_(t.dataset.nama) + (q === null ? '' : ' <span>' + dbepN_(q) + '</span>') + (ubah[n] ? '<i class="ox-titik"></i><span class="ox-sr-saja"> (ada perubahan)</span>' : ''));
+  });
+  dbepIsi_(document.getElementById("db-editpo-ringkas"), 'Total order <b>' + dbepN_(total) + ' pcs</b>' + (ubah.some(Boolean) ? '<span class="ubah">Ada perubahan belum disimpan</span>' : ''));
+  const dl = document.getElementById("db-editpo-deadline"), ket = document.getElementById("db-editpo-dlket"), h = dl ? rjdHariLagi_(dl.value) : null;
+  if (ket) { ket.className = h === null ? "" : h < 0 ? "telat" : h <= 7 ? "dekat" : ""; dbepIsi_(ket, h === null ? "" : h < 0 ? "sudah lewat " + -h + " hari" : h === 0 ? "hari ini" : h === 1 ? "besok" : h + " hari lagi"); }
+}
+/** Nama kolom disalin ke selnya (di HP satu baris tabel jadi satu kartu, tiap kotak membawa namanya sendiri); kunci jadi ikon. */
+function dbepLabel_() {
+  document.querySelectorAll("#db-editpo-overlay .ox-bagian .of-matrix").forEach(function (t) {
+    const th = [].map.call(t.querySelectorAll("thead th"), function (h) { return h.textContent.trim(); });
+    t.querySelectorAll("tbody tr").forEach(function (r) { [].forEach.call(r.children, function (c, i) { if (th[i] && c.dataset.nama !== th[i]) c.dataset.nama = th[i]; }); });
+  });
+  document.querySelectorAll("#db-editpo-overlay .dbep-kunci").forEach(function (k) { if (k.textContent !== "") k.innerHTML = /Menunggu/.test(k.title) ? '<i class="ox-muat"></i>' : DBEP_IKON.gembok; });
+  dbepHitung_();
+}
+function dbepSusun_(d) {
+  const badan = document.getElementById("db-editpo-body"), ov = document.getElementById("db-editpo-overlay"); if (!badan || !ov) return;
+  const id = String(d.idPurchaseOrder || window.OL_EDITPO_ID || ""), g = id.indexOf("/"), no = g === -1 ? id : id.slice(0, g), nama = g === -1 ? "" : id.slice(g + 1).trim();
+  const p = (window.OL_DAFTAR_PO || []).filter(function (y) { return y.idPurchaseOrder === id; })[0], klien = d.namaKlien || (p && p.namaKlien) || "";
+  ov.classList.add("ox-form");
+  ov.querySelector(".rjd-modal-title").textContent = "Edit " + (nama || no); ov.querySelector(".rjd-modal-sub").textContent = [nama ? no : "", klien].filter(Boolean).join(" · ");
+  const anak = [].slice.call(badan.children), kartu = anak.filter(function (e) { return e.classList.contains("of-item-card"); }), baru = kartu.pop();
+  const umum = anak.filter(function (e) { return kartu.indexOf(e) < 0 && e !== baru && e.tagName !== "P"; }), set = document.getElementById("db-editpo-setpo"), bagian = [["Umum", umum]];
+  if (set && umum.indexOf(set) >= 0) umum.push(umum.splice(umum.indexOf(set), 1)[0]);   // pengiriman dulu, set paling bawah
+  kartu.forEach(function (k, n) { const it = (d.itemGroups || [])[n] || {}; bagian.push([it.style || it.artikel || "Item " + (n + 1), [k]]); });
+  if (baru) bagian.push(["+ Item", [baru]]);
+  anak.forEach(function (e) { if (e.tagName === "P") e.remove(); });
+  const deret = document.createElement("div"); deret.className = "rjd-tabkartu-deret ox-ft"; deret.setAttribute("role", "group"); deret.setAttribute("aria-label", "Bagian form");
+  bagian.forEach(function (b, n) {
+    const el = document.createElement("div"); el.className = "ox-bagian"; el.hidden = n > 0; b[1].forEach(function (e) { el.appendChild(e); }); badan.appendChild(el);
+    if (n > 0 && n < bagian.length - 1) { const r = document.createElement("div"); r.className = "ox-ring"; el.prepend(r); }
+    const t = document.createElement("button"); t.type = "button"; t.dataset.nama = b[0]; t.textContent = b[0]; t.className = n ? "" : "active"; t.setAttribute("aria-pressed", String(!n)); deret.appendChild(t);
+    t.addEventListener("click", function () {
+      [].forEach.call(badan.children, function (q, i) { q.hidden = i !== n; deret.children[i].classList.toggle("active", i === n); deret.children[i].setAttribute("aria-pressed", String(i === n)); });
+      badan.scrollTop = 0; t.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (typeof rjdAutoGrow === "function") el.querySelectorAll("textarea.rjd-autogrow").forEach(rjdAutoGrow);
+    });
+  });
+  const lama = ov.querySelector(".ox-ft"); if (lama) lama.remove();
+  badan.before(deret);
+  kartu.forEach(function (k) {
+    dbepLipat_(k.querySelector(".dbep-panel-order"), "Khusus order ini", "Catatan model dan size chart custom", function (w) { const c = w.querySelector(".dbep-catatan-item"); return [c && c.value.trim() ? "catatan terisi" : "", dbepBanyak_(w, ".dbep-sc-order tr", "ukuran")]; });
+    dbepLipat_(k.querySelector(".dbep-panel-artikel"), "Data artikel", "Ikut berubah di semua order yang memakai artikel ini", function (w) { return [dbepBanyak_(w, ".dbep-kmp tr", "kain"), dbepBanyak_(w, ".dbep-aks tr", "aksesoris"), dbepBanyak_(w, ".dbep-sc tr", "ukuran")]; });
+  });
+  [].forEach.call(badan.querySelectorAll(".of-komposisi-lbl, .of-jadwal-lbl"), function (l) {   // "Judul (opsional -- keterangan)" jadi judul dan satu baris keterangan
+    const m = /^(.+?) \(opsional(?: (?:--|—) (.+))?\)$/.exec(l.textContent.trim()); if (m) l.innerHTML = rjdEscapeHtml_(m[1]) + '<small>Opsional' + (m[2] ? ', ' + rjdEscapeHtml_(m[2]) : '') + '</small>';
+  });
+  const dl = document.getElementById("db-editpo-deadline"); if (dl && !document.getElementById("db-editpo-dlket")) { const s = document.createElement("span"); s.id = "db-editpo-dlket"; dl.after(s); }
+  badan.querySelectorAll(".dbep-qty, .dbep-harga").forEach(function (f) { f.setAttribute("inputmode", "numeric"); });
+  window.DBEP_AWAL = dbepSidik_(); dbepLabel_();
+  if (!badan.__dbepPasang) {   // sekali per form: badan yang sama dipakai ulang kalau isinya digambar lagi
+    badan.__dbepPasang = true;
+    ["input", "change", "click"].forEach(function (ev) { badan.addEventListener(ev, function () { setTimeout(dbepHitung_, 0); }); });
+    let jeda = null;   // baris warna/ukuran yang ditambah, dan kunci yang datang belakangan (dbMuatProgresWarna_), diberi nama kolomnya
+    new MutationObserver(function () { clearTimeout(jeda); jeda = setTimeout(dbepLabel_, 30); }).observe(badan, { childList: true, subtree: true });
+  }
+}
+/** Tombol Tutup dan silang: form yang isinya berubah ditanya dulu. dbTutupEditPO sendiri tetap menutup langsung (dipakai sesudah Simpan berhasil). */
+function dbTutupEditPOTanya_() {
+  if (!document.querySelector("#db-editpo-overlay.ox-form") || !dbepBerubah_().some(Boolean) || typeof rjdKartu_ !== "function") { dbTutupEditPO(); return; }
+  rjdKartu_({ id: "db-editpo-tutup", judul: "Tutup tanpa menyimpan?", ket: "Perubahan di form ini belum disimpan dan akan hilang.", isian: [], tombol: "Tutup tanpa menyimpan", bahaya: true, tidak: "Kembali ke form",
+    kirim: function () { dbTutupEditPO(); return Promise.resolve(true); } });
+}
+
 function dbBukaEditPO(idPO){
   // v383: pintu masuk satu-satunya -- halaman yang belum memasang sambungannya diberi tahu, bukan diam.
   try { rjdEditPOCfg_(); } catch (e) { alert(String(e && e.message || e)); return false; }
@@ -5486,13 +5600,14 @@ function dbBukaEditPO(idPO){
       '<div class="rjd-modal-head">' +
         '<div><div class="rjd-modal-title">Edit Order</div>' +
         '<div class="rjd-modal-sub">' + rjdEscapeHtml_(idPO) + '</div></div>' +
-        '<button class="rjd-modal-close" onclick="dbTutupEditPO()" type="button">&#10005;</button>' +
+        '<button class="rjd-modal-close" onclick="dbTutupEditPOTanya_()" type="button">&#10005;</button>' +
       '</div>' +
       '<div class="rjd-modal-body" id="db-editpo-body">' +
         '<p style="font-size:12.5px;color:var(--ink-soft)">Memuat...</p>' +
       '</div>' +
       '<div class="rjd-modal-foot">' +
-        '<button class="rjd-btn" onclick="dbTutupEditPO()" type="button">Tutup</button>' +
+        '<div id="db-editpo-ringkas"></div>' +
+        '<button class="rjd-btn" onclick="dbTutupEditPOTanya_()" type="button">Tutup</button>' +
         '<button class="rjd-btn rjd-btn-primary" id="db-editpo-simpan" onclick="dbSimpanEditPO()" type="button">Simpan Perubahan</button>' +
         '<span id="db-editpo-status" style="margin-left:10px;font-size:12.5px;color:var(--ink-soft)"></span>' +
       '</div>' +
@@ -5687,7 +5802,7 @@ function dbPanelArtikelHtml_(it, n){
       '</table></div>' +
       '<button class="of-jadwal-add" onclick="dbTambahSizeChart(this)" type="button">+ Tambah Ukuran</button>' +
       '<div class="of-komposisi-hint">Ukuran jadi standar artikel ini. Kalau order ini butuh ukuran ' +
-        'berbeda dari standar, isi di panel ORDER INI di atas.</div>' +
+        'berbeda dari standar, isi di bagian Khusus order ini.</div>' +
     '</div>' +
     '<label style="display:block;margin-top:14px">Catatan Produksi' +
       '<textarea class="rjd-autogrow dbep-catatan-produksi" rows="2" ' +
@@ -6100,9 +6215,8 @@ function dbRenderEditPO(d){
       '<div class="of-komposisi-hint">Berlaku untuk seluruh order ini, lintas item.</div>' +
     '</div>' +
     '<p style="font-size:11.5px;color:var(--ink-soft);margin-top:14px">' +
-      'Mengubah qty otomatis memperbarui Detail PO untuk order ini saja -- order lain tidak tersentuh. ' +
-      'Daftar ukuran belum bisa diubah dari sini &#8212; menghapus ukuran perlu pemeriksaan ' +
-      'invoice &amp; surat jalan yang belum tersedia.' +
+      // v536: kalimat "Daftar ukuran belum bisa diubah dari sini" dibuang: sudah tidak benar sejak ukuran bisa dicentang.
+      'Mengubah qty otomatis memperbarui Detail PO untuk order ini saja -- order lain tidak tersentuh.' +
     '</p>' +
 
     // ---- TAMBAH ITEM (v134) -- UI untuk backend tambahItemPO_ yang sudah ----
@@ -6141,6 +6255,7 @@ function dbRenderEditPO(d){
   ofRenderKainKlien_("db-editpo-kaink", d.kainDariKlien);
   dbMuatProgresWarna_(d.idPurchaseOrder);
   if(typeof rjdBindAutoGrowAll === "function") rjdBindAutoGrowAll(document.getElementById("db-editpo-body"));
+  dbepSusun_(d);   // v536: menata yang sudah digambar jadi tab bagian; lihat blok SUSUNAN FORM EDIT ORDER
 }
 
 /**
@@ -6207,7 +6322,7 @@ function dbMuatProgresWarna_(idPO){
         });
         const hint = kartu ? kartu.querySelector(".dbep-size-hint") : null;
         if (hint) {
-          hint.textContent = "Centang untuk menambah ukuran, lepas untuk menghapusnya. " +
+          hint.textContent = "Ketuk untuk menambah ukuran, ketuk lagi untuk menghapusnya. " +
             "Ukuran yang sudah diproduksi, ditagih, atau dikirim tidak bisa dilepas.";
         }
       });
@@ -8896,6 +9011,7 @@ function rjdCariBukaOrderan_(teks, idPO, bukti) {
     function (d) { return (bukti || []).every(function (id) { return !!rjdCariPunyaPO_(d, id); }); });
   if (k) return k === "tunggu" ? false : "Order " + idPO + " tidak ada di daftar Orderan.";
   rjdCariIsiSaring_({ "db-po-cari": teks, "db-po-status": "", "db-po-sumber": "" });
+  if (typeof olTabSemua_ === "function") olTabSemua_();   // v536: daftar dibuka di tab Berjalan; pencarian mencakup semua status
   dbRenderDaftarPO();
   var el = idPO ? rjdCariBarisTabel_("#db-po-isi", ".db-po-nomor", ".db-po-nama", idPO) : document.getElementById("db-po-isi");
   if (el) rjdCariGulir_(el);

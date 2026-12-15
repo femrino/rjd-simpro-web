@@ -2141,3 +2141,109 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
   color: var(--ink-soft, #6B7280); font: 400 24px/1 'Public Sans', sans-serif; cursor: pointer; }
 @media (min-width: 761px) { #rjd-ml { margin-top: 10vh; max-height: calc(var(--tinggi, 100vh) - 12vh); } }
 @media print { #rjd-ml { display: none !important; } }
+
+/* ============================================================
+   v536 -- FORM EDIT ORDER versi 2 (Femri 15 Des 2026): tab bagian, pil ukuran, satu kartu per warna di HP, panel lipat.
+   Semua di bawah .ox-form (kelas yang dipasang dbepSusun_ di simpro-global.js), jadi modal lain yang memakai kelas of-* /
+   rjd-modal tidak tersentuh. Di sini, bukan di simpro-orderlist.css, karena halaman Produksi membuka form yang sama.
+   ============================================================ */
+#db-editpo-overlay.ox-form svg { width: 18px; height: 18px; flex: none; }
+.ox-form .ox-panah { transition: transform .15s; }
+.ox-form .ox-sr-saja { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ox-form .rjd-modal { max-width: 860px; }
+.ox-form .rjd-modal-head { padding: 14px 18px 10px; border-bottom: 0; } .ox-form .rjd-modal-title { font-size: 18px; line-height: 24px; } .ox-form .rjd-modal-sub { font-family: inherit; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.ox-form .rjd-modal-close { width: 40px; height: 40px; margin: -6px -8px 0 0; padding: 0; }
+.ox-ft { flex: none; gap: 5px; padding: 2px 18px 12px; border-bottom: 1px solid var(--line); border-radius: 0; }
+.ox-ft > button { flex: 0 0 auto; padding: 8px 14px 10px; }
+.ox-ft > button.active { padding-bottom: 8px; }
+.ox-form .rjd-modal-body { height: min(620px, 100vh); padding: 18px; background: var(--cream); }
+.ox-bagian[hidden] { display: none; }
+.ox-bagian > * { margin: 0 0 14px !important; } .ox-bagian > :last-child { margin-bottom: 0 !important; }
+.ox-form :is(.of-item-card, .of-form-section, .dbep-stpo, .dbep-jasa) { border: 1px solid var(--line) !important; border-radius: 12px !important; background: #fff; box-shadow: none; padding: 16px; }
+.ox-form #db-editpo-setpo { background: #fff; }
+.ox-bagian > .of-item-card { padding: 0; border: 0 !important; background: none; }
+.ox-bagian > .of-item-card > .of-item-head { display: none; }
+.ox-bagian:last-child > .of-item-card { padding: 16px; border: 1px solid var(--line) !important; background: #fff; }
+.ox-form label, .ox-form .dbep-stpo-lbl, .ox-form .dbep-jasa-lbl { font-family: 'Inter', sans-serif; font-size: 13px !important; line-height: 18px; font-weight: 500 !important; color: #4B5463 !important; }
+.ox-form :is(input:not([type=checkbox], [type=file]), select, textarea) { box-sizing: border-box; min-height: 40px; border: 1px solid #CFC8B9 !important; border-radius: 9px !important; background: #fff !important; font-family: 'Inter', sans-serif; font-size: 14px !important; color: var(--navy); }
+.ox-form :is(input, select, textarea):focus { outline: none; border-color: var(--navy) !important; box-shadow: 0 0 0 2px rgba(23, 33, 52, .14) !important; }
+.ox-form ::placeholder { color: #757B86 !important; opacity: 1 !important; font-weight: 400; }
+.ox-form :is(.of-komposisi-hint, .dbep-size-hint, .dbep-jasa-ket, .kr-setpo-info) { font-size: 12.5px !important; line-height: 18px; font-style: normal; color: var(--ink-soft); }
+.ox-form :is(.of-form-section h4, .of-komposisi-lbl, .of-jadwal-lbl) { font-family: 'Inter', sans-serif; font-size: 14px !important; line-height: 20px; font-weight: 600 !important; letter-spacing: 0; text-transform: none; color: var(--navy) !important; }
+.ox-form :is(.of-komposisi-lbl, .of-jadwal-lbl) > small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 17px; font-weight: 400; color: var(--ink-soft); }
+.ox-form .of-jadwal-wrap { border-top: 1px solid var(--line-soft) !important; } .ox-form #db-editpo-deadline { max-width: 260px; } @media (max-width: 640px) { .ox-form #db-editpo-deadline { max-width: none; } }
+.ox-form .dbep-stpo-bar { justify-content: flex-start; } .ox-form .dbep-stpo-nilai { font-size: 15px; } .ox-form .dbep-stpo-btn { margin-left: auto; min-height: 36px; border: 1px solid #7A8499; border-radius: 9px; }
+.ox-form .of-item-grid { grid-template-columns: 1fr 1fr 1.6fr; gap: 12px; }
+.ox-bagian > .of-item-card > .of-item-grid { margin: 0; padding: 16px 16px 4px; } .ox-bagian:not(:last-child) > .of-item-card > :is(.of-item-grid, .of-item-grid + .of-komposisi-hint) { border: 1px solid var(--line); background: #fff; }
+.ox-bagian:not(:last-child) > .of-item-card > .of-item-grid { border-bottom: 0 !important; border-radius: 12px 12px 0 0; } .ox-bagian:not(:last-child) > .of-item-card > .of-item-grid + .of-komposisi-hint { margin: 0 0 18px; padding: 8px 16px 14px; border-top: 0 !important; border-radius: 0 0 12px 12px; }
+/* ukuran: pil, yang terpilih biru tua, yang terkunci bergembok */
+.ox-form .of-size-cek { gap: 6px; }
+.ox-form .of-size-cek-item { position: relative; display: inline-flex !important; flex-direction: row !important; align-items: center; justify-content: center; gap: 5px; min-width: 46px; min-height: 36px; padding: 0 12px !important; border: 1px solid #CFC8B9 !important; border-radius: 99px !important; background: #fff !important; color: var(--navy) !important; font-weight: 600 !important; opacity: 1 !important; box-sizing: border-box; }
+.ox-form .of-size-cek-item input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.ox-form .of-size-cek-item:has(input:checked) { border-color: var(--navy) !important; background: var(--navy) !important; color: #fff !important; }
+.ox-form .of-size-cek-item.dbep-size-terkunci { border: 1px solid #A9B3C6 !important; background: #E6EAF2 !important; color: var(--navy) !important; }
+.ox-form .of-size-cek-item.dbep-size-terkunci::after { content: ""; width: 13px; height: 13px; background: currentColor; opacity: .75; -webkit-mask: var(--gembok) center / contain no-repeat; mask: var(--gembok) center / contain no-repeat; }
+.ox-form { --gembok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+.ox-form .of-size-cek-item:focus-within { outline: 2px solid var(--navy); outline-offset: 2px; }
+/* tabel warna */
+.ox-form .of-warna-wrap { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.ox-form .of-matrix-wrap { margin-top: 8px; }
+.ox-form .of-matrix th { padding: 4px 4px 8px; font-family: 'Inter', sans-serif; font-size: 12.5px !important; line-height: 16px; font-weight: 500; letter-spacing: 0; color: var(--ink-soft); border-bottom: 1px solid var(--line); }
+.ox-form .of-matrix th.of-th-warna { min-width: 96px; } .ox-form .of-matrix tbody th.of-th-warna { font-size: 14px !important; font-weight: 600 !important; color: var(--navy); white-space: normal; }
+.ox-form .of-matrix td { padding: 6px 4px; } .ox-form .of-matrix :is(input:not([type=checkbox]), select) { min-height: 38px; padding: 0 8px; }
+.ox-form .of-matrix .dbep-qty { min-width: 54px; } .ox-form .of-matrix .dbep-kain { min-width: 84px; text-align: left; } .ox-form .dbep-total { background: none !important; font-size: 14px; }
+.ox-form .dbep-kunci { display: inline-grid; place-items: center; width: 30px; height: 30px; color: #7A8499; opacity: 1; } .ox-form .dbep-kunci svg { width: 16px; height: 16px; }
+.ox-muat { width: 12px; height: 12px; border: 2px solid #C9CFDA; border-top-color: #7A8499; border-radius: 50%; animation: oxPutar .8s linear infinite; } @keyframes oxPutar { to { transform: rotate(360deg); } }
+.ox-form :is(.of-add-warna-btn, .of-jadwal-add) { width: auto; min-height: 36px; margin-top: 12px; padding: 0 14px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; color: var(--navy); font-size: 13px; font-weight: 600; }
+@media (hover: hover) { .ox-form :is(.of-add-warna-btn, .of-jadwal-add):hover { border-color: var(--navy); background: #EEF1F6; } }
+/* bagian yang terlipat */
+.ox-form .dbep-panel { margin-top: 14px; padding: 0 !important; overflow: hidden; }
+.ox-lipat > summary { display: flex; align-items: center; gap: 12px; padding: 13px 16px; list-style: none; cursor: pointer; } .ox-lipat > summary::-webkit-details-marker { display: none; }
+.ox-lipat > summary > span { flex: 1 1 auto; min-width: 0; } .ox-lipat > summary b { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--navy); } .ox-lipat > summary small { display: block; font-size: 12.5px; line-height: 17px; color: var(--ink-soft); }
+.ox-lipat > summary > em { flex: 0 1 auto; font-style: normal; font-size: 12.5px; line-height: 17px; text-align: right; color: #2F4A7A; } .ox-lipat > summary > svg { color: #7A8499; } .ox-lipat[open] > summary .ox-panah { transform: rotate(180deg); }
+.ox-lipat > summary:focus-visible { outline: 2px solid var(--navy); outline-offset: -3px; border-radius: 12px; }
+.ox-lipat > div { padding: 4px 16px 16px; border-top: 1px solid var(--line-soft); } .ox-lipat > div > * { margin-top: 14px !important; }
+.ox-form .dbep-panel :is(.of-komposisi-wrap, .of-aks-wrap) { padding: 0 !important; background: none; border: 0; }
+.ox-form .dbep-warn { border-radius: 9px; font-size: 13px; line-height: 19px; color: #6E4608; }
+.ox-form .of-matrix th.of-th-kmp-nama { text-align: left; padding-left: 4px; }
+.ox-form input[type=file] { max-width: 100%; font-family: 'Inter', sans-serif; font-size: 13px !important; } .ox-form input[type=file]::file-selector-button { min-height: 34px; margin-right: 10px; padding: 0 12px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; color: var(--navy); font: 600 12.5px/1 'Inter', sans-serif; cursor: pointer; }
+/* kaki: tombol utama di kanan seperti kartu lain, pesannya di baris sendiri di HP */
+.ox-form .rjd-modal-foot { justify-content: flex-end; padding: 12px 18px; background: #fff; border-top: 1px solid var(--line); } .ox-form #db-editpo-status { order: -1; flex: 1 1 auto; margin: 0 !important; font-size: 13px !important; }
+.ox-form .rjd-btn { min-height: 40px; border: 1px solid #7A8499; font-weight: 600; } .ox-form .rjd-btn-primary { border-color: var(--navy); }
+@media (max-width: 760px), (pointer: coarse) { .ox-form :is(input:not([type=checkbox], [type=file]), select, textarea) { font-size: 16px !important; } }
+@media (max-width: 640px) {
+  .rjd-modal-overlay.ox-form { padding: 10px; } .ox-form .rjd-modal { max-height: calc(100dvh - 20px); } .ox-form .rjd-modal-head { padding: 12px 14px 8px; } .ox-ft { padding: 2px 14px 10px; } .ox-form .rjd-modal-body { height: 100vh; padding: 14px; }
+  .ox-ft > button { padding-left: 11px; padding-right: 11px; font-size: 12.5px; }
+  .ox-form .of-item-grid { grid-template-columns: 1fr 1.4fr; } .ox-form .of-item-grid > :last-child { grid-column: 1 / -1; }
+  .ox-form .rjd-modal-foot { padding: 10px 14px; } .ox-form #db-editpo-status { flex-basis: 100%; } .ox-form #db-editpo-status:empty { display: none; } .ox-form .rjd-btn { flex: 1 1 auto; min-height: 42px; } .ox-form .rjd-btn-primary { flex-grow: 3; }
+  /* satu warna satu kartu: nama, total, size dalam kisi, lalu harga dan kode kain. Tidak ada yang digeser ke samping */
+  .ox-form .of-warna-wrap { padding: 14px 0 0; border: 0; background: none; } .ox-form .of-warna-wrap .of-matrix-wrap { overflow: visible; }
+  .ox-form .of-warna-wrap .of-matrix, .ox-form .of-warna-wrap tbody { display: block; } .ox-form .of-warna-wrap thead { display: none; }
+  .ox-form .of-warna-wrap tbody tr { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 8px; margin-bottom: 10px; padding: 12px 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .ox-form .of-warna-wrap tbody tr > * { display: block; padding: 0; border: 0; background: none !important; text-align: left; min-width: 0; }
+  .ox-form .of-warna-wrap tbody tr > th { grid-column: 1 / -1; grid-row: 1; padding: 0 130px 0 0; line-height: 30px; font-size: 15px !important; }
+  .ox-form .of-warna-wrap td.of-td-total { position: absolute; top: 12px; right: 50px; line-height: 30px; font-size: 15px; } .ox-form .of-warna-wrap td.of-td-total::after { content: " pcs"; font-size: 12.5px; font-weight: 400; color: var(--ink-soft); }
+  .ox-form .of-warna-wrap td.of-td-aksi { position: absolute; top: 12px; right: 10px; width: 30px; }
+  .ox-form .of-warna-wrap td:is(.of-td-size, .of-td-kain, .of-td-kmp-kons)::before { content: attr(data-nama); display: block; margin-bottom: 3px; font-family: 'Inter', sans-serif; font-size: 12.5px; line-height: 16px; color: var(--ink-soft); }
+  .ox-form .of-warna-wrap td.of-td-size { grid-column: span 3; } .ox-form .of-warna-wrap td.of-td-size::before { text-align: center; } .ox-form .of-warna-wrap td.of-td-kain, .ox-form .of-warna-wrap td.of-td-kmp-kons { grid-column: span 6; order: 2; } .ox-form .of-warna-wrap td.of-td-kmp-kons { order: 1; }
+  .ox-form .of-warna-wrap tbody input { min-width: 0 !important; width: 100%; min-height: 42px; } .ox-form .of-warna-wrap .dbep-harga { text-align: left; }
+  /* tabel kain, aksesoris, dan size chart: cara yang sama, dipisah garis karena sudah berada di dalam kotak */
+  .ox-lipat .of-matrix-wrap { overflow: visible; } .ox-lipat .of-matrix, .ox-lipat .of-matrix tbody { display: block; } .ox-lipat .of-matrix thead { display: none; }
+  .ox-lipat .of-matrix tbody tr { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 10px 0 14px; border-bottom: 1px solid var(--line-soft); }
+  .ox-lipat .of-matrix tbody tr > td { display: block; grid-column: span 6; min-width: 0; padding: 0; border: 0; } .ox-lipat .of-matrix td:is(.of-td-kmp-sz, .of-td-sc-nilai) { grid-column: span 3; }
+  .ox-lipat .of-matrix tbody tr > td:first-child { grid-column: 1 / -1; padding-right: 42px; } .ox-lipat .of-matrix td.of-td-kmp-nama:not(:first-child) { grid-column: 1 / -1; }
+  .ox-lipat .of-matrix td:not(.of-td-aksi)::before { content: attr(data-nama); display: block; margin-bottom: 3px; font-size: 12.5px; line-height: 16px; color: var(--ink-soft); }
+  .ox-lipat .of-matrix td.of-td-aksi { position: absolute; top: 35px; right: 0; width: 30px; } .ox-lipat .of-matrix :is(input, select) { width: 100% !important; min-width: 0 !important; min-height: 42px; }
+  .ox-form .of-add-warna-btn { width: 100%; margin-top: 0; min-height: 42px; }
+}
+.ox-ft > button > span:not(.ox-sr-saja) { margin-left: 4px; font-weight: 500; opacity: .8; font-variant-numeric: tabular-nums; }
+.ox-titik { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--thread); vertical-align: 1px; }
+.ox-ring { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 0 2px; font-size: 13px; line-height: 20px; color: var(--ink-soft); }
+.ox-ring > b { font-size: 18px; line-height: 24px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+#db-editpo-ringkas { order: -2; flex: 0 1 auto; margin-right: auto; font-family: 'Inter', sans-serif; font-size: 13px; line-height: 18px; color: var(--ink-soft); }
+#db-editpo-ringkas > b { color: var(--navy); font-variant-numeric: tabular-nums; } #db-editpo-ringkas > .ubah { margin-left: 10px; font-weight: 600; color: #7A4B06; }
+#db-editpo-dlket { display: inline-block; margin-left: 10px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; color: #4B5463; } #db-editpo-dlket.telat { color: #A32D20; } #db-editpo-dlket.dekat { color: #7A4B06; }
+.ox-form #db-editpo-deadline { display: inline-block; width: 260px; max-width: 62% !important; }
+@media (max-width: 640px) { #db-editpo-ringkas { flex-basis: 100%; } .ox-form #db-editpo-ringkas ~ #db-editpo-status:empty { display: none; } }
+/* isian editor set, kotak alasan status dan pilihan jasa tetap 16 px di semua lebar seperti sebelumnya (jalan145 C / T, jalan150 T, jalan228 T): aturan 14 px di atas tidak berlaku untuknya */
+.ox-form #db-editpo-setpo input, .ox-form #db-editpo-stpo-alasan, .ox-form #db-editpo-jasa select { font-size: 16px !important; }
