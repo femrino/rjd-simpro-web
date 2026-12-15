@@ -1769,10 +1769,78 @@ body[data-bagian~="lintas"] .rjd-bagian-lain { display: none; }
   .rjd-beli-form { grid-template-columns: 1fr; }
 }
 
-/* v405 (3 Nov 2026): tautan Cutting per roll DISISIPKAN simpro-global.js (rjdSisipkanMenuCutting_) ke menu template; ia berarea
+/* v405 (3 Nov 2026): tautan Cutting per roll DISISIPKAN simpro-global.js (rjdSusunMenu_) ke menu template; ia berarea
    produksi (RJD_AREA_HALAMAN), jadi ikut disembunyikan selama peran belum diketahui -- pola yang sama dengan daftar
    body:not([data-peran]) di <b:skin> template. Tanpa ini peran finance sempat melihatnya sekejap sebelum penyaring berjalan. */
 body:not([data-peran]) .rjd-menu-panel a[href='/p/cutting.html'] { display: none !important; }
+
+/* ============================================================
+ * SUSUNAN MENU HAMBURGER (16 Des 2026) -- disusun rjdSusunMenu_ (simpro-global.js) dari markup template.
+ *
+ * Tiap selektor berawalan .rjd-menu-panel.rjd-menu-susun: <b:skin> template menggayakan ".rjd-menu-panel a:hover" (0,2,1) dan memuatnya
+ * sebelum atau sesudah berkas ini tergantung halamannya, jadi yang setara dengannya tidak cukup.
+ *
+ * Tinggi baris mengikuti layar supaya menu owner (14 baris: "Lainnya" berdua-dua) muat tanpa digulir: 256 px = kepala, kaki, dan empat nama
+ * kelompok. Di HP tidak pernah di bawah 38 px; di laptop bertetikus boleh 30 px. Akun yang halamannya sedikit mendapat baris 50 px.
+ * ============================================================ */
+.rjd-menu-panel.rjd-menu-susun {
+  --baris: clamp(38px, calc((100vh - 256px) / 14), 46px);
+  box-sizing: border-box; width: min(360px, 88vw); height: 100vh; padding: 0; gap: 0; overflow: hidden; background: var(--cream); color: var(--navy);
+  font: 400 14px/20px 'Inter', 'Public Sans', sans-serif; letter-spacing: normal; text-align: left; text-transform: none; animation-duration: .22s;
+}
+@supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun { --baris: clamp(38px, calc((100dvh - 256px) / 14), 46px); height: 100dvh; } }
+@media (min-width: 720px) and (pointer: fine) {
+  .rjd-menu-panel.rjd-menu-susun { --baris: clamp(30px, calc((100vh - 256px) / 14), 46px); }
+}
+.rjd-menu-panel.rjd-menu-susun.rjd-menu-sedikit { --baris: 50px; }
+.rjd-menu-panel.rjd-menu-susun svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rjd-menu-panel.rjd-menu-susun :is(a, button) { box-sizing: border-box; margin: 0; font-family: inherit; letter-spacing: normal; text-transform: none; cursor: pointer; }
+.rjd-menu-panel.rjd-menu-susun :is(a, button):focus-visible { outline: 2px solid var(--sky); outline-offset: 1px; }
+
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kepala { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-judul { flex: 1; padding-left: 6px; font: 800 17px/24px 'Archivo', sans-serif; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-cari { display: none; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kepala button { align-items: center; height: 44px; border: 1px solid var(--line); background: var(--white); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kepala button:hover { border-color: rgba(23,33,52,.3); background: var(--white); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kepala .rjd-menu-tutup { flex: none; display: flex; justify-content: center; width: 44px; padding: 0; border-radius: 50%; color: var(--navy); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-tutup svg { width: 18px; height: 18px; stroke-width: 2.2; }
+/* kotak Cari di dalam menu: hanya untuk yang boleh mencari, syaratnya sama dengan tombol Cari di kepala halaman (.rjd-cari-tombol) */
+body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])):not([data-cari-keluar]) .rjd-menu-panel.rjd-menu-susun .rjd-menu-cari {
+  flex: 1; display: flex; justify-content: flex-start; gap: 9px; min-width: 0; padding: 0 14px; border-radius: 99px; color: var(--ink-soft);
+  font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap; overflow: hidden;
+}
+body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-peran])):not([data-cari-keluar]) .rjd-menu-panel.rjd-menu-susun .rjd-menu-judul { display: none; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-cari svg { width: 17px; height: 17px; stroke-width: 2.2; }
+
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-isi { flex: 1 1 auto; min-height: 0; padding: 0 12px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-isi::-webkit-scrollbar { display: none; }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-nama { margin: 5px 4px 3px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-soft); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kartu { padding: 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.rjd-menu-panel.rjd-menu-susun a {
+  display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: var(--baris); padding: 0 12px; border-radius: 10px;
+  font-size: 14.5px; line-height: 19px; font-weight: 600; color: var(--navy); text-decoration: none;
+}
+.rjd-menu-panel.rjd-menu-susun a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rjd-menu-panel.rjd-menu-susun a:hover { background: var(--cream-deep); }
+.rjd-menu-panel.rjd-menu-susun a.rjd-active { background: var(--navy); color: var(--white); box-shadow: inset 0 -3px 0 var(--terra); }
+.rjd-menu-panel.rjd-menu-susun.rjd-menu-sedikit a { font-size: 15px; }
+.rjd-menu-panel.rjd-menu-susun:not(.rjd-menu-sedikit) .rjd-menu-dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rjd-menu-panel.rjd-menu-susun:not(.rjd-menu-sedikit) .rjd-menu-dua a { gap: 9px; padding: 0 4px 0 10px; font-size: 13.5px; }
+.rjd-menu-panel.rjd-menu-susun:not(.rjd-menu-sedikit) .rjd-menu-dua svg { width: 18px; height: 18px; }
+@media (max-width: 380px) { .rjd-menu-panel.rjd-menu-susun:not(.rjd-menu-sedikit) .rjd-menu-dua a { gap: 7px; padding: 0 2px 0 8px; font-size: 13px; } }   /* "Kalkulator Harga" terpotong di 360 px */
+
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kaki {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 59px; box-sizing: border-box;
+  padding: 7px 12px calc(7px + env(safe-area-inset-bottom)) 18px; border-top: 1px solid var(--line); background: var(--white);
+}
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kaki p { min-width: 0; margin: 0; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-kaki b { display: block; font-weight: 600; color: var(--navy); }
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-logout {
+  flex: none; display: flex; align-items: center; gap: 7px; width: auto; height: 44px; padding: 0 14px; border: 1px solid #E3C3BD; border-radius: 10px; background: var(--white);
+  font-size: 14px; line-height: 20px; font-weight: 600; text-align: center;
+}
+.rjd-menu-panel.rjd-menu-susun .rjd-menu-logout svg { width: 17px; height: 17px; stroke-width: 2.2; }
+@media (prefers-reduced-motion: reduce) { .rjd-menu-panel.rjd-menu-susun { animation: none; } }
 
 /* v409: izin Edit PO "pesanan di bawah yang sudah dikirim/ditagih" -- satu baris penuh di kaki modal (yang sudah flex-wrap). */
 .db-editpo-izin { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #FFF4E5; color: #6B3D06; font-size: 13px; }

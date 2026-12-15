@@ -2506,6 +2506,10 @@ function ofIsiPilihanArtikel_(sel){
 function ofTerapkanArtikel(sel){
   const card = sel.closest(".of-item-card");
   if(!card) return;
+  const st = card.querySelector(".of-pilihartikel-status");
+  // Baris kosong = melepas pilihan, isian dibiarkan. Number("") = 0, jadi sampai v537
+  // baris ini terbaca artikel PERTAMA dan spesifikasinya masuk ke item yang lain.
+  if(sel.value === ""){ if(st) st.textContent = "Pilihan dilepas. Isian di bawah tidak diubah."; return; }
   const daftar = window.RJD_MASTER_ARTIKEL || [];
   const a = daftar[Number(sel.value)];
   if(!a) return;
@@ -2549,7 +2553,6 @@ function ofTerapkanArtikel(sel){
     aksWrap.dataset.autofill = "1";
   }
 
-  const st = card.querySelector(".of-pilihartikel-status");
   if(st) st.textContent = "Terisi dari artikel tersimpan. Silakan periksa & sesuaikan.";
 }
 
@@ -4104,7 +4107,7 @@ function omHapus(idOrderRequest){
 
 /** Halaman -> area yang dibutuhkan. Halaman tanpa entri = boleh semua. */
 var RJD_AREA_HALAMAN = {
-  // v405 (3 Nov 2026, permintaan Femri): tautan Cutting per roll disisipkan JS ke menu template (rjdSisipkanMenuCutting_);
+  // v405 (3 Nov 2026, permintaan Femri): tautan Cutting per roll disisipkan JS ke menu template (rjdSusunMenu_);
   // halamannya dijaga satpam berarea produksi, jadi peran tanpa produksi (finance) tidak ditawari tautan yang pasti menolaknya.
   "/p/cutting.html":       "produksi",
   // v172: Upah Borongan BELUM DIPUBLIKASIKAN ke tim. Sistem tarifnya masih
@@ -4145,32 +4148,154 @@ var RJD_AREA_HALAMAN = {
   "/p/tracking.html":      "order",
   "/p/order.html":         "order"
   // Dashboard, Orderan, Produksi, QC, Pengiriman, Jadwal Produksi (v214)
-  // SENGAJA tidak didaftarkan:
+  // SENGAJA tidak didaftarkan (16 Des 2026: untuk menu, areanya dibaca dari RJD_JAGA_HALAMAN):
   // halaman-halaman itu tetap berguna untuk peran Produksi, yang tertutup cuma
   // sebagian tab di dalamnya (Order Masuk, Edit PO) -- dan itu ditangani JS
   // halaman masing-masing, bukan dari sini.
 };
 
-/**
- * v405 (3 Nov 2026, permintaan Femri): pintasan halaman Cutting per roll di menu hamburger SEMUA halaman staf.
- * Menu itu markup TEMPLATE (13 salinan, satu per cabang halaman) -- menambah tautan di sana = tempel template. Disisipkan dari
- * sini saja: tepat di bawah "Produksi", di setiap panel yang punya tautan Produksi dan belum punya tautan Cutting (halaman cutting
- * menyusun menunya sendiri dan sudah memuatnya). Idempoten. Dipanggil saat DOM siap DAN di awal rjdPasangMenuPeran_, supaya
- * tautannya sudah ada sebelum penyaring peran berjalan (urutan panggilnya berbeda per halaman). Penyembunyian awal sebelum peran
- * diketahui ada di simpro-global.css (pola body:not([data-peran]) milik template).
- */
-function rjdSisipkanMenuCutting_() {
+/* ============================================================
+ * SUSUNAN MENU HAMBURGER (16 Des 2026; Femri: "Redesain menu ... agar user friendly" -> "Bangun opsi A")
+ *
+ * Dulu 16 nama berderet, satu baris 52 px: di HP isinya 1.052 px untuk layar 788 px, jadi Kalkulator Harga, Form Order, Portal Klien,
+ * dan Keluar baru terlihat sesudah digulir. Sekarang dikelompokkan menurut pekerjaannya, muat satu layar, dan Keluar menempel di bawah.
+ *
+ * Menunya markup TEMPLATE (13 salinan, satu per cabang halaman), jadi disusun ulang dari sini supaya tidak perlu tempel template: tautan dan
+ * tombol Keluar milik template DIPINDAHKAN, bukan dibuat ulang (halaman cutting memasang penangan Keluar pada elemennya). Yang gagal
+ * disusun tetap berupa menu lama yang bekerja.
+ *
+ * MENAMBAH HALAMAN KE MENU = satu baris di sini (dan satu di RJD_CARI_TUJUAN). Namanya diambil dari sini, bukan dari template.
+ * Menu staf yang tautannya kurang (Cutting per roll di semua halaman; Form Order, Portal Klien, dan Situs RJD di halaman SOP) dilengkapi.
+ * Menu ringkas klien (Form Order, Portal Klien) tidak: cirinya tidak punya tautan Produksi.
+ * Yang boleh dilihat siapa diputuskan rjdPasangMenuPeran_, bukan di sini.
+ * ============================================================ */
+var RJD_MENU_SUSUNAN = [
+  ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
+  ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"]]],
+  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/upah.html", "Upah Borongan"], ["/p/laporan-omset.html", "Laporan SPT"]]],
+  ["Lainnya", [["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
+];
+var RJD_MENU_PERAN = { full: "Owner", admin: "Admin", finance: "Finance", produksi: "Staf produksi" };
+var RJD_MENU_IKON = {
+  "/p/dashboard.html": '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  "/p/order-list.html": '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v1.5H9zM9 11h6M9 15.5h6"/>',
+  "/p/order.html": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11.5v6M9 14.5h6"/>',
+  "/p/tracking.html": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.2.8 3.5 2.8 3.5 5.4"/>',
+  "/p/produksi.html": '<path d="M8.5 3.5 3 6.5l1.8 4.7 2.7-.9V20.5h9V10.3l2.7.9L21 6.5l-5.5-3a3.6 3.6 0 0 1-7 0z"/>',
+  "/p/cutting.html": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20.5 17M8.5 16.3 20.5 7"/>',
+  "/p/jadwal.html": '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7M8 14h3M8 17.5h7"/>',
+  "/p/pengiriman.html": '<path d="M5 17H2.5V6H14v11H9M14 10h4l3.5 3.5V17h-2M14 17h1.5"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  "/p/invoice.html": '<path d="M5 3v18l2.4-1.5L9.7 21l2.3-1.5L14.3 21l2.3-1.5L19 21V3l-2.4 1.5L14.3 3 12 4.5 9.7 3 7.4 4.5zM9 9.5h6M9 13.5h6"/>',
+  "/p/kas.html": '<path d="M19 7V5a1.5 1.5 0 0 0-1.5-1.5H5.5a2 2 0 0 0 0 4H19a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H5.5a2 2 0 0 1-2-2v-13"/><path d="M16.5 14h.01" stroke-width="3"/>',
+  "/p/upah.html": '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.7"/><path d="M6 10v4M18 10v4"/>',
+  "/p/laporan-omset.html": '<path d="M4 3.5v17h16.5M8.5 16v-4M12.8 16V8M17 16v-6"/>',
+  "/p/kalkulator-harga.html": '<rect x="5" y="2.8" width="14" height="18.5" rx="2"/><path d="M8.5 7h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
+  "/p/sop.html": '<path d="M12 6.5C10.3 5 7.5 4.3 3 4.5v13.5c4.5-.2 7.3.5 9 2 1.7-1.5 4.5-2.2 9-2V4.5c-4.5-.2-7.3.5-9 2zM12 6.5V20"/>',
+  "/": '<path d="M3.5 11 12 3.8l8.5 7.2M5.8 9.3V20.5h4.4v-6h3.6v6h4.4V9.3"/>',
+  "https://www.rjdapparel.id/": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
+  lain: '<circle cx="12" cy="12" r="3"/>',
+  cari: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  tutup: '<path d="M6 6l12 12M18 6 6 18"/>',
+  keluar: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9.5"/>'
+};
+function rjdMenuIkon_(kunci) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (RJD_MENU_IKON[kunci] || RJD_MENU_IKON.lain) + '</svg>'; }
+
+/** Menyusun tiap menu di halaman ini. Idempoten; dipanggil saat DOM siap DAN di awal rjdPasangMenuPeran_ (urutannya berbeda per halaman). */
+function rjdSusunMenu_() {
   try {
-    document.querySelectorAll(".rjd-menu-panel").forEach(function (panel) {
-      if (panel.querySelector("a[href='/p/cutting.html']")) return;
-      var produksi = panel.querySelector("a[href='/p/produksi.html']");
-      if (!produksi) return;
-      var a = document.createElement("a");
-      a.href = "/p/cutting.html";
-      a.textContent = "Cutting per roll";
-      produksi.parentNode.insertBefore(a, produksi.nextSibling);
+    document.querySelectorAll(".rjd-menu-panel:not(.rjd-menu-susun)").forEach(function (panel) {
+      var laci = panel.closest("details.rjd-menu") || document.querySelector("details.rjd-menu");   // menu yang sedang terbuka dipindah template ke <body>
+      var staf = !!panel.querySelector("a[href='/p/produksi.html']"), keluar = panel.querySelector(".rjd-menu-logout");
+      var isi = rjdMenuElemen_("div", "rjd-menu-isi"), kartu;
+      isi.setAttribute("role", "navigation"); isi.setAttribute("aria-label", "Daftar halaman");
+      RJD_MENU_SUSUNAN.forEach(function (k) {
+        var kelompok = rjdMenuElemen_("div", "rjd-menu-kelompok", isi);
+        rjdMenuElemen_("div", "rjd-menu-nama", kelompok).textContent = k[0];
+        kelompok.setAttribute("role", "group"); kelompok.setAttribute("aria-label", k[0]);
+        kartu = rjdMenuElemen_("div", "rjd-menu-kartu", kelompok);
+        k[1].forEach(function (h) {
+          var a = panel.querySelector("a[href='" + h[0] + "']");
+          if (!a) { if (!staf) return; a = document.createElement("a"); a.setAttribute("href", h[0]); }
+          rjdMenuBaris_(a, h[0], h[1]); kartu.appendChild(a);
+        });
+      });
+      kartu.classList.add("rjd-menu-dua");
+      panel.querySelectorAll("a").forEach(function (a) { rjdMenuBaris_(a, "lain", a.textContent.trim()); kartu.appendChild(a); });   // tautan template yang belum dikenal susunan
+      panel.querySelectorAll(".rjd-menu-divider").forEach(function (hr) { hr.remove(); });
+
+      var kepala = rjdMenuElemen_("div", "rjd-menu-kepala");
+      kepala.innerHTML = '<button class="rjd-menu-cari" type="button">' + rjdMenuIkon_("cari") + '<span>Cari halaman atau no. order</span></button><b class="rjd-menu-judul">Menu</b>' +
+        '<button class="rjd-menu-tutup" type="button" aria-label="Tutup menu">' + rjdMenuIkon_("tutup") + '</button>';
+      var kaki = rjdMenuElemen_("div", "rjd-menu-kaki");
+      kaki.innerHTML = '<p><b></b><span></span></p>';
+      if (keluar) { keluar.insertAdjacentHTML("afterbegin", rjdMenuIkon_("keluar")); kaki.appendChild(keluar); }
+      panel.appendChild(kepala); panel.appendChild(isi); panel.appendChild(kaki);
+      panel.classList.add("rjd-menu-susun");
+      if (laci) rjdMenuLaci_(laci, panel);
     });
-  } catch (e) { /* menu tanpa pintasan lebih ringan daripada halaman yang jatuh */ }
+    rjdRapikanMenu_();
+  } catch (e) { /* menu lama lebih ringan daripada halaman yang jatuh */ }
+}
+function rjdMenuElemen_(nama, kelas, induk) { var e = document.createElement(nama); e.className = kelas; if (induk) induk.appendChild(e); return e; }
+function rjdMenuBaris_(a, ikon, nama) {
+  a.innerHTML = rjdMenuIkon_(ikon) + "<span></span>"; a.lastChild.textContent = nama;
+  if (a.classList.contains("rjd-active")) a.setAttribute("aria-current", "page");
+}
+
+/** Buka-tutup. Ketuk di luar dan Escape diurus skrip template; di sini: tombol X, kotak Cari, fokus, dan tirai. */
+function rjdMenuLaci_(laci, panel) {
+  var tombol = laci.querySelector("summary"), tirai = null, slot = null;
+  function tutup() { laci.removeAttribute("open"); if (tombol) tombol.focus({ preventScroll: true }); }
+  panel.querySelector(".rjd-menu-tutup").addEventListener("click", tutup);
+  panel.querySelector(".rjd-menu-cari").addEventListener("click", function () { tutup(); rjdCariBuka(); });   // kotak Cari ditutup: fokus kembali ke hamburger
+  // Yang dipilih menutup menu, juga Keluar: menu yang tetap terbuka meninggalkan tirainya di atas halaman masuk. Selain itu tidak: bagi skrip
+  // template, panel yang sudah dipindah ke <body> terhitung "di luar", jadi ketukan di nama kelompok atau di email dulu ikut menutupnya.
+  panel.addEventListener("click", function (e) { if (e.target.closest("a, button")) laci.removeAttribute("open"); else e.stopPropagation(); });
+  laci.addEventListener("toggle", function () {
+    if (laci.open) {
+      rjdMenuAkun_(panel);
+      setTimeout(function () {   // sesudah penangan template memindahkan panelnya
+        if (!laci.open) return;
+        // Halaman cutting menyusun kepalanya sendiri SESUDAH skrip template mencari menu, jadi di sana tidak ada yang memindahkan panel dan
+        // memasang tirai: laci terkurung di kepala halaman.
+        if (laci.contains(panel)) {
+          slot = document.createComment("rjd-menu-susun"); panel.parentNode.insertBefore(slot, panel);
+          tirai = rjdMenuElemen_("div", "rjd-menu-backdrop", document.body); tirai.addEventListener("click", tutup); document.body.appendChild(panel);
+        }
+        var awal = Array.prototype.filter.call(panel.querySelectorAll("button, a"), function (x) { return x.getClientRects().length; })[0];
+        if (awal) awal.focus({ preventScroll: true });
+      }, 0);
+      return;
+    }
+    if (tirai) { tirai.remove(); tirai = null; slot.parentNode.insertBefore(panel, slot); slot.remove(); }
+    var fokus = document.activeElement;
+    if (tombol && (!fokus || fokus === document.body || panel.contains(fokus))) tombol.focus({ preventScroll: true });
+  });
+}
+
+/** Kelompok yang habis disembunyikan, barisnya dilonggarkan kalau halamannya sedikit, dan nama akunnya diisi. Membaca keadaan akhir, jadi aman diulang. */
+function rjdRapikanMenu_() {
+  document.querySelectorAll(".rjd-menu-susun").forEach(function (panel) {
+    var jumlah = 0;
+    panel.querySelectorAll(".rjd-menu-kelompok").forEach(function (k) {
+      var n = Array.prototype.filter.call(k.querySelectorAll("a"), function (a) { return a.style.display !== "none"; }).length;
+      k.style.display = n ? "" : "none"; jumlah += n;
+    });
+    panel.classList.toggle("rjd-menu-sedikit", jumlah < 10);
+    rjdMenuAkun_(panel);
+  });
+}
+
+/** Kaki menu: akun yang akan dikeluarkan tombol Keluar di sebelahnya. Di Portal Klien itu sesi portal (lp_session), bukan sesi staf. */
+function rjdMenuAkun_(panel) {
+  var kaki = panel.querySelector(".rjd-menu-kaki"), staf = rjdEmailLogin_(), email = staf, nama = RJD_MENU_PERAN[document.body.getAttribute("data-peran")] || "";
+  if (window.location.pathname === "/p/tracking.html") {
+    email = "";
+    try { email = String(JSON.parse(atob(JSON.parse(localStorage.getItem("lp_session")).token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""); } catch (e) { /* belum masuk portal */ }
+    if (!email || email.toLowerCase() !== staf.toLowerCase()) nama = email ? "Klien" : "";
+  }
+  kaki.querySelector("b").textContent = nama; kaki.querySelector("span").textContent = email;
+  kaki.style.display = nama || email || kaki.querySelector("button") ? "" : "none";
 }
 
 /**
@@ -4363,7 +4488,7 @@ rjdSaatDomSiap_(function () {
   // sebelum berubah. Sekarang penyembunyian awal ditangani CSS
   // (body:not([data-peran])), jadi tidak ada lagi yang perlu ditunggu --
   // JS cukup melepasnya begitu peran diketahui.
-  rjdSisipkanMenuCutting_();   // v405
+  rjdSusunMenu_();
   rjdTerapkanPeranKeMenu();
 });
 
@@ -4445,8 +4570,8 @@ var RJD_JAGA_HALAMAN = {
   // -- nol rupiah, semua staf internal boleh baca, seperti jadwal. Halaman ini
   // sudah memanggil rjdJagaHalaman sejak awal tapi tidak pernah didaftarkan,
   // jadi satpamnya selalu lolos tanpa memeriksa siapa pun -- dan tanpa
-  // memasang menu per peran. Tautannya SENGAJA tidak masuk RJD_AREA_HALAMAN:
-  // semua staf boleh membacanya, jadi tidak ada yang perlu disembunyikan.
+  // memasang menu per peran. Finance (tanpa area produksi) ditolak satpam ini,
+  // jadi tautannya ikut disembunyikan di menu (16 Des 2026, rjdPasangMenuPeran_).
   "/p/sop.html":          "produksi",
   // v225: buku kas & bank. Uang = area keuangan (finance, admin, owner).
   "/p/kas.html":          "keuangan",
@@ -4570,7 +4695,7 @@ function rjdAmbilPeran_(apiUrl, idToken) {
  */
 function rjdPasangMenuPeran_(d) {
   var area = (d && d.area) || [];
-  rjdSisipkanMenuCutting_();   // v405: tautan disisipkan SEBELUM penyaring peran membacanya
+  rjdSusunMenu_();   // SEBELUM penyaring peran membaca tautannya: yang kurang dilengkapi di sana
 
   // Klien biasa: bukan staff DAN tanpa area khusus. Menu mereka memang versi
   // ringkas tanpa tautan staff, jadi tidak ada yang perlu disembunyikan.
@@ -4585,16 +4710,13 @@ function rjdPasangMenuPeran_(d) {
     return;
   }
 
-  Object.keys(RJD_AREA_HALAMAN).forEach(function (href) {
-    if (area.indexOf(RJD_AREA_HALAMAN[href]) !== -1) return;
-    document.querySelectorAll(".rjd-menu-panel a[href='" + href + "']")
-      .forEach(function (a) { a.style.display = "none"; });
+  // Aturannya sama dengan kotak Cari (rjdCariBoleh_): area menu, dan kalau tidak terdaftar di sana, area yang dituntut satpam halamannya.
+  // Sampai 16 Des 2026 hanya yang pertama, jadi finance ditawari lima tautan yang pasti menolaknya (Orderan, Produksi, Jadwal, Pengiriman, SOP).
+  // Yang boleh ditampilkan lagi: dulu ganti akun tanpa memuat ulang halaman meninggalkan menu akun sebelumnya.
+  document.querySelectorAll(".rjd-menu-panel a").forEach(function (a) {
+    var href = a.getAttribute("href"), perlu = RJD_AREA_HALAMAN[href] || RJD_JAGA_HALAMAN[href];
+    a.style.display = perlu && area.indexOf(perlu) === -1 ? "none" : "";
   });
-
-  // Menyembunyikan tautan bisa membuat seluruh kelompok jadi kosong dan
-  // menyisakan garis pemisahnya berderet. Dirapikan SESUDAH penyembunyian,
-  // karena fungsi itu membaca keadaan akhir -- bukan menebak dari daftar peran.
-  rjdRapikanPemisahMenu_();
 
   // Ditandai di <body> supaya CSS/JS halaman bisa ikut menyesuaikan tanpa
   // memanggil server lagi (mis. menyembunyikan tab Order Masuk di Dashboard),
@@ -4627,53 +4749,13 @@ function rjdPasangMenuPeran_(d) {
   // adalah kebalikan dari yang kita mau.
   if (!bagian.length) penanda.push("lintas");
   document.body.setAttribute("data-bagian", penanda.join(" "));
+
+  // Sesudah penyembunyian DAN penandaan: kelompok yang habis dibaca dari keadaan akhir, nama akunnya dari data-peran.
+  rjdRapikanMenu_();
 }
 
-/**
- * Sembunyikan pemisah <hr> yang jadi yatim setelah tautan di sekitarnya
- * disembunyikan.
- *
- * Menu ditulis berkelompok dengan pemisah di antaranya. Begitu penyesuaian
- * peran menyembunyikan tautan, ada kelompok yang isinya habis -- dan
- * pemisahnya tetap tinggal. Untuk peran "produksi" di halaman Produksi,
- * kelompok "Laporan SPT" dan kelompok "Form Order / Portal Klien" dua-duanya
- * kosong, menyisakan TIGA garis berderet tanpa apa pun di antaranya.
- *
- * SENGAJA UMUM, bukan tambalan per halaman. Tiap halaman menyusun menunya
- * dengan urutan yang berbeda, dan tiap peran menyisakan pola yatim yang
- * berbeda pula -- daftar "hr mana yang harus disembunyikan" akan salah begitu
- * ada satu tautan ditambah di mana pun. Yang dikerjakan di sini cuma membaca
- * keadaan akhir: pemisah disembunyikan kalau (a) tidak ada isi sebelumnya,
- * (b) yang sebelumnya juga pemisah, atau (c) tidak ada isi lagi sesudahnya.
- *
- * Idempoten: pemisah yang sudah disembunyikan tidak ikut terbaca pada
- * pemanggilan berikutnya, jadi aman dipanggil berkali-kali.
- */
-function rjdRapikanPemisahMenu_() {
-  document.querySelectorAll(".rjd-menu-panel").forEach(function (panel) {
-    var tampak = Array.prototype.slice.call(panel.children).filter(function (el) {
-      return el.style.display !== "none" && !el.classList.contains("hidden");
-    });
-    var pemisah = function (el) { return el.classList.contains("rjd-menu-divider"); };
-
-    // Isi terakhir yang bukan pemisah -- apa pun sesudahnya pasti yatim.
-    var isiTerakhir = -1;
-    for (var i = tampak.length - 1; i >= 0; i--) {
-      if (!pemisah(tampak[i])) { isiTerakhir = i; break; }
-    }
-
-    // Diawali true supaya pemisah yang muncul paling atas ikut dianggap yatim.
-    var sebelumnyaPemisah = true;
-    tampak.forEach(function (el, idx) {
-      if (!pemisah(el)) { sebelumnyaPemisah = false; return; }
-      if (sebelumnyaPemisah || idx > isiTerakhir) {
-        el.style.display = "none";
-        return;   // sudah hilang -> jangan dihitung sebagai "pemisah sebelumnya"
-      }
-      sebelumnyaPemisah = true;
-    });
-  });
-}
+// rjdRapikanPemisahMenu_ (menyembunyikan garis <hr> yang jadi yatim) dihapus 16 Des 2026: menu tidak lagi bergaris pemisah,
+// kelompok yang habis disembunyikan rjdRapikanMenu_.
 
 /** Layar penolakan. Disuntik dari JS supaya markup Blogger tidak perlu disentuh. */
 function rjdLayarTolak_(judul, pesan, tombol) {
@@ -9296,7 +9378,7 @@ function ofrPernah_(k, boleh) {
 function ofrPakaiPernah_(k, n) {
   const sel = k.querySelector(".of-f-pilihartikel"), a = (window.RJD_MASTER_ARTIKEL || [])[n]; if (!a) return;
   k.querySelectorAll(".of-komposisi-baris, .of-aks-baris").forEach(function (r) { if (!ofrSemua_(r, "input").length) r.remove(); });   // baris kosong dari lipatan yang sempat dibuka bukan isian orang
-  sel.value = String(n); if (sel.value !== String(n)) { ofIsiPilihanArtikel_(sel); sel.value = String(n); }   // pilihan yang belum ada di <select> hilang diam-diam dan terbaca artikel pertama
+  sel.value = String(n); if (sel.value !== String(n)) { ofIsiPilihanArtikel_(sel); sel.value = String(n); }   // pilihan yang belum ada di <select> hilang diam-diam dan terbaca baris kosong
   ofTerapkanArtikel(sel); k.dataset.pernah = String(n);
   const sama = [[".of-f-brand", a.brand], [".of-f-artikel", a.artikel], [".of-f-style", a.style]].every(function (x) { return ofrNilai_(k, x[0]) === String(x[1] || "").trim(); });
   k.dataset.kabar = sama ? "Terisi dari order sebelumnya. Tinggal ukuran, warna, dan jumlahnya." : "Yang sudah Anda ketik tidak diganti.";
