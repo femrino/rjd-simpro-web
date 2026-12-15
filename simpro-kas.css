@@ -38,10 +38,14 @@
 .ks-saldo-info { font-size: 12px; color: var(--ink-soft, #5F6B7A); margin: -7px 4px 14px; }
 .ks-saldo-info:empty { display: none; }
 
-/* ---------- form: MELAYANG (Femri 14 Des 2026) ----------
-   Perilakunya di simpro-kas.js, blok "FORM CATAT TRANSAKSI MELAYANG". Di bawah 1250 px lembar dari dasar layar dengan latar redup, di atasnya kartu di kanan
-   bawah dan daftarnya menyempit. Batasnya sama dengan KS_CATAT_LEBAR di JS dan terukur: tabel buku kas paling sempit 689 px (tanpa cadangan kolom
-   tindakan), kartunya 470, jaraknya 16, tepi halaman 20 + 20, bilah gulir Windows 15 = 1230. */
+/* ---------- form: MELAYANG DI TENGAH (Femri 14 Des 2026; di tengah sejak web v525) ----------
+   Perilakunya di simpro-kas.js, blok "FORM CATAT TRANSAKSI MELAYANG". Satu bentuk di semua lebar (Femri 15 Des 2026, di atas pratinjau: "ya, bangun lalu
+   rilis"): kartu di tengah yang terlihat, latar redup, halaman di belakangnya diam. Rupanya = kartu melayang bersama (#rjd-ml di simpro-global.css,
+   #ks-kb-ml di bawah): garis 1 px, sudut 16, bayangan 0 18 50 .28, latar .42. #ks-catat sendiri hanya bidang tembus setinggi yang terlihat
+   (--ks-catat-t: papan ketik HP dikurangkan JS); kartunya .ks-form-wrap ber-margin auto. Kartu yang lebih tinggi daripada bidangnya = margin itu nol dan
+   bidangnya yang digulir dari atas. Bukan justify-content: center -- yang itu memotong bagian atas kartu tanpa bisa digulir.
+   Sampai v524 ada dua bentuk: lembar dari dasar layar di bawah 1250 px (Femri: "menempel dibawah agak kurang nyaman"), dan kartu di kanan bawah di
+   atasnya, dengan daftar yang menyempit di kirinya dan halaman yang tetap bisa dipakai. */
 #ks-isi > .ks-form-wrap, #ks-catat { display: none; }   /* yang pertama: markup template sebelum dipindah JS. Buku kas yang gagal dimuat tidak menawarkan form tanpa akun */
 body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; }
 #ks-catat::-webkit-scrollbar { display: none; }
@@ -57,12 +61,15 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
 @media (hover: hover) { #ks-catat-tombol:hover { background: var(--navy-soft, #2A3754); } #ks-catat-silang:hover { background: var(--cream, #F6F1E7); } }
 @media (min-width: 1001px) and (pointer: coarse) { #ks-catat-tombol { height: 42px; } }   /* setinggi kotak cari di sebelahnya */
 
-@media screen and (max-width: 1249.98px) {   /* ,98: lebar jendela bisa pecahan (Windows berskala 125 %), dan di antara dua batas bulat halamannya terkunci tanpa lembar */
-  html.ks-catat-kunci { overflow: hidden; overscroll-behavior: none; }   /* di html, bukan body: global.css memberi html overflow-x sendiri. none: lembar yang ditarik ke bawah tidak memuat ulang halaman beserta isiannya */
-  body.ks-catat-buka #ks-catat { z-index: 60; top: var(--ks-catat-y, 0px); left: 0; right: 0; height: var(--ks-catat-t, 100dvh); }   /* di atas kepala halaman (40), di bawah kotak Cari (300) */
-  body.ks-catat-buka #ks-catat::before { content: ""; position: fixed; z-index: -1; inset: 0; background: rgba(15, 22, 35, .5); }
-  #ks-catat > .ks-form-wrap { box-sizing: border-box; width: 100%; max-width: 620px; margin: auto auto 0; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 34px rgba(15, 22, 35, .22); }
+@media screen {   /* kertas: #ks-catat dan tombolnya tidak tercetak (blok cetak), dan halaman yang terkunci tidak boleh terpotong jadi satu lembar */
+  html.ks-catat-kunci { overflow: hidden; overscroll-behavior: none; }   /* di html, bukan body: global.css memberi html overflow-x sendiri. none: kartu yang ditarik ke bawah tidak memuat ulang halaman beserta isiannya */
+  body.ks-catat-buka #ks-catat { z-index: 60; top: var(--ks-catat-y, 0px); left: 0; right: 0; box-sizing: border-box; height: var(--ks-catat-t, 100dvh); padding: 12px; }   /* di atas kepala halaman (40), di bawah kotak Cari (300) */
+  body.ks-catat-buka #ks-catat::before { content: ""; position: fixed; z-index: -1; inset: 0; background: rgba(15, 22, 35, .42); }
+  #ks-catat > .ks-form-wrap { box-sizing: border-box; width: 100%; max-width: 480px; margin: auto; border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 22, 35, .28); }
+  body.ks-catat-buka #ks-catat-tombol { opacity: 0; }   /* di HP ia mengintip di bawah kartunya. Bukan visibility: di HP visibility-nya bertransisi (menyingkir saat digulir),
+     jadi sesudah form ditutup ia masih tersembunyi sebingkai -- fokus yang dikembalikan ke sana jatuh ke <body> (jalan221 D1) */
 }
+@media screen and (min-width: 761px) { body.ks-catat-buka #ks-catat { padding: 24px; } }   /* 761 = batas #rjd-ml */
 @media screen and (max-width: 1000px) {   /* HP dan tablet: tombolnya menetap di kanan bawah */
   #ks-catat-tombol { position: fixed; z-index: 13; right: 14px; bottom: 16px; height: 44px; padding: 0 17px 0 14px; font-size: 13.5px; box-shadow: 0 8px 22px rgba(15, 22, 35, .34); }   /* 13: di bawah alas kartu saringan (14), jadi "Tampilkan N transaksi" di dasar layar tidak tertimpa. Baris total tetap bisa digulir ke atasnya: ruang bawah .ks-wrap lebih tinggi daripada tombol ini dengan jaraknya */
   .ks-catat-sisa { display: none; }
@@ -73,18 +80,12 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   #ks-catat-tombol { transition: transform .18s ease-out, visibility .18s; }
   #rjd-cari-kabar { bottom: 72px; }
 }
-@media screen and (min-width: 1250px) {
-  body.ks-catat-buka #ks-catat { z-index: 35; right: 20px; bottom: 16px; box-sizing: border-box; width: 470px; max-height: calc(100vh - 96px); border: 1px solid var(--line, #E5E0D6); border-radius: 16px; background: #fff; box-shadow: 0 20px 60px rgba(15, 22, 35, .28), 0 2px 8px rgba(15, 22, 35, .12); }
-  .ks-tabbilah:has(.ks-periode.buka) { z-index: 36; }   /* kartu pilihan bulan membuka di tempat yang sama */
-  body.ks-catat-buka #ks-catat-tombol { visibility: hidden; }
-  body.ks-catat-buka :is(#ks-peringatan, #ks-pra-tulis, #ks-arsip-bilah, .rjd-snap-bar, #ks-saring, #ks-buku) { margin-right: max(0px, 506px - max(20px, (100vw - 1375px) / 2)); }   /* 506 = kartu dengan kedua jaraknya; yang dikurangkan = tepi halaman yang sudah ada */
-}
 @media (prefers-reduced-motion: no-preference) {
   body.ks-catat-buka #ks-catat::before { animation: ksCatatRedup .2s ease-out; }
-  #ks-catat > .ks-form-wrap { animation: ksCatatNaik .2s ease-out; }
+  #ks-catat > .ks-form-wrap { animation: ksCatatMuncul .2s ease-out; }
 }
 @keyframes ksCatatRedup { from { opacity: 0; } }
-@keyframes ksCatatNaik { from { opacity: 0; transform: translateY(40px); } }
+@keyframes ksCatatMuncul { from { opacity: 0; transform: translateY(16px) scale(.98); } }   /* muncul di tempatnya; lembar sampai v524 naik 40 px dari dasar layar */
 
 /* v449: form ini tidak ber-overflow:hidden -- daftar kategorinya melayang di atas isian berikutnya. Sejak formnya melayang, yang membatasi tinggi daftar itu
    ksKatRuang_ (dasar form yang terlihat), dijaga jalan160 L dan jalan221.
@@ -623,8 +624,8 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
      persis #lo-app. Tanpa ini gradasi & bentuk melayang digambar DI ATAS kartu putih dan kartunya tampak tembus. Konsekuensi
      tumpukan (terukur, jalan191 L1 / L2): bilah tab menempel (z 20) dan daftar melayang (z 15) kini bertumpuk DI DALAM .ks-wrap, jadi
      terhadap kepala halaman (z 40) dan menu (z 79+) mereka tetap di bawah seperti sebelumnya. Yang
-     position:fixed di dalam .ks-wrap = alas kartu pilihan bulan (.ks-periode.buka::after) dan alas saringan (#ks-saring.buka::before), serta form melayang bentuk kartu (#ks-catat di laptop); ketiganya memang di bawah
-     kepala halaman. Bentuk lembarnya menutupi kepala halaman, jadi ksCatatSuai_ memindahkannya ke body. */
+     position:fixed di dalam .ks-wrap = alas kartu pilihan bulan (.ks-periode.buka::after) dan alas saringan (#ks-saring.buka::before); keduanya memang di bawah
+     kepala halaman. Form melayang (#ks-catat) menutupi kepala halaman, jadi ia anak body (ksCatatPasang_); sampai v524 bentuk kartunya di laptop tinggal di sini. */
   .ks-wrap { position: relative; z-index: 1; }
   /* semua kartu: sudut & bayangan kartu Laporan SPT */
   .ks-kartu, .ks-saldo-kartu, .ks-kotak-login { border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); }
@@ -983,7 +984,7 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
 /* ============================================================
  * KARTU SALDO DAN DAFTAR BUKU KAS (Femri 14 Des 2026, dari pratinjau: "Pilih A, bangun dan rilis").
  * Markup dan alasannya di ksRenderSaldo_ / ksRenderBuku_ (simpro-kas.js). Susunan daftarnya dipilih LEBAR DAFTARNYA (@container kasbuku), bukan
- * lebar layar: di laptop ia menyempit selama form Catat transaksi terbuka. Kedua bentuk layar dikurung @media screen; kertas memakai aturan
+ * lebar layar: sampai v524 ia juga menyempit di laptop selama form Catat transaksi terbuka. Kedua bentuk layar dikurung @media screen; kertas memakai aturan
  * dasar .ks-tabel ditambah blok cetak di bawah. Semua berpangkal #ks-buku: aturan tabel SPT di atas bernilai (0,2,1) dan tidak boleh menang.
  * ============================================================ */
 

@@ -415,7 +415,7 @@ function ksTerapkanTab_() {
 function ksPilihTab(t) {
   if (!KS_TAB_ALAMAT[t] || !ksTabBoleh_(t)) return;
   const ganti = t !== KS_TAB; KS_TAB = t;
-  if (t !== "buku" || ksCatatLembar_()) ksCatatTutup_(t !== "buku");   // sebelum alamatnya ditulis (ksCatatJejakLepas_). Lembar di HP menutupi halaman yang dituju kotak Cari
+  ksCatatTutup_(t !== "buku");   // sebelum alamatnya ditulis (ksCatatJejakLepas_). Formnya menutupi halaman yang dituju kotak Cari; sampai v524 kartu laptop tetap terbuka di tab Buku kas
   try { localStorage.setItem(KS_TAB_SIMPAN, t); } catch (e) { /* penyimpanan diblokir: tab tidak diingat, halaman tetap jalan */ }
   try { if (history.replaceState) history.replaceState(null, "", "#" + KS_TAB_ALAMAT[t]); } catch (e) { /* file:// atau sandbox */ }
   ksTerapkanTab_();
@@ -610,26 +610,25 @@ function ksRapikanArah_() {
 }
 
 /* ============================================================================
- * FORM CATAT TRANSAKSI MELAYANG (Femri 14 Des 2026, di atas pratinjau: "Ya, bangun untuk HP dan laptop").
+ * FORM CATAT TRANSAKSI MELAYANG (Femri 14 Des 2026, di atas pratinjau: "Ya, bangun untuk HP dan laptop"; di tengah sejak web v525).
  * Sampai v517 formnya selalu terbuka di atas daftar, jadi transaksi pertama baru terbaca di y 1.188 di HP (412 x 832) dan y 747 di laptop
  * (1366 x 650): selalu di layar kedua. Sekarang ia dibuka tombol #ks-catat-tombol.
  *
- * Formnya TETAP <details id="ks-form-wrap"> milik template dengan isian yang sama; ia hanya dipindah, sekali, ke #ks-catat.
- *   di bawah 1250 px: LEMBAR dari dasar layar. Latarnya redup, halaman di belakangnya diam (inert, tidak menggulir), tombol Kembali menutupnya.
- *   1250 px ke atas : KARTU di kanan bawah. Daftarnya menyempit supaya kolom Jumlah tetap terbaca, dan halamannya tetap bisa dipakai.
- * Induk #ks-catat ikut berganti (ksCatatSuai_): lembar harus di atas kepala halaman, jadi ia anak <body>; kartu harus di BAWAH kartu pilihan
- * bulan yang membuka di tempat yang sama, jadi ia anak .ks-wrap -- tumpukannya sendiri, seluruhnya di bawah kepala halaman.
+ * Formnya TETAP <details id="ks-form-wrap"> milik template dengan isian yang sama; ia hanya dipindah, sekali, ke #ks-catat, anak <body> (di atas kepala
+ * halaman). Bentuknya satu di semua lebar: KARTU DI TENGAH yang terlihat (Femri 15 Des 2026, di atas pratinjau: "ya, bangun lalu rilis"). Latarnya
+ * redup, halaman di belakangnya diam (inert, tidak menggulir), tombol Kembali menutupnya.
+ * Sampai v524 ada dua bentuk: LEMBAR dari dasar layar di bawah 1250 px ("menempel dibawah agak kurang nyaman"), dan KARTU di kanan bawah di atasnya,
+ * dengan daftar yang menyempit di kirinya dan halaman yang tetap bisa dipakai. Yang terakhir itu sengaja dilepas: Koreksi baris lain atau ganti
+ * bulan di laptop kini menutup formnya dulu -- isiannya tetap, tombolnya berkata "Lanjutkan".
  *
  * Sesudah Simpan formnya tetap terbuka: 20 hari pencatatan terakhir berisi 2 - 28 catatan (median 7,5). Ditutup sebelum disimpan = isiannya
  * ditahan dan tombolnya bertuliskan "Lanjutkan" -- form yang tertutup tidak memperlihatkan catatan yang terlupa. Ditutup saat Koreksi = koreksinya
  * batal: keadaan koreksi yang tertinggal di form yang tidak terlihat akan membalik baris itu pada Simpan berikutnya. Yang sedang dikirim tidak batal.
  * ========================================================================== */
-const KS_CATAT_LEBAR = "(min-width: 1250px)";   // sama dengan @media di simpro-kas.css
 const KS_IKON_PENSIL = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5z"/></svg>';
 const KS_CATAT_TAHAN = 400;   // ms sesudah form dibuka, klik di dalamnya belum diterima
 let KS_CATAT_SEJAK = 0, KS_CATAT_GAGAL = "";   // kapan terakhir dibuka; sebab kiriman terakhir ditolak, sampai formnya dikosongkan
 function ksCatatTerbuka_() { return document.body.classList.contains("ks-catat-buka"); }
-function ksCatatLembar_() { return !(window.matchMedia && window.matchMedia(KS_CATAT_LEBAR).matches); }
 function ksCatatPasang_() {
   const form = document.getElementById("ks-form-wrap"), buku = document.getElementById("ks-buku");
   if (!form || !buku || document.getElementById("ks-catat")) return;
@@ -645,14 +644,15 @@ function ksCatatPasang_() {
   tombol.addEventListener("click", function () { ksCatatBuka_(); });
   buku.parentNode.insertBefore(tombol, document.getElementById("ks-saring") || buku);
   ksCatatLabel_();
-  // Ketukan kedua dari ketukan ganda yang membuka formnya jatuh di atas form yang baru datang -- di HP tepat di tombol Simpan. detail 0 = papan tik.
+  // Ketukan kedua dari ketukan ganda yang membuka formnya jatuh di atas form yang baru datang: di kartunya, atau di latar redup yang ketukannya
+  // menutup form lagi (sampai v524 di HP tepat di tombol Simpan lembarnya). detail 0 = papan tik.
   ["mousedown", "click"].forEach(function (n) {
     wadah.addEventListener(n, function (e) { if (e.detail && Date.now() - KS_CATAT_SEJAK < KS_CATAT_TAHAN) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   });
   // Ketukan di latar redup menutup; jari yang turun di dalam form lalu lepas di latarnya (menyorot tulisan) tidak.
   let turun = null;
   wadah.addEventListener("pointerdown", function (e) { turun = e.target; });
-  wadah.addEventListener("click", function (e) { if (e.target === wadah && turun === wadah && ksCatatLembar_()) ksCatatTutup_(); });
+  wadah.addEventListener("click", function (e) { if (e.target === wadah && turun === wadah) ksCatatTutup_(); });
   wadah.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); ksCatatTutup_(); } });   // daftar kategori yang terbuka menutup dirinya lebih dulu
   window.addEventListener("popstate", ksCatatMundur_);
   let gulirY = window.scrollY;   // HP dan tablet (CSS): digulir ke bawah = tombolnya menyingkir dari angka yang sedang dibaca, ke atas sedikit = muncul lagi sebagai bulatan
@@ -662,7 +662,6 @@ function ksCatatPasang_() {
     gulirY = y;
   }, { passive: true });
   if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, ksCatatUkur_); });
-  try { window.matchMedia(KS_CATAT_LEBAR).addEventListener("change", ksCatatSuai_); } catch (e) { /* peramban tua: bentuknya menyesuaikan saat dibuka lagi */ }
 }
 /** Membuka form. Juga dipanggil kotak Cari (simpro-global.js, "kas-catat"). */
 function ksCatatBuka_() {
@@ -684,40 +683,31 @@ function ksCatatTutup_(pindahTab) {
   ksKatTutup_(); ksCatatAlih_(false); ksCatatLabel_();
   if (diDalam) document.getElementById("ks-catat-tombol").focus({ preventScroll: true });
 }
-/** Daftar yang menyempit atau melebar mengubah bentuk dan tinggi barisnya. Baris yang dikoreksi -- kalau tidak ada, baris teratas yang terbaca --
- *  dikembalikan ke tempatnya di layar. Kecuali baris PERTAMA daftarnya: halamannya belum digulir ke dalam daftar, jadi yang diam kepala halamannya. */
-function ksCatatAlih_(ya) {
-  const bilah = document.getElementById("ks-tabbilah"), atas = bilah ? bilah.getBoundingClientRect().bottom : 0;
-  const terbaca = Array.from(document.querySelectorAll("#ks-buku tbody tr")).filter(function (r) { const q = r.getBoundingClientRect(); return q.bottom > atas && q.top < window.innerHeight; });
-  const acuan = terbaca.find(function (r) { return r.classList.contains("ks-r-koreksi"); }) || (terbaca[0] && terbaca[0].previousElementSibling ? terbaca[0] : null);
-  const y = acuan ? acuan.getBoundingClientRect().top : 0;
-  document.body.classList.toggle("ks-catat-buka", ya); ksCatatSuai_();
-  const geser = acuan ? acuan.getBoundingClientRect().top - y : 0; if (!geser) return;
-  try { window.scrollBy({ top: geser, left: 0, behavior: "instant" }); } catch (e) { window.scrollBy(0, geser); }
-}
-/** Menyamakan halaman dengan bentuk formnya. Dipanggil saat dibuka, ditutup, dan saat lebar layar melewati batas lembar / kartu. */
+/** Membuka / menutup. Sampai v524 di sini ada penahan baris: di laptop daftarnya menyempit di samping kartu dan berganti susunan, jadi baris yang
+ *  dikoreksi (atau baris teratas yang terbaca) dikembalikan ke tempatnya di layar. Kartu di tengah tidak menyempitkan apa pun, jadi penahannya dibuang;
+ *  yang menjaga halamannya diam tinggal scrollbar-gutter di ksCatatSuai_ (jalan221 G1, K). */
+function ksCatatAlih_(ya) { document.body.classList.toggle("ks-catat-buka", ya); ksCatatSuai_(); }
+/** Menyamakan halaman dengan formnya. Dipanggil saat dibuka dan ditutup. */
 function ksCatatSuai_() {
-  const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_(), lembar = buka && ksCatatLembar_();
-  const induk = (!lembar && document.querySelector(".ks-wrap")) || document.body, akar = document.documentElement;
-  if (buka && wadah.parentNode !== induk) induk.appendChild(wadah);
-  wadah.setAttribute("aria-modal", String(lembar));
-  akar.style.scrollbarGutter = lembar && window.innerWidth > akar.clientWidth ? "stable" : "";   // bilah gulir yang hilang bersama kuncinya dicadangkan: halamannya tidak bergeser. Dibaca sebelum dikunci
-  akar.classList.toggle("ks-catat-kunci", lembar);
-  Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-cari/.test(x.id)) x.inert = lembar; });   // kotak Cari (Ctrl+K) tetap bisa dipakai di atasnya
-  ksCatatUkur_(); ksCatatJejak_(lembar);
+  const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_(), akar = document.documentElement;
+  wadah.setAttribute("aria-modal", String(buka));
+  akar.style.scrollbarGutter = buka && window.innerWidth > akar.clientWidth ? "stable" : "";   // bilah gulir yang hilang bersama kuncinya dicadangkan: halamannya tidak bergeser. Dibaca sebelum dikunci
+  akar.classList.toggle("ks-catat-kunci", buka);
+  Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-cari/.test(x.id)) x.inert = buka; });   // kotak Cari (Ctrl+K) tetap bisa dipakai di atasnya
+  ksCatatUkur_(); ksCatatJejak_(buka);
 }
-/** Papan ketik HP menutup bagian bawah layar TANPA mengecilkan halaman (pola rjdCariUkurLayar_): lembarnya berdiri di atas papan ketik, dan kotak yang
+/** Papan ketik HP menutup bagian bawah layar TANPA mengecilkan halaman (pola rjdCariUkurLayar_): kartunya berdiri di ruang di atas papan ketik, dan kotak yang
  *  sedang diisi dibawa ke bagian yang terlihat. */
 function ksCatatUkur_() {
-  const v = window.visualViewport, wadah = document.getElementById("ks-catat"); if (!v || !ksCatatTerbuka_() || !ksCatatLembar_() || v.scale > 1.01) return;   // dibesarkan dua jari: bukan papan ketik
+  const v = window.visualViewport, wadah = document.getElementById("ks-catat"); if (!v || !ksCatatTerbuka_() || v.scale > 1.01) return;   // dibesarkan dua jari: bukan papan ketik
   const t = Math.round(v.height) + "px", lama = wadah.style.getPropertyValue("--ks-catat-t"), isian = document.activeElement;
   wadah.style.setProperty("--ks-catat-t", t); wadah.style.setProperty("--ks-catat-y", Math.round(v.offsetTop) + "px");
   if (lama === t || isian === wadah || !wadah.contains(isian)) return;
   isian.scrollIntoView({ block: "center" }); ksKatRuang_();
 }
 /**
- * Lembar form punya satu entri riwayat, supaya tombol Kembali HP menutup formnya dan bukan meninggalkan halaman beserta isiannya. Ditutup lewat jalan
- * lain = entrinya dibuang lagi dengan history.back(). Kartu di laptop tidak punya: halamannya masih terbaca, Kembali tetap berarti pergi.
+ * Form yang terbuka punya satu entri riwayat, supaya tombol Kembali (HP, juga laptop) menutup formnya dan bukan meninggalkan halaman beserta isiannya.
+ * Ditutup lewat jalan lain = entrinya dibuang lagi dengan history.back(). Sampai v524 kartu di laptop tidak punya: halamannya masih bisa dipakai.
  */
 let KS_CATAT_JEJAK = false, KS_CATAT_MUNDUR = false;   // entrinya ada di puncak; history.back() sudah diminta tetapi popstate-nya belum tiba
 function ksCatatJejak_(ya) {
@@ -733,7 +723,7 @@ function ksCatatJejakLepas_() { if (KS_CATAT_JEJAK) { KS_CATAT_JEJAK = false; hi
 function ksCatatMundur_() {
   if (!KS_CATAT_JEJAK && !KS_CATAT_MUNDUR) return;
   const olehKode = KS_CATAT_MUNDUR; KS_CATAT_JEJAK = KS_CATAT_MUNDUR = false; history.scrollRestoration = "auto";
-  if (olehKode) ksCatatJejak_(ksCatatTerbuka_() && ksCatatLembar_());   // sudah dibuka lagi sebelum jawabannya tiba
+  if (olehKode) ksCatatJejak_(ksCatatTerbuka_());   // sudah dibuka lagi sebelum jawabannya tiba
   else ksCatatTutup_();
 }
 function ksCatatAda_() { return !!KS_BUKTI || KS_BUKTI_JALAN || ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].some(function (id) { return !!document.getElementById(id).value.trim(); }); }
@@ -1211,7 +1201,7 @@ function ksKoreksi(btn) {
     (katHilang ? ' <b id="ks-koreksi-kat-hilang">Kategori lama "' + ksEsc_(t.kategori) + '" sudah tidak aktif -- pilih penggantinya.</b>' : "") +
     ' <button id="ks-koreksi-batal" class="ks-btn ks-btn-kecil-netral" type="button" onclick="ksBatalKoreksi()">Batalkan koreksi</button>';
   const simpan = document.getElementById("ks-btn-simpan"); if (simpan) simpan.textContent = "Simpan koreksi";
-  ksTandaiKoreksi_(); ksCatatBuka_();   // formnya datang ke baris itu; dulu halamannya yang digulir ke form di atas
+  ksTandaiKoreksi_(); ksCatatBuka_();   // formnya melayang di atas daftar; dulu halamannya yang digulir ke form di atas
 }
 
 /** Form kosong yang siap untuk transaksi baru: koreksinya dilupakan, isiannya dikosongkan. */
@@ -1226,7 +1216,7 @@ function ksKoreksiLepas_() {
 }
 function ksBatalKoreksi() {
   ksKoreksiLepas_();
-  ksPesan_(""); ksCatatTutup_(); ksTandaiKoreksi_();   // tandanya dilepas terakhir: ksCatatAlih_ menahan baris itu di tempatnya
+  ksPesan_(""); ksCatatTutup_(); ksTandaiKoreksi_();   // tandanya dilepas sesudah formnya menutup (sampai v524 ksCatatAlih_ memakainya sebagai jangkar)
 }
 
 function ksKirimKoreksi_(data) {
@@ -1728,8 +1718,8 @@ const KS_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 function ksHariNama_(iso) { const p = String(iso || "").split("-"); return KS_HARI[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] || ""; }
 
 /**
- * DAFTAR BUKU KAS. Satu markup, tiga susunan, dipilih CSS menurut lebar daftarnya sendiri (@container kasbuku), bukan lebar layar -- di laptop
- * daftar ini menyempit selama form Catat transaksi terbuka:
+ * DAFTAR BUKU KAS. Satu markup, tiga susunan, dipilih CSS menurut lebar daftarnya sendiri (@container kasbuku), bukan lebar layar (sampai v524
+ * daftar ini juga menyempit di laptop selama form Catat transaksi terbuka):
  *   > 1100 px  satu baris berkolom.   <= 1100 px  dua baris, tanggalnya di kiri.   <= 600 px (HP)  tanggalnya jadi judul hari.
  * Di barisnya hanya kategori, jumlah, dan satu baris "pihak · keterangan" (Femri 15 Des 2026: "kelihatan penuh", lalu "Pilih versi 3"); akun
  * masih punya tempat di tablet dan laptop, di HP ia ikut ke RINCIAN (.ks-td-ref). Rincian dan titik tiganya terbuka saat barisnya diketuk
