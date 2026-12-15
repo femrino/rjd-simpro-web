@@ -3611,7 +3611,7 @@ function omRender_(konf){
   .then(function(data){
     if(!data.success){
       omEl_("idList").innerHTML =
-        '<p style="color:var(--ink-soft);font-size:13px;padding:16px">' + (data.error || "Gagal memuat order masuk.") + '</p>';
+        '<p style="color:var(--ink-soft);font-size:13px;padding:16px">' + rjdEscapeHtml_(data.error || "Gagal memuat order masuk.") + '</p>';
       omKail_(false);
       return;
     }
@@ -3687,12 +3687,13 @@ function omRenderList(daftar){
     return '<div class="om-group-card" id="om-group-' + idx + '">' +
       '<div class="om-group-head" onclick="omBukaModalProofing(' + idx + ')" title="Buka proofing order ini">' +
         '<div>' +
-          '<span class="om-group-nama">' + (g.namaKlien || g.namaPerusahaanBaru || "(tanpa nama)") + '</span>' +
+          // Semua medan pengajuan di daftar & modal ini tampil sebagai TEKS (rjdEscapeHtml_), medan baru juga wajib begitu -- dijaga jalan224 blok X.
+          '<span class="om-group-nama">' + rjdEscapeHtml_(g.namaKlien || g.namaPerusahaanBaru || "(tanpa nama)") + '</span>' +
           '<div class="om-group-item">' + labelItem + '</div>' +
           '<div class="om-group-meta">' + labelIsi + ' &#183; Target kirim: ' + rjdEscapeHtml_(g.targetTanggalKirim || "-") + '</div>' +
-          '<div class="om-group-meta">Diajukan: ' + (g.diajukanOleh || "-") + '</div>' +
+          '<div class="om-group-meta">Diajukan: ' + rjdEscapeHtml_(g.diajukanOleh || "-") + '</div>' +
         '</div>' +
-        '<span class="om-status-badge ' + statusClass + '">' + (OM_STATUS_LABEL[g.status] || g.status) + '</span>' +
+        '<span class="om-status-badge ' + statusClass + '">' + rjdEscapeHtml_(OM_STATUS_LABEL[g.status] || g.status) + '</span>' +
       '</div>' +
       '<div style="padding:0 16px 12px;display:flex;gap:16px;flex-wrap:wrap" onclick="event.stopPropagation()">' +
         '<a class="lp-cetak-link" href="/p/cetak.html?jenis=konfirmasiorder&id=' + encodeURIComponent(g.idOrderRequest) + '" target="_blank">&#128424; Cetak Konfirmasi Order</a>' +
@@ -3741,10 +3742,10 @@ function omBukaModalProofing(idx){
     ? '<div class="om-verif-box">' +
         '<div class="om-verif-judul">Klien Baru &#183; perlu diverifikasi dulu</div>' +
         '<div class="om-verify-fields">' +
-          '<input id="om-verify-nama-' + idx + '" placeholder="Nama resmi" value="' + (g.namaPerusahaanBaru || "") + '"/>' +
-          '<input id="om-verify-kontak-' + idx + '" placeholder="Kontak Person" value="' + (g.picBaru || "") + '"/>' +
-          '<input id="om-verify-tlp-' + idx + '" placeholder="No Telepon/WA" value="' + (g.noWaBaru || "") + '"/>' +
-          '<input id="om-verify-email-' + idx + '" placeholder="Email" value="' + (g.emailBaru || "") + '"/>' +
+          '<input id="om-verify-nama-' + idx + '" placeholder="Nama resmi" value="' + rjdEscapeHtml_(g.namaPerusahaanBaru || "") + '"/>' +
+          '<input id="om-verify-kontak-' + idx + '" placeholder="Kontak Person" value="' + rjdEscapeHtml_(g.picBaru || "") + '"/>' +
+          '<input id="om-verify-tlp-' + idx + '" placeholder="No Telepon/WA" value="' + rjdEscapeHtml_(g.noWaBaru || "") + '"/>' +
+          '<input id="om-verify-email-' + idx + '" placeholder="Email" value="' + rjdEscapeHtml_(g.emailBaru || "") + '"/>' +
         '</div>' +
         '<p class="om-verif-catatan">Order baru bisa disetujui jadi PO setelah klien ini punya Client ID.</p>' +
       '</div>'
@@ -3779,7 +3780,7 @@ function omBukaModalProofing(idx){
       '<button class="om-btn om-btn-danger" onclick="omReject(\'' + rjdAttrJs_(g.idOrderRequest) + '\')" type="button">Tolak</button>' +
       '<button class="om-btn" onclick="omHapus(\'' + rjdAttrJs_(g.idOrderRequest) + '\')" style="color:#8f2c22" type="button">Hapus</button>';
   } else if(g.status === "Disetujui"){
-    aksiHtml = '<span class="om-status-final">&#10003; Sudah jadi PO: <b>' + (g.idPurchaseOrderHasil || "-") + '</b></span>';
+    aksiHtml = '<span class="om-status-final">&#10003; Sudah jadi PO: <b>' + rjdEscapeHtml_(g.idPurchaseOrderHasil || "-") + '</b></span>';
   } else {
     aksiHtml = '<button class="om-btn" onclick="omHapus(\'' + rjdAttrJs_(g.idOrderRequest) + '\')" style="color:#8f2c22" type="button">Hapus</button>';
   }
@@ -3791,7 +3792,7 @@ function omBukaModalProofing(idx){
     '<div class="lp-edit-modal">' +
       '<div class="lp-edit-modal-head">' +
         '<div><div class="lp-edit-modal-title">Proofing Order</div>' +
-        '<div class="lp-edit-modal-sub">' + (g.namaKlien || g.namaPerusahaanBaru || "(tanpa nama)") + ' &#183; ' + g.idOrderRequest + '</div></div>' +
+        '<div class="lp-edit-modal-sub">' + rjdEscapeHtml_(g.namaKlien || g.namaPerusahaanBaru || "(tanpa nama)") + ' &#183; ' + rjdEscapeHtml_(g.idOrderRequest) + '</div></div>' +
         '<button class="lp-edit-close" onclick="omTutupModalProofing()" type="button">&#10005;</button>' +
       '</div>' +
       '<div class="lp-edit-modal-body">' +
@@ -3943,8 +3944,11 @@ function omVerifikasiKlien(idOrderRequest, idx, disetujui){
       email1: document.getElementById("om-verify-email-" + idx).value.trim()
     };
   } else {
-    const alasan = prompt("Alasan penolakan (opsional):");
-    body.alasan = alasan || "";
+    // Kartu melayang sejak 15 Des 2026 (lihat omKartuTolak_). Dulu window.prompt, dan Batal di kotak itu TETAP menolak dengan alasan kosong.
+    omKartuTolak_(idOrderRequest, "om-verif-tolak", "Tolak pengajuan klien baru", "Tolak pengajuan", function (alasan) {
+      body.alasan = alasan; return omKirimTolak_(body, "Gagal memproses verifikasi.");
+    });
+    return;
   }
   fetch(OM_KONF.api, { method: "POST", body: JSON.stringify(body) })
     .then(function(r){ return r.json(); })
@@ -3974,41 +3978,72 @@ function omApprove(idOrderRequest){
 }
 /* ROADMAP-ERP Tahap 8B (v388, gs >= @424): batas kredit. Server menolak dengan awalan "KREDIT DITOLAK:" (piutang melebihi
    batas / invoice lewat hari maks, invoice-nya disebut). Layar menawarkan jalur ABAIKAN -- confirm + alasan wajib -- lalu
-   mengirim ulang dengan abaikanKredit; server yang memutuskan siapa boleh (owner). Pengabaian yang berhasil disebut di alert. */
+   mengirim ulang dengan abaikanKredit; server yang memutuskan siapa boleh (owner). Pengabaian yang berhasil disebut di alert.
+   15 Des 2026: confirm + prompt itu jadi SATU kartu (omKartuKredit_). Kiriman kedua datang dari kartu, jadi jawabannya dikembalikan ke kartu
+   (true = tersimpan, teks = sebab gagal yang tampil di kartu dengan alasannya utuh); kiriman pertama tetap ber-alert seperti dulu. */
 function omApproveKirim_(idOrderRequest, opsi){
+  var lewatKartu = !!(opsi && opsi.abaikanKredit);
+  var lapor = function (t) { if (lewatKartu) return t; alert(t); return true; };
   var body = { idToken: OM_KONF.token, action: "approveOrderRequest", idOrderRequest: idOrderRequest };
   if (opsi && opsi.abaikanKredit) { body.abaikanKredit = true; body.alasanKredit = opsi.alasanKredit; }
-  fetch(OM_KONF.api, {
+  return fetch(OM_KONF.api, {
     method: "POST",
     body: JSON.stringify(body)
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
     if(data.success){
+      if (lewatKartu) rjdMlTutup_();
       alert("Order disetujui. PO baru: " + data.idPurchaseOrder + (data.kreditDiabaikan ? "\n\nBATAS KREDIT DIABAIKAN: " + data.kreditDiabaikan : "") + omTeksJanji_(data));
       omTutupModalProofing(); // aksi selesai -> modal ditutup biar nggak nampilin data basi
       omRender_();
-    } else if (/^KREDIT DITOLAK:/.test(String(data.error || "")) && !(opsi && opsi.abaikanKredit)) {
-      if (!confirm(data.error + "\n\nLanjutkan dengan MENGABAIKAN batas kredit? (hanya owner; alasan wajib dan dicatat di pengajuan)")) return;
-      var alasan = prompt("Alasan mengabaikan batas kredit:") || "";
-      if (!alasan.trim()) { alert("Alasan wajib diisi -- order TIDAK disetujui."); return; }
-      omApproveKirim_(idOrderRequest, { abaikanKredit: true, alasanKredit: alasan.trim() });
-    } else {
-      alert(data.error || "Gagal approve order.");
+      return true;
     }
+    if (/^KREDIT DITOLAK:/.test(String(data.error || "")) && !lewatKartu) { omKartuKredit_(idOrderRequest, String(data.error)); return true; }
+    return lapor(data.error || "Gagal approve order.");
   })
-  .catch(function(e){ alert("Setujui order tidak sampai ke server -- sambungan terputus di tengah jalan. Muat ulang halaman Order Masuk sebelum mencoba lagi: pengajuan yang sudah jadi PO akan terlihat di sana. (" + String(e && e.message || e) + ")"); });
+  .catch(function(e){ return lapor("Setujui order tidak sampai ke server -- sambungan terputus di tengah jalan. Muat ulang halaman Order Masuk sebelum mencoba lagi: pengajuan yang sudah jadi PO akan terlihat di sana. (" + String(e && e.message || e) + ")"); });
+}
+
+/* KARTU MELAYANG ORDER MASUK (Femri 15 Des 2026: "Ya, kerjakan persetujuan order sekarang"). Menggantikan tiga window.prompt: Tolak order dan
+   Tolak pengajuan klien baru (alasan opsional), serta alasan mengabaikan batas kredit (wajib). Bedanya dengan kotak lama:
+   - "Tidak jadi" = TIDAK ada kiriman. Dulu Batal di kotak alasan penolakan tetap mengirim penolakan dengan alasan kosong.
+   - Penolakan server dan sambungan putus tampil DI KARTU, alasannya utuh. Dulu alert, dan kedua Tolak tidak punya .catch: putus = diam.
+   - Abaikan batas kredit: satu kartu, bukan confirm lalu prompt. Alasan kosong ditolak di kartu; jawaban "hanya owner" juga tampil di sana.
+   Sukses tetap seperti dulu: kartu dan modal proofing ditutup, daftar dimuat ulang. Setujui Order dan Hapus tetap window.confirm (ya/tidak). */
+function omSiapaKartu_(idOrderRequest) {
+  const g = (window.OM_DAFTAR || []).filter(function (x) { return x && x.idOrderRequest === idOrderRequest; })[0] || {};
+  const nama = g.namaKlien || g.namaPerusahaanBaru || "";
+  return (nama ? "<b>" + rjdEscapeHtml_(nama) + "</b> &#183; " : "") + rjdEscapeHtml_(idOrderRequest);
+}
+function omKartuTolak_(idOrderRequest, id, judul, tombol, kirim) {
+  rjdKartu_({ id: id, judul: judul, siapa: omSiapaKartu_(idOrderRequest),
+    isian: [{ nama: "alasan", label: "Alasan penolakan (opsional)", wajib: false }],
+    tombol: tombol, bahaya: true, kirim: function (n) { return kirim(n.alasan); }, diLuar: function (t) { alert(t); } });
+}
+function omKirimTolak_(body, galatBawaan) {
+  return fetch(OM_KONF.api, { method: "POST", body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (!data.success) return data.error || galatBawaan;
+      rjdMlTutup_(); omTutupModalProofing(); omRender_(); return true;
+    }, function (e) {
+      return "Penolakan belum tentu sampai ke server (" + String(e && e.message || e) + "). Muat ulang halaman sebelum mencoba lagi: pengajuan yang sudah ditolak terlihat di sana.";
+    });
+}
+function omKartuKredit_(idOrderRequest, pesan) {
+  rjdKartu_({ id: "om-kredit", judul: "Batas kredit terlampaui", siapa: omSiapaKartu_(idOrderRequest),
+    ket: rjdEscapeHtml_(pesan.replace(/^KREDIT DITOLAK:\s*/, "").replace(/\s*--\s*kirim ulang dengan abaikanKredit.*$/, "")) +
+      "<br>Setujui dengan mengabaikan batas kredit? Hanya owner yang bisa; alasannya dicatat di pengajuan.",
+    isian: [{ nama: "alasan", label: "Alasan" }],
+    tombol: "Abaikan batas & setujui", bahaya: true,
+    kirim: function (n) { return omApproveKirim_(idOrderRequest, { abaikanKredit: true, alasanKredit: n.alasan }); },
+    diLuar: function (t) { alert(t); } });
 }
 
 function omReject(idOrderRequest){
-  const alasan = prompt("Alasan penolakan (opsional):");
-  fetch(OM_KONF.api, {
-    method: "POST",
-    body: JSON.stringify({ idToken: OM_KONF.token, action: "rejectOrderRequest", idOrderRequest: idOrderRequest, alasan: alasan || "" })
-  })
-  .then(function(r){ return r.json(); })
-  .then(function(data){
-    if(data.success){ omTutupModalProofing(); omRender_(); } else { alert(data.error || "Gagal menolak order."); }
+  omKartuTolak_(idOrderRequest, "om-tolak", "Tolak order", "Tolak order", function (alasan) {
+    return omKirimTolak_({ idToken: OM_KONF.token, action: "rejectOrderRequest", idOrderRequest: idOrderRequest, alasan: alasan }, "Gagal menolak order.");
   });
 }
 
@@ -8962,7 +8997,8 @@ function rjdTabKartuRoda_(deret) {
 
 /* ============================================================================
  * KARTU MELAYANG BERSAMA -- rjdKartu_ (Femri 15 Des 2026: "Buat form di halaman lain melayang juga", lalu memilih kotak tanya + Upah).
- * Menggantikan kotak tanya bawaan peramban (window.prompt) di Upah, Kalkulator, Produksi, Invoice, dan Pengiriman, dan menjadi wadah form
+ * Menggantikan kotak tanya bawaan peramban (window.prompt) di Upah, Kalkulator, Produksi (termasuk Order Masuk: Tolak, Tolak pengajuan
+ * klien baru, abaikan batas kredit -- omKartuTolak_ / omKartuKredit_), Invoice, dan Pengiriman, dan menjadi wadah form
  * Ubah slip draf dan Catat nominasi di Upah. Bentuknya kembaran kartu tab Kasbon (v517, #ks-kb-ml di simpro-kas.js): satu <dialog> di badan
  * halaman, menempel di atas layar HP (--tinggi = bagian layar yang tidak tertutup papan ketik), tombolnya menempel di bawah isinya.
  * Halaman Kas tetap memakai kartunya sendiri.
