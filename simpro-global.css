@@ -1016,6 +1016,14 @@ footer{padding:28px 0;background:var(--ink)}
   border: 1px solid var(--line-soft); border-radius: 8px; background: var(--white); color: var(--navy); }
 .rjd-modal .dbep-stpo-aksi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .rjd-modal .dbep-stpo-hasil:empty { display: none; }
+/* 15 Des 2026 (butuh gs >= @517): Jenis Order & Lingkup Jasa di bawah bilah Status PO (dbJasaPOHtml_). Isian 16 px: lantai zoom iOS. */
+.rjd-modal .dbep-jasa { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--paper); }
+.rjd-modal .dbep-jasa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px 14px; }
+.rjd-modal .dbep-jasa-lbl { display: block; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.rjd-modal .dbep-jasa-pilih { display: block; width: 100%; min-width: 0; box-sizing: border-box; margin-top: 5px; font-family: inherit; font-size: 16px;
+  font-weight: 400; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--white); color: var(--navy); text-overflow: ellipsis; }
+.rjd-modal .dbep-jasa-pilih:focus { outline: none; border-color: var(--thread); box-shadow: 0 0 0 2px rgba(178,58,42,.12); }
+.rjd-modal .dbep-jasa-ket { margin: 9px 0 0; font-size: 12.5px; color: var(--ink-soft); word-break: normal; overflow-wrap: break-word; }
 .rjd-modal .dbep-panel { margin-top: 14px; }
 .rjd-modal .dbep-panel h4 { font-size: 11.5px; font-family: 'IBM Plex Mono', monospace;
   letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);

@@ -6068,6 +6068,7 @@ function dbRenderEditPO(d){
   // terbaca sebagai form yang berbeda.
   document.getElementById("db-editpo-body").innerHTML =
     dbStatusPOHtml_(d) +   // v426 (butuh gs >= @459): bilah Status PO -- kosong untuk gs lama
+    dbJasaPOHtml_(d) +   // 15 Des 2026 (butuh gs >= @517): Jenis Order & Lingkup Jasa -- kosong untuk gs lama
     itemHtml +
     dbSetPOHtml_(d) +   // v420 (butuh gs >= @448): panel Set -- kosong untuk gs lama
     '<div class="of-form-section" style="margin-top:4px">' +
@@ -6608,6 +6609,8 @@ async function dbSimpanEditPO(){
         catatanKlien: document.getElementById("db-editpo-catatan").value,
         kainDariKlien: ofKumpulkanKainKlien_("db-editpo-kaink"),
         jadwalKirim: ofKumpulkanJadwalKirim_("db-editpo-jadwal"),
+        jenisOrder: dbJasaPOBerubah_("db-editpo-jenis"),
+        lingkupJasa: dbJasaPOBerubah_("db-editpo-lingkup"),
         baris: baris,
         hapusBaris: hapusBaris,
         warnaBaru: warnaBaru,
@@ -6934,6 +6937,52 @@ function dbStatusPOHtml_(d){
     '<div class="dbep-stpo-bar"><span class="dbep-stpo-lbl">Status PO</span> <b class="dbep-stpo-nilai">' + esc(st || "(kosong)") + '</b>' + aksi + ket + '</div>' +
     '<div class="dbep-stpo-panel hidden" id="db-editpo-stpo-panel"></div>' +
   '</div>';
+}
+
+/* ============================================================
+ * JENIS ORDER & LINGKUP JASA DI EDIT PO (15 Des 2026, butuh gs >= @517)
+ * ============================================================
+ * Sebelumnya kedua kolom ini hanya bisa diisi langsung di sheet. Tersimpan bersama tombol Simpan Perubahan, dan hanya dikirim
+ * kalau DIGANTI: orang yang membuka form untuk mengubah deadline tidak ikut menulis ulang jasa yang mungkin baru diubah orang lain.
+ * Daftar pilihannya dari server (d.jasa), bukan ditulis di sini, supaya pilihan baru di gs langsung ikut. d.jasa tidak ada (gs lama)
+ * atau null (kolomnya belum ada di sheet) = bagian ini tidak digambar.
+ */
+function dbJasaPOHtml_(d){
+  const j = d && d.jasa;
+  if (!j) return "";
+  const esc = rjdEscapeHtml_;
+  const KET_JENIS = { "CMT": "CMT (kain dari klien)", "Maklon": "Maklon (RJD yang membeli kain)", "CMT Sebagian": "CMT Sebagian (sebagian kain dari klien)" };
+  // Nilai di sheet yang tidak ada di daftar ditambahkan sebagai pilihan: <select> membuang nilai yang tidak dikenalnya tanpa kabar,
+  // lalu yang tampil adalah pilihan pertama -- orang mengira jasanya kosong.
+  const pilih = function (id, label, kini, daftar, kosong, ket) {
+    const ada = !kini || daftar.indexOf(kini) !== -1;
+    return '<label class="dbep-jasa-lbl" for="' + id + '">' + label +
+      '<select class="dbep-jasa-pilih" id="' + id + '" data-awal="' + esc(kini) + '">' +
+        '<option value=""' + (kini ? '' : ' selected="selected"') + '>' + esc(kosong) + '</option>' +
+        (ada ? '' : '<option value="' + esc(kini) + '" selected="selected">' + esc(kini) + ' (tidak ada di daftar)</option>') +
+        daftar.map(function (v) {
+          return '<option value="' + esc(v) + '"' + (v === kini ? ' selected="selected"' : '') + '>' + esc((ket && ket[v]) || v) + '</option>';
+        }).join("") +
+      '</select></label>';
+  };
+  // Lengkap ditulis orang dengan dua cara: sel kosong atau teks lengkapnya. Artinya sama, jadi satu pilihan saja.
+  const lengkap = String(j.lingkupLengkap || "");
+  const lingkup = String(j.lingkupJasa || "") === lengkap ? "" : String(j.lingkupJasa || "");
+  return '<div class="dbep-jasa" id="db-editpo-jasa">' +
+    '<div class="dbep-jasa-grid">' +
+      pilih("db-editpo-jenis", "Jenis Order", String(j.jenisOrder || ""), j.pilihanJenis || [], "Belum ditentukan", KET_JENIS) +
+      pilih("db-editpo-lingkup", "Lingkup Jasa", lingkup, (j.pilihanLingkup || []).filter(function (v) { return v !== lengkap; }), "Lengkap (" + lengkap + ")", null) +
+    '</div>' +
+    '<p class="dbep-jasa-ket">Selama Jenis Order belum ditentukan, HPP tidak dihitung. Tahap di luar Lingkup Jasa tampil dilewati di portal klien, ' +
+      'menyusul paling lama sekitar 4 jam sesudah disimpan.</p>' +
+  '</div>';
+}
+
+/** Nilai pilihan kalau DIGANTI sejak form dibuka; undefined = tidak ikut terkirim (JSON.stringify membuangnya) = server tidak menyentuhnya. */
+function dbJasaPOBerubah_(id){
+  const s = document.getElementById(id);
+  if (!s || s.value === (s.dataset.awal || "")) return undefined;
+  return s.value;
 }
 
 /** Isi panel sesudah pratinjau. h = jawaban ubahStatusPO pratinjau:true. */
