@@ -23,23 +23,78 @@ let OF_ID_TOKEN = null;
 // JANGAN dideklarasikan ulang di sini -- dua `let` dengan nama sama di dua
 // <script> bikin SELURUH JS halaman ini gagal parse.
 
+/* Dua pilihan di kartu pemesan (web v537): klien baru mengisi datanya, klien lama masuk dengan Google. Tidak ada yang terpilih di awal,
+   supaya klien lama yang langsung mengisi tidak tercatat sebagai klien baru. Pindah pilihan tidak menghapus isian ordernya.
+   NISAN: ofKembaliPilih dihapus bersama tombol "Kembali" -- pilihannya sekarang selalu terlihat. */
 function ofPilihJalur(jalur){
   OF_JALUR = jalur;
-  document.getElementById("of-step-pilih").classList.add("hidden");
-  if(jalur === "existing"){
-    document.getElementById("of-flow-existing").classList.remove("hidden");
-  } else {
-    document.getElementById("of-flow-baru").classList.remove("hidden");
-    ofTampilkanFormUtama();
-  }
+  ofTampilkanJalur_();
+}
+function ofTampilkanJalur_(){
+  const el = function(id){ return document.getElementById(id); };
+  el("of-flow-existing").classList.toggle("hidden", OF_JALUR !== "existing");
+  el("of-flow-baru").classList.toggle("hidden", OF_JALUR !== "baru");
+  document.querySelectorAll("#of-step-pilih [data-jalur]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.jalur === OF_JALUR)); });
+  el("of-jalur-awal").classList.toggle("hidden", !!OF_JALUR);
+  if(OF_JALUR === "baru" || (OF_JALUR === "existing" && OF_ID_TOKEN)) ofTampilkanFormUtama();
+  else el("of-form-utama").classList.add("hidden");
+  ofrSegar_(el("of-app"));
 }
 
-function ofKembaliPilih(){
-  OF_JALUR = null;
-  document.getElementById("of-flow-existing").classList.add("hidden");
-  document.getElementById("of-flow-baru").classList.add("hidden");
-  document.getElementById("of-form-utama").classList.add("hidden");
-  document.getElementById("of-step-pilih").classList.remove("hidden");
+/** Pemesan untuk langkah Periksa: yang masih kurang (dengan isian yang dituju) dan ringkasannya. */
+function ofSiapa_(){
+  const el = function(id){ return document.getElementById(id); }, v = function(id){ return el(id).value.trim(); }, kurang = [], baris = [];
+  if(OF_JALUR === "baru"){
+    if(!v("of-nama-perusahaan")) kurang.push({ teks: "Nama perusahaan atau brand", el: el("of-nama-perusahaan") });
+    if(!v("of-wa")) kurang.push({ teks: "Nomor WhatsApp", el: el("of-wa") });
+    [["Brand", "of-nama-perusahaan"], ["WhatsApp", "of-wa"], ["Nama", "of-pic"], ["Email", "of-email-baru"]].forEach(function(x){ if(v(x[1])) baris.push([x[0], v(x[1])]); });
+  } else {
+    if(OF_ID_TOKEN) baris.push(["Masuk sebagai", el("of-login-email").textContent]);
+    if(OF_IS_STAFF){
+      const sel = el("of-staff-klien");
+      if(!OF_ID_KLIEN_DIPILIH) kurang.push({ teks: "Klien yang diwakili", el: sel });
+      else baris.push(["Atas nama", sel.options[sel.selectedIndex].textContent]);
+    }
+  }
+  return { kurang: kurang, baris: baris };
+}
+
+/** Menata ulang markup halaman (yang datang dari template Blogger) ke rupa baru. Tiap isian tetap simpul yang sama. */
+function ofPasangRupa_(){
+  const el = function(id){ return document.getElementById(id); }, app = el("of-app");
+  if(!app || app.__ofr) return;
+  const hero = el("of-hero"); if(hero) hero.remove();   // judulnya pindah ke atas form, supaya ikut berganti di langkah Periksa
+  app.removeAttribute("style");
+  const isi = ofrEl_('<div class="of-r-isi"><div class="of-r-judul"><h1>Order baru</h1><p>Cukup isi yang bertanda wajib.</p></div><section class="of-r-kartu of-r-siapa"></section></div>');
+  const siapa = isi.lastElementChild, pilih = el("of-step-pilih"), masuk = el("of-flow-existing"), baru = el("of-flow-baru"), kotak = el("of-login-box"), akun = el("of-login-info"), google = el("of-google-signin-btn"), staf = el("of-staff-box");
+  app.prepend(isi);
+  pilih.className = "of-r-segmen"; pilih.setAttribute("role", "group"); pilih.setAttribute("aria-label", "Pernah order di RJD Apparel atau belum");
+  pilih.innerHTML = '<button type="button" data-jalur="baru" aria-pressed="false" onclick="ofPilihJalur(\'baru\')">Baru pertama kali</button><button type="button" data-jalur="existing" aria-pressed="false" onclick="ofPilihJalur(\'existing\')">Sudah pernah order</button>';
+  siapa.append(pilih, ofrEl_('<p class="of-r-ket" id="of-jalur-awal">Pilih salah satu, lalu isi ordernya.</p>'), masuk, baru);
+  // klien lama: masuk dengan Google; staf memilih klien yang diwakili
+  kotak.removeAttribute("style"); kotak.innerHTML = '<p class="of-r-ket">Masuk dengan email yang didaftarkan tim RJD Apparel.</p>'; kotak.appendChild(google);
+  akun.removeAttribute("style"); akun.innerHTML = 'Masuk sebagai <b id="of-login-email"></b><button type="button" class="of-r-teks" onclick="ofLogoutRingan()">Ganti akun</button>';
+  masuk.appendChild(staf);
+  const klien = el("of-staff-klien"), nama = ofrEl_('<p class="of-r-ket">Mode staf: <b id="of-staff-nama"></b></p>'), wakil = ofrEl_('<label class="of-r-medan"></label>');
+  wakil.appendChild(klien); staf.innerHTML = ""; staf.append(nama, wakil); ofrLabel_(klien, "Isi order atas nama klien", true);
+  // klien baru
+  const dua = ofrEl_('<div class="of-r-dua"></div>');
+  [["of-nama-perusahaan", "Nama perusahaan atau brand", true, "organization"], ["of-wa", "Nomor WhatsApp", true, "tel"], ["of-pic", "Nama Anda", false, "name"], ["of-email-baru", "Email", false, "email"]].forEach(function(x){
+    const f = el(x[0]); ofrLabel_(f, x[1], x[2]); f.placeholder = x[2] ? "" : "opsional"; f.autocomplete = x[3]; dua.appendChild(f.closest("label")); if(x[2]) dua.lastElementChild.classList.add("of-r-penuh");
+  });
+  baru.innerHTML = ""; baru.appendChild(dua); el("of-wa").type = "tel"; el("of-wa").placeholder = "08xxxxxxxxxx";
+  // form, bilah tombol, dan panel sesudah terkirim
+  const form = el("of-form-utama"), bar = ofrEl_('<div class="of-r-bar"></div>'), tombol = el("of-submit-btn"), galat = el("of-submit-error"), sukses = el("of-sukses");
+  isi.appendChild(form); form.querySelector(".of-add-item-btn").remove();
+  tombol.removeAttribute("style"); tombol.className = ""; tombol.textContent = "Kirim order"; galat.removeAttribute("style"); galat.classList.add("of-r-galat"); galat.setAttribute("role", "alert");
+  bar.append(galat, tombol); isi.after(bar);
+  sukses.removeAttribute("style"); sukses.classList.add("of-r-terkirim");
+  const wa = sukses.querySelector("a"), nomor = el("of-sukses-id"); nomor.removeAttribute("style"); nomor.className = "";
+  wa.className = "of-r-biasa"; wa.textContent = "Chat WhatsApp kami";
+  sukses.innerHTML = '<div class="of-sukses-check" aria-hidden="true">&#10003;</div><h1 tabindex="-1">Order terkirim</h1><p>Nomor pengajuan</p>';
+  sukses.append(nomor, ofrEl_('<p>Tim kami meninjau order ini, lalu menghubungi Anda lewat WhatsApp.</p>'), wa);
+  ofrPasang_(app, { items: "of-items-container", tanggal: "of-target-tanggal", jadwal: "of-jadwal", kaink: "of-kaink", catatan: "of-catatan", berkas: "of-file-lainnya", galat: "of-submit-error", tombol: "of-submit-btn",
+    siapa: ofSiapa_, pernah: function(){ return OF_JALUR === "existing"; }, tampil: function(){ return !el("of-form-utama").classList.contains("hidden"); } });
 }
 
 function ofTampilkanFormUtama(){
@@ -70,7 +125,7 @@ function ofHandleGoogleLogin(response){
   }catch(e){}
   document.getElementById("of-login-box").classList.add("hidden");
   document.getElementById("of-login-info").classList.remove("hidden");
-  ofTampilkanFormUtama();
+  ofTampilkanJalur_();
   // Cek apakah yang login STAFF -> kalau iya, munculkan mode "isi atas nama klien".
   ofCekStaff_();
 }
@@ -97,9 +152,9 @@ function ofCekStaff_(){
     const box = document.getElementById("of-staff-box");
     if(!box) return;
     const sel = document.getElementById("of-staff-klien");
-    sel.innerHTML = '<option value="">-- Pilih klien yang diwakili --</option>' +
+    sel.innerHTML = '<option value="">Pilih klien</option>' +
       (data.daftarKlien || []).map(function(k){
-        return '<option value="' + k.id + '">' + (k.nama || k.id) + '</option>';
+        return '<option value="' + rjdEscapeHtml_(k.id) + '">' + rjdEscapeHtml_(k.nama || k.id) + '</option>';   // nama klien baru diketik orang luar
       }).join("");
     document.getElementById("of-staff-nama").textContent = data.staffNama || "Staff";
     box.classList.remove("hidden");
@@ -124,7 +179,8 @@ function ofLogoutRingan(){
   if(sb) sb.classList.add("hidden");
   document.getElementById("of-login-info").classList.add("hidden");
   document.getElementById("of-login-box").classList.remove("hidden");
-  document.getElementById("of-form-utama").classList.add("hidden");
+  window.RJD_MASTER_ARTIKEL = [];   // daftar "pernah dipesan" milik akun yang ditinggalkan
+  ofTampilkanJalur_();
 }
 
 
@@ -149,7 +205,7 @@ async function ofSubmitOrder(){
   if(masalahItem.length){
     ofTampilkanError("Ada item yang belum lengkap dan TIDAK akan tersimpan:\n\n- " + masalahItem.join("\n- "));
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
     return;
   }
 
@@ -159,21 +215,21 @@ async function ofSubmitOrder(){
   }catch(errBaca){
     ofTampilkanError(errBaca.message || "Gagal membaca file.");
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
     return;
   }
 
   if(!items.length){
     ofTampilkanError("Isi minimal 1 item (Artikel & Warna wajib diisi) dengan minimal 1 ukuran.");
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
     return;
   }
   const adaQty = items.some(function(it){ return Object.keys(it.sizeQty).length > 0 || (it.detailAllSize && it.detailAllSize.trim() !== ""); });
   if(!adaQty){
     ofTampilkanError("Isi jumlah (qty) minimal untuk 1 ukuran di salah satu item.");
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
     return;
   }
 
@@ -184,7 +240,7 @@ async function ofSubmitOrder(){
   }catch(errBaca2){
     ofTampilkanError(errBaca2.message || "Gagal membaca file.");
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
     return;
   }
 
@@ -202,14 +258,14 @@ async function ofSubmitOrder(){
     if(!OF_ID_TOKEN){
       ofTampilkanError("Silakan login dengan Google terlebih dahulu.");
       btn.disabled = false;
-      btn.textContent = "Kirim Order";
+      btn.textContent = "Kirim order";
       return;
     }
     // Kalau yang login STAFF, dia WAJIB pilih klien yang diwakili dulu.
     if(OF_IS_STAFF && !OF_ID_KLIEN_DIPILIH){
-      ofTampilkanError("Pilih dulu klien yang diwakili di bagian MODE STAFF.");
+      ofTampilkanError("Pilih dulu klien yang diwakili.");
       btn.disabled = false;
-      btn.textContent = "Kirim Order";
+      btn.textContent = "Kirim order";
       return;
     }
   } else {
@@ -220,7 +276,7 @@ async function ofSubmitOrder(){
     if(!payload.namaPerusahaanBaru || !payload.noWaBaru){
       ofTampilkanError("Nama Perusahaan/Brand dan No WhatsApp wajib diisi.");
       btn.disabled = false;
-      btn.textContent = "Kirim Order";
+      btn.textContent = "Kirim order";
       return;
     }
   }
@@ -231,14 +287,15 @@ async function ofSubmitOrder(){
 
   fetch(OF_API_URL, {
     method: "POST",
-    body: JSON.stringify({ idToken: OF_ID_TOKEN, action: "submitOrderRequest", payload: payload, idKlienDipilih: (OF_IS_STAFF ? OF_ID_KLIEN_DIPILIH : "") })
+    // Klien baru dikirim tanpa akun, juga kalau sebelum pindah pilihan ia sempat masuk dengan Google
+    body: JSON.stringify({ idToken: (OF_JALUR === "existing" ? OF_ID_TOKEN : null), action: "submitOrderRequest", payload: payload, idKlienDipilih: (OF_JALUR === "existing" && OF_IS_STAFF ? OF_ID_KLIEN_DIPILIH : "") })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
     if(!data.success){
       ofTampilkanError(data.error || "Gagal mengirim order. Coba lagi.");
       btn.disabled = false;
-      btn.textContent = "Kirim Order";
+      btn.textContent = "Kirim order";
       return;
     }
     OF_KUNCI_KIRIM = "";
@@ -259,13 +316,13 @@ async function ofSubmitOrder(){
       el.classList.add("hidden");
     });
     document.getElementById("of-sukses").classList.remove("hidden");
-    const hero = document.getElementById("of-hero");
-    if(hero) hero.style.display = "none";
+    window.scrollTo(0, 0);
+    document.querySelector("#of-sukses h1").focus({ preventScroll: true });
   })
   .catch(function(){
     ofTampilkanError(RJD_PESAN_ORDER_TIDAK_SAMPAI);   // @P16-B: kirim ulang dari form yang sama aman
     btn.disabled = false;
-    btn.textContent = "Kirim Order";
+    btn.textContent = "Kirim order";
   });
 }
 
@@ -313,11 +370,9 @@ function ofCobaAutoLoginPortal_(){
     const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
     document.getElementById("of-login-email").textContent = payload.email || "";
   }catch(e){}
-  document.getElementById("of-step-pilih").classList.add("hidden");
-  document.getElementById("of-flow-existing").classList.remove("hidden");
   document.getElementById("of-login-box").classList.add("hidden");
   document.getElementById("of-login-info").classList.remove("hidden");
-  ofTampilkanFormUtama();
+  ofTampilkanJalur_();
   return true;
 }
 
@@ -341,3 +396,7 @@ window.onload = function(){
   // (mis. Catatan Tambahan). Yang dinamis di-bind di dalam ofTambahItem.
   rjdBindAutoGrowAll(document);
 };
+
+// Berkas ini dipasang loader sesudah markup halamannya siap, jadi rupanya dipasang di sini juga: sebelum window.onload, yang menggambar
+// tombol Google dan membuka form kalau sesi Portal Klien masih berlaku.
+ofPasangRupa_();

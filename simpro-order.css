@@ -73,17 +73,10 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 .of-nav-icon-btn:hover { color: var(--navy); border-color: rgba(23,33,52,.15); background: var(--white); }
 .of-nav-icon-btn svg { width: 16px; height: 16px; }
 
-/* ============ HERO ============ */
-#of-hero { position: relative; z-index: 1; animation: ofFadeUp 0.6s ease-out backwards; }
-#of-hero .eyebrow {
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--terra); display: inline-flex; align-items: center; gap: 10px; margin-bottom: 14px;
-}
-#of-hero .eyebrow::before, #of-hero .eyebrow::after { content: ""; width: 26px; height: 1px; background: var(--terra); }
-#of-hero h1 { font-family: 'Archivo', sans-serif; font-weight: 900; letter-spacing: -0.02em; color: var(--navy); }
-#of-hero h1 em { color: var(--terra); font-style: normal; }
-#of-hero .lead { color: var(--ink-soft); font-size: 15px; }
+/* Markup halaman datang dari template dan baru ditata ofPasangRupa_ (simpro-order.js). Sampai itu terjadi ia tidak ditampilkan, supaya form
+   lama tidak berkedip; kalau skripnya tidak pernah datang, markupnya muncul sendiri sesudah 5 detik. Aturan #of-app di bawah tidak menimpanya. */
+#of-hero, #of-app#of-app:not(.of-rupa) { animation: ofTunggu 5s step-end backwards; }
+@keyframes ofTunggu { from { visibility: hidden; } }
 @keyframes ofFadeUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
@@ -92,38 +85,9 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
 /* ============ KERANGKA KONTEN ============ */
 #of-app { position: relative; z-index: 1; animation: ofFadeUp 0.6s ease-out 0.1s backwards; }
 
-/* ---------- kartu pilih jalur ---------- */
-.of-pilih-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.of-pilih-card {
-  text-align: left; background: var(--white);
-  border: 1px solid var(--line); border-radius: 18px;
-  padding: 28px 24px; cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-  font-family: inherit;
-  animation: ofCardIn 0.5s ease-out backwards;
-}
-.of-pilih-grid > *:nth-child(1) { animation-delay: 0.05s; }
-.of-pilih-grid > *:nth-child(2) { animation-delay: 0.12s; }
 @keyframes ofCardIn {
   from { opacity: 0; transform: translateY(16px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.of-pilih-card:hover { transform: translateY(-3px); border-color: var(--terra-light); box-shadow: var(--shadow-md); }
-.of-pilih-kode { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: .1em; color: var(--terra); margin-bottom: 12px; }
-.of-pilih-card h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; color: var(--navy); }
-.of-pilih-card p { font-size: 13px; color: var(--ink-soft); }
-@media (max-width: 640px) { .of-pilih-grid { grid-template-columns: 1fr; } }
-
-.of-link-btn { background: none; border: none; padding: 0; margin-top: 14px; font-size: 13px; color: var(--terra); cursor: pointer; font-family: inherit; display: block; margin-left: auto; margin-right: auto; }
-.of-link-btn:hover { text-decoration: underline; }
-
-/* ---------- kartu login ---------- */
-#of-login-box {
-  text-align: center; padding: 44px 28px;
-  background: var(--white); border: 1px solid var(--line);
-  border-radius: 20px; box-shadow: var(--shadow-lg);
-  animation: ofCardEntrance 0.6s cubic-bezier(.34,1.56,.64,1) backwards;
 }
 @keyframes ofCardEntrance {
   from { opacity: 0; transform: scale(0.94) translateY(20px); }
@@ -341,22 +305,7 @@ textarea.rjd-autogrow { resize: none; min-height: 88px; overflow-y: hidden; line
 }
 .of-add-item-btn:hover { border-color: var(--terra); background: rgba(189,67,53,.05); }
 
-/* ---------- tombol kirim ---------- */
-#of-submit-btn {
-  font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 15px;
-  color: var(--white); background: var(--navy); border: none;
-  border-radius: 9999px; padding: 15px 24px; cursor: pointer;
-  transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
-  box-shadow: var(--shadow-md);
-}
-#of-submit-btn:hover { transform: translateY(-2px); opacity: .92; box-shadow: var(--shadow-lg); }
-
-/* ---------- kartu sukses ---------- */
-#of-sukses {
-  animation: ofCardEntrance 0.6s cubic-bezier(.34,1.56,.64,1) backwards;
-  border-radius: 20px !important; box-shadow: var(--shadow-lg) !important;
-}
-#of-sukses h3 { color: var(--navy); font-weight: 800; }
+/* ---------- tanda terkirim ---------- */
 .of-sukses-check {
   width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 50%;
   background: #E3EFE6; color: #2C6B3F;
@@ -377,17 +326,6 @@ textarea.rjd-autogrow { resize: none; min-height: 88px; overflow-y: hidden; line
   .of-header { padding: 0 18px; }
   .of-form-section, .of-item-card { padding: 18px 18px; }
 }
-
-.of-pilih-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.of-pilih-card{text-align:left;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:26px 22px;cursor:pointer;transition:box-shadow .15s,border-color .15s;box-shadow:0 1px 3px rgba(20,33,61,.05),0 2px 8px rgba(20,33,61,.04);font-family:inherit}
-.of-pilih-card:hover{border-color:var(--thread);box-shadow:0 2px 6px rgba(20,33,61,.08),0 4px 16px rgba(20,33,61,.07)}
-.of-pilih-kode{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.1em;color:var(--thread);margin-bottom:10px}
-.of-pilih-card h3{font-size:17px;font-weight:800;margin-bottom:6px}
-.of-pilih-card p{font-size:13px;color:var(--ink-soft)}
-@media (max-width:640px){.of-pilih-grid{grid-template-columns:1fr}}
-
-.of-link-btn{background:none;border:none;padding:0;margin-top:14px;font-size:13px;color:var(--thread);cursor:pointer;font-family:inherit;display:block;margin-left:auto;margin-right:auto}
-.of-link-btn:hover{text-decoration:underline}
 
 .of-form-section{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
 .of-form-section h4{font-family:'Archivo',sans-serif;font-weight:800;font-size:14.5px;margin-bottom:14px;color:var(--ink)}

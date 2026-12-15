@@ -1748,7 +1748,7 @@ function ofTambahItem(containerId, prefill, opsi){
     '<div class="of-size-pilih">' +
       '<div class="of-size-preset">' +
         Object.keys(OF_SIZE_PRESET).map(function(p){
-          return '<button class="of-size-preset-btn" onclick="ofPakaiPreset(\'' + id + '\', \'' + p + '\')" type="button">' + p + '</button>';
+          return '<button class="of-size-preset-btn" data-preset="' + p + '" onclick="ofPakaiPreset(\'' + id + '\', \'' + p + '\')" type="button">' + p + '</button>';
         }).join("") +
       '</div>' +
       // Mode ANGKA (Anak 0-12) disembunyikan dari deretan centang: ukurannya
@@ -2829,7 +2829,7 @@ function ofTandaiPresetAktif_(card){
   const modeEl = card.querySelector(".of-f-preset");
   const mode = modeEl ? modeEl.value : "";
   card.querySelectorAll(".of-size-preset-btn").forEach(function(btn){
-    const nama = btn.textContent.trim();
+    const nama = btn.dataset.preset;   // bukan tulisannya: form order (ofrSusunItem_) menamai tombolnya sendiri
     const daftar = OF_SIZE_PRESET[nama] || [];
     const sama = OF_PRESET_ANGKA[nama]
       ? (mode === nama)
@@ -3115,8 +3115,8 @@ function lpTutupPreviewOrder(){
    Bedanya: langkah "pilih jalur (klien terdaftar / baru)" dan login Google
    DILEWATI, karena klien di portal sudah pasti terdaftar & sudah login --
    identitasnya diambil dari sesi portal (idToken), sama seperti fitur lain.
-   Halaman /p/order.html TETAP ADA & tidak berubah: dia melayani calon klien
-   BARU (belum punya akun, belum bisa masuk portal) dan mode staff. */
+   Halaman /p/order.html TETAP ADA: dia melayani calon klien BARU (belum punya
+   akun, belum bisa masuk portal) dan mode staff. Rupanya sama (ofrPasang_). */
 function lpBukaFormOrderBaru(ev){
   if(ev && ev.preventDefault) ev.preventDefault();
 
@@ -3140,34 +3140,28 @@ function lpBukaFormOrderBaru(ev){
     '<div class="lp-edit-modal">' +
       '<div class="lp-edit-modal-head">' +
         '<div><div class="lp-edit-modal-title">Ajukan Order Baru</div>' +
-        '<div class="lp-edit-modal-sub">Isi rencana produksi Anda</div></div>' +
-        '<button class="lp-edit-close" onclick="lpTutupFormOrderBaru()" type="button">&#10005;</button>' +
+        '<div class="lp-edit-modal-sub">Cukup isi yang bertanda wajib.</div></div>' +
+        '<button class="lp-edit-close" onclick="ofrTutupTanya_(\'lp-order-overlay\', lpTutupFormOrderBaru)" type="button" aria-label="Tutup">&#10005;</button>' +
       '</div>' +
       '<div class="lp-edit-modal-body">' +
         bannerStaff +
-        '<div id="lp-order-items"></div>' +
-        '<button class="of-add-item-btn" onclick="ofTambahItem(\'lp-order-items\')" type="button">+ ITEM</button>' +
-        '<div class="of-form-section" style="margin-top:4px">' +
-          '<h4>Detail Pengiriman</h4>' +
-          '<label style="display:block">Target Tanggal Kirim <span class="of-hint-akhir">(deadline akhir)</span><input type="date" id="lp-order-target"/></label>' +
-          '<div class="of-jadwal-wrap">' +'<div class="of-jadwal-lbl">Jadwal Kirim Bertahap (opsional -- isi kalau pengiriman dipecah)</div>' +'<div class="of-jadwal" id="lp-order-jadwal"></div>' +'<button class="of-jadwal-add" onclick="ofTambahBarisJadwal_(\'lp-order-jadwal\')" type="button">+ Tambah Tahap</button>' +'</div>' +
-          '<div class="of-jadwal-wrap">' +'<div class="of-jadwal-lbl">Kain Dari Klien (opsional -- kain yang Anda kirim ke RJD)</div>' +'<div id="lp-order-kaink"></div>' +'<button class="of-jadwal-add" onclick="ofTambahBarisKainKlien_(\'lp-order-kaink\')" type="button">+ Tambah Kain</button>' +'</div>' +
-          '<label style="display:block;margin-top:14px">Catatan Tambahan' +
-            '<textarea id="lp-order-catatan" class="rjd-autogrow" rows="2" placeholder="Contoh: desain menyusul, warna bisa disesuaikan stok kain, dll"></textarea></label>' +
-          '<label style="display:block;margin-top:14px">File Lainnya (opsional, misal size pack, foto referensi umum)' +
-            '<input type="file" id="lp-order-file-lainnya" multiple="multiple"/></label>' +
+        '<div class="of-r-isi">' +
+          '<div id="lp-order-items"></div>' +
+          '<div class="of-form-section"><input type="date" id="lp-order-target"/><div class="of-jadwal" id="lp-order-jadwal"></div><div id="lp-order-kaink"></div>' +
+            '<textarea id="lp-order-catatan" class="rjd-autogrow" rows="2"></textarea><input type="file" id="lp-order-file-lainnya" multiple="multiple"/></div>' +
         '</div>' +
-        '<div class="hidden lp-order-error" id="lp-order-error"></div>' +
       '</div>' +
-      '<div class="lp-edit-modal-foot">' +
-        '<button class="lp-edit-cancel" onclick="lpTutupFormOrderBaru()" type="button">Batal</button>' +
-        '<button class="lp-edit-save" id="lp-order-submit-btn" onclick="lpKirimOrderBaru()" type="button">Kirim Order</button>' +
+      '<div class="lp-edit-modal-foot of-r-bar">' +
+        '<div class="hidden of-r-galat" id="lp-order-error" role="alert"></div>' +
+        '<button class="lp-edit-cancel" onclick="ofrTutupTanya_(\'lp-order-overlay\', lpTutupFormOrderBaru)" type="button">Batal</button>' +
+        '<button id="lp-order-submit-btn" onclick="lpKirimOrderBaru()" type="button">Kirim order</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
   document.body.style.overflow = "hidden";
   ofTambahItem("lp-order-items"); // mulai dengan 1 ITEM kosong
   rjdBindAutoGrowAll(overlay);
+  ofrPasang_(overlay, { items: "lp-order-items", tanggal: "lp-order-target", jadwal: "lp-order-jadwal", kaink: "lp-order-kaink", catatan: "lp-order-catatan", berkas: "lp-order-file-lainnya", galat: "lp-order-error", tombol: "lp-order-submit-btn" });
   // Muat daftar artikel tersimpan klien ini buat autofill kartu ITEM.
   // HARUS sebelum `return false` -- pernah keliru ditaruh sesudahnya, jadi
   // kode mati yang tidak pernah jalan & selektornya tidak pernah muncul.
@@ -3222,7 +3216,7 @@ function rjdPesanOrderSudahTercatat_(id){
 /* Jaringan putus: pesan yang menyuruh KIRIM LAGI, bukan "periksa dulu" -- dengan kunci kirim,
    kiriman ulang dari form yang sama justru jalan yang aman (plafon kuncinya 10 menit di server). */
 var RJD_PESAN_ORDER_TIDAK_SAMPAI = "Jawaban server tidak sampai ke layar -- order MUNGKIN sudah tercatat. " +
-  "Tekan Kirim Order lagi tanpa menutup halaman/form ini: kiriman ulang dari isian yang sama dalam 10 menit " +
+  "Tekan Kirim order lagi tanpa menutup halaman/form ini: kiriman ulang dari isian yang sama dalam 10 menit " +
   "tidak akan tercatat dua kali.";
 
 function lpOrderBaruError_(pesan){
@@ -3246,19 +3240,19 @@ async function lpKirimOrderBaru(){
     const mslh = ofCekItemBelumLengkap_("lp-order-items");
     if(mslh.length){
       lpOrderBaruError_("Ada item yang belum lengkap dan TIDAK akan tersimpan:\n\n- " + mslh.join("\n- "));
-      btn.disabled = false; btn.textContent = "Kirim Order";
+      btn.disabled = false; btn.textContent = "Kirim order";
       return;
     }
     items = await ofKumpulkanItemsAsync("lp-order-items");
   }catch(errBaca){
     lpOrderBaruError_(errBaca.message || "Gagal membaca file.");
-    btn.disabled = false; btn.textContent = "Kirim Order";
+    btn.disabled = false; btn.textContent = "Kirim order";
     return;
   }
 
   if(!items.length){
     lpOrderBaruError_("Isi minimal 1 item (Artikel & Warna wajib diisi) dengan minimal 1 ukuran.");
-    btn.disabled = false; btn.textContent = "Kirim Order";
+    btn.disabled = false; btn.textContent = "Kirim order";
     return;
   }
   var adaQty = items.some(function(it){
@@ -3266,7 +3260,7 @@ async function lpKirimOrderBaru(){
   });
   if(!adaQty){
     lpOrderBaruError_("Isi jumlah (qty) minimal untuk 1 ukuran di salah satu item.");
-    btn.disabled = false; btn.textContent = "Kirim Order";
+    btn.disabled = false; btn.textContent = "Kirim order";
     return;
   }
 
@@ -3276,7 +3270,7 @@ async function lpKirimOrderBaru(){
     fileLainnyaList = await ofBacaBanyakFileSebagaiBase64_(inp ? inp.files : null);
   }catch(e2){
     lpOrderBaruError_(e2.message || "Gagal membaca file.");
-    btn.disabled = false; btn.textContent = "Kirim Order";
+    btn.disabled = false; btn.textContent = "Kirim order";
     return;
   }
 
@@ -3324,12 +3318,12 @@ async function lpKirimOrderBaru(){
       }
     } else {
       lpOrderBaruError_(data.error || "Gagal mengirim order.");
-      btn.disabled = false; btn.textContent = "Kirim Order";
+      btn.disabled = false; btn.textContent = "Kirim order";
     }
   })
   .catch(function(){
     lpOrderBaruError_(RJD_PESAN_ORDER_TIDAK_SAMPAI);   // @P16-B: kirim ulang dari form yang sama aman
-    btn.disabled = false; btn.textContent = "Kirim Order";
+    btn.disabled = false; btn.textContent = "Kirim order";
   });
 }
 
@@ -3345,7 +3339,7 @@ function lpBukaEditOrder(idOrderRequest){
   // tersimpan (pola sama dengan "Foto tersimpan" di tiap Warna).
   var thumbsFile = rjdBuildThumbHtml_(g.urlFileLainnya, "\uD83D\uDCCE", "File");
   var fileLamaHtml = thumbsFile
-    ? '<div class="of-foto-lama" style="margin-top:14px"><div class="of-foto-lama-lbl">File tersimpan</div>' +
+    ? '<div class="of-foto-lama"><div class="of-foto-lama-lbl">File tersimpan</div>' +
       '<div class="rjd-thumb-row">' + thumbsFile + '</div></div>'
     : '';
 
@@ -3357,37 +3351,29 @@ function lpBukaEditOrder(idOrderRequest){
       '<div class="lp-edit-modal-head">' +
         '<div><div class="lp-edit-modal-title">Edit Order</div>' +
         '<div class="lp-edit-modal-sub">' + rjdEscapeHtml_(g.idOrderRequest) + '</div></div>' +
-        '<button class="lp-edit-close" onclick="lpTutupEditOrder()" type="button">&#10005;</button>' +
+        '<button class="lp-edit-close" onclick="ofrTutupTanya_(\'lp-edit-overlay\', lpTutupEditOrder)" type="button" aria-label="Tutup">&#10005;</button>' +
       '</div>' +
       '<div class="lp-edit-modal-body">' +
-        '<div id="lp-edit-items"></div>' +
-        '<button class="of-add-item-btn" onclick="ofTambahItem(\'lp-edit-items\')" type="button">+ ITEM</button>' +
-        '<div class="of-form-section" style="margin-top:4px">' +
-          '<h4>Detail Pengiriman</h4>' +
-          '<label style="display:block">Target Tanggal Kirim' +
+        '<div class="of-r-isi">' +
+          '<div id="lp-edit-items"></div>' +
+          '<div class="of-form-section">' +
             // WAJIB input type="date" (bukan teks). g.targetTanggalKirim itu sudah
             // diformat buat tampilan ("22 Agustus 2026") -- kalau dipakai di input
             // teks lalu disimpan balik, kolom tanggal di sheet keisi TEKS dan
             // Deadline Pengiriman di SD Purchase Order jadi "tidak valid".
             // Pakai versi ISO dari backend (targetTanggalKirimIso).
-            '<input type="date" id="lp-edit-target" value="' + rjdEscapeHtml_(rjdTanggalKeIso_(g)) + '"/></label>' +
-          '<div class="of-jadwal-wrap">' +
-            '<div class="of-jadwal-lbl">Jadwal Kirim Bertahap (opsional -- isi kalau pengiriman dipecah)</div>' +
-            '<div class="of-jadwal" id="lp-edit-jadwal"></div>' +
-            '<button class="of-jadwal-add" onclick="ofTambahBarisJadwal_(\'lp-edit-jadwal\')" type="button">+ Tambah Tahap</button>' +
+            '<input type="date" id="lp-edit-target" value="' + rjdEscapeHtml_(rjdTanggalKeIso_(g)) + '"/>' +
+            '<div class="of-jadwal" id="lp-edit-jadwal"></div><div id="lp-edit-kaink"></div>' +
+            '<textarea id="lp-edit-catatan-klien" class="rjd-autogrow" rows="2">' + rjdEscapeHtml_(g.catatanKlien || "") + '</textarea>' +
+            '<input type="file" id="lp-edit-file-lainnya" multiple="multiple"/>' +
           '</div>' +
-            '<div class="of-jadwal-wrap">' +'<div class="of-jadwal-lbl">Kain Dari Klien (opsional -- kain yang Anda kirim ke RJD)</div>' +'<div id="lp-edit-kaink"></div>' +'<button class="of-jadwal-add" onclick="ofTambahBarisKainKlien_(\'lp-edit-kaink\')" type="button">+ Tambah Kain</button>' +'</div>' +
-          '<label style="display:block;margin-top:14px">Catatan Tambahan' +
-            '<textarea id="lp-edit-catatan-klien" class="rjd-autogrow" rows="2">' + rjdEscapeHtml_(g.catatanKlien || "") + '</textarea></label>' +
-          fileLamaHtml +
-          '<label style="display:block;margin-top:14px"><span id="lp-edit-file-lbl">File Lainnya (opsional, misal size pack, foto referensi umum)</span>' +
-            '<input type="file" id="lp-edit-file-lainnya" multiple="multiple"/></label>' +
+          '<div class="lp-edit-note-info">Harga ditentukan admin, tidak bisa diubah dari sini.</div>' +
         '</div>' +
-        '<div class="lp-edit-note-info">Harga ditentukan admin saat proofing &#8212; tidak bisa diubah dari sini. Foto desain yang sudah ada tetap tersimpan.</div>' +
       '</div>' +
-      '<div class="lp-edit-modal-foot">' +
-        '<button class="lp-edit-cancel" onclick="lpTutupEditOrder()" type="button">Batal</button>' +
-        '<button class="lp-edit-save" id="lp-edit-save-btn" onclick="lpSimpanEditOrder(\'' + rjdAttrJs_(g.idOrderRequest) + '\')" type="button">Simpan Perubahan</button>' +
+      '<div class="lp-edit-modal-foot of-r-bar">' +
+        '<div class="hidden of-r-galat" id="lp-edit-error" role="alert"></div>' +
+        '<button class="lp-edit-cancel" onclick="ofrTutupTanya_(\'lp-edit-overlay\', lpTutupEditOrder)" type="button">Batal</button>' +
+        '<button id="lp-edit-save-btn" onclick="lpSimpanEditOrder(\'' + rjdAttrJs_(g.idOrderRequest) + '\')" type="button">Simpan perubahan</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
@@ -3396,11 +3382,8 @@ function lpBukaEditOrder(idOrderRequest){
   ofMuatMasterArtikel_(g.idKlien || null);
   ofRenderJadwalKirim_("lp-edit-jadwal", g.jadwalKirim);
   ofRenderKainKlien_("lp-edit-kaink", g.kainDariKlien);
-  if(thumbsFile){
-    var lblFile = document.getElementById("lp-edit-file-lbl");
-    if(lblFile) lblFile.textContent = "Ganti File Lainnya (opsional -- kalau diisi, file tersimpan di atas akan DIGANTI)";
-  }
   rjdBindAutoGrowAll(overlay);
+  ofrPasang_(overlay, { items: "lp-edit-items", tanggal: "lp-edit-target", jadwal: "lp-edit-jadwal", kaink: "lp-edit-kaink", catatan: "lp-edit-catatan-klien", berkas: "lp-edit-file-lainnya", galat: "lp-edit-error", tombol: "lp-edit-save-btn", simpan: true, berkasLama: fileLamaHtml });
 }
 
 function lpTutupEditOrder(){
@@ -3409,7 +3392,11 @@ function lpTutupEditOrder(){
   document.body.style.overflow = "";
 }
 
+/** Pesan gagal Edit Order di bilah tombolnya; teks kosong = disembunyikan. */
+function lpGalatEdit_(teks){ const e = document.getElementById("lp-edit-error"); if(e){ e.textContent = teks; e.classList.toggle("hidden", !teks); } }
+
 async function lpSimpanEditOrder(idOrderRequest){
+  lpGalatEdit_("");
   const btn = document.getElementById("lp-edit-save-btn");
   if(btn){ btn.disabled = true; btn.textContent = "Menyimpan..."; }
 
@@ -3420,28 +3407,28 @@ async function lpSimpanEditOrder(idOrderRequest){
   try{
     const mslh = ofCekItemBelumLengkap_("lp-edit-items");
     if(mslh.length){
-      alert("Ada item yang belum lengkap dan TIDAK akan tersimpan:\n\n- " + mslh.join("\n- "));
-      if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+      lpGalatEdit_("Ada item yang belum lengkap dan TIDAK akan tersimpan:\n\n- " + mslh.join("\n- "));
+      if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
       return;
     }
     items = await ofKumpulkanItemsAsync("lp-edit-items");
   }catch(errBaca){
-    alert(errBaca.message || "Gagal membaca file.");
-    if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+    lpGalatEdit_(errBaca.message || "Gagal membaca file.");
+    if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
     return;
   }
 
   if(!items.length){
-    alert("Isi minimal 1 item (Artikel & Warna wajib) dengan minimal 1 ukuran.");
-    if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+    lpGalatEdit_("Isi minimal 1 item (Artikel & Warna wajib) dengan minimal 1 ukuran.");
+    if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
     return;
   }
   const adaQty = items.some(function(it){
     return Object.keys(it.sizeQty).length > 0 || (it.detailAllSize && it.detailAllSize.trim() !== "");
   });
   if(!adaQty){
-    alert("Isi jumlah (qty) minimal untuk 1 ukuran.");
-    if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+    lpGalatEdit_("Isi jumlah (qty) minimal untuk 1 ukuran.");
+    if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
     return;
   }
 
@@ -3450,8 +3437,8 @@ async function lpSimpanEditOrder(idOrderRequest){
     const inpFile = document.getElementById("lp-edit-file-lainnya");
     fileLainnyaList = await ofBacaBanyakFileSebagaiBase64_(inpFile ? inpFile.files : null);
   }catch(e2){
-    alert(e2.message || "Gagal membaca file.");
-    if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+    lpGalatEdit_(e2.message || "Gagal membaca file.");
+    if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
     return;
   }
 
@@ -3479,13 +3466,13 @@ async function lpSimpanEditOrder(idOrderRequest){
         lpFetchProfilDanOrderan(window.LP_PROFIL_ID_KLIEN_SAAT_INI || null);
       }
     } else {
-      alert(data.error || "Gagal menyimpan perubahan.");
-      if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+      lpGalatEdit_(data.error || "Gagal menyimpan perubahan.");
+      if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
     }
   })
   .catch(function(){
-    alert("Gagal menghubungi server. Coba lagi.");
-    if(btn){ btn.disabled = false; btn.textContent = "Simpan Perubahan"; }
+    lpGalatEdit_("Gagal menghubungi server. Coba lagi.");
+    if(btn){ btn.disabled = false; btn.textContent = "Simpan perubahan"; }
   });
 }
 
@@ -9161,6 +9148,336 @@ function rjdTabKartuRoda_(deret) {
     if (d < 0 ? deret.scrollLeft <= 0 : deret.scrollLeft >= sisa - 1) return;
     e.preventDefault(); deret.scrollLeft += d;
   }, { passive: false });
+}
+
+
+/* ============================================================
+ * RUPA FORM ORDER (web v537, keputusan Femri 16 Des 2026: "B ditambah langkah Periksa, Portal Klien ikut berubah")
+ * ============================================================
+ * Dipakai tiga tempat: halaman Form Order (simpro-order.js), modal Ajukan Order Baru, dan modal Edit Order di Portal Klien.
+ * ofTambahItem dan kawan-kawannya tetap MEMBUAT semua isian; di sini isian itu hanya DITATA: satu tab per produk, ukuran per jenis, satu
+ * kartu per warna, tambahan dilipat, pengiriman satu kartu, lalu langkah Periksa sebelum tombol kirim. Tidak ada isian yang dibuat,
+ * dihapus, atau diganti namanya, jadi ofKumpulkanItemsAsync, ofKumpulkanJadwalKirim_, dan ofKumpulkanKainKlien_ mengirim data yang sama
+ * (jalan237 A membandingkannya utuh dengan rekaman v536). Yang tersembunyi tetap di halaman, jadi tetap terkirim.
+ * Tiap tempat memasang dirinya lewat ofrPasang_(akar, o):
+ *   o.items, tanggal, jadwal, kaink, catatan, berkas, galat, tombol = id elemen yang sudah ada (tombol = tombol kirimnya sendiri)
+ *   o.siapa() -> { kurang: [{ teks, el }], baris: [[label, isi], ...] }   pemesan; boleh tidak ada (portal: sudah masuk)
+ *   o.tampil() -> formnya sedang dipakai atau belum; o.pernah() -> boleh menawarkan "pernah dipesan"; o.simpan = true untuk Edit Order; o.berkasLama = HTML berkas tersimpan
+ * Yang sengaja TIDAK ikut: modal proofing staf (#om-proofing-items, ada kolom harga) dan form Edit PO (dbepSusun_). Keduanya di luar
+ * .of-rupa, jadi gaya dan susunannya tidak tersentuh. Gayanya: "RUPA FORM ORDER" di simpro-global.css.
+ * ============================================================ */
+const OFR_PANAH = DBEP_GARIS_('<path d="M6 9l6 6 6-6"/>', "of-r-panah");
+const OFR_PRESET = { "S-XL": "S–XL", "S-3XL": "S–3XL", "XS-5XL": "Semua", "Anak 0-12": "0 sampai 12", "Anak 5-15+": "5 sampai 15+" };   // nama di layar; kuncinya tetap di data-preset
+const OFR_BARIS = { tahap: ".of-jadwal-baris", titip: ".of-kaink-baris", kain: ".of-komposisi-baris", aksesoris: ".of-aks-baris", chart: ".of-sc-baris" };
+const OFR_KOLOM = {
+  kain: { ".of-td-kmp-nama": ["Nama kain", "mis. Brokat"], ".of-td-kmp-kons": ["Pemakaian per pcs", "mis. 1,2"], ".of-td-kmp-satuan": ["Satuan"] },
+  aksesoris: { ".of-td-kmp-nama": ["Nama aksesoris", "mis. Kancing"], ".of-td-kmp-kons": ["Jumlah per pcs", "mis. 6"], ".of-td-kmp-satuan": ["Satuan"], ".of-td-aks-ket": ["Keterangan", "opsional"] },
+  chart: { ".of-td-sc-nama": ["Bagian yang diukur", "mis. Lingkar dada"] }
+};
+const OFR_MEDAN = {
+  tahap: { ".of-f-jadwal-tgl": "Tanggal kirim", ".of-f-jadwal-qty": "Jumlah pcs", ".of-f-jadwal-ket": "Keterangan" },
+  titip: { ".of-f-kk-nama": "Nama kain", ".of-f-kk-warna": "Warna", ".of-f-kk-jml": "Jumlah", ".of-f-kk-satuan": "Satuan", ".of-f-kk-tgl": "Perkiraan tiba", ".of-f-kk-ket": "Keterangan" }
+};
+function ofrEl_(html) { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
+function ofrNilai_(w, s) { const f = w.querySelector(s); return f ? f.value.trim() : ""; }
+function ofrSemua_(w, s) { return [].map.call(w.querySelectorAll(s), function (f) { return f.value.trim(); }).filter(Boolean); }
+function ofrTanggal_(iso) { const p = String(iso || "").split("-"), b = RJD_BULAN_INDO[p[1] - 1]; return p.length === 3 && b ? Number(p[2]) + " " + b.charAt(0).toUpperCase() + b.slice(1) + " " + p[0] : ""; }
+function ofrKartu_(akar) { return [].slice.call(document.getElementById(akar.__ofr.items).querySelectorAll(".of-item-card")); }
+/** Tulisan label diganti, isiannya simpul yang sama. */
+function ofrLabel_(f, teks, wajib) {
+  const l = f.closest("label"); if (!l) return;
+  [].slice.call(l.childNodes).forEach(function (n) { if (n !== f) n.remove(); });
+  l.className = "of-r-medan"; l.removeAttribute("style"); l.prepend(ofrEl_("<span>" + teks + (wajib ? " <em>wajib</em>" : "") + "</span>"));
+}
+function ofrLipat_(kunci, judul, isi) {
+  const d = ofrEl_('<details class="of-r-lipat" data-lipat="' + kunci + '"><summary><span>' + judul + '</span><em></em>' + OFR_PANAH + '</summary><div></div></details>');
+  isi.forEach(function (e) { if (e) d.lastElementChild.appendChild(e); });
+  return d;
+}
+function ofrBarisBaru_(akar, kunci, kartu) {
+  const o = akar.__ofr;
+  if (kunci === "tahap") ofTambahBarisJadwal_(o.jadwal); else if (kunci === "titip") ofTambahBarisKainKlien_(o.kaink);
+  else if (kunci === "kain") ofTambahBarisKomposisi_(kartu.id); else if (kunci === "aksesoris") ofTambahBarisAksesoris_(kartu.id);
+  else if (kunci === "chart") ofTambahBarisSizeChart_(kartu.id);
+}
+
+/** Satu kartu produk, sekali saja sesudah ofTambahItem membuatnya. */
+function ofrSusunItem_(k) {
+  if (k.dataset.rupa) return; k.dataset.rupa = "1";
+  const q = function (s) { return k.querySelector(s); }, bungkus = function (s) { return q(s).closest(".of-komposisi-wrap, .of-aks-wrap"); };
+  q(".of-item-head").remove();
+  if (!ofrNilai_(k, ".of-f-artikel")) q(".of-pilihartikel-wrap").after(ofrEl_('<div class="of-r-pernah"></div>'));   // produk yang sudah terisi tidak ditawari isian lagi
+  [[".of-f-brand", "Brand", "Nama brand"], [".of-f-artikel", "Artikel", "mis. CTH 01", true], [".of-f-style", "Style", "mis. Tunik Lengan Panjang"]].forEach(function (a) { ofrLabel_(q(a[0]), a[1], a[3]); q(a[0]).placeholder = a[2]; });
+  // ukuran
+  const pilih = q(".of-size-pilih"), preset = q(".of-size-preset"), ukuran = ofrEl_('<div class="of-r-bagian"><h3>Ukuran <em>wajib</em></h3><div class="of-r-segmen" role="group" aria-label="Jenis ukuran">' +
+    [["dewasa", "Dewasa"], ["anak", "Anak"], ["all", "All size"]].map(function (j) { return '<button type="button" data-ofr="jenis" data-jenis="' + j[0] + '">' + j[1] + '</button>'; }).join("") + '</div></div>');
+  pilih.previousElementSibling.remove(); pilih.before(ukuran); ukuran.appendChild(pilih);
+  q(".of-size-cek").after(preset); preset.prepend(ofrEl_("<span>Pilih sekaligus:</span>"));
+  preset.querySelectorAll("button").forEach(function (b) { b.textContent = OFR_PRESET[b.dataset.preset] || b.dataset.preset; });
+  // warna dan jumlah
+  const warna = q(".of-warna-wrap"); warna.className = "of-warna-wrap of-r-bagian";
+  q(".of-warna-lbl-baris").replaceWith(ofrEl_('<div class="of-r-lebur"><h3>Warna dan jumlah <em>wajib</em></h3><span class="of-r-jumlah"></span></div>'), ofrEl_('<p class="of-r-ket of-r-belum">Pilih ukurannya dulu, kotak jumlahnya muncul di sini.</p>'));
+  q(".of-add-warna-btn").textContent = "+ Tambah warna";
+  // tambahan: dilipat, urutannya yang paling sering diisi dulu
+  const kain = bungkus(".of-kmp-tabel"), aks = bungkus(".of-aks-tabel"), chart = bungkus(".of-sc-tabel"), detail = q(".of-item-detail"), foto = q(".of-f-gambar"), catatan = q(".of-f-catatanitem");
+  [kain, aks, chart].forEach(function (w) { w.className = "of-r-tabel"; w.querySelectorAll(".of-komposisi-lbl, .of-komposisi-hint").forEach(function (x) { x.remove(); }); });
+  kain.querySelector(".of-jadwal-add").textContent = "+ Tambah kain"; aks.querySelector(".of-jadwal-add").textContent = "+ Tambah aksesoris"; chart.querySelector(".of-jadwal-add").textContent = "+ Tambah bagian";
+  kain.prepend(ofrEl_('<p class="of-r-ket">Kode kain tiap warna diisi di kartu warnanya.</p>')); chart.prepend(ofrEl_('<p class="of-r-ket">Kosongkan kalau memakai ukuran standar.</p>'));
+  ofrLabel_(foto, "Boleh beberapa foto, paling besar 8 MB per foto"); ofrLabel_(catatan, "Detail yang perlu kami tahu"); catatan.placeholder = "mis. kancing kayu, resleting belakang";
+  const lipatan = ofrEl_('<div class="of-r-lipatan"></div>'), bagian = ofrEl_('<div class="of-r-bagian"><h3>Tambahan, boleh menyusul</h3></div>'); bagian.appendChild(lipatan);
+  [["foto", "Foto desain", [q(".of-f-fotolama-wrap"), foto.closest("label")]], ["catatan", "Catatan model", [catatan.closest("label")]], ["kain", "Kain dan pemakaiannya", [kain]], ["aksesoris", "Aksesoris", [aks]], ["chart", "Size chart", [chart]]]
+    .forEach(function (l) { lipatan.appendChild(ofrLipat_(l[0], l[1], l[2])); });
+  detail.replaceWith(bagian); k.appendChild(ofrEl_('<button type="button" class="of-r-teks of-r-merah" data-ofr="hapus">Hapus produk ini</button>'));
+}
+function ofrJenis_(k) {
+  const c = [].filter.call(k.querySelectorAll(".of-f-sizecek"), function (f) { return f.checked; }).map(function (f) { return f.value; });
+  if (OF_PRESET_ANGKA[k.querySelector(".of-f-preset").value]) return "anak";
+  return c.length ? (c.length === 1 && c[0] === "All Size" ? "all" : "dewasa") : k.dataset.jenis || "dewasa";   // "Anak" yang baru diketuk belum punya ukuran
+}
+/** Pindah jenis ukuran. Pilihan jenis yang ditinggalkan diingat: salah ketuk lalu kembali tidak menghapus apa pun (jumlahnya: ofrWarna_). */
+function ofrPilihJenis_(k, j) {
+  const kini = ofrJenis_(k), ingat = k.__jenis || (k.__jenis = {}); if (kini === j) return;
+  ingat[kini] = { mode: k.querySelector(".of-f-preset").value, cek: ofSizeAktif_(k) };
+  const lalu = ingat[j] || {}; k.dataset.jenis = j;
+  ofPakaiPreset(k.id, j === "all" ? "All Size" : lalu.mode || "");
+  if (j === "dewasa" && lalu.cek) { k.querySelectorAll(".of-f-sizecek").forEach(function (f) { f.checked = lalu.cek.indexOf(f.value) >= 0; }); ofGantiPreset(k.id); }
+}
+function ofrWarna_(k) {
+  const blok = k.querySelectorAll(".of-warna-blok"), tabel = k.querySelector(".of-f-warnawrap"), n = ofSizeAktif_(k).length, kain = tabel.querySelectorAll(".of-th-kain").length;
+  tabel.style.setProperty("--baris", Math.max(1, Math.ceil(n / 6) + Math.ceil(kain / 2))); k.querySelector(".of-r-belum").hidden = n > 0;
+  const jumlah = function (b) { return [].reduce.call(b.querySelectorAll(".of-f-size"), function (t, f) { return t + Math.max(0, Number(f.value) || 0); }, 0); };
+  blok.forEach(function (b) {
+    const kk = b.querySelectorAll(".of-td-kain"), akhir = b.querySelector(".of-td-total");   // kode kain sesudah jumlah per ukuran, juga untuk tombol Tab
+    if (kk.length && kk[kk.length - 1].nextElementSibling !== akhir) kk.forEach(function (td) { akhir.before(td); });
+    const ingat = b.__ingat || (b.__ingat = {}); let pulih = false;   // jumlah per ukuran: ukuran yang dilepas lalu dipilih lagi kembali dengan isinya
+    b.querySelector(".of-f-warna").placeholder = "mis. Hitam"; b.querySelector(".of-f-warna").setAttribute("aria-label", "Nama warna");
+    b.querySelectorAll(".of-f-size").forEach(function (f) {
+      const s = f.dataset.size;
+      if (!f.__ofr) { f.__ofr = true; if (f.value === "" && ingat[s]) { f.value = ingat[s]; pulih = true; } f.inputMode = "numeric"; f.placeholder = "0"; f.setAttribute("aria-label", "Jumlah ukuran " + s); f.parentNode.dataset.nama = s; }
+      ingat[s] = f.value;
+    });
+    b.querySelectorAll(".of-f-kain").forEach(function (f) { if (!f.__ofr) { f.__ofr = true; f.setAttribute("aria-label", "Kode kain " + f.dataset.slot); f.parentNode.dataset.nama = f.dataset.slot; } });
+    if (pulih) ofHitungTotalWarna_(b);
+  });
+  blok.forEach(function (b, i) {
+    let s = b.querySelector(".of-r-samakan");
+    if (!s) { s = document.createElement("tr"); s.className = "of-r-samakan"; s.innerHTML = '<td><button type="button" class="of-r-teks" data-ofr="samakan"></button></td>'; b.appendChild(s); }
+    s.hidden = !i || !n || !jumlah(blok[0]) || !!jumlah(b);
+    dbepIsi_(s.querySelector("button"), "Samakan jumlahnya dengan " + rjdEscapeHtml_(ofrNilai_(blok[0], ".of-f-warna") || "warna pertama"));
+  });
+}
+/** Nama kolom ditaruh di selnya: satu baris tabel jadi satu kelompok isian, tiap kotak membawa namanya sendiri. */
+function ofrTabel_(k) {
+  Object.keys(OFR_KOLOM).forEach(function (j) {
+    k.querySelectorAll('[data-lipat="' + j + '"] tbody tr').forEach(function (r) {
+      Object.keys(OFR_KOLOM[j]).forEach(function (s) {
+        const td = r.querySelector(s), x = OFR_KOLOM[j][s]; if (!td || td.dataset.nama) return;
+        td.dataset.nama = x[0]; const f = td.querySelector("input, select"); f.setAttribute("aria-label", x[0]); if (x[1]) f.placeholder = x[1];
+      });
+      const sz = r.querySelectorAll(".of-f-kmp-sz, .of-f-sc-nilai");
+      sz.forEach(function (f) { if (!f.parentNode.dataset.nama) { f.parentNode.dataset.nama = f.dataset.size; f.setAttribute("aria-label", "Ukuran " + f.dataset.size); if (j === "chart") f.placeholder = "cm"; } });
+      if (j !== "kain") return;
+      let b = r.querySelector(".of-r-beda"); if (!b) { b = document.createElement("td"); b.className = "of-r-beda"; b.innerHTML = '<button type="button" class="of-r-teks" data-ofr="beda">Pemakaiannya beda tiap ukuran</button>'; r.appendChild(b); }
+      if ([].some.call(sz, function (f) { return f.value; })) r.dataset.beda = "1";
+      b.hidden = !!r.dataset.beda || !sz.length;
+    });
+  });
+}
+/** Chip "pernah dipesan". Pilihannya tetap lewat <select> artikel dan ofTerapkanArtikel, jadi aturan "ketikan orang tidak ditimpa" ikut. */
+function ofrPernah_(k, boleh) {
+  const w = k.querySelector(".of-r-pernah"), asal = window.RJD_MASTER_ARTIKEL, d = (boleh && asal) || []; if (!w) return;
+  if (k.__asal !== asal) { k.__asal = asal; delete k.dataset.pernah; delete k.dataset.kabar; }   // daftar klien lain: nomornya bukan artikel yang sama
+  const nama = function (a) { return a.style || a.artikel || a.brand || ""; }, kembar = {}; d.forEach(function (a) { kembar[nama(a)] = (kembar[nama(a)] || 0) + 1; });
+  const tampil = d.length <= 7 || k.dataset.semua ? d.length : 6;
+  dbepIsi_(w, !d.length ? "" : '<span>Pernah dipesan, ketuk untuk mengisi</span><div class="of-r-pil">' + d.slice(0, tampil).map(function (a, i) {
+    return '<button type="button" data-ofr="pernah" data-n="' + i + '" aria-pressed="' + (k.dataset.pernah === String(i)) + '">' + rjdEscapeHtml_(kembar[nama(a)] > 1 ? [a.artikel, a.style].filter(Boolean).join(" · ") : nama(a)) + '</button>';
+  }).join("") + (tampil < d.length ? '<button type="button" data-ofr="semua">' + (d.length - tampil) + ' lainnya</button>' : "") + '</div>' + (k.dataset.kabar ? '<p class="of-r-ket" role="status">' + k.dataset.kabar + '</p>' : ""));
+}
+function ofrPakaiPernah_(k, n) {
+  const sel = k.querySelector(".of-f-pilihartikel"), a = (window.RJD_MASTER_ARTIKEL || [])[n]; if (!a) return;
+  k.querySelectorAll(".of-komposisi-baris, .of-aks-baris").forEach(function (r) { if (!ofrSemua_(r, "input").length) r.remove(); });   // baris kosong dari lipatan yang sempat dibuka bukan isian orang
+  sel.value = String(n); if (sel.value !== String(n)) { ofIsiPilihanArtikel_(sel); sel.value = String(n); }   // pilihan yang belum ada di <select> hilang diam-diam dan terbaca artikel pertama
+  ofTerapkanArtikel(sel); k.dataset.pernah = String(n);
+  const sama = [[".of-f-brand", a.brand], [".of-f-artikel", a.artikel], [".of-f-style", a.style]].every(function (x) { return ofrNilai_(k, x[0]) === String(x[1] || "").trim(); });
+  k.dataset.kabar = sama ? "Terisi dari order sebelumnya. Tinggal ukuran, warna, dan jumlahnya." : "Yang sudah Anda ketik tidak diganti.";
+}
+
+/** Isi satu produk seperti yang akan dikirim (aturan jumlahnya sama dengan ofKumpulkanItemsAsync + rjdTotalQtyWarna_). */
+function ofrBaca_(k, n) {
+  const label = !!OF_PRESET_ANGKA[k.querySelector(".of-f-preset").value], brand = ofrNilai_(k, ".of-f-brand"), artikel = ofrNilai_(k, ".of-f-artikel"), style = ofrNilai_(k, ".of-f-style");
+  const warna = [].map.call(k.querySelectorAll(".of-warna-blok"), function (b) {
+    const qty = {}, rinci = []; let t = 0;
+    b.querySelectorAll(".of-f-size").forEach(function (f) { const q = Number(f.value); if (q > 0) { qty[f.dataset.size] = q; t += q; rinci.push(f.dataset.size + (label ? ": " : " ") + dbepN_(q)); } });
+    const lain = label ? "" : b.dataset.detaillain || ""; rjdDetailAllSizeUrai_(lain).forEach(function (e) { rinci.push(e.label + ": " + dbepN_(e.qty)); });
+    return { blok: b, nama: ofrNilai_(b, ".of-f-warna"), jumlah: label ? t : rjdTotalQtyWarna_({ sizeQty: qty, detailAllSize: lain }), rinci: rinci, kode: [].map.call(b.querySelectorAll(".of-f-kain"), function (f) { return f.value.trim() ? f.dataset.slot + " " + f.value.trim() : ""; }).filter(Boolean) };
+  });
+  const status = { foto: k.querySelectorAll(".of-foto-item").length + k.querySelector(".of-f-gambar").files.length, catatan: ofrNilai_(k, ".of-f-catatanitem"), kain: ofrSemua_(k, ".of-f-kmp-nama").join(", "), aksesoris: ofrSemua_(k, ".of-f-aks-nama").join(", "), chart: ofBacaSizeChart_(k).length };
+  status.foto = status.foto ? status.foto + " foto" : ""; status.chart = status.chart ? status.chart + " bagian" : "";
+  return { kartu: k, nama: style || artikel || "Produk " + (n + 1), brand: brand, artikel: artikel, style: style, warna: warna, status: status, jumlah: warna.reduce(function (t, w) { return t + w.jumlah; }, 0),
+    terisi: !!(brand || artikel || style || status.foto || status.catatan || warna.some(function (w) { return w.nama || w.jumlah; })) };
+}
+function ofrBacaKirim_(akar) {
+  const o = akar.__ofr, id = function (x) { return document.getElementById(x); }, baru = id(o.berkas).files.length;
+  return { tanggal: ofrTanggal_(id(o.tanggal).value), tahap: ofKumpulkanJadwalKirim_(o.jadwal), titip: ofKumpulkanKainKlien_(o.kaink), pesan: id(o.catatan).value.trim(), berkas: baru ? baru + " file" : o.berkasLama ? "tersimpan" : "" };
+}
+/** Semua yang DITAMPILKAN dihitung ulang dari isian. Dipanggil sesudah tiap isian, ketukan, dan perubahan susunan. */
+function ofrSegar_(akar) {
+  const o = akar.__ofr; if (!o || !document.getElementById(o.items)) return;
+  const kartu = ofrKartu_(akar); kartu.forEach(ofrSusunItem_);
+  if (kartu.indexOf(o.aktif) < 0) o.aktif = kartu[Math.min(o.urut || 0, kartu.length - 1)] || null;
+  o.urut = Math.max(0, kartu.indexOf(o.aktif));
+  kartu.forEach(function (k) {
+    k.hidden = k !== o.aktif; k.lastElementChild.hidden = kartu.length < 2; ofrWarna_(k); ofrTabel_(k); ofrPernah_(k, !o.pernah || o.pernah());
+    const j = ofrJenis_(k), all = k.querySelector('.of-f-sizecek[value="All Size"]'); k.querySelector(".of-size-pilih").dataset.jenis = j;
+    k.querySelectorAll(".of-r-segmen button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.jenis === j)); });
+    k.querySelectorAll(".of-size-preset-btn").forEach(function (b) { b.setAttribute("aria-pressed", String(b.classList.contains("aktif"))); });
+    all.closest("label").hidden = !(j === "dewasa" && all.checked);   // order lama yang mencampur All Size dengan ukuran huruf: tetap terlihat dan bisa dilepas
+  });
+  const d = kartu.map(ofrBaca_), total = d.reduce(function (t, x) { return t + x.jumlah; }, 0), isi = d.filter(function (x) { return x.terisi; }), kirim = ofrBacaKirim_(akar);
+  d.forEach(function (x) {
+    x.warna.forEach(function (w) { const t = w.blok.querySelector(".of-f-totalwarna"), n = dbepN_(w.jumlah); if (t.textContent !== n) t.textContent = n; });   // termasuk ukuran lain yang tidak bisa diubah di sini
+    dbepIsi_(x.kartu.querySelector(".of-r-jumlah"), x.jumlah ? dbepN_(x.jumlah) + " pcs" : "");
+    Object.keys(x.status).forEach(function (s) { const l = x.kartu.querySelector('[data-lipat="' + s + '"] > summary > em'); dbepIsi_(l, s === "catatan" && x.status[s] ? "terisi" : rjdEscapeHtml_(x.status[s]) || "belum diisi"); });
+  });
+  const st = { tahap: kirim.tahap.length ? kirim.tahap.length + " tahap" : "", titip: kirim.titip.map(function (x) { return x.nama; }).join(", "), pesan: kirim.pesan ? "terisi" : "", berkas: kirim.berkas };
+  Object.keys(st).forEach(function (s) { dbepIsi_(akar.querySelector('.of-r-kirim [data-lipat="' + s + '"] > summary > em'), rjdEscapeHtml_(st[s]) || "belum diisi"); });
+  ["tahap", "titip"].forEach(function (j) { akar.querySelectorAll(OFR_BARIS[j]).forEach(function (r) { Object.keys(OFR_MEDAN[j]).forEach(function (s) { const f = r.querySelector(s); if (f.parentNode === r) { const l = ofrEl_('<label class="of-r-medan"><span>' + OFR_MEDAN[j][s] + '</span></label>'); f.before(l); l.appendChild(f); f.placeholder = s === ".of-f-kk-nama" ? "mis. Brokat" : s === ".of-f-kk-warna" ? "mis. Hitam" : s === ".of-f-jadwal-ket" ? "mis. Part 1" : /-ket$/.test(s) ? "opsional" : "0"; } }); }); });
+  dbepIsi_(akar.querySelector(".of-r-tab"), d.map(function (x, n) { return '<button type="button" data-ofr="tab" data-n="' + n + '" aria-pressed="' + (x.kartu === o.aktif) + '"><span>' + rjdEscapeHtml_(x.nama) + '</span>' + (x.jumlah ? ' <i>' + dbepN_(x.jumlah) + '</i>' : "") + '</button>'; }).join("") + '<button type="button" class="of-r-baru" data-ofr="produk">+ Produk</button>');
+  dbepIsi_(akar.querySelector(".of-r-total"), '<b>' + dbepN_(total) + ' pcs</b><small>' + rjdEscapeHtml_(isi.length > 1 ? isi.length + " produk" : isi.length ? isi[0].nama : "Belum ada produk") + '</small>');
+  dbepIsi_(akar.querySelector(".of-r-ringkas"), '<h2>Ringkasan</h2>' + isi.map(function (x) { return ofrPasangan_(x.nama, dbepN_(x.jumlah) + " pcs"); }).join("") + ofrPasangan_("Target kirim", kirim.tanggal || "belum diisi"));
+  akar.querySelector(".of-r-bar").hidden = !!o.tampil && !o.tampil();
+  if (o.menagih) { const kurang = ofrKurang_(akar); o.menagih = kurang.length > 0; ofrTagih_(akar, kurang); }
+  if (o.amati) o.amati.takeRecords();   // tulisan fungsi ini sendiri bukan perubahan susunan
+}
+function ofrPasangan_(a, b) { return '<div class="of-r-brs"><span>' + rjdEscapeHtml_(a) + '</span><b>' + rjdEscapeHtml_(b) + '</b></div>'; }
+
+/** Yang masih kurang, dengan isian yang dituju. Aturannya memuat semua isi ofCekItemBelumLengkap_, jadi yang lolos di sini tidak ditolak lagi di sana. */
+function ofrKurang_(akar) {
+  const o = akar.__ofr, h = o.siapa ? o.siapa().kurang.slice() : [], d = ofrKartu_(akar).map(ofrBaca_), isi = d.filter(function (x) { return x.terisi; });
+  (isi.length ? isi : d.slice(0, 1)).forEach(function (x) {
+    const k = x.kartu, awal = isi.length > 1 ? x.nama + ": " : "", tambah = function (teks, el) { h.push({ teks: awal + (awal ? teks.charAt(0).toLowerCase() + teks.slice(1) : teks), el: el }); };
+    if (!x.artikel) tambah("Artikel", k.querySelector(".of-f-artikel"));
+    const bernama = x.warna.filter(function (w) { return w.nama; });
+    if (!bernama.length && !x.jumlah) tambah("Nama warna", x.warna[0].blok.querySelector(".of-f-warna"));
+    x.warna.forEach(function (w) { if (!w.nama && w.jumlah) tambah("Nama warna untuk " + dbepN_(w.jumlah) + " pcs", w.blok.querySelector(".of-f-warna")); });
+    if (!x.jumlah) { if (!ofSizeAktif_(k).length) tambah("Ukuran", k.querySelector(".of-r-segmen")); else tambah("Jumlah per ukuran", (bernama[0] || x.warna[0]).blok.querySelector(".of-f-size")); }
+  });
+  akar.querySelectorAll(".of-r-isi input[type=file]").forEach(function (f) { [].forEach.call(f.files, function (b) { if (b.size > 8 * 1024 * 1024) h.push({ teks: "File " + b.name + " lebih besar dari 8 MB", el: f }); }); });
+  return h;
+}
+function ofrTagih_(akar, kurang) {
+  const w = akar.querySelector(".of-r-kurang"); akar.__ofr.kurang = kurang; w.hidden = !kurang.length;
+  akar.querySelectorAll(".of-r-salah").forEach(function (e) { e.classList.remove("of-r-salah"); }); kurang.forEach(function (x) { if (x.el) x.el.classList.add("of-r-salah"); });
+  dbepIsi_(w, '<b>' + (akar.__ofr.simpan ? "Belum bisa disimpan." : "Belum bisa dikirim.") + '</b> Lengkapi dulu:' + kurang.map(function (x, n) { return '<button type="button" data-ofr="kurang" data-n="' + n + '">' + rjdEscapeHtml_(x.teks) + '</button>'; }).join(""));
+}
+function ofrTinjau_(akar) {
+  const o = akar.__ofr, d = ofrKartu_(akar).map(ofrBaca_), siapa = o.siapa ? o.siapa().baris : [], kirim = ofrBacaKirim_(akar), teks = rjdEscapeHtml_;
+  const kepala = function (nama, ket, ke) { return '<div class="of-r-lebur"><div><h2>' + teks(nama) + '</h2>' + (ket ? '<p class="of-r-ket">' + teks(ket) + '</p>' : "") + '</div><button type="button" class="of-r-teks" data-ofr="ubah" data-ke="' + ke + '">Ubah<span class="of-r-sr"> ' + teks(nama) + '</span></button></div>'; };
+  const panjang = function (a, b) { return b ? '<div class="of-r-brs of-r-panjang"><span>' + teks(a) + '</span><b>' + teks(b) + '</b></div>' : ""; };
+  akar.querySelector(".of-r-periksa").innerHTML = '<div class="of-r-judul"><h1 tabindex="-1">Periksa dulu</h1><p>' + (o.simpan ? "Perubahan belum tersimpan sampai tombol Simpan perubahan ditekan." : "Order belum tercatat sampai tombol Kirim order ditekan.") + '</p></div>' +
+    d.map(function (x, n) {
+      if (!x.terisi) return "";
+      return '<section class="of-r-kartu">' + kepala(x.nama, [x.brand, x.style ? x.artikel : "", dbepN_(x.jumlah) + " pcs"].filter(Boolean).join(" · "), n) + '<div>' +
+        x.warna.filter(function (w) { return w.nama; }).map(function (w) { return '<div class="of-r-wrn"><b>' + teks(w.nama) + '</b><b>' + dbepN_(w.jumlah) + '</b><span' + (w.jumlah ? "" : ' class="of-r-merah"') + '>' + (teks(w.rinci.join(" · ")) || "belum ada jumlahnya") + '</span>' + (w.kode.length ? '<span>Kain: ' + teks(w.kode.join(", ")) + '</span>' : "") + '</div>'; }).join("") +
+        panjang("Catatan model", x.status.catatan) + panjang("Foto desain", x.status.foto) + panjang("Kain", x.status.kain) + panjang("Aksesoris", x.status.aksesoris) + panjang("Size chart", x.status.chart) + '</div></section>';
+    }).join("") + '<button type="button" class="of-r-biasa of-r-lagi" data-ofr="produk">+ Tambah produk lain</button>' +
+    '<section class="of-r-kartu">' + kepala("Pengiriman", "", "kirim") + '<div>' + ofrPasangan_("Target kirim", kirim.tanggal || "belum diisi") +
+      panjang("Kirim bertahap", kirim.tahap.map(function (t) { return [ofrTanggal_(t.tanggal), t.qty ? dbepN_(t.qty) + " pcs" : "", t.keterangan].filter(Boolean).join(", "); }).join("; ")) +
+      panjang("Kain dari Anda", kirim.titip.map(function (t) { return [t.nama, t.warna, t.jumlah ? t.jumlah.toLocaleString("id-ID") + " " + t.satuan : ""].filter(Boolean).join(" "); }).join("; ")) + panjang("Catatan order", kirim.pesan) + panjang("File lain", kirim.berkas) + '</div></section>' +
+    (siapa.length ? '<section class="of-r-kartu">' + kepala("Data Anda", "", "siapa") + '<div>' + siapa.map(function (x) { return ofrPasangan_(x[0], x[1]); }).join("") + '</div></section>' : "");
+}
+function ofrLangkah_(akar, langkah) {
+  const o = akar.__ofr, p = langkah === "periksa", q = function (s) { return akar.querySelector(s); }, badan = q(".lp-edit-modal-body");
+  if (p && o.langkah !== "periksa") o.gulir = badan ? badan.scrollTop : window.scrollY;
+  o.langkah = langkah; q(".of-r-isi").hidden = p; q(".of-r-periksa").hidden = !p; q(".of-r-maju").hidden = p; q(".of-r-mundur").hidden = !p; document.getElementById(o.tombol).hidden = !p;
+  const batal = q(".lp-edit-cancel"); if (batal) batal.hidden = p;
+  document.getElementById(o.galat).classList.add("hidden"); akar.dataset.langkah = langkah;
+  const ke = p ? 0 : o.gulir || 0; if (badan) badan.scrollTop = ke; else window.scrollTo({ top: ke, behavior: "instant" });
+  if (p) q(".of-r-periksa h1").focus({ preventScroll: true });
+}
+function ofrPeriksa_(akar) {
+  const o = akar.__ofr;
+  ofrKartu_(akar).forEach(function (k) {   // baris warna yang benar-benar kosong dilepas; yang berisi tanpa nama ditagih di bawah
+    const b = [].slice.call(k.querySelectorAll(".of-warna-blok")), kosong = b.filter(function (x) { return !x.dataset.detaillain && !ofrSemua_(x, "input").length; });
+    kosong.slice(kosong.length === b.length ? 1 : 0).forEach(function (x) { x.remove(); });
+  });
+  const kurang = ofrKurang_(akar); o.menagih = kurang.length > 0; ofrTagih_(akar, kurang); ofrSegar_(akar);
+  if (kurang.length) { akar.querySelector(".of-r-kurang").scrollIntoView({ block: "center" }); return false; }
+  ofrTinjau_(akar); ofrLangkah_(akar, "periksa"); return true;
+}
+/** Ke satu isian, di mana pun ia berada: kembali dari Periksa, tab produknya dibuka, lipatannya dibuka. */
+function ofrTuju_(akar, el, atas) {
+  const o = akar.__ofr, k = el.closest(".of-item-card"), l = el.closest("details");
+  if (o.langkah === "periksa") ofrLangkah_(akar, "isi");
+  if (k) { o.aktif = k; ofrSegar_(akar); } if (l) l.open = true;
+  el.scrollIntoView({ block: atas ? "start" : "center" }); const f = el.matches("input, select, textarea") ? el : atas ? null : el.querySelector("button, input"); if (f) f.focus({ preventScroll: true });
+}
+function ofrProdukBaru_(akar) {
+  const o = akar.__ofr, kosong = ofrKartu_(akar).map(ofrBaca_).filter(function (x) { return !x.terisi; })[0];   // satu produk kosong cukup
+  if (!kosong) ofTambahItem(o.items);
+  o.aktif = kosong ? kosong.kartu : ofrKartu_(akar).pop(); ofrSegar_(akar); ofrTuju_(akar, akar.querySelector(".of-r-produk"), true);
+}
+function ofrHapusProduk_(akar, k) {
+  const x = ofrBaca_(k, ofrKartu_(akar).indexOf(k)), hapus = function () { ofHapusItem(k.id); ofrSegar_(akar); ofrTuju_(akar, akar.querySelector(".of-r-produk"), true); };
+  if (!x.terisi || typeof rjdKartu_ !== "function") { hapus(); return; }
+  rjdKartu_({ id: "of-r-hapus", judul: "Hapus " + x.nama + "?", ket: "Isian produk ini" + (x.jumlah ? ", " + dbepN_(x.jumlah) + " pcs," : "") + " akan hilang dari form.", isian: [], tombol: "Hapus produk", bahaya: true, tidak: "Batal", kirim: function () { hapus(); return Promise.resolve(true); } });
+}
+function ofrKetuk_(akar, e) {
+  const o = akar.__ofr, t = e.target.closest("[data-ofr], .of-jadwal-add, .of-add-warna-btn"); if (!t) return;
+  const a = t.dataset.ofr, k = t.closest(".of-item-card"), n = Number(t.dataset.n);
+  if (o.langkah === "periksa" && document.getElementById(o.tombol).disabled) return;   // selagi mengirim, form tidak dibuka lagi
+  if (!a || a === "baris") {   // baris baru: langsung bisa diketik (tombol lama menambahkannya sendiri lewat onclick)
+    const l = t.closest("details"), j = l ? l.dataset.lipat : ""; if (a) ofrBarisBaru_(akar, j, k); ofrSegar_(akar);
+    const r = [].slice.call((l || k).querySelectorAll(l ? OFR_BARIS[j] : ".of-warna-blok")).pop(), f = r && r.querySelector("input"); if (f) f.focus(); return;
+  }
+  if (a === "tab") o.aktif = ofrKartu_(akar)[n]; else if (a === "produk") ofrProdukBaru_(akar); else if (a === "hapus") ofrHapusProduk_(akar, k);
+  else if (a === "jenis") ofrPilihJenis_(k, t.dataset.jenis); else if (a === "pernah") ofrPakaiPernah_(k, n); else if (a === "semua") k.dataset.semua = "1"; else if (a === "beda") t.closest("tr").dataset.beda = "1";
+  else if (a === "samakan") { const b = t.closest(".of-warna-blok"), asal = k.querySelector(".of-warna-blok"); b.querySelectorAll(".of-f-size").forEach(function (f, i) { f.value = asal.querySelectorAll(".of-f-size")[i].value; }); ofHitungTotalWarna_(b); }
+  else if (a === "periksa") ofrPeriksa_(akar); else if (a === "mundur") ofrLangkah_(akar, "isi");
+  else if (a === "kurang") { if (o.kurang[n]) ofrTuju_(akar, o.kurang[n].el); }
+  else if (a === "ubah") { const ke = t.dataset.ke; ofrTuju_(akar, ke === "kirim" ? akar.querySelector(".of-r-kirim") : ke === "siapa" ? akar.querySelector(".of-r-siapa") : ofrKartu_(akar)[ke], true); }
+  ofrSegar_(akar);
+}
+function ofrPasang_(akar, o) {
+  if (!akar || akar.__ofr) return;
+  const id = function (x) { return document.getElementById(x); }, items = id(o.items), tambah = function (t) { return ofrEl_('<button type="button" class="of-jadwal-add" data-ofr="baris">+ ' + t + '</button>'); };
+  akar.__ofr = o; o.langkah = akar.dataset.langkah = "isi"; akar.classList.add("of-rupa");
+  const produk = ofrEl_('<section class="of-r-kartu of-r-produk"><div class="of-r-tab" role="group" aria-label="Produk di order ini"></div></section>'), kirim = ofrEl_('<section class="of-r-kartu of-r-kirim"><h2>Pengiriman</h2><label class="of-r-medan of-r-tanggal"><span>Target tanggal kirim</span></label><div class="of-r-lipatan"></div></section>');
+  items.before(produk); produk.appendChild(items); produk.after(kirim);
+  const lama = id(o.tanggal).closest(".of-form-section"), catatan = ofrEl_('<label class="of-r-medan"><span>Pesan untuk tim kami</span></label>'), berkas = ofrEl_('<label class="of-r-medan"><span>' + (o.berkasLama ? "File tersimpan di atas diganti kalau Anda memilih file baru" : "Mis. size pack, paling besar 8 MB per file") + '</span></label>');
+  kirim.querySelector(".of-r-tanggal").appendChild(id(o.tanggal)); id(o.catatan).placeholder = "mis. desain menyusul, warna bisa disesuaikan"; catatan.appendChild(id(o.catatan)); berkas.appendChild(id(o.berkas));
+  [["tahap", "Kirim bertahap", [id(o.jadwal), tambah("Tambah tahap")]], ["titip", "Kain dari Anda", [id(o.kaink), tambah("Tambah kain")]], ["pesan", "Catatan order", [catatan]], ["berkas", "File lain", [o.berkasLama ? ofrEl_(o.berkasLama) : null, berkas]]]
+    .forEach(function (l) { kirim.lastElementChild.appendChild(ofrLipat_(l[0], l[1], l[2])); });
+  if (lama) lama.remove();   // wadah lama di template halaman order; isiannya sudah pindah
+  const bar = akar.querySelector(".of-r-bar"), tombol = id(o.tombol), isi = akar.querySelector(".of-r-isi");
+  isi.after(ofrEl_('<div class="of-r-periksa" hidden></div>')); isi.appendChild(ofrEl_('<div class="of-r-kurang" role="alert" hidden></div>'));
+  bar.prepend(id(o.galat), ofrEl_('<div class="of-r-ringkas"></div>'), ofrEl_('<div class="of-r-total"></div>'));
+  tombol.before(ofrEl_('<button type="button" class="of-r-biasa of-r-mundur" data-ofr="mundur" hidden>Kembali</button>'), ofrEl_('<button type="button" class="of-r-utama of-r-maju" data-ofr="periksa">Periksa order</button>')); tombol.classList.add("of-r-utama"); tombol.hidden = true;
+  akar.addEventListener("click", function (e) { ofrKetuk_(akar, e); });
+  ["input", "change"].forEach(function (ev) { akar.addEventListener(ev, function (e) { const t = e.target.closest ? e.target.closest(".of-f-komposisi, .of-f-aksesoris") : null; if (t) delete t.dataset.autofill; ofrSegar_(akar); }); });   // daftar kain/aksesoris yang diubah orang tidak diganti lagi oleh chip
+  akar.addEventListener("toggle", function (e) {   // toggle tidak menggelembung, jadi ditangkap di jalan turun
+    const d = e.target; if (!d.open || !d.dataset || !d.dataset.lipat) return;
+    if (OFR_BARIS[d.dataset.lipat] && !d.querySelector(OFR_BARIS[d.dataset.lipat])) ofrBarisBaru_(akar, d.dataset.lipat, d.closest(".of-item-card"));   // lipatan kosong dibuka = satu baris siap diisi; baris kosong tidak ikut terkirim
+    d.querySelectorAll("textarea.rjd-autogrow").forEach(rjdAutoGrow);
+  }, true);
+  o.amati = new MutationObserver(function () { ofrSegar_(akar); }); o.amati.observe(items, { childList: true, subtree: true });   // kartu, warna, ukuran, dan daftar artikel yang datang belakangan
+  [o.jadwal, o.kaink].forEach(function (x) { o.amati.observe(id(x), { childList: true }); });
+  ofrSegar_(akar); o.awal = ofrSidik_(akar);
+}
+/** Sidik isian: untuk bertanya sebelum form yang sudah diisi ditutup. Baris kosong dan satuannya tidak dihitung. */
+function ofrSidik_(akar) {
+  return [].map.call(akar.querySelectorAll(".of-r-isi :is(input, select, textarea)"), function (f) {
+    if (f.type === "file") return f.files.length || ""; if (f.type === "checkbox") return f.checked ? f.value : "";
+    if (f.tagName === "SELECT") { const r = f.closest("tr, .of-kaink-baris"); return r && ofrSemua_(r, "input").length ? f.value : ""; }
+    return f.value;
+  }).filter(Boolean).join("\u0001") + "|" + akar.querySelectorAll(".of-foto-item").length;
+}
+/** Silang dan Batal. Fungsi tutupnya sendiri tetap menutup langsung (dipakai sesudah kiriman berhasil). */
+function ofrTutupTanya_(idLapis, tutup) {
+  const akar = document.getElementById(idLapis), o = akar && akar.__ofr;
+  if (!o || ofrSidik_(akar) === o.awal || typeof rjdKartu_ !== "function") { tutup(); return; }
+  rjdKartu_({ id: "of-r-tutup", judul: o.simpan ? "Tutup tanpa menyimpan?" : "Tutup tanpa mengirim?", ket: "Isian di form ini belum " + (o.simpan ? "disimpan" : "dikirim") + " dan akan hilang.", isian: [], tombol: o.simpan ? "Tutup tanpa menyimpan" : "Tutup tanpa mengirim", bahaya: true, tidak: "Kembali ke form",
+    kirim: function () { tutup(); return Promise.resolve(true); } });
 }
 
 
