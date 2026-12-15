@@ -1604,7 +1604,7 @@ const SP_FASE_PETA = [
   // "apa ada yang sudah keluar?" muncul sebelum ia membagi, bukan sesudah.
   ["loading",    "Loading",       [["bagi", "Bagi ke Line"], ["keluar", "Potongan Keluar"], ["siapkan", "Siapkan Potongan"], ["spkrekap", "SPK & Rekap"]]],
   ["sewing",     "Sewing",        [["konfpot", "Konfirmasi Potongan"], ["qcjahit", "QC Jahit"], ["setor", "Setoran ke Finishing"]]],
-  ["finishing",  "Finishing",     [["konfset", "Konfirmasi Setoran"], ["qc", "QC Finishing"], ["qcring", "Ringkasan QC"]]],
+  ["finishing",  "Finishing",     [["konfset", "Konfirmasi Setoran"], ["qc", "QC Finishing"], ["btj", "BTJ"], ["qcring", "Ringkasan QC"]]],
   // v419 (SPEC-PACKING 1C, butuh gs >= @447): Packing di antara stok dan surat jalan -- urutan kerja lantainya:
   // lihat yang siap, kemas ke plastik & karung, baru kirim.
   ["packing",    "Packing & Kirim", [["stok", "Stok Siap Kirim"], ["kemas", "Packing"], ["terkirim", "Terkirim"]]],
@@ -1790,6 +1790,7 @@ const SP_BAGIAN_TAB = {
   kemas:   ["gudang", "packing"],     // v419: cermin BAGIAN rute lantai packing (akses-role.js @447); keputusan tutup/buka/batal = peran full/admin
   terkirim: ["finishing", "gudang"],
   qcring:  "qc",
+  btj:     "qc",       // 15 Des 2026: cermin BAGIAN rute simpanBtj / batalkanBtj (akses-role.js); gudang melihat, QC yang mencatat
   // Konfirmasi terpecah dua subtab bermode (v116): sewing menerima potongan
   // dari loading, finishing menerima setoran dari sewing. Entri "konf" lama
   // pensiun bersama sakelar internalnya.
@@ -2131,6 +2132,22 @@ const SP_PANDUAN = {
        "masih ada di gudang."],
       ["Yang dikeluarkan mengurangi jumlah yang bisa dikirim",
        "Itu bukan selisih yang perlu dicari-cari nanti — itu kesepakatan."]
+    ]
+  },
+  btj: {
+    judul: "Cara mencatat BTJ",
+    isi: [
+      ["BTJ = barang yang tidak jadi dan tidak bisa diperbaiki",
+       "Yang masih bisa diperbaiki bukan BTJ: tahan dulu di QC Finishing sampai selesai."],
+      ["Dicatat supaya jumlah kiriman sama dengan hasil potong",
+       "Klien seperti PT MAS mengenakan denda kalau yang dikirim kurang dari data cutting. " +
+       "Barang yang tidak jadi tetap dikirim, di kolom sendiri, dan tidak ditagih."],
+      ["QC mencatat jumlah dan alasan, gudang yang mengirim",
+       "Sesudah dicatat di sini, BTJ muncul di form surat jalan dan saat surat jalan terbit dari packing."],
+      ["Alasannya dibaca klien",
+       "Alasan dan keterangan tercetak di surat jalan. Tulis yang jelas, mis. Cacat kain (serat putus)."],
+      ["Salah catat? Batalkan sebelum dikirim",
+       "Yang sudah ikut surat jalan baru bisa dibatalkan sesudah surat jalannya dibatalkan."]
     ]
   },
   qcring: {
@@ -2552,6 +2569,7 @@ function spSwitchTabInti_(tab) {
   if (SP_BELI_TAB[tab]) spPanelBeli_();       // v380: panel beli, sama
   if (SP_LAPORAN_TAB[tab]) spPanelLaporan_(); // v410: panel laporan, sama
   if (tab === "kemas") spPanelKemas_();        // v419: panel packing, sama
+  if (tab === "btj") spPanelBtj_();            // 15 Des 2026: panel BTJ, sama
   const SP_PANEL_ALIAS = SP_ALIAS_PANEL;
   const idPanelTujuan = "sp-panel-" + (SP_PANEL_ALIAS[tab] || tab);
   document.querySelectorAll("[id^='sp-panel-']").forEach(function (p) {
@@ -2616,6 +2634,7 @@ function spSwitchTabInti_(tab) {
   if (tab === "spkrekap") { if (!window.SP_PO) spMuatDistribusi(); return; }
   if (tab === "stok") { spMuatStok_(); return; }
   if (tab === "kemas") { spMuatKemas_(); return; }   // v419
+  if (tab === "btj") { spMuatBtj_(); return; }       // 15 Des 2026
   if (tab === "terkirim") { spMuatTerkirim_(); return; }
   if (tab === "gelar") { spMuatGelaran(); return; }
   if (tab === "riw") { spMuatRiwayat(); return; }
@@ -12652,7 +12671,9 @@ function spMuatStok_() {
         return '<tr>' +
           '<td data-label="Item"><b>' + rjdEscapeHtml_([b.artikel, b.style].filter(Boolean).join(" \u00b7 ")) + '</b>' +
             '<div class="sp-sub">' + rjdEscapeHtml_(b.warna || "-") +
-            ' &#183; lolos ' + b.totalLolos + ' &#183; terkirim ' + b.totalTerkirim + '</div></td>' +
+            ' &#183; lolos ' + b.totalLolos + ' &#183; terkirim ' + b.totalTerkirim +
+            // 15 Des 2026 (gs btj.js): selisih lolos - terkirim - siap = yang lolos QC tapi ternyata tidak jadi
+            (b.totalLolos - b.totalTerkirim - b.totalSiap > 0 ? ' &#183; BTJ ' + (b.totalLolos - b.totalTerkirim - b.totalSiap) : '') + '</div></td>' +
           sz.map(function (s) {
             const n = (b.siap && b.siap[s] !== undefined) ? b.siap[s] : "";
             return '<td data-label="' + rjdEscapeHtml_(s) + '"' +
@@ -13259,6 +13280,151 @@ function spRenderSelisih_() {
 }
 
 /* ============================================================
+ * SUBTAB BTJ -- barang tidak jadi (15 Des 2026, keputusan Femri "A, ikut saran"; butuh gs btj.js)
+ * ============================================================
+ * QC mencatat berapa potong yang tidak jadi, size apa, dan kenapa. Gudang lalu mengikutkannya di surat jalan (halaman Pengiriman, atau saat
+ * surat jalan terbit dari packing); barangnya tertulis di kertas surat jalan dan TIDAK ditagih, kecuali ditandai rusak dari kain klien.
+ * Satu simpan = satu alasan, boleh beberapa size. Kotak jumlah kosong bawaannya. Yang salah dibatalkan beralasan (bukan dihapus), dan hanya
+ * selama belum ikut surat jalan. Batas per size dihitung server; di sini angkanya dipakai untuk menandai kotak sebelum dikirim.
+ * Panel dibuat lewat JS (pola spPanelKemas_), tanpa menempel template.
+ */
+const SP_BTJ = { data: null, pesan: null, mengirim: false };
+function spPanelBtj_() {
+  let p = document.getElementById("sp-panel-btj");
+  if (p) return p;
+  const semua = document.querySelectorAll("[id^='sp-panel-']"), akhir = semua[semua.length - 1];
+  if (!akhir || !akhir.parentNode) return null;
+  p = document.createElement("div"); p.id = "sp-panel-btj"; p.className = "hidden";
+  p.innerHTML = '<div id="sp-btj-isi"></div>';
+  akhir.parentNode.insertBefore(p, akhir.nextSibling);
+  p.addEventListener("click", function (e) {
+    const t = e.target && e.target.closest ? e.target.closest("[data-btj-aksi]") : null; if (!t || t.disabled) return;
+    const aksi = t.getAttribute("data-btj-aksi");
+    if (aksi === "segarkan") spMuatBtj_();
+    if (aksi === "simpan") spBtjSimpan_(t);
+    if (aksi === "batal") spBtjBatal_(t);
+  });
+  p.addEventListener("input", spBtjHitung_);
+  p.addEventListener("change", spBtjHitung_);
+  return p;
+}
+function spBtjPesan_(teks, ok) {
+  SP_BTJ.pesan = teks ? { teks: teks, ok: !!ok } : null;
+  const el = document.getElementById("sp-btj-pesan"); if (el) { el.className = "sp-pesan " + (teks ? (ok ? "sp-kms-ok" : "sp-galat") : "hidden"); el.textContent = teks || ""; }
+}
+function spMuatBtj_(pertahankanPesan) {
+  const w = document.getElementById("sp-btj-isi"); if (!w) return;
+  if (window.SP_TAB === "btj") spSegarkanBaca_("btj");   // panel baru lahir: banner baca-saja dipasang sesudah panelnya ada (pola packing)
+  const po = window.SP_PO_AKTIF || "", esc = rjdEscapeHtml_;
+  if (!pertahankanPesan) SP_BTJ.pesan = null;
+  const urut = spMuatMulai_("spMuatBtj_");
+  if (!po) { SP_BTJ.data = null; w.innerHTML = '<div class="sp-card"><h3 class="sp-judul">Barang Tidak Jadi (BTJ)</h3><p class="sp-info">Pilih Purchase Order dulu lewat kartu di atas.</p></div>'; return; }
+  if (!SP_BTJ.data || SP_BTJ.data.idPurchaseOrder !== po) { SP_BTJ.data = null; w.innerHTML = '<div class="sp-card">' + spMuatHtml_("Memuat BTJ...") + '</div>'; }
+  spKmsPost_("getBtjPO", { idPurchaseOrder: po }).then(function (d) {
+    if (spMuatBasi_("spMuatBtj_", urut)) return;
+    SP_BTJ.data = d; spRenderBtj_();
+  }).catch(function (e) {
+    if (spMuatBasi_("spMuatBtj_", urut)) return;
+    const tetap = SP_BTJ.pesan;   // "sudah tersimpan" tidak boleh hilang hanya karena daftarnya gagal dimuat ulang
+    SP_BTJ.data = null;
+    w.innerHTML = '<div class="sp-card"><h3 class="sp-judul">Barang Tidak Jadi (BTJ)</h3>' + (tetap ? '<p class="sp-pesan ' + (tetap.ok ? "sp-kms-ok" : "sp-galat") + '">' + esc(tetap.teks) + '</p>' : '') +
+      '<p class="sp-pesan sp-galat">' + esc(e.jaringan ? e.message : "Gagal memuat BTJ: " + e.message) + '</p><button class="sp-btn-kecil sp-kms-baca" type="button" data-btj-aksi="segarkan">Coba lagi</button></div>';
+  });
+}
+function spRenderBtj_() {
+  const w = document.getElementById("sp-btj-isi"), d = SP_BTJ.data; if (!w || !d) return;
+  const esc = rjdEscapeHtml_, t = d.total || {}, sekarang = new Date();
+  const hariIni = sekarang.getFullYear() + "-" + String(sekarang.getMonth() + 1).padStart(2, "0") + "-" + String(sekarang.getDate()).padStart(2, "0");
+  const baris = (d.baris || []).map(function (b, i) {
+    return '<tr' + (b.maks > 0 ? '' : ' class="sp-btj-penuh"') + '><td><b>' + esc([b.warna, b.size].filter(Boolean).join(" · ") || "-") + '</b><div class="sp-kms-sub">' + esc(b.style || b.artikel || "") + '</div>' +
+      '<div class="sp-kms-sub sp-btj-sempit">' + (d.adaPotong ? "potong " + b.potong : "order " + b.order) + ' · lolos ' + b.lolos + ' · kirim ' + b.terkirim + (b.btj ? ' · BTJ ' + b.btj : '') + '</div></td>' +
+      '<td class="num sp-btj-lebar">' + (d.adaPotong ? b.potong : b.order) + '</td><td class="num sp-btj-lebar">' + b.lolos + '</td><td class="num sp-btj-lebar">' + b.terkirim + '</td>' +
+      '<td class="num sp-btj-lebar">' + (b.btj || "-") + '</td>' +
+      '<td class="num">' + (b.maks > 0 ? '<input class="sp-btj-qty" type="number" inputmode="numeric" min="0" max="' + b.maks + '" data-i="' + i + '" placeholder="0" aria-label="Jumlah BTJ ' + esc([b.warna, b.size].join(" ")) + '"/>' : '<span class="sp-kms-sub">habis</span>') + '</td></tr>';
+  }).join("");
+  const form = '<div class="sp-card"><h3 class="sp-judul">Barang Tidak Jadi (BTJ) &#8212; ' + esc(d.idPurchaseOrder) + '</h3>' +
+    '<p class="sp-pesan ' + (SP_BTJ.pesan ? (SP_BTJ.pesan.ok ? "sp-kms-ok" : "sp-galat") : "hidden") + '" id="sp-btj-pesan" role="status">' + esc(SP_BTJ.pesan ? SP_BTJ.pesan.teks : "") + '</p>' +
+    '<p class="sp-info">Barang yang tidak jadi tetap ikut dikirim dan tertulis di surat jalan, tapi tidak ditagih. ' + (d.adaPotong ? "" : "PO ini belum punya catatan hasil potong, jadi pembandingnya qty order. ") +
+      '<button class="sp-btn-kecil sp-kms-baca" type="button" data-btj-aksi="segarkan">Segarkan</button></p>' +
+    '<div class="sp-tabelwrap"><table class="sp-tabel sp-btj-tabel"><thead><tr><th>Warna · size</th><th class="num sp-btj-lebar">' + (d.adaPotong ? "Dipotong" : "Order") + '</th><th class="num sp-btj-lebar">Lolos QC</th><th class="num sp-btj-lebar">Terkirim</th><th class="num sp-btj-lebar">BTJ tercatat</th><th class="num">BTJ baru</th></tr></thead><tbody>' + baris + '</tbody></table></div>' +
+    '<div class="sp-kms-form sp-btj-form">' +
+      '<label class="sp-kms-f">Alasan<select id="sp-btj-alasan"><option value="">Pilih alasan</option>' + (d.pilihanAlasan || []).map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join("") + '</select></label>' +
+      '<label class="sp-kms-f sp-kms-f-item">Keterangan<input id="sp-btj-catatan" type="text" maxlength="120" placeholder="opsional, ikut tercetak di surat jalan"/></label>' +
+      '<label class="sp-kms-f">Tanggal<input id="sp-btj-tanggal" type="date" max="' + hariIni + '" value="' + hariIni + '"/></label></div>' +
+    '<label class="sp-btj-tagih"><input id="sp-btj-ditagih" type="checkbox"/> Rusaknya dari kain klien, tetap ditagih</label>' +
+    '<button class="sp-simpan-btn" id="sp-btj-simpan" type="button" data-btj-aksi="simpan" disabled>Catat BTJ</button></div>';
+  const daftar = (d.catatan || []).map(function (c) {
+    const status = !c.aktif ? '<span class="sp-kms-st sp-kms-st-batal">Dibatalkan</span><div class="sp-kms-sub">' + esc(c.alasanBatal || "") + '</div>'
+      : c.sisa <= 0 ? '<span class="sp-kms-st sp-kms-st-terbit">Terkirim</span><div class="sp-kms-sub">' + esc((c.sj || []).join(", ")) + '</div>'
+      : '<span class="sp-kms-st sp-kms-st-draft">' + (c.terkirim > 0 ? c.sisa + " belum dikirim" : "Belum dikirim") + '</span>' + ((c.sj || []).length ? '<div class="sp-kms-sub">' + esc(c.sj.join(", ")) + '</div>' : '');
+    return '<tr' + (c.aktif ? '' : ' class="sp-btj-batal"') + '><td data-label="Tanggal">' + esc(c.tanggal || "-") + '</td><td data-label="Item"><b>' + esc([c.warna, c.size].filter(Boolean).join(" · ")) + '</b></td><td class="num" data-label="Jumlah">' + c.jumlah + '</td>' +
+      '<td data-label="Alasan"><div>' + esc(c.alasan || "-") + (c.ditagih ? '<div class="sp-kms-sub"><b>tetap ditagih</b></div>' : '') + '<div class="sp-kms-sub">' + esc(c.oleh || "") + '</div></div></td><td data-label="Status"><div>' + status + '</div></td>' +
+      '<td class="' + (c.aktif && !(c.terkirim > 0) ? 'sp-td-aksi' : 'sp-kms-kosong') + '" data-label="">' + (c.aktif && !(c.terkirim > 0) ? '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-btj-aksi="batal" data-id="' + esc(c.idBtj) + '" data-sebut="' + esc([c.warna, c.size, c.jumlah + " pcs"].filter(Boolean).join(" · ")) + '">Batalkan</button>' : '') + '</td></tr>';
+  }).join("");
+  w.innerHTML = form + '<div class="sp-card"><h3 class="sp-judul">Tercatat</h3>' + (daftar
+    ? '<p class="sp-info">Tercatat <b>' + (t.tercatat || 0) + '</b> pcs · sudah dikirim <b>' + (t.terkirim || 0) + '</b> · belum dikirim <b>' + (t.sisa || 0) + '</b>.' +
+        (t.sisa > 0 ? ' <a class="sp-tautan" href="/p/pengiriman.html?po=' + encodeURIComponent(d.idPurchaseOrder) + '" target="_blank" rel="noopener">Buat surat jalan</a>' : '') + '</p>' +
+      '<div class="sp-tabelwrap sp-tabelwrap-kartu"><table class="sp-tabel sp-tabel-kartu sp-btj-daftar"><thead><tr><th>Tanggal</th><th>Warna · size</th><th class="num">Jumlah</th><th>Alasan</th><th>Status</th><th></th></tr></thead><tbody>' + daftar + '</tbody></table></div>'
+    : '<p class="sp-info">Belum ada BTJ untuk PO ini.</p>') + '</div>';
+  spBtjHitung_();
+}
+/** Jumlah yang diketik + sebab belum bisa disimpan ("" = siap). Kotak yang melewati batasnya ditandai. */
+function spBtjHitung_() {
+  let total = 0, lewat = false, pecahan = false;
+  document.querySelectorAll("#sp-btj-isi .sp-btj-qty").forEach(function (x) {
+    const v = Number(x.value) || 0, salah = v > Number(x.max) || v < 0 || Math.floor(v) !== v;
+    x.classList.toggle("sp-btj-lewat", salah); if (v > Number(x.max)) lewat = true; else if (salah) pecahan = true; total += v;
+  });
+  const b = document.getElementById("sp-btj-simpan");
+  if (b && !SP_BTJ.mengirim) { b.disabled = !(total > 0); b.textContent = total > 0 ? "Catat " + total + " pcs BTJ" : "Catat BTJ"; }
+  return { total: total, sebab: !(total > 0) ? "Belum ada jumlah yang diisi." : lewat ? "Ada jumlah yang melebihi barang yang ada (kotak merah)." : pecahan ? "Jumlah harus bilangan bulat." : "" };
+}
+function spBtjSimpan_(tombol) {
+  const d = SP_BTJ.data; if (!d || SP_BTJ.mengirim) return;
+  // Penjaga di jalur aksinya: kartu bisa sudah berganti PO sementara form ini masih milik PO sebelumnya.
+  if (d.idPurchaseOrder !== window.SP_PO_AKTIF) { spBtjPesan_("PO di kartu sudah berganti. Tunggu sebentar sampai rinciannya dimuat.", false); return; }
+  const h = spBtjHitung_(), alasan = spKmsNilai_("sp-btj-alasan"), catatan = spKmsNilai_("sp-btj-catatan"), tanggal = spKmsNilai_("sp-btj-tanggal");
+  const sebab = h.sebab || (!alasan ? "Pilih alasannya dulu." : alasan === "Lainnya" && catatan.length < 4 ? "Alasan Lainnya wajib diberi keterangan, karena tercetak di surat jalan." : !/^\d{4}-\d{2}-\d{2}$/.test(tanggal) ? "Tanggal wajib diisi." : "");
+  if (sebab) { spBtjPesan_(sebab, false); return; }
+  const isi = [];
+  document.querySelectorAll("#sp-btj-isi .sp-btj-qty").forEach(function (x) {
+    const v = Number(x.value) || 0, b = d.baris[Number(x.getAttribute("data-i"))]; if (!(v > 0) || !b) return;
+    isi.push({ idDetailOrder: b.idDetailOrder, brand: b.brand, artikel: b.artikel, style: b.style, warna: b.warna, size: b.size, jumlah: v });
+  });
+  const payload = { idPurchaseOrder: d.idPurchaseOrder, tanggal: tanggal, alasan: alasan, catatan: catatan, ditagih: !!(document.getElementById("sp-btj-ditagih") || {}).checked, baris: isi };
+  spBtjKirim_(tombol, "simpanBtj", payload, "btj:" + d.idPurchaseOrder, function (r) {
+    return r.totalPcs + " pcs BTJ " + (r.sudahTercatat ? "SUDAH tercatat sebelumnya, tidak dicatat dua kali." : "tercatat.") + ((r.peringatan || []).length ? " Perhatikan: " + r.peringatan.join("; ") + "." : "");
+  });
+}
+function spBtjBatal_(tombol) {
+  const id = tombol.getAttribute("data-id") || "", d = SP_BTJ.data; if (!id || !d) return;
+  rjdKartu_({ id: "sp-btj-batal", judul: "Batalkan catatan BTJ", siapa: '<b>' + rjdEscapeHtml_(d.idPurchaseOrder) + '</b> &#183; ' + rjdEscapeHtml_(tombol.getAttribute("data-sebut") || ""),
+    ket: "Barangnya kembali dihitung sebagai barang jadi yang siap dikirim.", isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 200, petunjuk: "mis. salah hitung" }], tombol: "Batalkan catatan", bahaya: true,
+    kirim: function (n) { return spBtjKirim_(tombol, "batalkanBtj", { idBtj: id, alasan: n.alasan }, null, function (r) { return r.sudahDibatalkan ? "Catatan itu sudah dibatalkan sebelumnya." : "Catatan BTJ dibatalkan."; }); } });
+}
+/** Satu kiriman tulis. Jawabannya untuk kartu: true = tersimpan, teks = sebab gagal. Pesannya menyebut PO-nya kalau kartu sudah berganti PO. */
+function spBtjKirim_(tombol, aksi, payload, kunci, sukses) {
+  if (SP_BTJ.mengirim) return Promise.resolve("Yang tadi masih diproses, tunggu sebentar.");
+  const po = SP_BTJ.data.idPurchaseOrder, lama = tombol.textContent, untuk = function () { return po === window.SP_PO_AKTIF ? "" : "PO " + po + ": "; };
+  if (kunci) payload.idPermintaan = rjdKunciIsian_(kunci, payload);
+  SP_BTJ.mengirim = true; tombol.disabled = true; tombol.textContent = "Menyimpan...";
+  return spKmsPost_(aksi, payload).then(function (r) {
+    if (kunci) rjdKunciLepas_(kunci);
+    SP_BTJ.mengirim = false;
+    spSesudahTulis_("btj");
+    spBtjPesan_(untuk() + sukses(r), true);
+    if (window.SP_TAB === "btj") spMuatBtj_(true);
+    return true;
+  }).catch(function (e) {
+    if (kunci && !e.jaringan) rjdKunciLepas_(kunci);
+    SP_BTJ.mengirim = false; tombol.disabled = false; tombol.textContent = lama;
+    const teks = untuk() + (e.jaringan ? "Jawaban server tidak sampai, MUNGKIN sudah tersimpan. Tekan lagi tanpa mengubah isian: server mengenali kiriman yang sama." : "Tidak tersimpan: " + e.message);
+    spBtjPesan_(teks, false);
+    return teks;
+  });
+}
+
+/* ============================================================
  * SUBTAB PACKING -- plastik & karung per kiriman (SPEC-PACKING rilis 1C, 5 Nov 2026; butuh gs >= @447)
  * ============================================================
  * Stok siap packing (lolos QC - terkirim - sudah dipacking) per item/warna/size, daftar packing PO aktif (satu Draft per PO), dan isi
@@ -13419,8 +13585,8 @@ function spRenderKemas_() {
   const tabel = semua.length ? '<div class="sp-tabelwrap sp-tabelwrap-kartu"><table class="sp-tabel sp-kms-siap sp-tabel-kartu"><thead><tr><th>Item · warna · size</th><th class="num">Order</th><th class="num">Lolos QC</th>' +
     '<th class="num">Terkirim</th><th class="num">Dipacking</th><th class="num">Siap</th></tr></thead><tbody>' +
     semua.map(function (o) {
-      return '<tr' + (o.diLuarOrder ? ' class="sp-kms-luar"' : '') + '><td data-label="Item">' + esc(spKmsLabel_(o)) + (o.diLuarOrder ? '<div class="sp-kms-sub">di luar order &#8212; tidak bisa dipacking</div>' : '') +
-        (o.lebihOrder ? '<div class="sp-kms-sub">kirim melebihi order</div>' : '') + '</td>' + angka(o.order, "Order") + angka(o.lolos, "Lolos QC") + angka(o.terkirim, "Terkirim") + angka(o.terpacking, "Dipacking") + angka(o.siap, "Siap", true) + '</tr>';
+      return '<tr' + (o.diLuarOrder ? ' class="sp-kms-luar"' : '') + '><td data-label="Item">' + (o.btj ? '<span class="sp-kms-itemset">' : '') + esc(spKmsLabel_(o)) + (o.diLuarOrder ? '<div class="sp-kms-sub">di luar order &#8212; tidak bisa dipacking</div>' : '') +
+        (o.lebihOrder ? '<div class="sp-kms-sub">kirim melebihi order</div>' : '') + (o.btj ? '<span class="sp-kms-sub">BTJ ' + o.btj + ' pcs, tidak ikut dipacking</span></span>' : '') + '</td>' + angka(o.order, "Order") + angka(o.lolos, "Lolos QC") + angka(o.terkirim, "Terkirim") + angka(o.terpacking, "Dipacking") + angka(o.siap, "Siap", true) + '</tr>';
     }).join("") + '</tbody></table></div>' : '<p class="sp-info">PO ini belum punya rincian Detail PO.</p>';
   const t = d.total || {};
   const kartuSiap = '<div class="sp-card"><h3 class="sp-judul">Packing &#8212; ' + esc(d.idPurchaseOrder) + '</h3>' + pesan +
@@ -13639,7 +13805,7 @@ function spKmsDetailHtml_() {
     '<label class="sp-kms-f">Metode<input id="sp-kms-sjmetode" type="text" maxlength="60" placeholder="mis. Ekspedisi / Diambil"/></label>' +
     '<label class="sp-kms-f">Kurir<input id="sp-kms-sjkurir" type="text" maxlength="60"/></label>' +
     '<label class="sp-kms-f">No. resi<input id="sp-kms-sjresi" type="text" maxlength="80"/></label>' +
-    '<label class="sp-kms-f sp-kms-f-item">Catatan<input id="sp-kms-sjcatatan" type="text" maxlength="300"/></label></div>' +
+    '<label class="sp-kms-f sp-kms-f-item">Catatan<input id="sp-kms-sjcatatan" type="text" maxlength="300"/></label></div>' + spKmsBtjHtml_() +
     '<button class="sp-simpan-btn" type="button" data-kms-aksi="terbit-sj"' + mati(putus, alasanPutus) + '>Terbitkan surat jalan</button></div>';
   const isiPutus = draft
     ? '<label class="sp-kms-f">Diperiksa oleh<input id="sp-kms-diperiksa" type="text" maxlength="60"/></label>' +
@@ -13899,6 +14065,23 @@ function spKmsJalan_(tombol, action, payload, kunci, suksesTeks) {
     return sebab;
   });
 }
+/** BTJ yang belum dikirim, untuk ikut surat jalan packing ini (15 Des 2026, butuh gs btj.js): di luar karung, kotaknya kosong bawaannya. "" = tidak ada. */
+function spKmsBtjHtml_() {
+  const esc = rjdEscapeHtml_, sisa = ((SP_KMS.data && SP_KMS.data.btj && SP_KMS.data.btj.catatan) || []).filter(function (c) { return c.sisa > 0; });
+  if (!sisa.length) return "";
+  return '<div class="sp-kms-btj" id="sp-kms-btj"><b>Barang tidak jadi (BTJ) yang ikut dikirim</b><p class="sp-info">Di luar karung, tidak ditagih. Isi jumlah yang ikut; yang kosong menyusul.</p><div class="sp-kms-form">' +
+    sisa.map(function (c) { return '<label class="sp-kms-f sp-kms-f-btj">' + esc([c.warna, c.size].filter(Boolean).join(" ")) + ' &#183; ' + esc(c.alasan || "-") + '<input type="number" inputmode="numeric" min="0" max="' + c.sisa + '" data-kms-btj="' + esc(c.idBtj) + '" placeholder="dari ' + c.sisa + '"/></label>'; }).join("") + '</div></div>';
+}
+/** { daftar, pcs, belum, sebab } dari kotak BTJ form terbit. */
+function spKmsBtjKetik_() {
+  const h = { daftar: [], pcs: 0, belum: 0, sebab: "" };
+  document.querySelectorAll("#sp-panel-kemas [data-kms-btj]").forEach(function (x) {
+    const v = Number(x.value) || 0, maks = Number(x.max);
+    if (v < 0 || Math.floor(v) !== v) h.sebab = "Jumlah BTJ harus bilangan bulat."; else if (v > maks) h.sebab = "Jumlah BTJ melebihi yang belum dikirim (" + maks + ").";
+    h.belum += Math.max(0, maks - v); if (v > 0) { h.pcs += v; h.daftar.push({ idBtj: x.getAttribute("data-kms-btj"), jumlah: v }); }
+  });
+  return h;
+}
 /** Kartu alasan pembatalan packing / penerimaan / surat jalan (kotak tanya peramban sampai v521). Minimal 5 huruf, seperti dulu. */
 function spKmsKartuBatal_(o) {
   rjdKartu_({ id: o.id, judul: o.judul, siapa: '<b>' + rjdEscapeHtml_(o.nomor) + '</b>' + (o.sebut ? ' &#183; ' + rjdEscapeHtml_(o.sebut) : ''), ket: o.ket,
@@ -14027,12 +14210,16 @@ function spKmsKlik_(e) {
   if (aksi === "terbit-sj") {
     const tgl = spKmsNilai_("sp-kms-sjtgl");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) { spKmsPesan_("Tanggal kirim wajib diisi.", false); return; }
-    if (!window.confirm("Terbitkan surat jalan untuk " + pk + " (" + dt.packing.pcs + " pcs, " + dt.packing.karung + " karung) bertanggal " + tgl + "?")) return;
-    spKmsJalan_(t, "terbitkanSJDariPacking", { idPacking: pk, tanggal: tgl, metodePengiriman: spKmsNilai_("sp-kms-sjmetode"), kurir: spKmsNilai_("sp-kms-sjkurir"),
-      noResi: spKmsNilai_("sp-kms-sjresi"), catatan: spKmsNilai_("sp-kms-sjcatatan") }, "kms-terbit:" + pk, function (d) {
+    const btj = spKmsBtjKetik_(); if (btj.sebab) { spKmsPesan_(btj.sebab, false); return; }
+    if (!window.confirm("Terbitkan surat jalan untuk " + pk + " (" + dt.packing.pcs + " pcs, " + dt.packing.karung + " karung" + (btj.pcs ? ", ditambah BTJ " + btj.pcs + " pcs" : "") + ") bertanggal " + tgl + "?" +
+      (btj.belum ? "\n\nMasih ada " + btj.belum + " pcs BTJ yang TIDAK ikut surat jalan ini. Bisa dikirim belakangan." : ""))) return;
+    const isiTerbit = { idPacking: pk, tanggal: tgl, metodePengiriman: spKmsNilai_("sp-kms-sjmetode"), kurir: spKmsNilai_("sp-kms-sjkurir"),
+      noResi: spKmsNilai_("sp-kms-sjresi"), catatan: spKmsNilai_("sp-kms-sjcatatan") };
+    if (btj.daftar.length) isiTerbit.btj = btj.daftar;   // payload PO tanpa BTJ identik v525
+    spKmsJalan_(t, "terbitkanSJDariPacking", isiTerbit, "kms-terbit:" + pk, function (d) {
         if (d.sudahTerbit) return "Surat jalan " + d.idPengiriman + " sudah terbit sebelumnya -- tidak terbit dua kali.";
         if (d.dilanjutkan) return "Surat jalan " + d.idPengiriman + " sudah tertulis sebelumnya; packing kini ditandai Terbit (tidak terbit dua kali).";
-        return "Surat jalan " + d.idPengiriman + " terbit: " + d.totalQty + " pcs, " + d.totalKarung + " karung, " + d.totalPlastik + " plastik." + ((d.info || []).length ? " Info: " + d.info.join("; ") + "." : "");
+        return "Surat jalan " + d.idPengiriman + " terbit: " + d.totalQty + " pcs, " + d.totalKarung + " karung, " + d.totalPlastik + " plastik" + (d.totalBtj ? ", BTJ " + d.totalBtj + " pcs" : "") + "." + ((d.info || []).length ? " Info: " + d.info.join("; ") + "." : "");
       });
     return;
   }

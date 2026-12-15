@@ -1206,7 +1206,7 @@ function ivRenderPengiriman() {
             '<div class="iv-kirim-sub">' + rjdEscapeHtml_(p.tanggal || "-") +
               ' &#183; PO ' + rjdEscapeHtml_(p.idPurchaseOrder || "-") + '</div>' +
           '</div>' +
-          '<div class="iv-kirim-qty">' + (p.jumlah || 0) + ' pcs</div>' +
+          '<div class="iv-kirim-qty">' + (p.jumlah || 0) + ' pcs' + (p.btj ? '<div class="iv-kirim-sub">+ BTJ ' + p.btj + (p.btjDitagih ? ', ditagih ' + p.btjDitagih : ', tidak ditagih') + '</div>' : '') + '</div>' +
         '</label>';
           }).join("") +
         '</div>';
@@ -1436,6 +1436,11 @@ function ivRenderDraft() {
     (d.adaHargaKosong
       ? '<p class="iv-buat-galat">Ada baris yang harga satuannya belum ketemu di Detail PO (ditandai). ' +
         'Isi manual dulu sebelum disimpan supaya tidak menagih Rp 0.</p>'
+      : '') +
+    // 15 Des 2026 (butuh gs btj.js): barang tidak jadi di surat jalan ini sengaja tidak ditagih -- disebut supaya selisih dengan kertasnya terjelaskan
+    ((d.btjTidakDitagih || []).length
+      ? '<p class="iv-sub" id="iv-draft-btj">Tidak ditagih: ' + d.btjTidakDitagih.reduce(function (a, b) { return a + b.jumlah; }, 0) + ' pcs barang tidak jadi (BTJ) &#8212; ' +
+        d.btjTidakDitagih.map(function (b) { return rjdEscapeHtml_([b.warna, b.size].filter(Boolean).join(" ") + " " + b.jumlah + " (" + b.alasan + ")"); }).join(", ") + '.</p>'
       : '');
 
   ivHitungTotal();

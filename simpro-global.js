@@ -682,7 +682,7 @@ function renderShipments(shipments, filter){
         '<span class="lp-shipment-code">' + rjdEscapeHtml_(s.idPengiriman) + ' &#183; ' + rjdEscapeHtml_(s.tanggal) + '</span>' +
         '<span class="lp-shipment-tag">' + rjdEscapeHtml_(s.jenisPengiriman) + '</span>' +
       '</div>' +
-      '<div class="lp-shipment-meta">Order <b>' + rjdEscapeHtml_(s.kodeOrder) + '</b> &#183; ' + (s.set ? rjdSetQtyTeks_(s.set.set, s.jumlah, s.set.lepas) : s.jumlah + ' pcs') + '</div>' +
+      '<div class="lp-shipment-meta">Order <b>' + rjdEscapeHtml_(s.kodeOrder) + '</b> &#183; ' + (s.set ? rjdSetQtyTeks_(s.set.set, s.jumlah, s.set.lepas) : s.jumlah + ' pcs') + (s.btj ? ' + ' + s.btj + ' pcs barang tidak jadi (BTJ)' : '') + '</div>' +
       '<div class="lp-shipment-meta">Metode: <b>' + rjdEscapeHtml_(s.metode) + '</b>' + (s.noResi ? ' &#183; Resi: ' + rjdEscapeHtml_(s.noResi) : '') + '</div>' +
       // 4C (butuh gs >= @454; keputusan Femri 12 Nov 2026): SJ dari packing -- isi karung/plastik + status terima. SJ lama: kartu identik.
       (s.idPacking ? '<div class="lp-shipment-meta">Isi: <b>' + (Number(s.totalKarung) || 0) + ' karung</b> &#183; ' + (Number(s.totalPlastik) || 0) + ' plastik</div>' +
@@ -7539,6 +7539,7 @@ var RJD_CARI_TUJUAN = [
   ["produksi-sewing-setor", "/p/produksi.html", "Produksi \u203A Sewing \u203A Setoran ke Finishing", "setor ke finishing, hasil jahit, pengembalian, kembalikan potongan, dikembalikan", [["f", "spSwitchTab", "setor"]]],
   ["produksi-finishing-konfset", "/p/produksi.html", "Produksi \u203A Finishing \u203A Konfirmasi Setoran", "terima setoran, serah terima finishing", [["f", "spSwitchTab", "konfset"]]],
   ["produksi-finishing-qc", "/p/produksi.html", "Produksi \u203A Finishing \u203A QC Finishing", "inspeksi, lolos qc, ditahan, cacat, noda, reject, barang cacat", [["f", "spSwitchTab", "qc"]]],
+  ["produksi-finishing-btj", "/p/produksi.html", "Produksi \u203A Finishing \u203A BTJ", "barang tidak jadi, barang gagal, afkir dikirim, reject dikirim, tidak ditagih", [["f", "spSwitchTab", "btj"]]],
   ["produksi-finishing-qcring", "/p/produksi.html", "Produksi \u203A Finishing \u203A Ringkasan QC", "dashboard qc, riwayat qc, operator cacat", [["f", "spSwitchTab", "qcring"]]],
   ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Stok Siap Kirim", "barang jadi", [["f", "spSwitchTab", "stok"]]],
   ["produksi-packing-kemas", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Packing", "kemas, karung, plastik, packing list, koli, karton, dus", [["f", "spSwitchTab", "kemas"]]],
@@ -8205,6 +8206,7 @@ var RJD_CARI_TEMPAT = {
     ["qcjahit", "produksi-sewing-qcjahit", ""],
     ["setor", "produksi-sewing-setor", ""],
     ["konfset", "produksi-finishing-konfset", ""],
+    ["btj", "produksi-finishing-btj", ""],
     ["qcring", "produksi-finishing-qcring", ""],
     ["stok", "produksi-packing-stok", ""],
     ["terkirim", "produksi-packing-terkirim", ""],

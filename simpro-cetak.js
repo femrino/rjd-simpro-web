@@ -760,6 +760,19 @@ function ckRenderSuratJalan(d){
   });
   const rincianStatus = Object.keys(perStatus).length ? '<div class="ck-sj-status"><b>Rincian status barang</b> (sudah termasuk di tabel di atas): ' +
     Object.keys(perStatus).map(function(s){ return '<b>' + esc(s) + '</b>: ' + perStatus[s].map(esc).join(", "); }).join(" &#183; ") + '</div>' : '';
+  // BTJ (15 Des 2026, keputusan Femri; butuh gs btj.js): blok sendiri di bawah barang jadi, beralasan per baris. Surat jalan tanpa BTJ: kertasnya
+  // persis seperti dulu. Surat jalan yang isinya hanya BTJ tidak punya tabel barang jadi.
+  const btj = d.btj || [], nBtj = btj.reduce(function(a, b){ return a + (Number(b.jumlah) || 0); }, 0);
+  const adaTagih = btj.some(function(b){ return b.ditagih; }), semuaTagih = btj.length > 0 && btj.every(function(b){ return b.ditagih; });
+  const blokBtj = btj.length ? '<div class="ck-sj-blok ck-sj-btj"><div class="ck-sj-judul">Barang Tidak Jadi (BTJ)' + (semuaTagih ? '' : adaTagih ? '' : ' &#8212; tidak ditagih') +
+    '<span>' + nBtj + ' pcs</span></div><div class="ck-sj-gulir"><table class="ck-dok-tabel"><thead><tr><th>Produk</th><th>Warna</th><th>Size</th><th>Alasan</th><th class="num">Qty</th></tr></thead><tbody>' +
+    btj.map(function(b){
+      return '<tr><td>' + esc(b.style || b.artikel || "-") + '</td><td>' + esc(b.warna || "-") + '</td><td>' + esc(b.size || "-") + '</td><td>' + esc(b.alasan || "-") +
+        (adaTagih ? (b.ditagih ? ' <b>(ditagih)</b>' : ' (tidak ditagih)') : '') + '</td><td class="num">' + (Number(b.jumlah) || 0) + '</td></tr>';
+    }).join("") + '</tbody></table></div></div>' : '';
+  const barisTotal = btj.length
+    ? 'Total Dikirim: ' + ((Number(d.jumlah) || 0) + nBtj) + ' pcs<div class="ck-sj-btj-pecah">barang jadi ' + (Number(d.jumlah) || 0) + ' pcs' + ckSetTotalSJ_(gabSet) + ' &#183; BTJ ' + nBtj + ' pcs</div>'
+    : 'Total Dikirim: ' + d.jumlah + ' pcs' + ckSetTotalSJ_(gabSet);
   const html =
     '<div class="ck-dok">' +
       ckHeaderHtml("SURAT JALAN", d.idPengiriman, d.tanggal) + batal +
@@ -767,8 +780,8 @@ function ckRenderSuratJalan(d){
         '<br/>Jenis: ' + rjdEscapeHtml_(d.jenisPengiriman) + '<br/>Metode: ' + rjdEscapeHtml_(d.metode) +
         (d.noResi ? '<br/>No. Resi: ' + rjdEscapeHtml_(d.noResi) : '') +
         (d.idPacking ? '<br/>No. Packing: ' + esc(d.idPacking) + '<br/>Isi: ' + (Number(d.totalKarung) || 0) + ' karung &#183; ' + (Number(d.totalPlastik) || 0) + ' plastik' : '')) +
-      blokProduk + rincianStatus +
-      '<div style="text-align:right;font-weight:700;font-size:14px;margin-bottom:20px">Total Dikirim: ' + d.jumlah + ' pcs' + ckSetTotalSJ_(gabSet) + '</div>' +
+      blokProduk + rincianStatus + blokBtj +
+      '<div style="text-align:right;font-weight:700;font-size:14px;margin-bottom:20px">' + barisTotal + '</div>' +
       ckSetCatatanHtml_(gabSet, d.setGalat) +
       (d.catatan ? '<div class="ck-dok-catatan"><b>Catatan:</b> ' + rjdEscapeHtml_(d.catatan) + '</div>' : '') +
       '<div class="ck-dok-ttd">' +

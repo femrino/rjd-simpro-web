@@ -296,7 +296,7 @@ function krRender(){
   if(!Array.isArray(window.KR_DAFTAR)){ wadah.innerHTML = krBelumAdaHtml_(); return; }
 
   const hasil = semua.filter(function(p){
-    if(fStatus === "belum" && p.statusKirim === "Selesai") return false;
+    if(fStatus === "belum" && p.statusKirim === "Selesai" && !(p.btj && p.btj.sisa > 0)) return false;   // BTJ yang belum ikut surat jalan = belum selesai
     if(fStatus === "telat" && !p.telatHari) return false;
     if(fStatus && fStatus !== "belum" && fStatus !== "telat" && p.statusKirim !== fStatus) return false;
     if(!cari) return true;
@@ -339,7 +339,7 @@ function krRender(){
         // 12 Des 2026 (Femri, MCONX A32; butuh gs set-tampil.js): PO yang SELURUH ordernya set (p.set dari server) dibaca dalam SET,
         // pcs di baris kecilnya. Status, progres & telat tetap dari pcs. Tanpa p.set = sel lama, byte demi byte.
         '<td class="num">' + (p.set ? krSetAngka_(p.set.order, p.qtyOrder) : (p.qtyOrder || 0)) + '</td>' +
-        '<td class="num">' + (p.set ? krSetAngka_(p.set.terkirim, p.terkirim, p.set.lepas) : (p.terkirim || 0)) + '</td>' +
+        '<td class="num">' + (p.set ? krSetAngka_(p.set.terkirim, p.terkirim, p.set.lepas) : (p.terkirim || 0)) + krBtjKecil_(p.btj && p.btj.terkirim) + '</td>' +
         // Sisa NEGATIF berarti terkirim melebihi qty order -- bisa jadi kelebihan
         // kirim atau qty PO belum diperbarui. Ditandai supaya tidak lewat begitu saja.
         '<td class="num ' + (p.sisa > 0 ? 'kurang' : (p.sisa < 0 ? 'lebih' : '')) + '">' +
@@ -350,7 +350,8 @@ function krRender(){
           '<div class="kr-persen">' + p.persen + '%</div></td>' +
         '<td class="kr-deadline">' + rjdEscapeHtml_(p.deadline || "-") +
           (p.telatHari ? '<div class="kr-telat">telat ' + p.telatHari + " hari" + '</div>' : '') + '</td>' +
-        '<td><span class="kr-status ' + kelasStatus + '">' + rjdEscapeHtml_(p.statusKirim) + '</span></td>' +
+        '<td><span class="kr-status ' + kelasStatus + '">' + rjdEscapeHtml_(p.statusKirim) + '</span>' +
+          (p.btj && p.btj.sisa > 0 ? '<div class="kr-btj-sisa">BTJ ' + p.btj.sisa + ' pcs belum dikirim</div>' : '') + '</td>' +
         '<td class="kr-panah">' + ((p.rincian || []).length ? '&#9662;' : '') + '</td>' +   // 3C: SJ batal tetap di rincian
       '</tr>' +
       '<tr class="kr-rincian hidden" id="kr-rincian-' + i + '"><td colspan="9">' +
@@ -359,6 +360,9 @@ function krRender(){
     }).join("") +
     '</tbody></table></div>';
 }
+
+/** "+ 3 BTJ" di bawah angka barang jadi (15 Des 2026, butuh gs btj.js). 0 / tidak ada = kosong, selnya persis seperti dulu. */
+function krBtjKecil_(n) { return n > 0 ? '<div class="kr-pcs">+ ' + n + ' BTJ</div>' : ''; }
 
 /** Angka dalam SET + pcs-nya di baris kecil (12 Des 2026). lepas = pcs yang terkirim tanpa pasangan. */
 function krSetAngka_(set, pcs, lepas){
@@ -403,7 +407,7 @@ function krRincianHtml_(p){
           : '<span class="kr-buat-kosong">tanpa nomor</span>') + '</td>' +
         '<td>' + rjdEscapeHtml_(k.tanggal || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.artikel || "-") + '</td>' +
-        '<td class="num">' + (k.set ? krSetAngka_(k.set.set, k.jumlah, k.set.lepas) : (k.jumlah || 0)) + '</td>' +
+        '<td class="num">' + (k.set ? krSetAngka_(k.set.set, k.jumlah, k.set.lepas) : (k.jumlah || 0)) + krBtjKecil_(k.btj) + '</td>' +
         '<td>' + rjdEscapeHtml_(k.jenis || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.metode || "-") + '</td>' +
         '<td>' + rjdEscapeHtml_(k.resi || "-") + '</td>' +
@@ -538,7 +542,7 @@ function krFormMilik_(idPO) { return KR_PO_DIPILIH === String(idPO || "").trim()
 /** Semua isian surat jalan di layar (kotak cari order bukan isian): yang ikut menentukan kunci kirimannya. */
 function krIsianLayar_() {
   return JSON.stringify(Array.prototype.map.call(
-    document.querySelectorAll('.kr-kirim-qty, input[id^="kr-buat-"]:not(#kr-buat-cari), select[id^="kr-buat-"]'),
+    document.querySelectorAll('.kr-kirim-qty, .kr-btj-qty, input[id^="kr-buat-"]:not(#kr-buat-cari), select[id^="kr-buat-"]'),
     function (e) { return [e.id, e.type === "checkbox" ? e.checked : e.value]; }));
 }
 function krPilihPO(idPO, izinkanLebih) {
@@ -721,16 +725,18 @@ function krRenderFormKirim() {
     grup[k].push({ b: b, i: i });
   });
 
+  const btj = krBtjKolom_(d);   // null = PO tanpa BTJ yang belum dikirim: tabelnya persis seperti dulu
   document.getElementById("kr-buat-tabel").innerHTML =
     krSetPOPanelHtml_(d) +   // 30 Okt 2026 (set PO): panel set + peringatan; kosong untuk gs < @427
     '<div class="kr-tabelwrap"><table class="kr-tabel"><thead><tr>' +
       '<th>Warna / Size</th><th class="num">Order</th><th class="num">Terkirim</th>' +
       '<th class="num">Sisa</th><th class="num">Kirim sekarang</th>' +
+      (btj ? '<th class="num" title="Barang tidak jadi: ikut dikirim, tidak ditagih">BTJ</th>' : '') +
     '</tr></thead><tbody>' +
     urut.map(function (k) {
       const bagian = k.split("||");
       const rows = grup[k];
-      let head = '<tr class="kr-buat-grup"><td colspan="5">' +
+      let head = '<tr class="kr-buat-grup"><td colspan="' + (btj ? 6 : 5) + '">' +
         '<b>' + rjdEscapeHtml_(bagian[3] || "-") + '</b> &#183; ' +
         rjdEscapeHtml_([bagian[1], bagian[2]].filter(Boolean).join(" / ")) + krSetPOLencana_(d, rows[0].b) + '</td></tr>';
       return head + rows.map(function (x) {
@@ -747,6 +753,7 @@ function krRenderFormKirim() {
           '<td class="num">' + (habis ? '<span class="kr-buat-kosong">selesai</span>'
             : '<input class="kr-kirim-qty" type="number" min="0"' + (b.bebas ? ' data-bebas="1"' : ' max="' + b.sisa + '"') +
               ' data-i="' + i + '" oninput="krHitungTotalKirim()" placeholder="0"/>') + '</td>' +
+          (btj ? '<td class="num kr-btj-sel">' + krBtjSelHtml_(btj.per[i]) + '</td>' : '') +
         '</tr>';
       }).join("");
     }).join("") +
@@ -761,6 +768,67 @@ function krRenderFormKirim() {
   }
   krSetPOPulihkan_(d);   // qty yang diketik sebelum set disimpan + pesan hasil simpan set
   krHitungTotalKirim();
+}
+
+/* ---- BTJ / BARANG TIDAK JADI (15 Des 2026, keputusan Femri "A, ikut saran"; butuh gs btj.js) ----
+ * PT MAS mengenakan denda kalau yang dikirim kurang dari data cutting, jadi barang yang tidak jadi ikut surat jalan -- di kolomnya sendiri, dan
+ * tidak masuk invoice. Jumlah & alasannya dicatat QC (Produksi > Finishing > BTJ); di sini gudang hanya mengisi berapa yang ikut dikirim, satu
+ * kotak per catatan, KOSONG bawaannya. Surat jalan boleh berisi BTJ saja (menyusul). PO tanpa BTJ yang belum dikirim: kolom dan kotaknya tidak ada.
+ * Jawaban server tanpa medan `btj` (gs lama) = form persis v525.
+ */
+function krBtjSisa_(d) { return ((d && d.btj && d.btj.catatan) || []).filter(function (c) { return c.aktif && c.sisa > 0; }); }
+/** Catatan per baris tabel: lewat ID Detail Order, kalau tidak ada lewat warna + size. Yang tidak ketemu menumpang baris pertama, supaya tetap terlihat. */
+function krBtjKolom_(d) {
+  const sisa = krBtjSisa_(d), rapi = function (x) { return String(x || "").trim().toLowerCase(); }, per = {};
+  if (!sisa.length) return null;
+  sisa.forEach(function (c) {
+    let i = c.idDetailOrder ? d.baris.findIndex(function (b) { return b.idDetailOrder === c.idDetailOrder; }) : -1;
+    if (i < 0) i = d.baris.findIndex(function (b) { return rapi(b.style) === rapi(c.style) && rapi(b.warna) === rapi(c.warna) && rapi(b.size) === rapi(c.size); });
+    (per[Math.max(0, i)] = per[Math.max(0, i)] || []).push(i < 0 ? Object.assign({ asing: true }, c) : c);
+  });
+  return { per: per };
+}
+function krBtjSelHtml_(daftar) {
+  return (daftar || []).map(function (c) {
+    return '<div class="kr-btj-isi"><input class="kr-btj-qty" type="number" min="0" max="' + c.sisa + '" data-btj="' + rjdEscapeHtml_(c.idBtj) + '" data-ditagih="' + (c.ditagih ? 1 : 0) +
+      '" oninput="krHitungTotalKirim()" placeholder="0" aria-label="BTJ ' + rjdEscapeHtml_([c.warna, c.size, c.alasan].filter(Boolean).join(" ")) + '"/>' +
+      '<div class="kr-btj-ket">dari ' + c.sisa + (c.asing ? ' ' + rjdEscapeHtml_([c.warna, c.size].filter(Boolean).join(" ")) : '') + '<br/>' + rjdEscapeHtml_(c.alasan || "-") +
+      (c.ditagih ? '<br/><b>tetap ditagih</b>' : '') + '</div></div>';
+  }).join("") || '<span class="kr-buat-kosong">-</span>';
+}
+/** Yang sedang diketik: { pcs, ditagih, daftar: [{ idBtj, jumlah }], belum: pcs tercatat yang tidak diikutkan, salah: ada kotak merah }. */
+function krBtjKetik_() {
+  const h = { pcs: 0, ditagih: 0, daftar: [], belum: 0, salah: false };
+  document.querySelectorAll(".kr-btj-qty").forEach(function (inp) {
+    const v = Number(inp.value) || 0;
+    const salah = v > Number(inp.max) || v < 0 || Math.floor(v) !== v;
+    inp.classList.toggle("kr-lebih", salah); if (salah) h.salah = true;
+    h.belum += Math.max(0, Number(inp.max) - v);
+    if (v <= 0) return;
+    h.pcs += v; if (inp.dataset.ditagih === "1") h.ditagih += v;
+    h.daftar.push({ idBtj: inp.dataset.btj, jumlah: v });
+  });
+  return h;
+}
+function krBtjSemua_() {
+  document.querySelectorAll(".kr-btj-qty").forEach(function (inp) { inp.value = inp.max; });
+  krHitungTotalKirim();
+}
+/** Kotak di atas total: barang jadi, BTJ, dan kurangnya terhadap hasil potong -- angka yang dipakai klien untuk denda. */
+function krBtjRingkas_(jadi, k) {
+  const d = window.KR_BUAT, total = document.querySelector(".kr-buat-total-kotak");
+  let el = document.getElementById("kr-btj-ringkas");
+  if (!krBtjSisa_(d).length || !total) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div"); el.id = "kr-btj-ringkas"; el.className = "kr-btj-ringkas"; total.parentNode.insertBefore(el, total);
+    el.innerHTML = '<div id="kr-btj-angka"></div><button type="button" class="kr-btj-semua" onclick="krBtjSemua_()">Ikutkan semua BTJ</button>';
+  }
+  const baris = function (label, n, kelas) { return '<div class="kr-btj-garis' + (kelas ? ' ' + kelas : '') + '"><span>' + label + '</span><b>' + n + '</b></div>'; };
+  const potong = d.baris.reduce(function (a, b) { return a + (Number(b.qtyPotong) || 0); }, 0);
+  const kurang = potong - (d.totalTerkirim || 0) - (d.btj.total.terkirim || 0) - jadi - k.pcs;
+  document.getElementById("kr-btj-angka").innerHTML = baris("Barang jadi, masuk invoice", jadi) + baris("BTJ, tidak ditagih", k.pcs - k.ditagih) +
+    (k.ditagih ? baris("BTJ, tetap ditagih", k.ditagih) : "") +
+    (potong > 0 ? baris(kurang > 0 ? "Masih kurang dari hasil potong " + potong : "Hasil potong " + potong + " sudah terkirim semua", kurang > 0 ? kurang : "&#10003;", kurang > 0 ? "kurang" : "pas") : "");
 }
 
 /* ---- PO YANG SUDAH DIPACKING (SPEC-PACKING D23, 30 Nov 2026; butuh gs >= @487) ----
@@ -779,7 +847,7 @@ function krPackingPanelHtml_(d) {
       ? 'Sebagai pemilik/admin Anda boleh membuat surat jalan langsung dari sini, dengan alasan yang ikut tertulis di catatan surat jalan.</div>' +
         '<input type="text" id="kr-buat-alasan-packing" class="kr-buat-alasan" maxlength="200" placeholder="Alasan surat jalan tanpa packing (wajib) &#8212; mis. barang susulan 3 pcs, tidak dikarungkan" ' +
         'value="' + rjdEscapeHtml_(window.KR_ALASAN_PACKING || "") + '"/>'
-      : 'Surat jalan langsung untuk PO ini hanya bisa dibuat pemilik atau admin.</div>') + '</div>';
+      : 'Surat jalan langsung untuk PO ini hanya bisa dibuat pemilik atau admin' + (krBtjSisa_(d).length ? ', kecuali yang isinya BTJ saja.' : '.') + '</div>') + '</div>';
 }
 
 /** v407: baris yang total kirimnya (terkirim + ketikan) melewati qty PO -> ["Butter S +5", ...]. Sama dengan hitungan server. */
@@ -808,21 +876,25 @@ function krHitungTotalKirim() {
     info.textContent = lebih.length ? "Melebihi qty PO: " + lebih.join(", ") + " -- alasan wajib diisi, tercatat di surat jalan." : "";
     info.classList.toggle("hidden", !lebih.length);
   }
+  const btj = krBtjKetik_();
+  krBtjRingkas_(total, btj);
   const el = document.getElementById("kr-buat-total");
-  if (el) el.textContent = total;
+  if (el) el.textContent = total + btj.pcs;
   const btn = document.getElementById("kr-buat-simpan-btn");
   // D23: PO berpacking & bukan pemilik/admin -> Simpan mati dengan sebabnya (server juga menolak)
-  const terkunciPacking = krPackingAda_(window.KR_BUAT) && !window.KR_BUAT.packing.bolehLewati;
+  // Surat jalan yang isinya hanya BTJ tidak lewat packing, jadi tidak dikunci (aturan yang sama di server).
+  const terkunciPacking = krPackingAda_(window.KR_BUAT) && !window.KR_BUAT.packing.bolehLewati && !(total <= 0 && btj.pcs > 0);
   const judulKunci = "PO ini dikirim lewat packing -- surat jalannya diterbitkan dari tab Packing";
   if (btn) {
-    btn.disabled = KR_MENYIMPAN || (total <= 0) || terkunciPacking;
+    btn.disabled = KR_MENYIMPAN || (total + btj.pcs <= 0) || terkunciPacking;
     // atribut title hanya disentuh untuk PO berpacking -- tombol PO lain tetap tanpa atribut itu (identik v454)
     if (terkunciPacking) btn.title = judulKunci; else if (btn.getAttribute("title") === judulKunci) btn.removeAttribute("title");
   }
   krSetPOCek_();   // 30 Okt 2026 (set PO): peringatan set tidak lengkap, mengikuti tiap ketikan
 }
 
-function krSimpanPengiriman() {
+/** tanpaSisaBtj = true: orangnya sudah menjawab kartu "masih ada BTJ yang belum diikutkan". */
+function krSimpanPengiriman(tanpaSisaBtj) {
   const d = window.KR_BUAT;
   if (!d || KR_MENYIMPAN) return;
 
@@ -836,7 +908,9 @@ function krSimpanPengiriman() {
       style: b.style, warna: b.warna, size: b.size, jumlah: v
     });
   });
-  if (!baris.length) { alert("Belum ada qty yang diisi."); return; }
+  const btj = krBtjKetik_();
+  if (!baris.length && !btj.daftar.length) { alert("Belum ada qty yang diisi."); return; }
+  if (btj.salah) { alert("Jumlah BTJ di kotak merah tidak bisa dikirim: melebihi yang dicatat QC, atau bukan bilangan bulat."); return; }
   // 30 Okt 2026 (set PO): set yang tidak lengkap BOLEH dikirim (kiriman bertahap itu sah), tapi tidak boleh
   // terjadi tanpa sengaja -- kertasnya akan mencetak sisanya per potong, bukan per set.
   const awasSet = krSetPOCek_();
@@ -858,10 +932,19 @@ function krSimpanPengiriman() {
 
   // D23: PO berpacking -- alasan wajib (pemilik/admin); yang lain sudah dihentikan tombol mati, tapi diperiksa lagi di sini
   let alasanPacking = "";
-  if (krPackingAda_(d)) {
+  if (krPackingAda_(d) && baris.length) {
     if (!d.packing.bolehLewati) { alert("PO ini dikirim lewat packing. Surat jalannya diterbitkan dari Produksi > Packing & Kirim > Packing.\n\nSurat jalan langsung hanya bisa dibuat pemilik atau admin."); return; }
     alasanPacking = ((document.getElementById("kr-buat-alasan-packing") || {}).value || "").trim();
     if (alasanPacking.length < 5) { alert("PO ini dikirim lewat packing. Surat jalan langsung (tanpa packing) wajib disertai alasan (minimal 5 huruf).\n\nContoh: barang susulan 3 pcs, tidak dikarungkan"); return; }
+  }
+
+  // BTJ yang tercatat tapi tidak diikutkan: boleh menyusul, tapi tidak boleh terlewat tanpa sengaja (denda kekurangan kirim).
+  if (btj.belum > 0 && tanpaSisaBtj !== true) {
+    rjdKartu_({ id: "kr-btj-tanya", judul: "BTJ belum diikutkan semua", siapa: '<b>' + rjdEscapeHtml_(d.idPurchaseOrder) + '</b>',
+      ket: btj.belum + " pcs barang tidak jadi sudah dicatat QC tapi tidak ikut surat jalan ini. Klien bisa menghitungnya sebagai kekurangan kirim. Masih bisa dikirim belakangan dengan surat jalan sendiri.",
+      tombol: "Simpan tanpa " + btj.belum + " pcs itu", tidak: "Kembali",
+      kirim: function () { krSimpanPengiriman(true); return Promise.resolve(true); } });
+    return;
   }
 
   const btn = document.getElementById("kr-buat-simpan-btn");
@@ -883,6 +966,7 @@ function krSimpanPengiriman() {
         alasanLebihDariOrder: (document.getElementById("kr-buat-alasan-lebih") || {}).value || "",
         baris: baris
       };
+  if (btj.daftar.length) payloadSJ.btj = btj.daftar;   // butuh gs btj.js; payload PO tanpa BTJ identik v525
   if (alasanPacking) payloadSJ.alasanTanpaPacking = alasanPacking;   // D23: hanya dikirim untuk PO berpacking -- payload PO lain identik v454
   // @P18-A (v373, butuh gs >= @397): kunci kiriman terikat isian. Dulu jawaban yang hilang + Simpan lagi =
   // SURAT JALAN KEDUA: stok siap kirim berkurang dua kali, detailnya dasar invoice ganda.
@@ -915,7 +999,7 @@ function krSimpanPengiriman() {
         (h.sudahTercatat
           ? '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> SUDAH tersimpan sebelumnya' + rjdEscapeHtml_(untuk) + ' &#8212; kiriman tadi tidak membuat surat jalan kedua.'
           : '<b>' + rjdEscapeHtml_(h.idPengiriman) + '</b> tersimpan' + rjdEscapeHtml_(untuk) + ' &#183; ' +
-            h.totalQty + ' pcs (' + h.jumlahBaris + ' baris). Sisa kirim: <b>' + h.sisaSetelahIni + '</b>.') +
+            h.totalQty + ' pcs (' + h.jumlahBaris + ' baris)' + (h.totalBtj ? ' + ' + h.totalBtj + ' BTJ' : '') + '. Sisa kirim: <b>' + h.sisaSetelahIni + '</b>.') +
         (h.barisTanpaIdDetailOrder
           ? '<div class="kr-sukses-catat">' + h.barisTanpaIdDetailOrder +
             ' baris tidak punya ID Detail Order &#8212; harga di invoice nanti perlu diisi manual.</div>'
@@ -1023,6 +1107,7 @@ function krSetPOMuatUlang_(izin){
     const b = d.baris[Number(inp.dataset.i)];
     if (b && inp.value !== "") nilai[krKunciBaris_(b)] = inp.value;
   });
+  document.querySelectorAll(".kr-btj-qty").forEach(function (inp) { if (inp.value !== "") nilai["btj|" + inp.dataset.btj] = inp.value; });
   // Tabelnya sedang dimuat atau gagal dimuat (tidak ada kotak): titipan yang belum dikembalikan tidak ditimpa dengan yang kosong.
   if (kotak.length) window.KR_QTY_SIMPAN = { po: d.idPurchaseOrder, nilai: nilai };
   krPilihPO(d.idPurchaseOrder, izin === undefined ? window.KR_IZIN_LEBIH : izin);
@@ -1038,6 +1123,7 @@ function krSetPOPulihkan_(d){
       const v = b ? qs.nilai[krKunciBaris_(b)] : undefined;
       if (v !== undefined) inp.value = v;
     });
+    document.querySelectorAll(".kr-btj-qty").forEach(function (inp) { const v = qs.nilai["btj|" + inp.dataset.btj]; if (v !== undefined) inp.value = v; });
   }
   const el = document.getElementById("kr-setpo-hasil");
   if (el && window.KR_SETPO_PESAN) el.textContent = window.KR_SETPO_PESAN;

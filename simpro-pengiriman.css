@@ -157,6 +157,21 @@ body { padding-top: 0; }   /* lihat catatan gap 68px di simpro-orderlist.css */
 .kr-kirim-qty { width: 72px; padding: 6px 6px; border: 1px solid var(--line-soft); border-radius: 7px;
   font-family: 'Inter', sans-serif; font-size: 16px; text-align: center; color: var(--ink); }
 .kr-kirim-qty:focus { outline: none; border-color: var(--ink); }
+/* BTJ (15 Des 2026): kotaknya kembaran .kr-kirim-qty (16px: lantai zoom HP). Baris yang barang jadinya habis diredupkan, sel BTJ-nya tidak. */
+.kr-btj-qty { width: 60px; padding: 6px 6px; border: 1px solid var(--line-soft); border-radius: 7px;
+  font-family: 'Inter', sans-serif; font-size: 16px; text-align: center; color: var(--ink); }
+.kr-btj-qty:focus { outline: none; border-color: var(--ink); }
+.kr-btj-qty.kr-lebih { border-color: var(--thread); background: #FDECEA; color: #8F2C22; }
+.kr-habis td.kr-btj-sel { opacity: 1; }
+.kr-btj-sel { vertical-align: top; }
+.kr-btj-isi + .kr-btj-isi { margin-top: 8px; }
+.kr-btj-ket { font-size: 10.5px; line-height: 1.35; font-weight: 400; color: var(--ink-soft); margin-top: 2px; max-width: 110px; margin-left: auto; white-space: normal; }
+.kr-btj-sisa { font-size: 11px; color: #8A4B08; margin-top: 3px; white-space: nowrap; }
+.kr-btj-ringkas { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--white); font-size: 12.5px; }
+.kr-btj-garis { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.kr-btj-garis.kurang { color: #8A4B08; font-weight: 600; }
+.kr-btj-garis.pas { color: #2F6B3C; }
+.kr-btj-semua { margin-top: 6px; padding: 5px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--white); font: inherit; font-size: 12px; cursor: pointer; }
 .kr-kirim-qty.kr-lebih { border-color: var(--thread); background: #FDECEA; color: #8F2C22; }
 
 .kr-buat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

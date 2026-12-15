@@ -1431,6 +1431,22 @@ body.sp-siap #sp-subtabs { visibility: visible; }
 .sp-keluar-baris small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px; color: var(--ink-soft); }
 
+/* BTJ / barang tidak jadi (15 Des 2026): kotak jumlah 16px (lantai zoom HP), lebar cukup untuk 4 angka. */
+.sp-btj-qty { width: 76px; padding: 6px; border: 1px solid var(--line-soft); border-radius: 8px; font: inherit; font-size: 16px; text-align: center; color: var(--ink); background: var(--white); }
+.sp-btj-qty:focus { outline: none; border-color: var(--ink); }
+.sp-btj-qty.sp-btj-lewat { border-color: var(--thread); background: #FDECEA; color: #8F2C22; }
+.sp-kms-form.sp-btj-form { margin-top: 12px; align-items: flex-start; }
+.sp-btj-sempit { display: none; }
+@media (max-width: 760px) {
+  .sp-btj-sempit { display: block; }
+  .sp-tabel .sp-btj-lebar { display: none; }
+  .sp-btj-daftar.sp-tabel-kartu td.num { text-align: left; }
+}
+.sp-btj-tagih { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; color: var(--ink); cursor: pointer; }
+.sp-btj-tagih input { width: 16px; height: 16px; margin: 0; flex: none; }
+.sp-btj-batal td { color: var(--ink-soft); }
+.sp-kms-btj { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; font-size: 13px; }
+.sp-kms-btj .sp-info { margin: 2px 0 8px; }
 /* Aturan re-cut (v154). Dibedakan dari .sp-info biasa dengan garis kiri dan
    latar hangat: isinya bukan keterangan, melainkan peringatan yang mencegah
    kesalahan pencatatan paling mahal di alur ini (panel pengganti dicatat
