@@ -2608,3 +2608,43 @@ h4 .sp-kms-sub { display: inline; margin-left: 6px; }
    di mode kartu (<= 760 px) kode panjang harus tetap bisa membungkus. Penjaga: jalan203 L. */
 @media (min-width: 761px) { #sp-gelar-daftar td[data-label="Marker"] { overflow-wrap: normal; } }
 .sp-roll-lipat[open] > summary { margin-bottom: 8px; }
+
+/* ============================================================
+   TAB FASE = TAB KAS (Femri 15 Des 2026: "Samakan gaya tab dihalaman produksi seperti tab dihalaman kas")
+   ============================================================
+   Tiap tab kotak bergaris tipis, tab aktif navy bergaris merah di bawah, jarak 10 px, dan di layar sempit lebih rapat & kecil -- angkanya
+   SALINAN .rjd-tabkartu-deret > button di simpro-global.css (Kas & Upah), yang sendiri menyalin tab Portal Klien. Kesamaannya dijaga
+   jalan213 A (Produksi dibandingkan dengan Portal properti demi properti), jadi kalau salah satunya diubah, ujinya yang memberi tahu.
+   Disalin, bukan memakai kelas bersama: #sp-tabs sendiri yang menjadi kartu sekaligus deret yang menggulir, dan pil v102 di atas punya
+   spesifisitas (0,2,0) yang akan mengalahkan aturan bersama (0,1,1).
+
+   Sorotan mouse hanya untuk alat yang memang punya mouse, seperti di Kas: di layar sentuh :hover tertinggal di tab yang terakhir diketuk,
+   dan tab itu tampak terpilih padahal bukan. Karena itu sorotan v102 (tanpa @media) dikembalikan ke rupa tab biasa lebih dulu.
+   Tab berlencana (Orderan) tetap memberi ruang angkanya: 36 px di SEMUA lebar, spesifisitas (0,3,0) supaya padding tab di blok media di bawah
+   (0,2,0) tidak menimpanya. Angkanya selebar +-22 px di right: 8px, jadi 36 px = jarak +-5 px ke teks, sama dengan sebelumnya; lebih sempit
+   dari itu angka menempel pada "Orderan" (terlihat di 390 px dengan 31 px). */
+.sp-tabs { gap: 10px; box-shadow: var(--shadow-sm); }
+.sp-tabs .sp-tab { padding: 10px 18px 12px; border: 1px solid var(--line); }   /* bawah + 2px: garis bawahnya 1px, garis merah tab aktif 3px */
+.sp-tabs .sp-tab:hover { color: var(--ink-soft); background: transparent; border-color: var(--line); }
+@media (hover: hover) { .sp-tabs .sp-tab:hover { color: var(--navy); background: var(--line-soft); box-shadow: 0 0 0 1px var(--ink-soft) inset; } }
+/* sesudah sorotan: spesifisitasnya seri, jadi urutan inilah yang menjaga tab aktif tidak memucat saat disorot */
+.sp-tabs .sp-tab.active { padding-bottom: 10px; border: 1px solid var(--line); border-bottom: 3px solid var(--thread); background: var(--navy); color: var(--cream); box-shadow: 0 2px 8px rgba(23, 33, 52, .2); }
+.sp-tabs .sp-tab.sp-tab-berlencana { padding-right: 36px; }
+/* Tiga belas tab, bukan lima: kotak dan jarak 10 px menambah +-100 px, sehingga di 1.366 px (laptop) deretnya kurang 5 px dan di 1.280 px dua
+   tab terpotong -- sebelumnya ketiganya muat sampai +-1.270 px. Jarak samping di DALAM tab dirapatkan di pita ini (pola Kas di 780 .. 1.060 px);
+   yang terlihat tetap sama karena tab melebar mengisi kartunya. Di 1.400 px ke atas isinya muat dengan 18 px. */
+@media (min-width: 780px) and (max-width: 1399px) {
+  .sp-tabs .sp-tab { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 779px) {
+  .sp-tabs { gap: 4px; }
+  .sp-tabs .sp-tab { padding-left: 8px; padding-right: 8px; font-size: 12px; }
+}
+@media (max-width: 600px) {
+  .sp-tabs .sp-tab { padding-top: 8px; padding-bottom: 10px; }
+  .sp-tabs .sp-tab.active { padding-bottom: 8px; }
+}
+@media (max-width: 571px) {
+  .sp-tabs { gap: 3px; }
+  .sp-tabs .sp-tab { padding-left: 7px; padding-right: 7px; font-size: 11.5px; }
+}
