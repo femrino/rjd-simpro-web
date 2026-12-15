@@ -1725,6 +1725,8 @@ function spRenderSub_() {
   }).join("");
   // fase dengan SATU subtab: barisnya cuma mengulang nama fase -- sembunyikan
   w.style.display = f[2].filter(function (s) { return spTabBoleh_(s[0]); }).length > 1 ? "" : "none";
+  // Des 2026: subtab berbentuk tab Kas, nama utuh; deret yang tidak muat (HP) digeser, tanpa garis gulir -> roda mouse ikut menggesernya
+  if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(w);
 }
 
 function spPilihFase_(fase) {
@@ -7779,6 +7781,7 @@ function spRakitPintasan_() {
     bar.innerHTML = bagian.map(function (b) {
       return '<a href="#' + b[0] + '" onclick="spLoncat_(event, this)">' + rjdEscapeHtml_(b[1]) + '</a>';
     }).join("");
+    if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(bar);   // Des 2026: tanpa garis gulir, deretnya digeser roda mouse seperti tab fase
     if (SP_PINTASAN_OBS) SP_PINTASAN_OBS.disconnect();
     if ("IntersectionObserver" in window) {
       const terlihat = {};

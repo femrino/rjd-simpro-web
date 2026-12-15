@@ -2648,3 +2648,46 @@ h4 .sp-kms-sub { display: inline; margin-left: 6px; }
   .sp-tabs { gap: 3px; }
   .sp-tabs .sp-tab { padding-left: 7px; padding-right: 7px; font-size: 11.5px; }
 }
+
+/* ============================================================
+   PINTASAN & SUBTAB = BENTUK TAB KAS, YANG AKTIF TANPA NAVY (Femri 15 Des 2026: "Samakan juga subtabnya seperti tab Kas", lalu memilih
+   pratinjau B: "B, bangun lalu rilis dan push kalau bersih")
+   ============================================================
+   Dua baris di bawah tab fase: PINTASAN (#sp-pintasan, Catat / Tercatat / ..., lompat ke bagian halaman, ikut menempel di #sp-navwrap; yang
+   aktif dipilih IntersectionObserver menurut bagian yang sedang dibaca) dan SUBTAB (#sp-subtabs, Gelaran / Hasil Potong / ..., di bawah kartu
+   PO). Keduanya kini kartu putih bergaris, tiap item kotak bergaris, jarak & ukuran per lebar seperti .rjd-tabkartu-deret (Kas). Bedanya SATU:
+   yang aktif krem muda + tulisan navy + garis merah 3 px, BUKAN latar navy -- navy hanya untuk tab fase, supaya tingkatnya terbaca (pilihan A,
+   tiga kotak navy bertumpuk, dilihat dan tidak dipilih) dan supaya kotak yang berpindah sendiri saat pintasan mengikuti guliran tidak mencolok.
+
+   Ini MENGGANTI dua bahasa bentuk Agu 2026 (fase pil navy vs subtab segmen krem selebar rata dengan teks terpotong "..."): di HP nama subtab
+   kini UTUH -- deretnya digeser seperti tab fase (bayangan tepi + roda mouse, simpro-spk.js), sebelumnya enam fase terpotong di 390 px.
+   Sorotan mouse hanya untuk alat ber-mouse; sorotan lama (.sp-tab:hover tanpa @media, .sp-pintasan a:hover) dikembalikan dulu ke rupa biasa.
+   Penjaga: jalan213 S..S3, sabot-subtab-produksi.py. */
+.sp-pintasan { gap: 10px; padding: 6px; margin: 8px 0 0; border-radius: 14px; box-shadow: var(--shadow-sm); background: var(--rjd-tepi-gulir, none), var(--white); }
+/* <a>, bukan <button>: tanpa line-height normal ia mewarisi tinggi baris halaman dan barisnya 7 px lebih tinggi dari kartu tab Kas (terukur 59 vs 52) */
+.sp-pintasan a { flex: 1 0 auto; display: block; line-height: normal; text-align: center; padding: 10px 18px 12px; border: 1px solid var(--line); border-radius: 10px;
+  font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 600; color: var(--ink-soft); background: transparent; transition: all .25s cubic-bezier(.4, 0, .2, 1); }
+.sp-pintasan a:hover { color: var(--ink-soft); background: transparent; }
+@media (hover: hover) { .sp-pintasan a:hover { color: var(--navy); background: var(--line-soft); box-shadow: 0 0 0 1px var(--ink-soft) inset; } }
+.sp-pintasan a.aktif { padding-bottom: 10px; border: 1px solid var(--line); border-bottom: 3px solid var(--thread); background: var(--line-soft); color: var(--navy); box-shadow: none; }
+.sp-subtabs::-webkit-scrollbar { display: none; }
+.sp-subtabs { gap: 10px; padding: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; background: var(--rjd-tepi-gulir, none), var(--white);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.sp-subtabs .sp-tab { flex: 1 0 auto; overflow: visible; text-overflow: clip; white-space: nowrap; padding: 10px 18px 12px; border: 1px solid var(--line); border-radius: 10px;
+  font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 600; color: var(--ink-soft); background: transparent; box-shadow: none; transition: all .25s cubic-bezier(.4, 0, .2, 1); }
+.sp-subtabs .sp-tab:hover { color: var(--ink-soft); background: transparent; border-color: var(--line); }
+@media (hover: hover) { .sp-subtabs .sp-tab:hover { color: var(--navy); background: var(--line-soft); box-shadow: 0 0 0 1px var(--ink-soft) inset; } }
+/* sesudah sorotan: spesifisitasnya seri, urutan inilah yang menjaga yang aktif tidak berubah saat disorot */
+.sp-subtabs .sp-tab.active { padding-bottom: 10px; border: 1px solid var(--line); border-bottom: 3px solid var(--thread); background: var(--line-soft); color: var(--navy); box-shadow: none; }
+@media (max-width: 779px) {
+  .sp-pintasan, .sp-subtabs { gap: 4px; }
+  .sp-pintasan a, .sp-subtabs .sp-tab { padding-left: 8px; padding-right: 8px; font-size: 12px; }
+}
+@media (max-width: 600px) {
+  .sp-pintasan a, .sp-subtabs .sp-tab { padding-top: 8px; padding-bottom: 10px; }
+  .sp-pintasan a.aktif, .sp-subtabs .sp-tab.active { padding-bottom: 8px; }
+}
+@media (max-width: 571px) {
+  .sp-pintasan, .sp-subtabs { gap: 3px; }
+  .sp-pintasan a, .sp-subtabs .sp-tab { padding-left: 7px; padding-right: 7px; font-size: 11.5px; }
+}
