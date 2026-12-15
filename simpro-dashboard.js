@@ -75,9 +75,9 @@ function dbLogout(){
  *        dan sekali lagi saat jadwal produksi tiba kalau tab Jadwal dibuka sebelum datanya ada.
  * TIDAK: tombol Refresh (data diganti di tempat), data segar yang menyusul snapshot, saringan / dropdown / sub-tab di dalam panel,
  *        tab yang sama ditekan lagi.
- * Blok = anak langsung #db-results, panel tab dibuka satu tingkat. YANG SUDAH BERANIMASI SENDIRI DARI CSS HALAMAN INI TIDAK DISENTUH:
- * kartu ringkasan (#db-ringkasan, dbCardIn), batang grafik, kartu Perlu Perhatian, isi daftar -- memberi mereka atribut juga berarti dua
- * animasi berebut satu elemen (aturan CSS halaman menang, tundanya jadi campuran). Wadah #db-ringkasan karena itu DILEWATI seluruhnya. */
+ * Blok = anak langsung #db-results (sapaan, kartu empat angka, deret tab), panel tab dibuka satu tingkat. Batang grafik dan isi daftar di
+ * laporan rinci sudah beranimasi sendiri dari CSS halaman ini, jadi tidak diberi atribut. Sejak rupa baru (15 Des 2026) empat angkanya satu
+ * kartu, jadi ikut sebagai blok; dulu empat kartu lepas dengan animasinya sendiri (dbCardIn) dan wadahnya dilewati. */
 var DB_MASUK_PERTAMA = true, DB_MASUK_JADWAL = false;
 function dbMasukTampak_(el){ return el.nodeType === 1 && el.getClientRects().length > 0; }
 function dbMasukPanel_(){
@@ -92,41 +92,14 @@ function dbMasukHalaman_(){
   if (typeof rjdMasuk_ !== "function" || !DB_MASUK_PERTAMA) return;
   var r = document.getElementById("db-results"); if (!r || !dbMasukTampak_(r)) return;
   DB_MASUK_PERTAMA = false;
-  var blok = [], ringkas = document.getElementById("db-ringkasan");
+  var blok = [];
   Array.prototype.forEach.call(r.children, function(c){
-    if (!dbMasukTampak_(c) || c === ringkas) return;
+    if (!dbMasukTampak_(c)) return;
     if (c.classList.contains("lp-section-panel")) Array.prototype.push.apply(blok, Array.prototype.filter.call(c.children, dbMasukTampak_));
     else blok.push(c);
   });
   if (blok.length) rjdMasuk_(blok, { akar: "blok" });
 }
-function dbTabAktif_(){ var t = document.querySelector("#db-section-tabs .lp-section-tab.active"); return t ? t.dataset.section : ""; }
-function dbSwitchTab(sectionName){
-  document.querySelectorAll("#db-section-tabs .lp-section-tab").forEach(function(tab){
-    tab.classList.toggle("active", tab.dataset.section === sectionName);
-    // Gulung tab aktif ke tengah (v102) -- helper dari simpro-global.js.
-    if (tab.dataset.section === sectionName && typeof rjdGulungTabKeTengah === "function") {
-      rjdGulungTabKeTengah(tab);
-    }
-  });
-  document.querySelectorAll("#db-app .lp-section-panel").forEach(function(panel){
-    panel.style.display = (panel.dataset.panel === sectionName) ? "" : "none";
-  });
-
-  // Jadwal Produksi berat dihitung di server -- dimuat SAAT TAB DIBUKA saja,
-  // bukan tiap dashboard render. Hasilnya di-cache di JP_DATA sampai Refresh.
-  if(sectionName === "jadwal" && typeof jpMuatData === "function") jpMuatData(false);
-
-}
-
-document.querySelectorAll("#db-section-tabs .lp-section-tab").forEach(function(tab){
-  tab.addEventListener("click", function(){
-    var lama_ = dbTabAktif_();
-    dbSwitchTab(tab.dataset.section);
-    if (lama_ !== tab.dataset.section) dbMasukPanel_();   // v496
-  });
-});
-
 // Wiring buat sub-tab & toggle di dalam tab "Detail Klien" (Produksi/Status
 // Pengiriman/Tagihan) -- fungsi-fungsinya SENDIRI dari script global (shared
 // sama Portal Klien), di sini cuma nyambungin ke elemen yang ada di markup Dashboard.
@@ -149,10 +122,6 @@ document.querySelectorAll(".lp-detail-tab").forEach(function(tab){
   });
 });
 
-/**
- * Dipanggil dari klik baris klien di tab "Ringkasan Klien" -- lompat ke tab "Detail
- * Klien", sinkronin dropdown-nya, terus fetch data klien itu.
- */
 /**
  * Buka detail 1 klien di PORTAL KLIEN (tab baru), bukan di dashboard.
  *
@@ -216,8 +185,7 @@ function dbSetupKontrolFilter(){
 }
 
 /**
- * Update angka badge kecil di tab utama Dashboard (Perlu Perhatian/Kontrol Data/
- * Aging Piutang) -- disembunyikan otomatis kalau angkanya 0, biar nggak keliatan
+ * Update angka badge kecil di menu Laporan (Kontrol data) -- disembunyikan otomatis kalau angkanya 0, biar nggak keliatan
  * badge kosong yang nggak ada gunanya.
  */
 /**
@@ -432,8 +400,8 @@ var dbKontrolActiveSubtab = "pengiriman";
 function dbSelectKontrolSubtab(target){
   dbKontrolActiveSubtab = target;
   // Scope ke #db-kontrol-summary aja -- kalau pakai ".db-card-btn" polos tanpa scope,
-  // ini ikut nyala-in card "Semua" di section Perlu Perhatian (sama-sama pakai class
-  // .db-card-btn dan sama-sama punya target "semua"), padahal beda section & beda state.
+  // ini ikut nyala-in card "Semua" di Daftar tagihan (sama-sama pakai class .db-card-btn
+  // dan sama-sama punya target "semua"), padahal beda laporan & beda state.
   document.querySelectorAll("#db-kontrol-summary .db-card-btn").forEach(function(card){
     card.classList.toggle("active", card.getAttribute("onclick").indexOf("'" + target + "'") !== -1);
   });
@@ -457,104 +425,9 @@ function dbSelectKontrolSubtab(target){
   }
 }
 
-function dbShowTahapDetail(tahap){
-  const list = (window.DB_DETAIL_PRODUKSI || []).filter(function(o){ return o.tahap === tahap; });
-  const detailEl = document.getElementById("db-tahap-detail");
-
-  // Kasih highlight ke batang yang lagi aktif dipilih -- pola sama kayak .db-card-btn.active
-  // (border-bottom tebal aja, bukan outline keliling) biar konsisten sama card di section lain.
-  document.querySelectorAll(".db-chart-bar").forEach(function(bar){ bar.style.borderBottom = ""; });
-  const barId = "db-bar-" + tahap.replace(/[^a-zA-Z0-9]/g, "");
-  const activeBar = document.getElementById(barId);
-  if(activeBar) activeBar.style.borderBottom = "3px solid var(--ink)";
-
-  // ---- Header ringkasan agregat (adopsi prioritas 1 dari mockup redesign) ----
-  // Panel kanan sekarang dibuka dengan kartu ringkasan: jumlah order di tahap ini,
-  // kontribusinya terhadap total order aktif (%), dan bar visualnya -- BARU setelah
-  // itu daftar order detail (yang sudah ada sebelumnya, dipertahankan utuh).
-  const distArr = window.DB_DISTRIBUSI_TAHAP || [];
-  const thisDist = distArr.filter(function(d){ return d.tahap === tahap; })[0];
-  const jumlahTahap = thisDist ? thisDist.jumlah : list.length;
-  const totalAktif = window.DB_TOTAL_ORDER_AKTIF || 0;
-  const pct = totalAktif > 0 ? Math.round((jumlahTahap / totalAktif) * 100) : 0;
-  const w = (window.DB_TAHAP_WARNA_MAP || {})[tahap] || { bg: "#E6ECF5", border: "#A9BEDD", teks: "#1F3A66" };
-  const totalQty = list.reduce(function(s, o){ return s + (o.jumlah || 0); }, 0);
-
-  const ringkasanHtml =
-    '<div class="db-tahap-ringkas" style="border-left:4px solid ' + w.border + '">' +
-      '<div class="db-tahap-ringkas-head">' +
-        '<span class="db-tahap-ringkas-dot" style="background:' + w.border + '"></span>' +
-        '<span class="db-tahap-ringkas-nama" style="color:' + w.teks + '">' + tahap + '</span>' +
-      '</div>' +
-      '<div class="db-tahap-ringkas-angka">' + jumlahTahap + '</div>' +
-      '<div class="db-tahap-ringkas-sub">order aktif' + (totalQty ? ' &#183; ' + totalQty.toLocaleString("id-ID") + ' pcs' : '') + '</div>' +
-      '<div class="db-tahap-ringkas-konten">' +
-        '<div class="db-tahap-ringkas-konten-lbl">Kontribusi ke total order aktif</div>' +
-        '<div class="db-tahap-ringkas-konten-pct">' + pct + '%</div>' +
-        '<div class="db-tahap-ringkas-track"><div class="db-tahap-ringkas-fill" style="width:' + pct + '%;background:' + w.border + '"></div></div>' +
-      '</div>' +
-    '</div>';
-
-  const ringkasSlot = document.getElementById("db-tahap-ringkas-slot");
-  if(ringkasSlot) ringkasSlot.innerHTML = ringkasanHtml;
-
-  if(!list.length){
-    detailEl.innerHTML =
-      '<div style="font-size:13px;font-weight:700;color:var(--navy)">Order di tahap "' + rjdEscapeHtml_(tahap) + '"</div>' +
-      '<div class="db-panel-frame" style="margin-top:8px;flex:1;min-height:120px;display:flex"><div class="db-panel-scroll" style="flex:1;min-height:0;height:auto"><p style="color:var(--ink-soft);font-size:13px;margin:0">Tidak ada rincian order di tahap ini.</p></div></div>';
-    dbSyncTahapHeight();
-    return;
-  }
-
-  detailEl.innerHTML =
-    '<div style="font-size:13px;font-weight:700;color:var(--navy)">Order di tahap "' + rjdEscapeHtml_(tahap) + '" (' + list.length + ')</div>' +
-    '<div class="db-panel-frame" style="margin-top:8px;flex:1;min-height:180px;display:flex"><div class="db-panel-scroll" style="flex:1;min-height:0;height:auto">' +
-      list.map(function(o){
-        return '<div class="db-attention-card">' +
-          '<div>' +
-            '<span style="font-family:monospace;font-size:11px;color:var(--thread)">' + rjdEscapeHtml_(o.kodeOrder) + '</span>' +
-            '<span style="font-size:10px;color:var(--ink);margin-left:8px">' + (o.jumlah ? o.jumlah + ' pcs' : '') + '</span>' +
-          '</div>' +
-          (o.deadline ? '<span style="font-size:10px;color:var(--ink-soft)">Deadline: ' + rjdEscapeHtml_(o.deadline) + '</span>' : '') +
-        '</div>';
-      }).join("") +
-    '</div></div>';
-
-  dbSyncTahapHeight();
-}
-
 /**
- * Samakan tinggi kolom KANAN (daftar order) ke kolom KIRI (chart+insight+ringkasan)
- * supaya batas atas & bawah kedua kolom sejajar. Kolom kiri = acuan (tinggi natural).
- * Kolom kanan flex-column: dikasih tinggi = tinggi kiri, panel-frame flex-fill,
- * dan .db-panel-scroll di dalamnya overflow-y:auto -> yang scroll cuma daftar order.
- * Kalau layout lagi ketumpuk (mobile, media query max-width:760px -> display:block),
- * tinggi eksplisit dilepas biar mengalir natural.
- */
-function dbSyncTahapHeight(){
-  var kiri  = document.querySelector(".db-tahap-kiri");
-  var kanan = document.getElementById("db-tahap-detail");
-  if(!kiri || !kanan) return;
-  // Diukur di frame berikutnya supaya layout sudah selesai dihitung browser.
-  requestAnimationFrame(function(){
-    kanan.style.height = "";              // reset dulu biar ukur natural / deteksi stacked
-    if(kiri.offsetTop !== kanan.offsetTop) return;  // ketumpuk (mobile) -> biarin natural
-    var h = kiri.offsetHeight;
-    if(h > 120) kanan.style.height = h + "px";
-  });
-}
-// Recalc saat ukuran window berubah (dipasang sekali saja, dijaga flag).
-if(!window.DB_TAHAP_RESIZE_BOUND){
-  window.addEventListener("resize", dbSyncTahapHeight);
-  window.DB_TAHAP_RESIZE_BOUND = true;
-}
-
-/**
- * Render chart batang "Tren Order Masuk" -- pakai class CSS yang SAMA persis kayak
- * chart Distribusi Tahap Produksi (.db-chart-frame/.db-chart-col/.db-chart-bar/dst),
- * biar 2 chart yang bertetangga ini kelihatan konsisten satu sama lain tanpa perlu
- * CSS baru. Warna biru netral tunggal (bukan gradasi/multi-warna) -- ini murni angka
- * tren, bukan indikator status/urgency kayak chart Distribusi Tahap.
+ * Render chart batang "Tren Order Masuk" (laporan Omset), kelas .db-chart-*. Warna biru netral tunggal (bukan gradasi/multi-warna) -- ini murni angka
+ * tren, bukan indikator status.
  */
 function dbRenderTrenOrder(trenOrder){
   const chartEl = document.getElementById("db-tren-chart");
@@ -574,16 +447,10 @@ function dbRenderTrenOrder(trenOrder){
 }
 
 
-// State filter aktif buat Perlu Perhatian -- diingat manual karena card di-render ulang
-// tiap kali data dashboard di-fetch (dbFetch dipanggil ulang kalau ada aksi refresh).
-var dbPerhatianActiveFilter = "semua";
-
-// State filter aktif buat Aging Piutang -- pola sama kayak dbPerhatianActiveFilter.
+// Ember umur yang sedang disaring di laporan Daftar tagihan; bertahan saat data diperbarui.
 var dbAgingActiveFilter = "semua";
 
-// Warna makin "mendesak" seiring makin lama umurnya -- 0-14 netral (abu-abu, senada
-// sama badge "belum_lunas_baru" di Perlu Perhatian, krn ini definisi yang sama persis),
-// 60+ paling merah. Ini SATU-SATUNYA tempat gradasi warna aging didefinisikan.
+// Warna makin "mendesak" seiring makin lama umurnya -- 0-14 netral, 60+ paling merah. Ini SATU-SATUNYA tempat gradasi warna aging didefinisikan.
 const DB_AGING_WARNA = {
   "0-14": { bg: "#EFECE4", border: "#D8D3C7", teks: "#3D4A63" },
   "15-30": { bg: "#FCF3E3", border: "#EBCFA0", teks: "#8A5D1F" },
@@ -592,7 +459,7 @@ const DB_AGING_WARNA = {
 };
 
 /**
- * Section BARU Dashboard -- Aging Piutang. Dipanggil dari dbRender(data) tiap data
+ * Laporan Daftar tagihan. Dipanggil dari dbRender(data) tiap data
  * dashboard baru dimuat/di-refresh. window.DB_AGING disimpan biar dbSelectAgingFilter
  * bisa render ulang list-nya tanpa perlu fetch ulang ke server.
  */
@@ -600,7 +467,6 @@ function dbRenderAgingPiutang(data){
   window.DB_AGING = data.agingPiutang || { ringkasanBucket: [], daftarPiutang: [], totalOutstanding: 0 };
   dbRenderAgingSummary(window.DB_AGING.ringkasanBucket);
   dbRenderAgingList(window.DB_AGING.daftarPiutang, dbAgingActiveFilter);
-  dbSetTabBadge("db-tab-badge-aging", window.DB_AGING.daftarPiutang.length);
 }
 
 /* ============ TAB JADWAL PRODUKSI ============
@@ -1087,105 +953,6 @@ function dbRenderAgingList(list, filter){
   }).join("");
 }
 
-const DB_PERHATIAN_KATEGORI = [
-  { key: "semua", label: "Semua", warna: null },
-  { key: "terlambat", label: "Terlambat", warna: "terlambat", hint: "Order yang masih nyangkut di produksi & lewat deadline. Beda dari KPI 'Order Terlambat' di atas yang juga menghitung order yang sudah dikirim." },
-  { key: "menunggu_pengiriman", label: "Pengiriman", warna: "menunggu_pengiriman" },
-  { key: "menunggu_invoice", label: "Invoice", warna: "menunggu_invoice" },
-  { key: "menunggu_pelunasan", label: "Pelunasan", warna: "menunggu_pelunasan" },
-  { key: "belum_lunas_baru", label: "Belum Lunas", warna: "belum_lunas_baru" }
-];
-
-// Warna dasar tiap kategori -- disamain sama palet .db-attention-badge biar konsisten
-// makna warnanya di seluruh Dashboard (badge & card make warna yang sama).
-// "belum_lunas_baru" SENGAJA netral (abu-abu, bukan merah/kuning/hijau) -- ini status
-// NORMAL (invoice baru terbit, belum lewat masa tenggang 14 hari), bukan sesuatu yang
-// perlu buru-buru ditindaklanjuti. Beda dari "menunggu_pelunasan" yang emang udah nunggak.
-const DB_PERHATIAN_WARNA = {
-  terlambat: { bg: "#FDECEA", border: "#E8A49C", teks: "#8f2c22" },
-  menunggu_pengiriman: { bg: "#E3EFE6", border: "#B7D6BE", teks: "#2C6B3F" },
-  menunggu_invoice: { bg: "#FCF3E3", border: "#EBCFA0", teks: "#8A5D1F" },
-  menunggu_pelunasan: { bg: "#FDECEA", border: "#E8A49C", teks: "#8f2c22" },
-  belum_lunas_baru: { bg: "#EFECE4", border: "#D8D3C7", teks: "#3D4A63" }
-};
-
-function dbRenderPerhatianCards(perlu){
-  const gridEl = document.getElementById("db-perhatian-toggles");
-  gridEl.innerHTML = DB_PERHATIAN_KATEGORI.map(function(kat){
-    const count = (kat.key === "semua") ? perlu.length : perlu.filter(function(p){ return p.jenisList.indexOf(kat.key) !== -1; }).length;
-    const warna = kat.warna ? DB_PERHATIAN_WARNA[kat.warna] : null;
-    const bg = warna ? warna.bg : "var(--white)";
-    const border = warna ? warna.border : "var(--line)";
-    const teks = warna ? warna.teks : "var(--ink)";
-    const active = (dbPerhatianActiveFilter === kat.key) ? " active" : "";
-    return '<div class="db-stat-card db-card-btn' + active + '" onclick="dbSelectPerhatianFilter(\'' + kat.key + '\')"' + (kat.hint ? ' title="' + kat.hint + '"' : '') + ' style="background:' + bg + ';border:1px solid ' + border + '">' +
-      '<div class="db-stat-num" style="color:' + teks + '">' + count + '</div>' +
-      '<div class="db-stat-label" style="color:' + teks + '">' + kat.label.toUpperCase() + '</div>' +
-    '</div>';
-  }).join("");
-}
-
-function dbSelectPerhatianFilter(filterKey){
-  dbPerhatianActiveFilter = filterKey;
-  document.querySelectorAll("#db-perhatian-toggles .db-card-btn").forEach(function(card){
-    card.classList.toggle("active", card.getAttribute("onclick").indexOf("'" + filterKey + "'") !== -1);
-  });
-  dbRenderPerhatian(window.DB_PERLU_PERHATIAN || [], filterKey);
-}
-
-function dbRenderPerhatian(perlu, filter){
-  const perhatianEl = document.getElementById("db-perhatian-list");
-  const filtered = (filter === "semua") ? perlu : perlu.filter(function(p){ return p.jenisList.indexOf(filter) !== -1; });
-
-  if(!filtered.length){
-    perhatianEl.innerHTML = '<p style="color:var(--ink-soft);font-size:13px">Tidak ada order untuk filter ini.</p>';
-    return;
-  }
-
-  function kartuPerhatian(p){
-    const adaTerlambat = p.jenisList.indexOf("terlambat") !== -1;
-    const badgesHtml = p.badges.map(function(b){
-      return '<span class="db-attention-badge ' + b.jenis + '">' + b.label.toUpperCase() + '</span>';
-    }).join(" ");
-    return '<div class="db-attention-card">' +
-      '<div>' +
-        '<span style="font-family:monospace;font-size:11px;color:var(--thread)">' + rjdEscapeHtml_(p.kodeOrder) + '</span>' +
-        (p.jumlah ? '<span style="font-size:10px;color:var(--ink-soft);margin-left:8px">' + p.jumlah + ' pcs</span>' : '') +
-        (adaTerlambat
-          ? '<div style="font-size:11px;color:var(--ink-soft);margin-top:2px">Nyangkut di tahap: <b>' + rjdEscapeHtml_(p.tahap) + '</b></div>'
-          : '') +
-      '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + badgesHtml + '</div>' +
-    '</div>';
-  }
-
-  // Cuma di view "Semua" domain-nya dipisah (Produksi vs Tagihan) biar mata bisa misahin
-  // "yang digarap" vs "yang ditagih" -- beda orang yang nanganin. Item yang masih punya
-  // urusan produksi (terlambat / nunggu kirim) masuk Produksi walau juga nunggu bayar --
-  // karena aksi utamanya kelarin & kirim dulu. Di view terfilter semua item udah 1
-  // kategori, jadi tetap daftar rata (nggak dipisah).
-  if(filter === "semua"){
-    function domainProduksi(p){
-      return p.jenisList.indexOf("terlambat") !== -1 || p.jenisList.indexOf("menunggu_pengiriman") !== -1;
-    }
-    const produksi = filtered.filter(domainProduksi);
-    const tagihan = filtered.filter(function(p){ return !domainProduksi(p); });
-    let html = "";
-    if(produksi.length){
-      html += '<div class="db-perhatian-domain">Produksi <span>&#183; ' + produksi.length + ' butuh digarap</span></div>' +
-        produksi.map(kartuPerhatian).join("");
-    }
-    if(tagihan.length){
-      html += '<div class="db-perhatian-domain">Tagihan &amp; Admin <span>&#183; ' + tagihan.length + ' butuh ditindak</span></div>' +
-        tagihan.map(kartuPerhatian).join("");
-    }
-    perhatianEl.innerHTML = html;
-    return;
-  }
-
-  perhatianEl.innerHTML = filtered.map(kartuPerhatian).join("");
-}
-
 function dbFetch() {
   // ---------- SATPAM HALAMAN (Lapis 2, 6 Agustus 2026) ----------
   // Isi lama fungsi ini dipindah UTUH ke dbFetchIsi_ di bawah; yang berubah cuma
@@ -1218,7 +985,7 @@ function dbFetchIsi_() {
     if (snap && snap.data) {
       try {
         DB_SNAP_WAKTU = snap.waktu;
-        dbRender(snap.data);
+        dbRender(snap.data, snap.waktu);
         dbMasukHalaman_();   // v496
         if (typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("db-results", snap.waktu);
       } catch (e) {
@@ -1228,12 +995,14 @@ function dbFetchIsi_() {
       }
     }
   }
+  let tiba = false;
   fetch(DB_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: DB_ID_TOKEN, page: "dashboard" })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    tiba = true;
     if(data.error){
       dbClearCachedToken(true);
       document.getElementById("db-error-message").textContent = data.error;
@@ -1252,7 +1021,14 @@ function dbFetchIsi_() {
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("dashboard", data);
     if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-results");
   })
-  .catch(function(){
+  .catch(function(galat){
+    // Datanya sudah tiba, jadi yang gagal adalah tampilannya. Jangan dilaporkan sebagai jaringan: orang akan mencoba lagi berkali-kali.
+    if (tiba) {
+      console.error(galat);
+      document.getElementById("db-error-message").textContent = "Data sudah diterima tetapi gagal ditampilkan (" + String(galat && galat.message || galat) + "). Ini cacat tampilan, bukan gangguan jaringan.";
+      dbShow("db-error");
+      return;
+    }
     // v229: kalau angka yang sedang tampil berasal dari snapshot, JANGAN
     // tutup dengan layar galat penuh -- itu membuang data yang masih berguna.
     // Katakan apa adanya bahwa angkanya bukan yang terbaru.
@@ -1273,12 +1049,8 @@ var DB_REFRESHING = false; // cegah klik dobel numpuk request bareng
  * diam-diam (data lama TETAP ditampilkan, ikon kasih tanda merah sebentar), bukan
  * dilempar ke layar error penuh -- itu cuma buat kasus token beneran ditolak backend.
  *
- * Beda dari dbFetch() biasa (dipakai pas login pertama): dbRender() sendiri sebenernya
- * SUDAH nggak reset tab/filter section (dbKontrolActiveSubtab & dbPerhatianActiveFilter
- * itu variable persist di luar fungsi render, jadi otomatis kebawa). Yang PERLU
- * dipulihkan manual cuma section tab teratas (Perlu Perhatian/Ringkasan Klien/Kontrol
- * Data), karena dbRender() nggak pernah menyentuhnya sama sekali -- jadi sebenarnya
- * udah aman dibiarkan, tapi tetap dijaga eksplisit di sini biar jelas & anti regresi.
+ * Tab, laporan rinci, lipatan, dan "Lihat N lagi" yang sedang terbuka tetap: keadaannya disimpan di luar render (DB_TAB, DB_BUKA, DB_SEMUA,
+ * dbKontrolActiveSubtab, dbAgingActiveFilter). dbSwitchTab dipanggil lagi supaya Estimasi selesai dihitung ulang kalau sedang dibuka.
  */
 function dbRefreshData(){
   if(DB_REFRESHING) return;
@@ -1289,9 +1061,6 @@ function dbRefreshData(){
   const icon = document.getElementById("db-refresh-icon");
   if(btn) btn.disabled = true;
   if(icon) icon.classList.add("spinning");
-
-  const activeTabEl = document.querySelector("#db-section-tabs .lp-section-tab.active");
-  const activeSection = activeTabEl ? activeTabEl.dataset.section : "perhatian";
 
   fetch(DB_API_URL, {
     method: "POST",
@@ -1311,7 +1080,10 @@ function dbRefreshData(){
       return;
     }
     dbRender(data);
-    dbSwitchTab(activeSection); // jaga-jaga section tab teratas tetap sama abis render ulang
+    dbSwitchTab(dbTabAktif_()); // Estimasi selesai ikut dihitung ulang (JP_DATA dikosongkan di atas)
+    // Tanpa dua baris ini bilah "data tersimpan" tetap terpasang di atas angka yang sudah baru.
+    if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("dashboard", data);
+    if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-results");
   })
   .catch(function(){
     // Gagal diam-diam -- kasih tanda merah sebentar di ikon, data lama tetap kebuka.
@@ -1331,12 +1103,11 @@ function dbRefreshData(){
   });
 }
 
-function dbUpdateLastRefreshed(){
-  const el = document.getElementById("db-last-updated");
-  if(!el) return;
-  const now = new Date();
-  const jam = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-  el.textContent = "Terakhir diperbarui " + jam;
+// waktu = saat datanya diambil; kosong = baru saja. Snapshot menyebut jam SNAPSHOT-nya, dan tanggalnya kalau bukan hari ini.
+function dbUpdateLastRefreshed(waktu){
+  const el = document.getElementById("db-last-updated"); if(!el) return;
+  const w = waktu || new Date(), jam = String(w.getHours()).padStart(2, "0") + "." + String(w.getMinutes()).padStart(2, "0");
+  el.textContent = "Diperbarui " + (w.toDateString() === new Date().toDateString() ? "" : w.getDate() + " " + DB_BULAN_NAMA[w.getMonth()].slice(0, 3) + ", ") + jam;
 }
 
 function dbFormatRupiah(n){
@@ -1523,110 +1294,363 @@ function dbFormatRupiahRingkas(n){
   return dbFormatRupiah(n);
 }
 
-/**
- * Pintasan: switch tab section + scroll ke bar tab. Dipakai kartu KPI yang clickable
- * dan strip "Harus kelar hari ini".
- */
-function dbGoToTab(section){
-  var lama_ = dbTabAktif_();
-  dbSwitchTab(section);
-  if (lama_ !== section) dbMasukPanel_();   // v496
-  const tabs = document.getElementById("db-section-tabs");
-  if(tabs && tabs.scrollIntoView) tabs.scrollIntoView({ behavior: "smooth", block: "start" });
+/* ============================================================================
+ * RUPA BARU (Femri 15 Des 2026, versi gabungan: "lanjut bangun yang gabungan")
+ * ============================================================================
+ * Empat angka selalu di atas, lalu TIGA tab: Urusan (apa yang harus dibereskan), Perjalanan order (order ada di mana), Laporan (umur tagihan,
+ * piutang per klien, dan pintu ke lima laporan rinci: Daftar tagihan, Omset, Kinerja tim, Estimasi selesai, Kontrol data).
+ *
+ * Kerangkanya disusun dari sini, bukan dari template Blogger: template v408 tetap dipakai, jadi rilisnya tanpa tempel template. dbSusunRupa_
+ * mengganti isi #db-results SEKALI dan memindahkan panel laporan rinci (elemennya, bukan salinannya) ke kerangka baru. Panel lama yang
+ * digantikan (distribusi tahap, Perlu Perhatian, Ringkasan Klien, tiga paling mendesak, kotak konsentrasi piutang) ikut terbuang.
+ *
+ * SUMBER ANGKANYA, supaya yang tampil bersamaan selalu klop:
+ *   - Di produksi = detailProduksi: aktif dan belum (selesai + dikirim). Telat dihitung dari tenggat order di daftar itu. Angka lama
+ *     (ringkasan.orderTerlambat) ikut menghitung order yang sudah dikirim dan tinggal tagihan; badge "terlambat" milik perluPerhatian justru
+ *     melewatkan order telat yang baru terkirim sebagian.
+ *   - Sudah dikirim = sudahDikirimMenungguAdmin. Dijumlah dengan Di produksi = order aktif.
+ *   - Belum dibayar, Tagih, umur tagihan = agingPiutang, per INVOICE. Invoice order yang masih di produksi (dikirim sebagian) ikut, dan barisnya
+ *     menyebut "masih diproduksi".
+ *   - Order telat yang sudah selesai tampil di dua kelompok Urusan (telat dan kirim); baris telatnya menyebut "siap dikirim". Angka di tab =
+ *     jumlah angka kelompoknya.
+ *
+ * HP dan laptop memakai susunan yang berbeda (lipatan / dua kolom, alur / papan), jadi digambar ulang saat lebarnya melewati DB_LEBAR. */
+const DB_LEBAR = window.matchMedia("(min-width: 1000px)");
+const DB_TAB_UTAMA = { urusan: "Urusan", perjalanan: "Perjalanan order", laporan: "Laporan" };
+const DB_SUB = { aging: "Daftar tagihan", omset: "Omset", kinerja: "Kinerja tim", jadwal: "Estimasi selesai", kontrol: "Kontrol data" };
+const DB_SUB_KET = { omset: "Order, invoice, dan produksi per bulan", kinerja: "Hasil kerja per operator", jadwal: "Perkiraan tanggal tiap order", kontrol: "Order yang catatannya bolong" };
+const DB_UMUR = [["0-14", "Sampai 14 hari"], ["15-30", "15 sampai 30 hari"], ["31-60", "31 sampai 60 hari"], ["60+", "Lebih dari 60 hari"]];
+const DB_HARI_TAGIH = 14;       // masa tunggu yang wajar; sama dengan THRESHOLD_HARI_PELUNASAN dan ember pertama AGING_BUCKETS di server
+const DB_MAKS_BARIS = 8;        // sisanya di balik "Lihat N lagi"
+var DB_TAB = "urusan";          // tab atau laporan rinci yang sedang terbuka
+var DB_OLAH = null;             // hasil dbOlah_ dari data terakhir
+var DB_BUKA = { urusan: "telat", alur: null };   // lipatan yang terbuka di HP; alur null = belum dipilih orang, dibuka tahap yang ordernya paling banyak
+var DB_SEMUA = {};              // daftar yang "Lihat N lagi"-nya sudah ditekan
+
+function dbSusunRupa_(){
+  const r = document.getElementById("db-results");
+  if(!r || document.getElementById("db-tabkartu")) return;
+  const sub = Object.keys(DB_SUB).map(function(k){ return r.querySelector('.lp-section-panel[data-panel="' + k + '"]'); }).filter(Boolean);
+  const tab = function(k){ return '<button type="button" class="lp-section-tab' + (k === DB_TAB ? ' active' : '') + '" data-section="' + k + '" aria-pressed="' + (k === DB_TAB) + '" onclick="dbKlikTab_(\'' + k + '\')">' + DB_TAB_UTAMA[k] + (k === "urusan" ? '<span id="db-tab-urusan"></span>' : '') + '</button>'; };
+  r.innerHTML =
+    '<div class="dbu-sapa"><h1>Halo, <span id="db-staff-nama"></span></h1><span id="db-last-updated"></span></div>' +
+    '<div class="dbu-kartu dbu-angka" id="db-ringkasan"></div>' +
+    '<div class="rjd-tabkartu" id="db-tabkartu"><div class="rjd-tabkartu-deret" id="db-section-tabs" role="group" aria-label="Bagian Dashboard">' + Object.keys(DB_TAB_UTAMA).map(tab).join("") + '</div></div>' +
+    Object.keys(DB_TAB_UTAMA).map(function(k){ return '<div class="lp-section-panel dbu-panel" data-panel="' + k + '" id="db-panel-' + k + '"' + (k === DB_TAB ? '' : ' style="display:none"') + '></div>'; }).join("") +
+    '<div class="dbu-sub-kepala hidden" id="db-sub-kepala"><button type="button" class="dbu-kembali" onclick="dbGoToTab(\'laporan\')">' + dbIkon_("kiri") + 'Laporan</button><h2 id="db-sub-judul"></h2></div>';
+  sub.forEach(function(p){ p.style.display = "none"; r.appendChild(p); });
+  if(typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(document.getElementById("db-section-tabs"));
 }
 
-/**
- * Zona aksi cepat "Harus kelar hari ini": 3 order TERLAMBAT paling parah, kelihatan di
- * atas tanpa scroll/klik tab. Sumbernya SAMA PERSIS dgn tab Perlu Perhatian
- * (window.DB_PERLU_PERHATIAN) -- ini cuma pintasan/view, bukan sumber data baru, jadi
- * angkanya nggak mungkin beda. Urutan: hari terlambat terbanyak dulu (di-parse dari
- * label badge "terlambat", karena backend nggak kirim field angka terpisah). Klik sel
- * -> loncat ke tab Perlu Perhatian dgn filter Terlambat aktif.
- */
-function dbRenderTop3Urgent(perlu){
-  const el = document.getElementById("db-urgent-strip");
-  if(!el) return;
-  function hariTerlambat(p){
-    const b = (p.badges || []).filter(function(x){ return x.jenis === "terlambat"; })[0];
-    if(!b) return 0;
-    const m = String(b.label).match(/(\d+)/);
-    return m ? parseInt(m[1], 10) : 0;
-  }
-  const terlambat = (perlu || [])
-    .filter(function(p){ return (p.jenisList || []).indexOf("terlambat") !== -1; })
-    .sort(function(a, b){ return hariTerlambat(b) - hariTerlambat(a); })
-    .slice(0, 3);
-  if(!terlambat.length){
-    el.classList.add("hidden");
-    el.innerHTML = "";
+/* ---------- data server -> bentuk yang digambar ---------- */
+// "261014/Kemeja Kerja" -> nomor dan nama artikelnya. Tanpa garis miring: seluruhnya dipakai sebagai nama.
+function dbKode_(kode){
+  const s = String(kode == null ? "" : kode), i = s.indexOf("/");
+  return i > 0 ? { id: s.slice(0, i).trim(), nama: s.slice(i + 1).trim() || s } : { id: "", nama: s };
+}
+// Tenggat dari formatTanggal server ("27 November 2026") -> selisih hari dari hari ini; minus = lewat. null = kosong atau tidak terbaca.
+function dbSisaHari_(teks){
+  const m = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(String(teks || "").trim()), b = m ? DB_BULAN_NAMA.indexOf(m[2]) : -1;
+  if(b < 0) return null;
+  const kini = new Date(); kini.setHours(0, 0, 0, 0);
+  return Math.round((new Date(Number(m[3]), b, Number(m[1])) - kini) / 86400000);
+}
+function dbOlah_(data){
+  const perlu = data.perluPerhatian || [], aging = data.agingPiutang || {}, siap = {};
+  perlu.forEach(function(p){ if((p.jenisList || []).indexOf("menunggu_pengiriman") !== -1) siap[p.kodeOrder] = true; });
+  const order = function(o){
+    const k = dbKode_(o.kodeOrder);
+    return { kode: o.kodeOrder, id: k.id, nama: k.nama, klien: o.namaKlien || "", pcs: Number(o.jumlah) || 0, tahap: o.tahap && o.tahap !== "-" ? o.tahap : "", tenggat: o.deadline || "", hari: dbSisaHari_(o.deadline), siap: !!siap[o.kodeOrder] };
+  };
+  const urut = function(o){ return o.hari === null ? 1e6 : o.hari; };   // paling telat dulu, yang tanpa tenggat terakhir
+  const produksi = (data.detailProduksi || []).map(order).sort(function(a, b){ return urut(a) - urut(b); }), diProduksi = {};
+  produksi.forEach(function(o){ diProduksi[o.kode] = true; });
+  const invoice = (aging.daftarPiutang || []).map(function(p){
+    return { inv: p.idInvoice, nama: dbKode_(p.kodeOrder).nama, klien: p.namaKlien || "", hari: Number(p.hari) || 0, sisa: Number(p.outstanding) || 0, ember: p.bucket, jalan: !!diProduksi[p.kodeOrder] };
+  }).sort(function(a, b){ return b.hari - a.hari; });
+  const tahap = (data.distribusiTahap || []).map(function(t){ return { nama: t.tahap, order: produksi.filter(function(o){ return o.tahap === t.tahap; }) }; });
+  const dikenal = tahap.map(function(t){ return t.nama; }), lain = produksi.filter(function(o){ return dikenal.indexOf(o.tahap) === -1; });
+  if(lain.length) tahap.unshift({ nama: "Tahap belum dicatat", order: lain });   // tanpa ini jumlah papan kurang dari angka "Di produksi"
+  return {
+    produksi: produksi, tahap: tahap,
+    telat: produksi.filter(function(o){ return o.hari !== null && o.hari < 0; }),
+    siap: produksi.filter(function(o){ return o.siap; }),
+    // Yang belum dikirim ada di "siap": invoicenya menyusul surat jalannya.
+    tanpaInvoice: perlu.filter(function(p){ return p.sudahDikirim && (p.jenisList || []).indexOf("menunggu_invoice") !== -1; }).map(order),
+    invoice: invoice,
+    lewat: invoice.filter(function(p){ return p.hari > DB_HARI_TAGIH; }),
+    baru: invoice.filter(function(p){ return p.hari <= DB_HARI_TAGIH; }),
+    totalTagihan: dbJumlah_(invoice, "sisa"),
+    dikirim: data.sudahDikirimMenungguAdmin || 0,
+    ember: aging.ringkasanBucket || [],
+    klien: (data.ringkasanKlien || []).slice().sort(function(a, b){ return (b.outstanding || 0) - (a.outstanding || 0); })
+  };
+}
+function dbJumlah_(daftar, kunci){ return daftar.reduce(function(s, x){ return s + x[kunci]; }, 0); }
+function dbRibu_(n){ return Number(n || 0).toLocaleString("id-ID"); }
+
+/* ---------- potongan bersama ---------- */
+function dbIkon_(n){
+  const d = { bawah: "M6 9l6 6l6-6", kanan: "M9 6l6 6l-6 6", kiri: "M15 6l-6 6l6 6" }[n];
+  return '<svg class="dbu-ikon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>';
+}
+// [teks, warna] keadaan tenggat satu order.
+function dbTenggat_(o){
+  if(o.hari === null) return [o.tenggat || "tanpa tenggat", ""];
+  if(o.hari < 0) return ["telat " + dbRibu_(-o.hari) + " hari", "merah"];
+  if(o.hari < 2) return [o.hari === 0 ? "hari ini" : "besok", "kuning"];
+  return [dbRibu_(o.hari) + " hari lagi", o.hari <= 3 ? "kuning" : ""];
+}
+function dbWarnaUmur_(hari){ return hari > 60 ? "merah" : hari > DB_HARI_TAGIH ? "kuning" : ""; }
+function dbKet_(a, b){ return [a, b].filter(Boolean).join(" · "); }
+function dbPcs_(n){ return dbRibu_(n) + ' <small>pcs</small>'; }
+// Satu baris: nama dan jumlah di atas, keterangan dan keadaan di bawah. awalan = teks pudar di depan keadaan. kanan = HTML, yang lain teks.
+function dbBaris_(nama, ket, kanan, keadaan, warna, awalan){
+  return '<div class="dbu-baris"><span class="dbu-baris-nama">' + rjdEscapeHtml_(nama) + '</span><span class="dbu-baris-nilai">' + kanan + '</span>' +
+    '<span class="dbu-baris-ket">' + rjdEscapeHtml_(ket) + '</span><span class="dbu-baris-keadaan">' + (awalan ? rjdEscapeHtml_(awalan) + ', ' : '') + '<span class="' + (warna || "") + '">' + rjdEscapeHtml_(keadaan) + '</span></span></div>';
+}
+function dbBarisOrder_(o, sebutTahap){
+  const t = dbTenggat_(o);
+  return dbBaris_(o.nama, dbKet_(o.id, o.klien), dbPcs_(o.pcs), t[0], t[1], sebutTahap ? (o.siap ? "siap dikirim" : o.tahap.replace("Packing & Kirim", "Packing")) : "");
+}
+function dbBarisKirim_(o){ return dbBaris_(o.nama, dbKet_(o.id, o.klien), dbPcs_(o.pcs), "sudah dikirim"); }
+function dbBarisInvoice_(p){ return dbBaris_(p.nama, dbKet_(p.klien, p.inv), dbFormatRupiahRingkas(p.sisa), dbRibu_(p.hari) + " hari", dbWarnaUmur_(p.hari), p.jalan ? "masih diproduksi" : ""); }
+// Daftar panjang dipotong; sisanya sudah digambar tapi tersembunyi, dibuka di tempat. Yang sudah dibuka tetap terbuka sesudah Refresh.
+function dbDaftar_(kunci, baris, maks){
+  const n = baris.length - maks;
+  if(n <= 0 || DB_SEMUA[kunci]) return baris.join("");
+  return baris.slice(0, maks).join("") + '<div class="dbu-sisa" hidden>' + baris.slice(maks).join("") + '</div>' +
+    '<button type="button" class="dbu-lagi" data-k="' + rjdEscapeHtml_(kunci) + '" onclick="dbLihatLagi_(this)">Lihat ' + n + ' lagi</button>';
+}
+function dbLihatLagi_(tombol){
+  DB_SEMUA[tombol.dataset.k] = true;
+  const sisa = tombol.previousElementSibling;
+  if(sisa) sisa.hidden = false;
+  tombol.remove();
+}
+/** Buka halaman lain tepat di tabnya, lewat mesin kotak Cari (nama tujuannya di RJD_CARI_TUJUAN). Tujuan yang tidak boleh dibuka peran ini = halamannya saja. */
+function dbBuka_(id, path){
+  const t = typeof rjdCariAmbil_ === "function" ? rjdCariAmbil_(id) : null;
+  if(t && rjdCariBoleh_(t, rjdCariPeran_())) rjdCariKe_(t);
+  else location.href = path;
+}
+function dbTombolBuka_(g, kelas){ return '<button type="button" class="' + kelas + '" onclick="dbBuka_(\'' + g.ke[0] + '\', \'' + g.ke[1] + '\')">' + g.tombol + '</button>'; }
+/** Lipatan HP: satu terbuka per grup, ketukan kedua menutup. Kepala yang diketuk tetap di tempatnya walau lipatan di atasnya menutup. */
+function dbLipat_(tombol){
+  const el = tombol.closest(".dbu-lipat"), g = el.dataset.grup, y = tombol.getBoundingClientRect().top;
+  DB_BUKA[g] = el.classList.contains("buka") ? "" : el.dataset.k;
+  dbLipatTampil_(g);
+  const geser = tombol.getBoundingClientRect().top - y;
+  if(Math.abs(geser) > 1) window.scrollBy({ top: geser, left: 0, behavior: "instant" });
+}
+function dbLipatTampil_(g){
+  document.querySelectorAll('#db-results .dbu-lipat[data-grup="' + g + '"]').forEach(function(el){
+    const buka = el.dataset.k === DB_BUKA[g];
+    el.classList.toggle("buka", buka);
+    el.querySelector("[aria-expanded]").setAttribute("aria-expanded", String(buka));
+    el.querySelector(".dbu-lipat-isi").hidden = !buka;
+  });
+}
+
+/* ---------- empat angka ---------- */
+function dbRenderAngka_(d){
+  const n = d.produksi.length;
+  const kotak = [
+    ["perjalanan", "Di produksi", n + " order", dbRibu_(dbJumlah_(d.produksi, "pcs")) + " pcs", ""],
+    ["telat", "Telat", d.telat.length + " order", "dari " + n + " di produksi", d.telat.length ? "merah" : ""],
+    ["dikirim", "Sudah dikirim", d.dikirim + " order", "tinggal tagihan", ""],
+    ["laporan", "Belum dibayar", dbFormatRupiahRingkas(d.totalTagihan), d.invoice.length + " invoice", ""]
+  ];
+  document.getElementById("db-ringkasan").innerHTML = kotak.map(function(k){
+    return '<button type="button" class="dbu-angka-kotak" onclick="dbAngkaKe_(\'' + k[0] + '\')"><span class="dbu-angka-label">' + k[1] + '</span><span class="dbu-angka-nilai ' + k[4] + '">' + k[2] + '</span><span class="dbu-angka-ket">' + k[3] + '</span></button>';
+  }).join("");
+}
+function dbAngkaKe_(k){
+  if(k === "telat"){ DB_BUKA.urusan = "telat"; dbLipatTampil_("urusan"); }
+  dbGoToTab(k === "telat" ? "urusan" : k === "dikirim" ? "perjalanan" : k);
+  if(k === "dikirim" && !DB_LEBAR.matches) dbGulirKe_(document.getElementById("db-alur-dikirim"));   // di laptop papannya sudah berdampingan
+}
+
+/* ---------- tab Urusan ---------- */
+function dbKelompokUrusan_(d){
+  const pcs = function(a){ return dbRibu_(dbJumlah_(a, "pcs")) + " pcs"; };
+  return [
+    { k: "telat", daftar: d.telat, baris: function(o){ return dbBarisOrder_(o, true); }, judul: "Kejar yang telat", tombol: "Buka Produksi", ke: ["hal-produksi", "/p/produksi.html"], warna: "merah",
+      ket: function(a){ return "Terlama " + dbRibu_(-a[0].hari) + " hari" + (a[0].tahap ? ", di " + a[0].tahap : ""); } },
+    { k: "kirim", daftar: d.siap, baris: function(o){ return dbBarisOrder_(o, false); }, judul: "Kirim yang sudah selesai", tombol: "Buat surat jalan", ke: ["pengiriman-buat", "/p/pengiriman.html"],
+      ket: function(a){ return pcs(a) + " menunggu surat jalan"; } },
+    { k: "invoice", daftar: d.tanpaInvoice, baris: dbBarisKirim_, judul: "Buatkan invoice", tombol: "Buat invoice", ke: ["invoice-buat", "/p/invoice.html"],
+      ket: function(a){ return pcs(a) + " sudah dikirim"; } },
+    { k: "tagih", daftar: d.lewat, baris: dbBarisInvoice_, judul: "Tagih yang lewat " + DB_HARI_TAGIH + " hari", tombol: "Buka Invoice", ke: ["invoice-daftar", "/p/invoice.html"],
+      ket: function(a){ return dbFormatRupiahRingkas(dbJumlah_(a, "sisa")) + " dari " + dbFormatRupiahRingkas(d.totalTagihan); } }
+  ].filter(function(g){ return g.daftar.length; });
+}
+function dbRenderUrusan_(d){
+  const el = document.getElementById("db-panel-urusan"), grup = dbKelompokUrusan_(d);
+  const jumlah = grup.reduce(function(s, g){ return s + g.daftar.length; }, 0);
+  document.getElementById("db-tab-urusan").textContent = jumlah ? " " + jumlah : "";
+  el.classList.remove("dua");
+  if(!grup.length){
+    el.innerHTML = '<div class="dbu-kartu dbu-beres"><b>Tidak ada urusan yang tertunda.</b><span>Tidak ada order telat, barang yang menunggu dikirim, order tanpa invoice, atau tagihan lewat ' + DB_HARI_TAGIH + ' hari.</span></div>';
     return;
   }
-  el.classList.remove("hidden");
-  el.innerHTML =
-    '<div class="db-urgent-head">\u25CF Harus kelar hari ini &#183; ' + terlambat.length + ' paling mendesak</div>' +
-    '<div class="db-urgent-grid">' +
-    terlambat.map(function(p){
-      const sub = p.tahap ? ("Nyangkut: " + p.tahap) : (p.jumlah ? (p.jumlah + " pcs") : "");
-      return '<div class="db-urgent-cell" onclick="dbGoToTab(\'perhatian\');dbSelectPerhatianFilter(\'terlambat\')">' +
-        '<div class="db-urgent-kode">' + rjdEscapeHtml_(p.kodeOrder) + '</div>' +
-        '<div class="db-urgent-hari">Telat ' + hariTerlambat(p) + ' hari</div>' +
-        '<div class="db-urgent-tahap">' + rjdEscapeHtml_(sub) + '</div>' +
-      '</div>';
-    }).join("") +
-    '</div>';
+  const kepala = function(g){ return '<span class="dbu-n ' + (g.warna || "") + '">' + g.daftar.length + '</span><span class="dbu-judul"><b>' + g.judul + '</b><small>' + rjdEscapeHtml_(g.ket(g.daftar)) + '</small></span>'; };
+  const isi = function(g){ return dbDaftar_("urusan-" + g.k, g.daftar.map(g.baris), DB_MAKS_BARIS); };
+  if(!DB_LEBAR.matches){
+    if(DB_BUKA.urusan && !grup.some(function(g){ return g.k === DB_BUKA.urusan; })) DB_BUKA.urusan = grup[0].k;   // kelompok yang terbuka sudah beres: yang berikutnya
+    el.innerHTML = '<div class="dbu-kartu">' + grup.map(function(g){
+      return '<div class="dbu-lipat" data-grup="urusan" data-k="' + g.k + '"><button type="button" class="dbu-lipat-kepala" aria-expanded="false" onclick="dbLipat_(this)">' + kepala(g) + dbIkon_("bawah") + '</button>' +
+        '<div class="dbu-lipat-isi" hidden>' + isi(g) + '<div class="dbu-aksi">' + dbTombolBuka_(g, "dbu-tombol") + '</div></div></div>';
+    }).join("") + '</div>';
+    dbLipatTampil_("urusan");
+    return;
+  }
+  const kartu = function(a){ return '<div class="dbu-kartu">' + a.map(function(g){ return '<div class="dbu-grup" data-k="' + g.k + '"><div class="dbu-grup-kepala">' + kepala(g) + dbTombolBuka_(g, "dbu-tombol tipis") + '</div>' + isi(g) + '</div>'; }).join("") + '</div>'; };
+  const kanan = grup.filter(function(g){ return g.k === "tagih"; }), kiri = grup.filter(function(g){ return g.k !== "tagih"; });
+  el.classList.toggle("dua", !!(kiri.length && kanan.length));
+  el.innerHTML = (kiri.length ? kartu(kiri) : "") + (kanan.length ? kartu(kanan) : "");
 }
 
-/**
- * Alarm risiko kas: kalau outstanding numpuk di 1 klien (>=50% total), munculkan callout
- * amber di atas. Sumbernya SAMA dgn tab Ringkasan Klien & Aging (bukan data baru) -- ini
- * cuma nyatuin 2 fakta yang selama ini kepisah di 2 tab jadi 1 alarm yang kelihatan.
- * Enrichment "macet 60+ hari" nyocokin klien lewat namaKlien (idKlien nggak ada di sisi
- * aging); kalau nggak ketemu, bagian itu dilewati aja, alarm tetap tampil.
- * Klik -> loncat ke tab Aging Piutang.
- */
-function dbRenderConcentrationAlert(ringkasanKlien, totalOutstanding, agingData){
-  const el = document.getElementById("db-concentration-alert");
-  if(!el) return;
-  function sembunyikan(){ el.classList.add("hidden"); el.innerHTML = ""; }
-  if(!totalOutstanding || totalOutstanding <= 0 || !ringkasanKlien || !ringkasanKlien.length){ sembunyikan(); return; }
-
-  const berpiutang = ringkasanKlien
-    .filter(function(k){ return (k.outstanding || 0) > 0; })
-    .sort(function(a, b){ return (b.outstanding || 0) - (a.outstanding || 0); });
-  if(!berpiutang.length){ sembunyikan(); return; }
-
-  const top = berpiutang[0];
-  const share = top.outstanding / totalOutstanding;
-  const AMBANG = 0.5; // >=50% outstanding di 1 klien = konsentrasi patut diwaspadai
-  if(share < AMBANG){ sembunyikan(); return; }
-
-  // Enrich: berapa dari piutang klien ini yang udah macet 60+ hari
-  let macet60 = 0;
-  const daftar = (agingData && agingData.daftarPiutang) || [];
-  daftar.forEach(function(p){
-    if(p.namaKlien === top.namaKlien && p.bucket === "60+"){ macet60 += (p.outstanding || 0); }
+/* ---------- tab Perjalanan order ---------- */
+function dbRenderPerjalanan_(d){
+  const el = document.getElementById("db-panel-perjalanan"), laptop = DB_LEBAR.matches;
+  el.classList.toggle("papan", laptop);
+  if(laptop) dbPapan_(el, d); else dbAlur_(el, d);
+}
+function dbTelatDi_(daftar){ return daftar.filter(function(o){ return o.hari !== null && o.hari < 0; }).length; }
+function dbPapan_(el, d){
+  const isi = d.tahap.filter(function(t){ return t.order.length; }), pcs = function(a){ return dbRibu_(dbJumlah_(a, "pcs")) + " pcs"; };
+  const kepala = function(a, b){ return '<div class="dbu-blok-kepala"><h2>' + a + '</h2><span>' + b + '</span></div>'; };
+  const kolom = function(judul, n, ket, kartu, maks){ return '<div class="dbu-kolom"><div class="dbu-kolom-kepala"><b>' + rjdEscapeHtml_(judul) + '</b><span>' + n + '</span><small>' + ket + '</small></div>' + dbDaftar_("papan-" + judul, kartu, maks) + '</div>'; };
+  const kartu = function(kode, nama, klien, kiri, kanan, warna, siap, telat){
+    return '<div class="dbu-kk' + (telat ? ' telat' : '') + '" title="' + rjdEscapeHtml_(kode) + '"><b>' + rjdEscapeHtml_(nama) + '</b><small>' + rjdEscapeHtml_(klien) + '</small>' +
+      '<span class="dbu-kk-bawah"><span>' + kiri + '</span><span class="' + (warna || "") + '">' + rjdEscapeHtml_(kanan) + '</span></span>' + (siap ? '<span class="dbu-kk-siap">siap dikirim</span>' : '') + '</div>';
+  };
+  const tahap = isi.map(function(t){
+    return kolom(t.nama, t.order.length, pcs(t.order), t.order.map(function(o){ const w = dbTenggat_(o); return kartu(o.kode, o.nama, o.klien, dbRibu_(o.pcs) + " pcs", w[0], w[1], o.siap, w[1] === "merah"); }), 6);
   });
-
-  const persen = Math.round(share * 100);
-  const macetHtml = (macet60 > 0)
-    ? ', <b>' + dbFormatRupiahRingkas(macet60) + '</b> di antaranya sudah <b>macet 60+ hari</b>'
-    : '';
-
-  el.classList.remove("hidden");
-  el.setAttribute("onclick", "dbGoToTab('aging')");
-  el.setAttribute("title", "Klik untuk lihat rincian umur piutang (aging)");
+  const kirim = d.tanpaInvoice.map(function(o){ return kartu(o.kode, o.nama, o.klien, dbRibu_(o.pcs) + " pcs", "dikirim"); });
+  const bayar = d.invoice.map(function(p){ return kartu(p.inv, p.nama, p.klien, dbFormatRupiahRingkas(p.sisa), dbRibu_(p.hari) + " hari", dbWarnaUmur_(p.hari)); });
+  const sepi = d.tahap.filter(function(t){ return !t.order.length; }).map(function(t){ return rjdEscapeHtml_(t.nama); });
   el.innerHTML =
-    '<span class="db-conc-icon">\u26A0</span>' +
-    '<span class="db-conc-text">Konsentrasi piutang tinggi \u2014 <b>' + rjdEscapeHtml_(top.namaKlien) + '</b> menahan <b>' +
-      dbFormatRupiahRingkas(top.outstanding) + '</b> (<b>' + persen + '%</b> dari total outstanding)' + macetHtml +
-      '. Risiko kas numpuk di satu nama.</span>' +
-    '<span class="db-conc-cta">Lihat aging \u203A</span>';
+    '<div>' + kepala("Di produksi", d.produksi.length + " order, " + pcs(d.produksi) + (d.telat.length ? ", " + d.telat.length + " telat" : "")) +
+      (isi.length ? '<div class="dbu-papan">' + tahap.join("") + '</div>' + (sepi.length ? '<p class="dbu-kosong-teks">Sedang kosong: ' + sepi.join(", ") + '.</p>' : '') : '<p class="dbu-kosong-teks">Tidak ada order di produksi.</p>') + '</div>' +
+    '<div>' + kepala("Sudah dikirim", d.dikirim + " order") + '<div class="dbu-papan">' +
+      kolom("Belum ada invoice", kirim.length, pcs(d.tanpaInvoice), kirim, 6) + kolom("Belum dibayar", bayar.length, dbFormatRupiahRingkas(d.totalTagihan), bayar, 4) + '</div></div>';
+}
+function dbAlur_(el, d){
+  const isi = d.tahap.filter(function(t){ return t.order.length; }), pcs = function(a){ return dbRibu_(dbJumlah_(a, "pcs")) + " pcs"; }, rp = function(a){ return dbFormatRupiahRingkas(dbJumlah_(a, "sisa")); };
+  if(DB_BUKA.alur === null && isi.length) DB_BUKA.alur = "tahap:" + isi.slice().sort(function(a, b){ return b.order.length - a.order.length; })[0].nama;
+  const simpul = function(k, nama, ket, merah, baris){
+    return '<div class="dbu-simpul dbu-lipat' + (merah ? ' telat' : '') + '" data-grup="alur" data-k="' + rjdEscapeHtml_(k) + '"><button type="button" class="dbu-simpul-kepala" aria-expanded="false" onclick="dbLipat_(this)"><span class="dbu-bulat">' + baris.length + '</span>' +
+      '<span class="dbu-judul"><b>' + rjdEscapeHtml_(nama) + '</b><small>' + ket + '</small></span>' + (merah ? '<span class="dbu-simpul-tanda merah">' + merah + '</span>' : '') + dbIkon_("bawah") + '</button>' +
+      '<div class="dbu-lipat-isi" hidden><div class="dbu-simpul-isi">' + dbDaftar_("alur-" + k, baris, DB_MAKS_BARIS) + '</div></div></div>';
+  };
+  let alur = "", sepi = [];
+  const tulisSepi = function(){ if(sepi.length) alur += '<div class="dbu-simpul sepi"><span class="dbu-bulat"></span>' + sepi.map(rjdEscapeHtml_).join(", ") + ' kosong</div>'; sepi = []; };
+  d.tahap.forEach(function(t){
+    if(!t.order.length){ sepi.push(t.nama); return; }
+    tulisSepi();
+    const telat = dbTelatDi_(t.order);
+    alur += simpul("tahap:" + t.nama, t.nama, pcs(t.order), telat ? telat + " telat" : "", t.order.map(function(o){ return dbBarisOrder_(o, false); }));
+  });
+  tulisSepi();
+  const tagih =
+    (d.tanpaInvoice.length ? simpul("tagih:tanpa", "Belum ada invoice", pcs(d.tanpaInvoice), "", d.tanpaInvoice.map(dbBarisKirim_)) : "") +
+    (d.baru.length ? simpul("tagih:baru", "Menunggu dibayar", rp(d.baru) + ", belum " + DB_HARI_TAGIH + " hari", "", d.baru.map(dbBarisInvoice_)) : "") +
+    (d.lewat.length ? simpul("tagih:lewat", "Perlu ditagih", rp(d.lewat) + ", lewat " + DB_HARI_TAGIH + " hari", "terlama " + dbRibu_(d.lewat[0].hari) + " hari", d.lewat.map(dbBarisInvoice_)) : "");
+  const judul = function(a, b){ return '<div class="dbu-blok-kepala"><h2>' + a + '</h2><span>' + b + '</span></div>'; };
+  el.innerHTML =
+    '<div class="dbu-kartu dbu-blok">' + judul("Di produksi", d.produksi.length + " order, " + pcs(d.produksi)) + (isi.length ? alur : '<p class="dbu-kosong-teks">Tidak ada order di produksi.</p>') + '</div>' +
+    '<div class="dbu-kartu dbu-blok" id="db-alur-dikirim">' + judul("Sudah dikirim", d.dikirim + " order, " + dbFormatRupiahRingkas(d.totalTagihan)) + (tagih || '<p class="dbu-kosong-teks">Semua sudah ditagih dan dibayar.</p>') + '</div>';
+  dbLipatTampil_("alur");
 }
 
-function dbRender(data){
-  dbUpdateLastRefreshed();
-  // Reset cache detail klien tiap data dashboard baru masuk (login/Refresh) -- biar Detail
-  // Klien ikut segar, nggak nyajiin snapshot lama.
+/* ---------- tab Laporan ---------- */
+// Separuh lebih tagihan di satu klien patut disebut. Bagian yang lewat 60 hari dicocokkan lewat nama klien: aging tidak membawa idKlien.
+function dbPusatHtml_(d){
+  const atas = d.klien[0], total = d.totalTagihan;
+  if(!atas || total <= 0 || (atas.outstanding || 0) / total < 0.5) return "";
+  const macet = dbJumlah_(d.invoice.filter(function(p){ return p.klien === atas.namaKlien && p.ember === "60+"; }), "sisa");
+  return '<p class="dbu-pusat" id="db-konsentrasi"><b>' + Math.min(100, Math.round(atas.outstanding * 100 / total)) + '%</b> dari tagihan ini ada di ' + rjdEscapeHtml_(atas.namaKlien) + ' (' + dbFormatRupiahRingkas(atas.outstanding) + ')' +
+    (macet > 0 ? ', ' + dbFormatRupiahRingkas(macet) + ' di antaranya lewat 60 hari' : '') + '.</p>';
+}
+function dbMenu_(k, judul, ket, klik){
+  return '<button type="button" class="dbu-menu-baris" data-ke="' + k + '" onclick="' + klik + '"><span class="dbu-judul"><b>' + judul + '</b><small>' + ket + '</small></span>' + dbIkon_("kanan") + '</button>';
+}
+function dbRenderLaporan_(d){
+  const ember = DB_UMUR.map(function(u, i){ const b = d.ember.filter(function(x){ return x.key === u[0]; })[0] || {}; return { key: u[0], nama: u[1], i: i, n: b.jumlahInvoice || 0, rp: b.totalOutstanding || 0 }; });
+  const ada = ember.filter(function(b){ return b.rp > 0; });
+  const umur = '<div class="dbu-kartu" id="db-umur"><div class="dbu-blok"><div class="dbu-blok-kepala"><h2>Umur tagihan</h2><span>' + dbFormatRupiahRingkas(d.totalTagihan) + '</span></div>' +
+    (ada.length ? '<div class="dbu-batang" aria-hidden="true">' + ada.map(function(b){ return '<span class="dbu-u' + b.i + '" style="flex-grow:' + b.rp + '"></span>'; }).join("") + '</div>' : '') +
+    ember.map(function(b){ return '<button type="button" class="dbu-umur-baris" data-ember="' + b.key + '" onclick="dbUmurKe_(\'' + b.key + '\')"><i class="dbu-u' + b.i + '"></i><span>' + b.nama + '</span><small>' + b.n + ' invoice</small><b>' + dbFormatRupiahRingkas(b.rp) + '</b></button>'; }).join("") +
+    dbPusatHtml_(d) + '</div>' + dbMenu_("aging", DB_SUB.aging, "Semua invoice yang belum lunas", "dbUmurKe_(\'semua\')") + '</div>';
+  const baris = d.klien.map(function(k){
+    return '<button type="button" class="dbu-klien" title="Buka klien ini di Portal Klien (tab baru)" onclick="dbOpenDetailKlien(\'' + rjdAttrJs_(k.idKlien) + '\')"><span class="dbu-klien-nama">' + rjdEscapeHtml_(k.namaKlien) + '</span><b>' + (k.outstanding > 0 ? dbFormatRupiahRingkas(k.outstanding) : 'lunas') + '</b>' +
+      '<span class="dbu-klien-rel"><span style="width:' + (d.totalTagihan > 0 ? Math.min(100, Math.round((k.outstanding || 0) * 100 / d.totalTagihan)) : 0) + '%"></span></span><small>' + (k.orderAktif || 0) + ' order aktif</small></button>';
+  });
+  const klien = '<div class="dbu-kartu dbu-blok" id="db-klien"><div class="dbu-blok-kepala"><h2>Piutang per klien</h2><span>' + d.klien.length + ' klien aktif</span></div>' + (baris.length ? dbDaftar_("klien", baris, DB_MAKS_BARIS) : '<p class="dbu-kosong-teks">Belum ada klien aktif.</p>') + '</div>';
+  const menu = '<div class="dbu-kartu" id="db-menu">' + Object.keys(DB_SUB_KET).map(function(k){
+    return dbMenu_(k, DB_SUB[k] + (k === "kontrol" ? '<span class="db-tab-badge" id="db-tab-badge-kontrol" style="display:none"></span>' : ''), DB_SUB_KET[k], "dbGoToTab(\'" + k + "\')");
+  }).join("") + '</div>';
+  document.getElementById("db-panel-laporan").innerHTML = umur + klien + menu;
+}
+function dbUmurKe_(ember){ dbSelectAgingFilter(ember); dbGoToTab("aging"); }
+
+function dbRenderRupa_(){
+  if(!DB_OLAH) return;
+  dbRenderAngka_(DB_OLAH); dbRenderUrusan_(DB_OLAH); dbRenderPerjalanan_(DB_OLAH); dbRenderLaporan_(DB_OLAH);
+}
+// Lebar melewati batas (HP diputar, jendela dilebarkan): susunannya ganti, isinya sama. Badge Kontrol data ada di dalam menunya, jadi diisi ulang.
+if(DB_LEBAR.addEventListener) DB_LEBAR.addEventListener("change", function(){ if(!DB_OLAH) return; dbRenderRupa_(); dbRenderKontrolData(); });
+
+/* ---------- pindah tab ---------- */
+function dbTabAktif_(){ return DB_TAB; }
+function dbSwitchTab(nama){
+  if(!DB_TAB_UTAMA[nama] && !DB_SUB[nama]) return;
+  DB_TAB = nama;
+  const induk = DB_SUB[nama] ? "laporan" : nama;
+  document.querySelectorAll("#db-section-tabs .lp-section-tab").forEach(function(tab){
+    const aktif = tab.dataset.section === induk;
+    tab.classList.toggle("active", aktif); tab.setAttribute("aria-pressed", String(aktif));
+    if(aktif && typeof rjdGulungTabKeTengah === "function") rjdGulungTabKeTengah(tab);   // v102
+  });
+  document.querySelectorAll("#db-app .lp-section-panel").forEach(function(panel){ panel.style.display = panel.dataset.panel === nama ? "" : "none"; });
+  const kepala = document.getElementById("db-sub-kepala");
+  if(kepala){ kepala.classList.toggle("hidden", !DB_SUB[nama]); document.getElementById("db-sub-judul").textContent = DB_SUB[nama] || ""; }
+  // Estimasi selesai berat dihitung di server: dimuat SAAT DIBUKA saja, lalu disimpan di JP_DATA sampai Refresh.
+  if(nama === "jadwal" && typeof jpMuatData === "function") jpMuatData(false);
+}
+function dbKlikTab_(nama){
+  const lama_ = dbTabAktif_();
+  dbSwitchTab(nama);
+  if(lama_ === nama) return;
+  dbKeAwalIsi_(false);
+  dbMasukPanel_();   // v496
+}
+/** Pintasan: buka tab atau laporan rinci, lalu naik ke awal isinya. Dipakai empat angka, menu Laporan, dan kotak Cari. */
+function dbGoToTab(nama){
+  const lama_ = dbTabAktif_();
+  dbSwitchTab(nama);
+  dbKeAwalIsi_(true);
+  if(lama_ !== dbTabAktif_()) dbMasukPanel_();   // v496
+}
+/** Letak kartu tab sebelum ia melekat = tepat di bawah #db-ringkasan; kartunya sendiri tidak bisa dipakai, sebab selama melekat letaknya ikut layar.
+ *  paksa = false: hanya kalau awal isinya sudah tergulung ke atas (pindah tab dari tengah daftar panjang). */
+const DB_TINGGI_KEPALA = 67;   // kepala halaman yang melekat; sama dengan top .rjd-tabkartu di simpro-global.css
+function dbKeAwalIsi_(paksa){
+  const a = document.getElementById("db-ringkasan"); if(!a) return;
+  const bawah = a.getBoundingClientRect().bottom - DB_TINGGI_KEPALA;
+  if(paksa || bawah < 0) window.scrollBy({ top: bawah, left: 0, behavior: "instant" });
+}
+function dbGulirKe_(el){
+  const kartu = document.getElementById("db-tabkartu"); if(!el || !kartu) return;
+  window.scrollBy({ top: el.getBoundingClientRect().top - DB_TINGGI_KEPALA - kartu.offsetHeight - 12, left: 0, behavior: "instant" });
+}
+
+function dbRender(data, waktu){
+  dbSusunRupa_();
+  dbUpdateLastRefreshed(waktu);
   const hero = document.getElementById("db-hero");
   if(hero) hero.style.display = "none";
 
@@ -1639,152 +1663,31 @@ function dbRender(data){
 
   document.getElementById("db-staff-nama").textContent = data.staffNama;
 
-  const r = data.ringkasan;
-  const statGrid = document.getElementById("db-ringkasan");
-  statGrid.innerHTML =
-    '<div class="db-stat-card" style="background:var(--ink)">' +
-      '<div class="db-stat-num" style="color:#fff">' + r.orderAktif + '</div>' +
-      '<div class="db-stat-label" style="color:#B9C2D6">ORDER AKTIF</div>' +
-    '</div>' +
-    '<div class="db-stat-card db-stat-clickable" style="background:#FDECEA;border:1px solid #E8A49C" onclick="dbGoToTab(\'perhatian\');dbSelectPerhatianFilter(\'terlambat\')" title="Semua order lewat deadline, TERMASUK yang sudah dikirim (tinggal urusan invoice). Untuk yang masih nyangkut di produksi, buka filter Terlambat di tab Perlu Perhatian.">' +
-      '<div class="db-stat-num" style="color:#8f2c22">' + r.orderTerlambat + '</div>' +
-      '<div class="db-stat-label" style="color:#8f2c22">ORDER TERLAMBAT \u203A</div>' +
-    '</div>' +
-    '<div class="db-stat-card db-stat-clickable" style="background:var(--white);border:1px solid var(--line)" onclick="dbGoToTab(\'aging\')" title="Total tagihan belum lunas. Klik untuk lihat rincian umur piutang (aging).">' +
-      '<div class="db-stat-num" style="color:var(--thread)">' + dbFormatRupiahRingkas(r.totalOutstanding) + '</div>' +
-      '<div class="db-stat-label" style="color:var(--ink-soft)">TOTAL OUTSTANDING \u203A</div>' +
-    '</div>' +
-    '<div class="db-stat-card" style="background:var(--white);border:1px solid var(--line)">' +
-      '<div class="db-stat-num" style="color:var(--ink)">' + r.klienAktif + '</div>' +
-      '<div class="db-stat-label" style="color:var(--ink-soft)">KLIEN AKTIF</div>' +
-    '</div>';
+  DB_OLAH = dbOlah_(data);
+  dbRenderRupa_();
 
-  // 8 warna unik, 1 per tahap (bukan cycle/reuse warna kartu Section 1) -- sengaja di luar
-  // keluarga merah/hijau/oranye karena warna itu udah punya makna "status" di bagian lain
-  // dashboard (Terlambat/Pengiriman/Invoice). Batang bottleneck ditandai border 3px, bukan
-  // warna merah, biar nggak nyampur sama sinyal "bermasalah" di tempat lain.
-  const DB_TAHAP_WARNA = [
-    { bg: "#E6ECF5", border: "#A9BEDD", teks: "#1F3A66" }, // Order & SPK
-    { bg: "#EAF0F3", border: "#AFC9D3", teks: "#2C5566" }, // Pola & Marker
-    { bg: "#ECE9F5", border: "#C3B7E0", teks: "#4A3580" }, // Sampel
-    { bg: "#F3E9F0", border: "#DBAECB", teks: "#7A2F5C" }, // Cutting
-    { bg: "#F6E9EE", border: "#E3AFC3", teks: "#8A2F52" }, // Sewing
-    { bg: "#F0EAE3", border: "#D6C3AE", teks: "#6B4A32" }, // QC
-    { bg: "#EBEDE8", border: "#C4CABD", teks: "#4A5240" }, // Finishing
-    { bg: "#E9E9E7", border: "#C7C6C0", teks: "#3A3936" }  // Packing & Kirim
-  ];
-
-  const dist = data.distribusiTahap;
-  window.DB_DETAIL_PRODUKSI = data.detailProduksi || [];
-  // Disimpan supaya dbShowTahapDetail bisa hitung kontribusi % tiap tahap
-  // terhadap total order aktif (adopsi pola panel-ringkasan dari mockup redesign).
-  window.DB_DISTRIBUSI_TAHAP = dist;
-  window.DB_TOTAL_ORDER_AKTIF = dist.reduce(function(s, d){ return s + d.jumlah; }, 0);
-  window.DB_TAHAP_WARNA_MAP = {};
-  dist.forEach(function(d, i){ window.DB_TAHAP_WARNA_MAP[d.tahap] = DB_TAHAP_WARNA[i % DB_TAHAP_WARNA.length]; });
-  const maxJumlah = Math.max.apply(null, dist.map(function(d){ return d.jumlah; }).concat([1]));
-  const hotJumlah = Math.max.apply(null, dist.map(function(d){ return d.jumlah; }).concat([0]));
-  const chartEl = document.getElementById("db-tahap-chart");
-  chartEl.innerHTML = dist.map(function(d, i){
-    const heightPx = Math.max(3, Math.round((d.jumlah / maxJumlah) * 110));
-    const clickable = d.jumlah > 0;
-    const w = DB_TAHAP_WARNA[i % DB_TAHAP_WARNA.length];
-    const isHot = d.jumlah > 0 && d.jumlah === hotJumlah;
-    const borderW = isHot ? 3 : 1.5;
-    const barStyle = 'height:' + heightPx + 'px;background:' + w.bg + ';border:' + borderW + 'px solid ' + w.border + ';box-sizing:border-box';
-    return '<div class="db-chart-col"' + (clickable ? ' style="cursor:pointer" onclick="dbShowTahapDetail(\'' + d.tahap.replace(/'/g, "\\'") + '\')"' : '') + '>' +
-      '<div class="db-chart-num" style="color:' + w.teks + (isHot ? ';font-weight:800' : '') + '">' + d.jumlah + '</div>' +
-      '<div class="db-chart-bar" style="' + barStyle + '" id="db-bar-' + d.tahap.replace(/[^a-zA-Z0-9]/g,'') + '"></div>' +
-      '<div class="db-chart-label">' + d.tahap.replace(" & ", " &amp;<br>") + '</div>' +
-    '</div>';
-  }).join("");
-  document.getElementById("db-tahap-detail").innerHTML = "";
-  var _rs = document.getElementById("db-tahap-ringkas-slot");
-  if(_rs) _rs.innerHTML = "";
-
-  const hotStage = dist.slice().sort(function(a,b){ return b.jumlah - a.jumlah; })[0];
-  const insightEl = document.getElementById("db-tahap-insight");
-  let insightHtml = (hotStage && hotStage.jumlah > 0)
-    ? "\u25CF " + hotStage.tahap + " paling numpuk (" + hotStage.jumlah + " order) — kandidat bottleneck"
-    : "";
-  const menungguAdmin = data.sudahDikirimMenungguAdmin || 0;
-  if(menungguAdmin > 0){
-    insightHtml += (insightHtml ? '<br>' : '') +
-      '<span style="color:var(--ink-soft)">\u25CB ' + menungguAdmin + ' order lainnya udah selesai produksi & dikirim — sengaja TIDAK dihitung di chart ini, tinggal urusan invoice/pelunasan (cek tab "Perlu Perhatian")</span>';
-  }
-  insightEl.innerHTML = insightHtml;
-
-  // Otomatis buka detail buat tahap paling numpuk -- biar langsung kelihatan
-  // tanpa perlu klik dulu (gantiin border tebal yang sebelumnya dipakai buat highlight).
-  if(hotStage && hotStage.jumlah > 0){
-    dbShowTahapDetail(hotStage.tahap);
-  }
-
-  // Section baru: Tren Order Masuk per Bulan
+  // Laporan rinci. Sesudah dbRenderRupa_: badge Kontrol data duduk di dalam menu Laporan.
   dbRenderTrenOrder(data.trenOrder || []);
 
-  // Section 3: Order Perlu Perhatian
-  window.DB_PERLU_PERHATIAN = data.perluPerhatian || [];
-  dbRenderTop3Urgent(window.DB_PERLU_PERHATIAN);
-  dbRenderPerhatianCards(window.DB_PERLU_PERHATIAN);
-  // Pakai filter yang lagi aktif (bukan hardcode "semua") -- sebelumnya card filter
-  // nunjukkin state aktif yang benar tapi list di bawahnya diam-diam balik ke "semua"
-  // tiap kali dbRender() dipanggil ulang (termasuk sekarang lewat tombol Refresh).
-  dbRenderPerhatian(window.DB_PERLU_PERHATIAN, dbPerhatianActiveFilter);
-  dbSetTabBadge("db-tab-badge-perhatian", window.DB_PERLU_PERHATIAN.length);
-
-  // Section 4: Ringkasan per Klien
-  const klienEl = document.getElementById("db-klien-table");
-  const ringkasanKlien = data.ringkasanKlien || [];
-  window.DB_RINGKASAN_KLIEN = ringkasanKlien;  // dipakai prefetch lazy pas tab Detail Klien dibuka
-  if(!ringkasanKlien.length){
-    klienEl.innerHTML = '<p style="color:var(--ink-soft);font-size:13px">Belum ada data klien aktif.</p>';
-  } else {
-    klienEl.innerHTML =
-      '<div class="db-client-table">' +
-        '<div class="db-client-head"><div>KLIEN</div><div style="text-align:center">ORDER AKTIF</div><div style="text-align:right">OUTSTANDING</div></div>' +
-        ringkasanKlien.map(function(k){
-          // Klik baris -> langsung lompat ke tab "Detail Klien" dengan klien ini
-          // udah kepilih -- shortcut, bukan satu-satunya jalan (dropdown di tab Detail
-          // Klien nyakup SEMUA klien termasuk yang lagi nggak aktif, baris ini nggak).
-          return '<div class="db-client-row" style="cursor:pointer" onclick="dbOpenDetailKlien(\'' + rjdAttrJs_(k.idKlien) + '\')" title="Buka detail klien ini di Portal Klien (tab baru)">' +
-            '<div>' + rjdEscapeHtml_(k.namaKlien) + '</div>' +
-            '<div style="text-align:center">' + k.orderAktif + '</div>' +
-            '<div style="text-align:right;font-weight:700">' + (k.outstanding > 0 ? dbFormatRupiah(k.outstanding) : '&#8212;') + '</div>' +
-          '</div>';
-        }).join("") +
-      '</div>';
-  }
-
-  const klienTotalEl = document.getElementById("db-klien-total-outstanding");
-  klienTotalEl.className = "lp-invoice-summary";
-  klienTotalEl.innerHTML =
-    '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;letter-spacing:.04em;color:var(--ink-soft)">TOTAL OUTSTANDING</span>' +
-    '<span style="font-size:18px;font-weight:800;color:var(--thread)">' + dbFormatRupiah(r.totalOutstanding) + '</span>';
-
-  // Alarm konsentrasi klien -- nyatuin fakta dari Ringkasan Klien + Aging jadi 1 alarm di atas
-  dbRenderConcentrationAlert(ringkasanKlien, r.totalOutstanding, data.agingPiutang || {});
-
-  // Section 5: Kontrol Data
+  // Kontrol data
   window.DB_PO_AUDIT = data.poAudit || [];
   dbSetupKontrolFilter();
   dbRenderKontrolData();
 
-  // Section 6: Aging Piutang
+  // Daftar tagihan
   dbRenderAgingPiutang(data);
 
-  // Section 6c: Omset (Fase 1 -- Order & Invoice; Fase 2 -- Produksi per Divisi), per bulan+tahun
+  // Omset (Fase 1 -- Order & Invoice; Fase 2 -- Produksi per Divisi), per bulan+tahun
   window.DB_OMSET_ORDER = data.omsetOrderTren || [];
   window.DB_OMSET_INVOICE = data.omsetInvoiceTren || [];
   window.DB_OMSET_PRODUKSI = data.omsetProduksiTren || [];
   dbSetupOmsetFilter();
   dbRenderOmset();
 
-  // Section 6b: Kinerja Tim (leaderboard operator ter-bobot Cycle Time)
+  // Kinerja tim (leaderboard operator ter-bobot Cycle Time)
   window.DB_LEADERBOARD_OPERATOR = data.leaderboardOperator || [];
   dbSetupKinerjaFilter();
   dbRenderKinerja();
-
 
   dbShow("db-results");
 }
