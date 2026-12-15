@@ -700,7 +700,7 @@ function ksKunciHalaman_(ya) {
 function ksCatatSuai_() {
   const wadah = document.getElementById("ks-catat"), buka = ksCatatTerbuka_();
   wadah.setAttribute("aria-modal", String(buka)); ksKunciHalaman_(buka);
-  Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-cari/.test(x.id)) x.inert = buka; });   // kotak Cari (Ctrl+K) tetap bisa dipakai di atasnya
+  Array.from(document.body.children).forEach(function (x) { if (x !== wadah && x.tagName !== "SCRIPT" && !/^rjd-(cari|ml$)/.test(x.id)) x.inert = buka; });   // kotak Cari (Ctrl+K) dan kartu Simpan koreksi (#rjd-ml) tetap bisa dipakai di atasnya
   ksCatatUkur_(); ksCatatJejak_(buka);
 }
 /** Papan ketik HP menutup bagian bawah layar TANPA mengecilkan halaman (pola rjdCariUkurLayar_): kartunya berdiri di ruang di atas papan ketik, dan kotak yang
@@ -732,7 +732,7 @@ function ksCatatMundur_() {
   if (!KS_CATAT_JEJAK && !KS_CATAT_MUNDUR) return;
   const olehKode = KS_CATAT_MUNDUR; KS_CATAT_JEJAK = KS_CATAT_MUNDUR = false; history.scrollRestoration = "auto";
   if (olehKode) ksCatatJejak_(ksCatatTerbuka_() || !!KS_FOTO);   // sudah dibuka lagi sebelum jawabannya tiba
-  else { ksFotoTutup_(); ksCatatTutup_(); }
+  else { ksFotoTutup_(); rjdMlTutup_(); ksCatatTutup_(); }   // kartu Simpan koreksi di atas formnya ikut: tanpa formnya ia tidak mengoreksi apa pun
 }
 function ksCatatAda_() { return !!KS_BUKTI || KS_BUKTI_JALAN || ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].some(function (id) { return !!document.getElementById(id).value.trim(); }); }
 function ksCatatLabel_() {
@@ -1485,25 +1485,45 @@ function ksBatalKoreksi() {
   ksPesan_(""); ksCatatTutup_(); ksTandaiKoreksi_();   // tandanya dilepas sesudah formnya menutup (sampai v524 ksCatatAlih_ memakainya sebagai jangkar)
 }
 
+/* 15 Des 2026 (Femri: "Ya, kerjakan 8 kotak tanya di halaman Kas"): delapan kotak tanya peramban di halaman ini memakai kartu melayang bersama
+ * (rjdKartu_, simpro-global.js). Sebab gagal tampil di kartunya dengan isian utuh DAN di pesan halamannya seperti dulu, jadi masih terbaca sesudah
+ * kartunya ditutup. Yang dikirim ke server tidak berubah. */
+/** Baris "siapa" di kepala kartu: yang utama tebal, sisanya dipisah titik tengah. */
+function ksSiapa_(utama, lain) { return [ksEsc_(utama)].map(function (x) { return "<b>" + x + "</b>"; }).concat((lain || []).filter(Boolean).map(ksEsc_)).join(" &#183; "); }
+/** Kartu berkotak satu: alasan menolak / membatalkan. o.kirim(alasan) menjawab true atau sebab gagalnya. */
+function ksAlasanKartu_(o) {
+  return rjdKartu_({ id: o.id, judul: o.judul, siapa: o.siapa, ket: o.ket, isian: [{ nama: "alasan", label: o.label || "Alasan", petunjuk: o.petunjuk, min: o.min, maks: o.maks }],
+    bahaya: true, tombol: o.tombol || o.judul, diLuar: o.diLuar, kirim: function (n) { return o.kirim(n.alasan); } });
+}
+/** Sambungan putus, dibaca dari TULISAN galatnya ("Load failed" = Safari): di ujung rantai kiriman, TypeError bisa juga cacat tampilan. */
+function ksJaringan_(e) { return !(e && e.server) && /Failed to fetch|Load failed|NetworkError|jaringan/i.test(String(e && e.message || e)); }
+
 function ksKirimKoreksi_(data) {
-  const alasan = window.prompt("Alasan koreksi (wajib, min. 5 huruf, akan tercatat di baris pembalik):");
-  if (alasan === null) return;
-  if (String(alasan).trim().length < 5) { ksPesan_("Alasan koreksi minimal 5 huruf.", true); return; }
-  const asal = KS_KOREKSI.id, bulanTrx = data.tanggal.slice(0, 7);
-  ksSibuk_(true); ksPesan_("Mengoreksi...");
-  ksKirim_("koreksiKas", { id: asal, data: data, alasan: String(alasan).trim() })
-    .then(function (res) {
-      ksBatalKoreksi();
-      ksPesan_("Dikoreksi: " + asal + " -> " + res.id + " (pembalik " + res.pembalik + ")");
-      return ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); });   // @K17 WK-5
-    })
-    .catch(function (e) {
-      const jaringan = e instanceof TypeError;
-      ksPesan_(jaringan ? "Jawaban server tidak sampai. Daftar dimuat ulang -- periksa apakah koreksinya sudah tercatat sebelum mengulang." : e.message, true);
-      if (jaringan) { ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); }); return; }
-      ksSibuk_(false);
-      if (ksGalatKategori_(e)) ksMuat(KS_BULAN);   // @K17 WK-8
-    });
+  const asal = KS_KOREKSI.id, bulanTrx = data.tanggal.slice(0, 7), rp = "Rp " + ksRp(data.jumlah);
+  const lama = ((KS_DATA && KS_DATA.transaksi) || []).filter(function (x) { return x.id === asal; })[0];
+  document.getElementById("ks-catat").focus({ preventScroll: true });   // ke sinilah fokus pulang saat kartunya ditutup; tombol Simpan yang mati selagi mengirim melemparnya ke <body>, dan Esc tidak sampai lagi ke form
+  rjdKartu_({ id: "ks-koreksi-kartu", judul: "Simpan koreksi", siapa: ksSiapa_(lama && lama.jumlah !== data.jumlah ? "Rp " + ksRp(lama.jumlah) + " jadi " + rp : rp, [data.kategori, asal]),
+    isian: [{ nama: "alasan", label: "Alasan koreksi", petunjuk: "mis. salah ketik nominal", min: 5, awal: KS_KOREKSI.alasan }], utama: true, tombol: "Simpan koreksi",
+    kirim: function (n) {
+      if (!KS_KOREKSI || KS_KOREKSI.id !== asal) return "Koreksi ini sudah dibatalkan. Tutup kartu ini, lalu mulai lagi dari barisnya.";
+      if (KS_SIBUK) return "Daftarnya masih dimuat ulang. Tunggu sebentar, lalu coba lagi.";
+      KS_KOREKSI.alasan = n.alasan;   // yang perlu dibetulkan bisa saja isian formnya: kartu yang dibuka lagi tidak meminta alasannya dua kali
+      ksSibuk_(true); ksPesan_("Mengoreksi...");
+      return ksKirim_("koreksiKas", { id: asal, data: data, alasan: n.alasan }).then(function (res) {
+        if (document.getElementById("ks-koreksi-kartu")) rjdMlTutup_();   // kartunya dulu, baru formnya: fokusnya pulang lewat form ke tombol Catat. Kartu lain yang dibuka sesudahnya tidak disentuh
+        ksBatalKoreksi();
+        ksPesan_("Dikoreksi: " + asal + " -> " + res.id + " (pembalik " + res.pembalik + ")");
+        ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); });   // @K17 WK-5
+        return true;
+      }, function (e) {
+        const jaringan = e instanceof TypeError;
+        const teks = jaringan ? "Jawaban server tidak sampai. Daftar dimuat ulang -- periksa apakah koreksinya sudah tercatat sebelum mengulang." : e.message;
+        ksPesan_(teks, true);
+        if (jaringan) ksMuat(bulanTrx, { sesudahTulis: true }).then(function () { ksSibuk_(false); });
+        else { ksSibuk_(false); if (ksGalatKategori_(e)) ksMuat(KS_BULAN); }   // @K17 WK-8
+        return teks;
+      });
+    } });
 }
 
 /** Judul bulan di tombol bulan. Nama utuhnya dibaca kode lain; #ks-periode-singkat ("Des" / "2026") dipakai tombol bulat di HP. */
@@ -2171,21 +2191,18 @@ function ksBatalkan(btn) {
   // v364: kotak alasan MENYEBUT barisnya. Di layar sempit bilah tindakan menimpa kolom Jumlah baris itu, jadi
   // tanpa ini orang membatalkan tanpa melihat angkanya; di desktop pun ini yang membedakan dua baris bertetangga.
   const tB = ((KS_DATA && KS_DATA.transaksi) || []).filter(function (x) { return x.id === id; })[0];
-  const sebut = tB ? tB.arah + " Rp " + ksRp(tB.jumlah) + (tB.kategori ? " -- " + tB.kategori : "") + ", " + ksTgl(tB.tanggal) + " (" + id + ")" : id;
-  const alasan = window.prompt("Batalkan " + sebut + "?" + String.fromCharCode(10, 10) + "Alasan pembatalan (wajib, akan tercatat):");
-  if (alasan === null) return;
-  btn.disabled = true;
-  ksKirim_("batalkanKas", { id: id, alasan: alasan })
-    .then(function () { return ksMuat(KS_BULAN, { sesudahTulis: true }); })
-    .catch(function (e) {
-      // @K17 WK-4 (v362): lihat ksUbahCatatanSimpan. Dulu klik ulang ditolak server ("sudah
-      // dibatalkan") sementara tabel masih menampilkan barisnya aktif.
-      if (e instanceof TypeError) {
-        window.alert("Jawaban server tidak sampai. Daftar dimuat ulang -- periksa apakah " + id + " sudah dibatalkan sebelum mengulang.");
-        ksMuat(KS_BULAN, { sesudahTulis: true }); return;
-      }
-      btn.disabled = false; window.alert(e.message);
-    });
+  ksAlasanKartu_({ id: "ks-batal-kartu", judul: "Batalkan transaksi", siapa: tB ? ksSiapa_(tB.arah + " Rp " + ksRp(tB.jumlah), [tB.kategori, ksPoTgl_(tB.tanggal), id]) : ksSiapa_(id),
+    ket: "Yang ditambahkan adalah baris pembalik; baris aslinya tetap ada.", petunjuk: "mis. tercatat dua kali", min: 5,
+    diLuar: function (teks) { window.alert(teks); },   // kartunya sudah ditutup: halaman ini tidak punya tempat pesan untuk pembatalan
+    kirim: function (alasan) {
+      btn.disabled = true;
+      return ksKirim_("batalkanKas", { id: id, alasan: alasan }).then(function () { ksMuat(KS_BULAN, { sesudahTulis: true }); return true; }, function (e) {
+        // @K17 WK-4 (v362): lihat ksUbahCatatanSimpan. Dulu klik ulang ditolak server ("sudah
+        // dibatalkan") sementara tabel masih menampilkan barisnya aktif.
+        if (e instanceof TypeError) { ksMuat(KS_BULAN, { sesudahTulis: true }); return "Jawaban server tidak sampai. Daftar dimuat ulang -- periksa apakah " + id + " sudah dibatalkan sebelum mengulang."; }
+        btn.disabled = false; return e.message;
+      });
+    } });
 }
 
 function ksRenderArus_() {
@@ -2573,19 +2590,22 @@ function ksBeliPesan_(teks, galat) {
  *  Jaringan putus + kunci: kartu TIDAK dimuat ulang. Muat ulang menggambar form KOSONG (pesan lama "Isian masih di layar"
  *  tidak benar), dan isian yang diketik ulang dengan satu beda saja = kunci BARU = PO kedua kalau kiriman pertama ternyata
  *  sampai. Isiannya dibiarkan, jadi menekan tombolnya lagi mengirim kunci yang sama. Tanpa kunci (batal, setujui):
- *  perilaku lama -- daftar dimuat ulang supaya keadaannya terlihat. */
+ *  perilaku lama -- daftar dimuat ulang supaya keadaannya terlihat.
+ *  Menjawab true atau sebab gagalnya: dibaca kartu alasannya (ksAlasanKartu_). */
 function ksBeliKirim_(btn, action, payload, sukses, kunci) {
   const teksAsli = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "Mengirim..."; }
   const pulih = function () { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = teksAsli; } };
   const lepas = function () { if (kunci && typeof rjdKunciLepas_ === "function") rjdKunciLepas_(kunci); };
-  return ksKirim_(action, { payload: payload }).then(function (d) { lepas(); pulih(); ksBeliPesan_(sukses ? sukses(d) : "Tersimpan."); ksBeliMuat(); return d; })
+  return ksKirim_(action, { payload: payload }).then(function (d) { lepas(); pulih(); ksBeliPesan_(sukses ? sukses(d) : "Tersimpan."); ksBeliMuat(); return true; })
     .catch(function (e) {
       pulih();
       if (e && e.server) lepas();   // ditolak server: isian ini tidak tercatat, kunci tidak dibutuhkan lagi
-      const jaringan = !(e && e.server) && /Failed to fetch|NetworkError|jaringan/i.test(String(e && e.message || e));
+      const jaringan = ksJaringan_(e);
       if (jaringan && kunci) { ksBeliPesan_("Jawaban server tidak sampai -- BELUM PASTI tercatat. Isian masih di layar: tekan tombolnya lagi TANPA mengubah isian -- server mengenali kiriman yang sama dan tidak mencatatnya dua kali.", true); return; }
-      ksBeliPesan_(jaringan ? "Tidak sampai ke server -- sambungan terputus di tengah jalan. Daftar dimuat ulang; lihat apakah sudah tercatat sebelum mengirim lagi." : String((e && e.message) || e), true);
+      const teks = jaringan ? "Tidak sampai ke server -- sambungan terputus di tengah jalan. Daftar dimuat ulang; lihat apakah sudah tercatat sebelum mengirim lagi." : String((e && e.message) || e);
+      ksBeliPesan_(teks, true);
       if (jaringan) ksBeliMuat();
+      return teks;
     });
 }
 
@@ -2608,9 +2628,13 @@ function ksBeliHtmlPB_() {
     (baris || '<tr><td colspan="6" class="rjd-beli-kosong">Belum ada permintaan beli.</td></tr>') + '</tbody></table></div>';
 }
 function ksBeliPutusPB_(btn, keputusan) {
-  const id = btn.dataset.id; let alasan = "";
-  if (keputusan === "Ditolak") { alasan = prompt("Alasan menolak " + id + ":"); if (alasan === null) return; if (!String(alasan).trim()) { ksBeliPesan_("Alasan penolakan wajib.", true); return; } }
-  ksBeliKirim_(btn, "setujuiPermintaanBeli", { idPB: id, keputusan: keputusan, alasan: String(alasan || "").trim() }, function (d) { return id + " -> " + (d.status || keputusan) + (d.sudahDiputuskan ? " (sudah diputuskan sebelumnya)" : "") + "."; });
+  const id = btn.dataset.id, kirim = function (alasan) {
+    return ksBeliKirim_(btn, "setujuiPermintaanBeli", { idPB: id, keputusan: keputusan, alasan: alasan }, function (d) { return id + " -> " + (d.status || keputusan) + (d.sudahDiputuskan ? " (sudah diputuskan sebelumnya)" : "") + "."; });
+  };
+  if (keputusan !== "Ditolak") { kirim(""); return; }
+  const b = (KS_BELI.pb || []).filter(function (o) { return o["ID PB"] === id; });
+  ksAlasanKartu_({ id: "ks-pb-tolak", judul: "Tolak permintaan beli", siapa: ksSiapa_(id, [b[0] && b[0].Pemohon, b.length > 3 ? b.length + " item" : b.map(function (o) { return o["Nama Item"] + " " + o.Qty + " " + o.Satuan; }).join(", ")]),
+    petunjuk: "mis. stoknya masih ada", maks: 200, tombol: "Tolak permintaan", kirim: kirim });
 }
 
 // ---------------------------------------------------------------- PO supplier
@@ -2681,9 +2705,9 @@ function ksBeliTerbitPOS_(btn) {
   ksBeliKirim_(btn, "terbitkanPOSupplier", payload, function (d) { return d.sudahTercatat ? "PO ini SUDAH terbit sebagai " + d.idPOS + " -- tidak diterbitkan dua kali." : "Terbit " + d.idPOS + " total " + ksRp(d.total) + "."; }, "ks-pos");
 }
 function ksBeliBatalPOS_(btn) {
-  const id = btn.dataset.id, alasan = prompt("Alasan membatalkan " + id + ":"); if (alasan === null) return;
-  if (!String(alasan).trim()) { ksBeliPesan_("Alasan wajib.", true); return; }
-  ksBeliKirim_(btn, "batalkanPOSupplier", { idPOS: id, alasan: String(alasan).trim() }, function (d) { return id + " dibatalkan."; });
+  const id = btn.dataset.id, o = (KS_BELI.pos || []).filter(function (x) { return x["ID PO Supplier"] === id; })[0] || {};
+  ksAlasanKartu_({ id: "ks-pos-batal", judul: "Batalkan PO supplier", siapa: ksSiapa_(id, [o["Nama Supplier"], o.Total && "Rp " + ksRp(o.Total)]), ket: o["ID PB"] ? ksEsc_(o["ID PB"]) + " kembali bisa dipilih untuk PO lain." : "",
+    petunjuk: "mis. barangnya kosong", maks: 200, kirim: function (alasan) { return ksBeliKirim_(btn, "batalkanPOSupplier", { idPOS: id, alasan: alasan }, function (d) { return id + " dibatalkan."; }); } });
 }
 
 // ---------------------------------------------------------------- Tagihan supplier
@@ -2731,9 +2755,9 @@ function ksBeliCatatTS_(btn) {
   }, "ks-ts");
 }
 function ksBeliBatalTS_(btn) {
-  const id = btn.dataset.id, alasan = prompt("Alasan membatalkan tagihan " + id + " (baris pembalik dicatat):"); if (alasan === null) return;
-  if (!String(alasan).trim()) { ksBeliPesan_("Alasan wajib.", true); return; }
-  ksBeliKirim_(btn, "batalkanTagihanSupplier", { idTS: id, alasan: String(alasan).trim() }, function (d) { return id + " dibalik oleh " + d.idPembalik + "."; });
+  const id = btn.dataset.id, t = (KS_BELI.ts || []).filter(function (x) { return x["ID TS"] === id; })[0] || {};
+  ksAlasanKartu_({ id: "ks-ts-batal", judul: "Batalkan tagihan", siapa: ksSiapa_(id, [t["Nama Supplier"], t["No Faktur"] && "faktur " + t["No Faktur"], t.Total && "Rp " + ksRp(t.Total)]), ket: "Yang ditambahkan adalah baris pembalik; tagihan aslinya tetap ada.",
+    petunjuk: "mis. faktur salah supplier", maks: 200, kirim: function (alasan) { return ksBeliKirim_(btn, "batalkanTagihanSupplier", { idTS: id, alasan: alasan }, function (d) { return id + " dibalik oleh " + d.idPembalik + "."; }); } });
 }
 /** Tombol Bayar: mengisi FORM KAS (bukan mengirim) -- arah Keluar, kategori Bayar tagihan supplier, Ref = ID TS, jumlah = sisa,
  *  pihak = supplier. Orang tinggal memilih akun & menekan Simpan; servernya (pbPeriksaBayarTagihan_) menjaga Ref & sisa. */
@@ -2807,13 +2831,12 @@ function ksStokRender_() {
   } else {
     const baris = Object.keys(perOp).reverse().map(function (id) {
       const b = perOp[id], s = b[0], diajukan = s.Status === "Diajukan";
-      const baru = b.filter(function (o) { return Number(o["Qty Sistem"]) === 0 && Number(o.Selisih) > 0 && o.Pemilik !== "Klien"; });
       return '<tr data-id="' + ksEsc_(id) + '"><td class="ks-mono">' + ksEsc_(id) + '<br><small>' + ksEsc_(s.Tanggal) + ' ' + ksEsc_(s["Dicatat Oleh"]) + '</small></td>' +
         '<td>' + b.map(function (o) { return ksEsc_(o["Nama Item"] + " (" + o.Pemilik + "): sistem " + o["Qty Sistem"] + ", hitung " + o["Qty Hitung"] + " -> " + (Number(o.Selisih) > 0 ? "+" : "") + o.Selisih + " " + o.Satuan) + (o.Alasan ? ' <small>' + ksEsc_(o.Alasan) + '</small>' : ''); }).join("<br>") + '</td>' +
         '<td>' + ksEsc_(s.Status) + (s.Catatan ? '<br><small>' + ksEsc_(s.Catatan) + '</small>' : '') + '</td>' +
-        '<td>' + (diajukan ? '<button type="button" class="ks-btn-kecil ks-btn-maju" data-aksi="setuju" data-id="' + ksEsc_(id) + '" data-baru="' + ksEsc_(baru.map(function (o) { return o["Kode Item"] + "|" + o["Nama Item"]; }).join(";")) + '" onclick="ksStokPutus_(this, \'Disetujui\')">Setujui</button> <button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksStokPutus_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
+        '<td>' + (diajukan ? '<button type="button" class="ks-btn-kecil ks-btn-maju" data-aksi="setuju" data-id="' + ksEsc_(id) + '" onclick="ksStokPutus_(this, \'Disetujui\')">Setujui</button> <button type="button" class="ks-btn-kecil ks-btn-bahaya" data-aksi="tolak" data-id="' + ksEsc_(id) + '" onclick="ksStokPutus_(this, \'Ditolak\')">Tolak</button>' : '') + '</td></tr>';
     }).join("");
-    isi = '<p class="ks-info">Opname dari gudang. Item RJD yang BARU (sistem 0) butuh nilai satuan saat disetujui -- diminta lewat kotak isian; tanpa itu nilainya 0 dan persediaan kurang dicatat.</p>' +
+    isi = '<p class="ks-info">Opname dari gudang. Item RJD yang BARU (sistem 0) butuh nilai satuan saat disetujui -- ditanyakan sesudah Setujui ditekan; tanpa itu nilainya 0 dan persediaan kurang dicatat.</p>' +
       '<div class="ks-gulir"><table class="ks-tabel rjd-beli-tabel" id="ks-stok-opname"><thead><tr><th>ID</th><th>Item</th><th>Status</th><th></th></tr></thead><tbody>' + (baris || '<tr><td colspan="4" class="rjd-beli-kosong">Belum ada opname.</td></tr>') + '</tbody></table></div>';
   }
   el.innerHTML = '<div class="ks-kartu">' + judul +
@@ -2822,22 +2845,28 @@ function ksStokRender_() {
   if (KS_STOK_PESAN) { const p = document.getElementById("ks-stok-pesan"); if (p) { p.textContent = KS_STOK_PESAN.teks; p.className = KS_STOK_PESAN.kelas; } }
 }
 function ksStokPutus_(btn, keputusan) {
-  const id = btn.dataset.id, payload = { idOpname: id, keputusan: keputusan };
-  if (keputusan === "Ditolak") { const alasan = prompt("Alasan menolak " + id + ":"); if (alasan === null) return; if (!String(alasan).trim()) { ksStokPesan_("Alasan penolakan wajib.", true); return; } payload.alasan = String(alasan).trim(); }
-  else if (btn.dataset.baru) {
-    payload.nilaiSatuan = {};
-    const gagal = btn.dataset.baru.split(";").filter(Boolean).some(function (x) {
-      const kode = x.split("|")[0], nama = x.split("|")[1] || kode, t = prompt("Item BARU " + nama + " -- nilai satuan (Rp, tanpa titik ribuan; kosong = 0):");
-      if (t === null) return true;
-      const n = String(t).trim() === "" ? 0 : ksParseRp_(t); if (isNaN(n) || n < 0) { ksStokPesan_("Nilai satuan '" + t + "' bukan angka.", true); return true; }
-      payload.nilaiSatuan[kode] = n; return false;
-    });
-    if (gagal) return;
-  }
-  const teksAsli = btn.textContent; btn.disabled = true; btn.textContent = "Mengirim...";
-  const pulih = function () { if (btn.isConnected) { btn.disabled = false; btn.textContent = teksAsli; } };
-  ksKirim_("setujuiOpname", { payload: payload }).then(function (d) { pulih(); ksStokPesan_(id + " -> " + (d.status || keputusan) + (d.sudahDiputuskan ? " (sudah diputuskan sebelumnya)" : "") + (d.penyesuaian ? ", " + d.penyesuaian + " penyesuaian" : "") + (d.tanpaNilai && d.tanpaNilai.length ? " -- TANPA NILAI: " + d.tanpaNilai.join(", ") : "") + "."); ksStokMuat(); if (KS_JURNAL) ksJurnalMuat(); return d; })   // jurnal yang sedang tampil ikut disegarkan: penyesuaian = entri baru
-    .catch(function (e) { pulih(); const jaringan = /Failed to fetch|NetworkError|jaringan/i.test(String(e && e.message || e)); ksStokPesan_(jaringan ? "Tidak sampai ke server -- sambungan terputus di tengah jalan. Daftar dimuat ulang; lihat statusnya sebelum mengirim lagi." : String((e && e.message) || e), true); if (jaringan) ksStokMuat(); });
+  const id = btn.dataset.id, b = ((KS_STOK && KS_STOK.opname) || []).filter(function (o) { return o["ID Opname"] === id; }), s = b[0] || {}, siapa = ksSiapa_(id, [s.Tanggal && ksPoTgl_(s.Tanggal), s["Dicatat Oleh"], b.length + " item"]);
+  const kirim = function (lain) {
+    const payload = Object.assign({ idOpname: id, keputusan: keputusan }, lain), teksAsli = btn.textContent; btn.disabled = true; btn.textContent = "Mengirim...";
+    const pulih = function () { if (btn.isConnected) { btn.disabled = false; btn.textContent = teksAsli; } };
+    return ksKirim_("setujuiOpname", { payload: payload }).then(function (d) { pulih(); ksStokPesan_(id + " -> " + (d.status || keputusan) + (d.sudahDiputuskan ? " (sudah diputuskan sebelumnya)" : "") + (d.penyesuaian ? ", " + d.penyesuaian + " penyesuaian" : "") + (d.tanpaNilai && d.tanpaNilai.length ? " -- TANPA NILAI: " + d.tanpaNilai.join(", ") : "") + "."); ksStokMuat(); if (KS_JURNAL) ksJurnalMuat(); return true; })   // jurnal yang sedang tampil ikut disegarkan: penyesuaian = entri baru
+      .catch(function (e) {
+        pulih(); const jaringan = ksJaringan_(e);
+        const teks = jaringan ? "Tidak sampai ke server -- sambungan terputus di tengah jalan. Daftar dimuat ulang; lihat statusnya sebelum mengirim lagi." : String((e && e.message) || e);
+        ksStokPesan_(teks, true); if (jaringan) ksStokMuat(); return teks;
+      });
+  };
+  if (keputusan === "Ditolak") { ksAlasanKartu_({ id: "ks-stok-tolak", judul: "Tolak opname", siapa: siapa, petunjuk: "mis. hitungannya perlu diulang", maks: 200, kirim: function (alasan) { return kirim({ alasan: alasan }); } }); return; }
+  const ada = {}, baru = b.filter(function (o) { const k = o["Kode Item"], ya = Number(o["Qty Sistem"]) === 0 && Number(o.Selisih) > 0 && o.Pemilik !== "Klien" && !ada[k]; if (ya) ada[k] = 1; return ya; });   // servernya membaca nilai per KODE
+  if (!baru.length) { kirim({}); return; }
+  rjdKartu_({ id: "ks-stok-nilai", judul: "Setujui opname", siapa: siapa, ket: (baru.length > 1 ? baru.length + " item ini baru" : "Item ini baru") + " di gudang, jadi nilainya belum diketahui. Yang dikosongkan dicatat Rp 0, dan nilai persediaan jadi kurang.",
+    isian: baru.map(function (o, i) { return { nama: "n" + i, label: o["Nama Item"] + " (Rp per " + (o.Satuan || "satuan") + ")", jenis: "angka", petunjuk: "mis. 1.500", wajib: false }; }), utama: true, tombol: "Setujui opname",
+    periksa: function (n) {
+      let sebab = "";
+      baru.some(function (o, i) { const t = n["n" + i], v = ksParseRp_(t); if (!isNaN(v) && v >= 0) return false; sebab = o["Nama Item"] + ": " + (v < 0 ? "nilainya tidak boleh kurang dari 0." : ksGalatRp_(t)); const k = document.getElementById("rjd-ml-n" + i); if (k) k.focus(); return true; });
+      return sebab;
+    },
+    kirim: function (n) { const nilai = {}; baru.forEach(function (o, i) { nilai[o["Kode Item"]] = ksParseRp_(n["n" + i]); }); return kirim({ nilaiSatuan: nilai }); } });
 }
 
 
@@ -3036,8 +3065,11 @@ function ksLapPesan_(teks, galat) {
 function ksLapAksi_(action, payload, sesudah) {
   if (KS_LAP_SIBUK) return;
   KS_LAP_SIBUK = true; ksLapPesan_("Mengirim...", false); ksLapRender_();
-  ksKirim_(action, { payload: payload }).then(function (d) { KS_LAP_SIBUK = false; KS_LAP_PESAN = { teks: sesudah(d), kelas: "rjd-beli-pesan rjd-beli-ok" }; ksLapMuat(); })
-    .catch(function (e) { KS_LAP_SIBUK = false; ksLapPesan_(String(e && e.message || e), true); ksLapRender_(); });
+  return ksKirim_(action, { payload: payload }).then(function (d) { KS_LAP_SIBUK = false; KS_LAP_PESAN = { teks: sesudah(d), kelas: "rjd-beli-pesan rjd-beli-ok" }; ksLapMuat(); return true; })
+    .catch(function (e) {   // jawabannya (true / sebab gagal) dibaca kartu Nonaktifkan aset
+      const teks = ksJaringan_(e) ? "Jawaban server tidak sampai. Tekan Muat ulang, lalu periksa apakah sudah tercatat sebelum mengulang." : String(e && e.message || e);
+      KS_LAP_SIBUK = false; ksLapPesan_(teks, true); ksLapRender_(); return teks;
+    });
 }
 function ksLapTutup() {
   if (!KS_LAP || KS_LAP.tertutup) return;
@@ -3061,9 +3093,10 @@ function ksAsetCatat() {
   });
 }
 function ksAsetNonaktif(id) {
-  const catatan = String(window.prompt("Nonaktifkan aset " + id + " (dijual / dihapus-bukukan)? Tulis keterangannya:") || "").trim();
-  if (!catatan) return;
-  ksLapAksi_("ubahStatusAsetTetap", { idAset: id, aktif: false, catatan: catatan }, function (d) { return "Aset " + d.idAset + " dinonaktifkan -- tidak disusutkan lagi."; });
+  const a = ((KS_LAP && KS_LAP.aset && KS_LAP.aset.aset) || []).filter(function (x) { return x.idAset === id; })[0];
+  ksAlasanKartu_({ id: "ks-aset-kartu", judul: "Nonaktifkan aset", siapa: a ? ksSiapa_(a.nama, [id, "nilai buku Rp " + ksLapRp_(a.nilaiBuku)]) : ksSiapa_(id), ket: "Untuk aset yang dijual atau dihapus-bukukan. Asetnya tidak disusutkan lagi.",
+    label: "Keterangan", petunjuk: "mis. dijual 12 Des", maks: 200,
+    kirim: function (catatan) { return ksLapAksi_("ubahStatusAsetTetap", { idAset: id, aktif: false, catatan: catatan }, function (d) { return "Aset " + d.idAset + " dinonaktifkan -- tidak disusutkan lagi."; }); } });
 }
 function ksAsetPenyusutan() {
   if (!KS_LAP) return;
