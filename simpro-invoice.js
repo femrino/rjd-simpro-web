@@ -508,14 +508,14 @@ var IV_MASUK_PERTAMA = true;
 function ivMasuk_() {
   if (typeof rjdMasuk_ !== "function") return;
   var a = document.getElementById("iv-isi"); if (!a) return;
-  // Tabel #iv-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan tabel draf yang sedang diisi tidak boleh ikut bergerak.
-  rjdMasuk_(a, { kartu: "#iv-ringkas > .iv-kartu", blok: (IV_MASUK_PERTAMA ? ".iv-tabs, .iv-alat, " : "") + "#iv-tabel .iv-jumlah, #iv-tabel .iv-tabelwrap" }); IV_MASUK_PERTAMA = false;
+  // Isi #iv-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan draf yang sedang diisi tidak boleh ikut bergerak.
+  rjdMasuk_(a, { kartu: "#iv-ringkas > .iv-ps", blok: (IV_MASUK_PERTAMA ? "#iv-tabbilah, .iv-alat, " : "") + "#iv-tabel > .iv-l" }); IV_MASUK_PERTAMA = false;
 }
 /* pindah tab: isi tab yang DIBUKA masuk. Hanya kalau tabnya memang berganti. */
 function ivMasukTab_(tab) {
   if (typeof rjdMasuk_ !== "function") return;
   var p = document.getElementById("iv-panel-" + tab); if (!p) return;
-  rjdMasuk_(p, { kartu: "#iv-ringkas > .iv-kartu", blok: ".iv-alat, .iv-jumlah, .iv-tabelwrap, .iv-buat-card", baris: ".iv-tabelwrap > table > tbody > tr" });
+  rjdMasuk_(p, { kartu: "#iv-ringkas > .iv-ps", blok: ".iv-alat, .iv-l, .iv-buat-card", baris: ".iv-l tr.iv-r" });
 }
 var IV_BARIS_MASUK = false;
 /* 13 Des 2026 -- DAFTAR SESUDAH MENYIMPAN. Dulu jalur simpan hanya mengosongkan IV_DAFTAR "supaya dimuat ulang", dan tidak ada yang
@@ -541,7 +541,7 @@ function ivDaftarBerubah_(){
 function ivBelumAdaHtml_(){
   if(!IV_MUAT_GALAT) return '<p class="iv-buat-info">Memuat ulang daftar invoice...</p>';
   return '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_(IV_MUAT_GALAT) +
-    (document.querySelector("#iv-ringkas .iv-kartu") ? '<br/>Angka ringkasan di atas belum diperbarui.' : '') + '</p>' +
+    (document.querySelector("#iv-ringkas .iv-ps") ? '<br/>Angka ringkasan di atas belum diperbarui.' : '') + '</p>' +
     '<button type="button" class="rjd-btn" onclick="ivRefresh()">Coba lagi</button>';
 }
 function ivMuatGagal_(urut, sebab){
@@ -622,8 +622,8 @@ function ivFormatRupiah_(n){
 /* v440 (26 Nov 2026, Femri): "Sembunyikan yang dibatalkan" di Daftar Invoice. Invoice batal TETAP ada di sheet -- ia dokumen
  * bernomor: menghapus barisnya mengunci pengirimannya (detail invoice tanpa kepala batal = "sudah ditagih"), bisa memakai ulang
  * nomornya (generateIdInvoiceBaru_ = terbesar + 1), dan menggeser jurnal bulan terbitnya. Yang disembunyikan hanya BARISNYA di
- * tampilan. "Belum lunas", "Lunas" dan filter umur sudah tidak memuat yang batal (lunas = batal || ...; v281), jadi centang ini
- * hanya TAMPAK di "Semua invoice" -- di tampilan lain ia tidak mengubah apa pun. "Dibatalkan" tetap menampilkan semuanya.
+ * tampilan. "Belum lunas", "Lunas" dan filter umur sudah tidak memuat yang batal (lunas = batal || ...; v281), jadi tombolnya
+ * (kepala daftar: "Tampilkan 2 yang batal"; sampai v532 kotak centang) hanya TAMPAK di "Semua". "Batal" tetap menampilkan semuanya.
  * Bawaan: tersembunyi. Pilihan diingat per penampil (localStorage); penyimpanan yang ditolak (mode privat) = bawaan, pilihan
  * tetap berlaku selama halaman terbuka lewat IV_SEMBUNYI_BATAL. jalan159. */
 var IV_KUNCI_SEMBUNYI_BATAL = "iv_sembunyi_batal";
@@ -640,6 +640,130 @@ function ivSembunyiBatalUbah_(nilai){
   ivRender();
 }
 
+/* ============================================================
+ * RUPA HALAMAN, 15 Des 2026 (Femri: "Perbaiki desain halaman invoice ... lebih user friendly, mudah dibaca"; dari dua usulan dipilih A, daftar
+ * per klien). Rute, isi kiriman, dan hitungannya tidak berubah. Template juga tidak: yang perlu dibungkus atau diganti kalimatnya dikerjakan
+ * ivRapikan_, sekali.
+ *   - Daftar: tabel sembilan kolom yang digeser ke samping di HP diganti daftar yang barisnya dibuka; "Belum lunas" dan saringan umur
+ *     dikelompokkan per klien dengan jumlah tagihannya. Tindakan satu invoice ada di dalam barisnya.
+ *   - Buat Invoice: yang dicentang PO-nya; surat jalannya dibuka kalau perlu.
+ *   - Pembayaran: isiannya muncul sesudah tagihannya dipilih.
+ * Kelas rupa yang ikut pergi: .iv-kartu*, .iv-jumlah, .iv-tabel, .iv-tabelwrap, .iv-riwayat-tabel, .iv-draft-tabel. jalan233.
+ * ============================================================ */
+function ivRapikan_(){
+  const tabs = document.querySelector(".iv-tabs");
+  if(!tabs || document.getElementById("iv-tabbilah")) return;
+  const bilah = document.createElement("div"); bilah.id = "iv-tabbilah"; bilah.className = "rjd-tabkartu";   // rupa: simpro-global.css (v509)
+  tabs.parentNode.insertBefore(bilah, tabs); bilah.appendChild(tabs); tabs.classList.add("rjd-tabkartu-deret");
+  [["#iv-panel-bayar > .iv-buat-card:first-child > .iv-buat-info", "Pilih tagihannya, lalu isi jumlah yang masuk. Status invoice berubah sendiri."],
+   ["#iv-panel-bayar > .iv-buat-card:last-child > .iv-buat-info", "Salah catat? Ketuk barisnya, lalu Koreksi."],
+   ["#iv-langkah-pilih .iv-buat-judul + .iv-buat-info", "Satu invoice untuk satu klien. Jumlah pcs ikut surat jalan."],
+   ["#iv-langkah-draft .iv-buat-judul + .iv-buat-info", "Jumlah pcs ikut surat jalan. Kalau keliru, perbaiki surat jalannya dulu."]].forEach(function(x){
+    const el = document.querySelector(x[0]); if(el) el.textContent = x[1];
+  });
+  ["iv-tabel", "iv-bayar-riwayat"].forEach(function(id){ const el = document.getElementById(id); if(el) el.addEventListener("click", ivKetukBaris_); });
+}
+if(typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(ivRapikan_);   // supaya tabnya tidak berganti rupa begitu datanya tiba
+
+function ivAngka_(n){ return Math.round(Number(n) || 0).toLocaleString("id-ID"); }
+/** "18 November 2026" -> "18 Nov"; tahunnya ditulis kalau bukan tahun ini, atau kalau diminta utuh. */
+function ivTgl_(teks, utuh){
+  const pendek = { Januari: "Jan", Februari: "Feb", Maret: "Mar", April: "Apr", Juni: "Jun", Juli: "Jul", Agustus: "Agu", September: "Sep", Oktober: "Okt", November: "Nov", Desember: "Des" };
+  const t = String(teks || "-").replace(/[A-Z][a-z]+/, function(b){ return pendek[b] || b; });
+  return utuh ? t : t.replace(" " + new Date().getFullYear(), "");
+}
+/** Satu baris rincian (label, isi HTML yang SUDAH di-escape); isi kosong = tidak ada barisnya. */
+function ivKv_(label, isi, kelas){
+  return isi === "" || isi === null || isi === undefined ? "" : '<div class="iv-kv' + (kelas ? " " + kelas : "") + '"><span>' + label + '</span><div>' + isi + '</div></div>';
+}
+/** PO dan artikelnya. Nomor PO biasanya sudah memuat nama artikelnya ("260602/LQ 3.0"); kalau begitu tidak diulang. */
+function ivPOArtikel_(v){
+  const po = String(v.idPurchaseOrder || "").trim(), art = String(v.artikel || "").trim();
+  return !art || po.toLowerCase().indexOf(art.toLowerCase()) !== -1 ? (po || "-") : [po, art].filter(Boolean).join(" \u00b7 ");
+}
+/** Sama, untuk daftar pilihan: nomor PO di depan artikelnya (.iv-po-depan) tidak tampil di HP, supaya barisnya tetap dua. Mencarinya tetap bisa. */
+function ivPOArtikelHtml_(v){
+  const utuh = ivPOArtikel_(v), art = String(v.artikel || "").trim(), i = art ? utuh.toLowerCase().lastIndexOf(art.toLowerCase()) : -1;
+  return i > 0 ? '<span class="iv-po-depan">' + rjdEscapeHtml_(utuh.slice(0, i)) + '</span>' + rjdEscapeHtml_(utuh.slice(i)) : rjdEscapeHtml_(utuh);
+}
+/** Nama klien dari kodenya. Draf dari server hanya membawa kode; dulu kode itu yang tampil di draf. */
+var IV_NAMA_KLIEN = {};
+function ivIngatKlien_(daftar){ (daftar || []).forEach(function(p){ if(p.idKlien && p.namaKlien) IV_NAMA_KLIEN[p.idKlien] = p.namaKlien; }); }
+
+/** Ketuk baris invoice atau pembayaran = buka / tutup rinciannya. Yang terbuka tetap terbuka saat daftarnya digambar ulang. */
+var IV_BUKA = {};
+function ivKetukBaris_(ev){
+  const baris = ev.target.closest("tr.iv-r, li.iv-b");
+  if(!baris || ev.target.closest(".iv-r-rinci")) return;
+  const buka = baris.classList.toggle("buka");
+  baris.querySelector("[aria-expanded]").setAttribute("aria-expanded", String(buka));
+  if(baris.classList.contains("iv-r")) IV_BUKA[baris.dataset.id] = buka;
+}
+
+function ivRingkas_(){
+  const r = window.IV_RINGKASAN || {}, bucket = r.bucket || {}, pilih = document.getElementById("iv-status").value;
+  document.getElementById("iv-ringkas").innerHTML =
+    '<div class="iv-ps"><div class="iv-ps-total"><span>Total piutang</span><em>' + (r.jumlahBelumLunas || 0) + ' invoice</em><b>' + ivFormatRupiah_(r.totalPiutang || 0) + '</b></div>' +
+    '<div class="iv-ps-umur">' + ["0-30", "31-60", "61-90", "90+"].map(function(b){
+      const n = bucket[b] || 0, tua = n > 0 && (b === "61-90" || b === "90+");
+      return '<button type="button" data-bucket="' + b + '" aria-pressed="' + (pilih === "bucket:" + b) + '"' + (tua ? ' class="tua"' : '') + (n ? '' : ' disabled') + ' onclick="ivFilterBucket(this.dataset.bucket)">' +
+        '<span>' + (b === "90+" ? "Di atas 90" : b.replace("-", "&#8211;")) + ' hari</span><b>' + ivAngka_(n) + '</b></button>';
+    }).join("") +
+    // v309 (K5 KT-2 web): kelebihan bayar dijumlahkan server TERPISAH dari piutang (kewajiban RJD ke klien); hanya tampil kalau ada.
+    ((r.totalKelebihanBayar || 0) > 0 ? '<p class="iv-ps-lebih"><span>Kelebihan bayar, ' + (r.jumlahKelebihanBayar || 0) + ' invoice</span><b>' + ivFormatRupiah_(r.totalKelebihanBayar) + '</b></p>' : '') +
+    '</div></div>';
+}
+/** Saringan = empat tombol di depan <select> status. Select-nya tetap ada, tersembunyi: di sanalah keadaannya, dan kotak Cari mengisinya. */
+function ivSaringan_(semua){
+  const sel = document.getElementById("iv-status");
+  let w = document.getElementById("iv-saring");
+  if(!w){
+    w = document.createElement("div"); w.id = "iv-saring"; w.className = "iv-sub3"; w.setAttribute("role", "group"); w.setAttribute("aria-label", "Saring invoice");
+    sel.parentNode.insertBefore(w, sel);
+  }
+  if(!sel.querySelector('option[value="batal"]')){   // v281: template tidak berubah
+    const o = document.createElement("option"); o.value = "batal"; o.textContent = "Dibatalkan"; sel.appendChild(o);
+  }
+  const n = { belum: 0, lunas: 0, batal: 0, "": 0 };
+  (semua || []).forEach(function(p){ n[p.batal ? "batal" : p.lunas ? "lunas" : "belum"]++; n[""]++; });
+  w.innerHTML = [["belum", "Belum lunas"], ["lunas", "Lunas"], ["", "Semua"], ["batal", "Batal"]].map(function(x){
+    return '<button type="button" data-nilai="' + x[0] + '" aria-pressed="' + (sel.value === x[0]) + '" onclick="ivSaring_(this.dataset.nilai)">' + x[1] + (semua ? ' <i>' + n[x[0]] + '</i>' : '') + '</button>';
+  }).join("");
+}
+function ivSaring_(nilai){ document.getElementById("iv-status").value = nilai; ivRender(); }
+
+function ivBarisHtml_(p){
+  const e = rjdEscapeHtml_, no = String(p.idInvoice || "").trim(), id = ' data-id="' + e(no) + '"', buka = !!IV_BUKA[no], tutup = p.lunas || p.batal;
+  const poMuatArtikel = ivPOArtikel_(p) === String(p.idPurchaseOrder || "").trim();
+  // v309 (K5 KT-1 web): lunas / belum dari ANGKA pelunasan, p.status dari sheet. Kalau bertentangan, status di sheet-nya basi -- disebut, bukan disembunyikan.
+  const beda = !p.batal && p.statusTurunan && (p.lunas ? p.statusTurunan !== "Lunas" : p.statusTurunan === "Lunas");
+  const keadaan = '<span class="iv-status ' + (p.batal ? 'batal">Batal' : p.lunas ? 'lunas">Lunas' : (p.bucket === "61-90" || p.bucket === "90+" ? "bahaya" : "belum") + '">' + p.umurHari + ' hari') + '</span>' +
+    (beda ? '<small class="iv-status-beda">angka: ' + (p.lunas ? "lunas" : "belum lunas") + '</small>' : '');
+  const lebih = p.kelebihanBayar > 0 && !p.batal ? '<span class="iv-lebih-ket">lebih ' + ivAngka_(p.kelebihanBayar) + '</span>' : '';
+  // v281: koreksi tanpa hapus. Batalkan = status + alasan; invoice batal tidak punya Ubah, Batalkan, maupun bukti potong. data-id, bukan interpolasi ke onclick.
+  const aksi = (tutup ? '' : '<button type="button" class="utama"' + id + ' onclick="ivBayarIni_(this.dataset.id)">Catat pembayaran</button>') +
+    '<button type="button" class="iv-cetak-link"' + id + ' onclick="ivLihatInvoice(this.dataset.id)">Lihat invoice</button>' +
+    (p.batal ? '' : '<button type="button" class="iv-aksi-link"' + id + ' onclick="ivBukaUbah(this.dataset.id)">Ubah</button>' +
+      // v285: bukti potong PPh -- tautan Drive kalau sudah ada, tombol unggah kalau PPh-nya terisi
+      (p.buktiPotongUrl ? '<a class="iv-aksi-link iv-aksi-bukti" target="_blank" rel="noopener" href="' + e(p.buktiPotongUrl) + '">Bukti potong</a>'
+        : (Number(p.potonganPajak) || 0) > 0 ? '<button type="button" class="iv-aksi-link iv-aksi-bukti"' + id + ' onclick="ivUnggahBuktiPotong(this.dataset.id)">+ Bukti potong</button>' : '') +
+      '<button type="button" class="iv-aksi-link iv-aksi-batal"' + id + ' onclick="ivBukaBatal(this.dataset.id)">Batalkan</button>');
+  return '<tr class="iv-r' + (buka ? " buka" : "") + (p.batal ? " iv-baris-batal" : "") + '"' + id + '>' +
+    '<td class="c-judul"><button type="button" class="iv-r-tombol" aria-expanded="' + buka + '"><span class="j-klien">' + e(p.namaKlien) + '</span><span class="iv-nomor">' + e(no) + '</span></button></td>' +
+    '<td class="c-sub"><span class="j-no">' + e(no) + ' &#183; </span>' + e(p.artikel || p.idPurchaseOrder || "-") + '</td>' +
+    '<td class="c-klien">' + e(p.namaKlien) + '</td><td class="c-po">' + e(ivPOArtikel_(p)) + '</td><td class="c-tgl">' + e(ivTgl_(p.tanggalInvoice)) + '</td>' +
+    '<td class="c-tot">' + ivAngka_(p.total) + '</td><td class="c-byr">' + (p.dibayar ? ivAngka_(p.dibayar) : "&#8211;") + '</td>' +
+    '<td class="c-sisa"><b>' + ivAngka_(tutup ? p.total : p.sisa) + '</b></td><td class="c-sisa-lap"><b>' + (tutup ? lebih || "&#8211;" : ivAngka_(p.sisa)) + '</b></td>' +
+    '<td class="c-st">' + (!tutup && p.dibayar > 0 ? '<span class="iv-dari">dari ' + ivAngka_(p.nilaiTransfer || p.total) + '</span>' : '') + keadaan + '</td>' +
+    '<td class="iv-r-rinci"><div class="iv-kvs">' + ivKv_("PO", e(p.idPurchaseOrder || "-"), "k-sempit") + (poMuatArtikel ? '' : ivKv_("Artikel", e(p.artikel), "k-sempit")) +
+      ivKv_("Tanggal", e(ivTgl_(p.tanggalInvoice, true)), "k-sempit") + ivKv_("Jumlah", ivAngka_(p.jumlahPcs) + " pcs") + ivKv_("Tagihan", ivFormatRupiah_(p.total), "k-sempit") +
+      ivKv_("PPh dipotong", p.potonganPajak > 0 ? ivFormatRupiah_(p.potonganPajak) + (p.buktiPotongUrl ? '' : ' &#183; bukti potong belum ada') : '') +
+      ivKv_("Dibayar", ivFormatRupiah_(p.dibayar), "k-sempit") + (tutup ? '' : ivKv_("Sisa", '<b>' + ivFormatRupiah_(p.sisa) + '</b>', "k-sempit")) +
+      (p.kelebihanBayar > 0 && !p.batal ? ivKv_("Kelebihan", ivFormatRupiah_(p.kelebihanBayar), "k-sempit") : '') + ivKv_("Status", e(p.status)) +
+      (p.batal ? ivKv_("Alasan", e(p.alasanBatal || "-")) + ivKv_("Pengganti", p.digantiOleh ? e(p.digantiOleh) : "belum ada") : '') + ivKv_("Menggantikan", e(p.menggantikan || "")) +
+    '</div><div class="iv-r-aksi">' + aksi + '</div></td></tr>';
+}
+
 /**
  * Saring + render. Default filter "Belum lunas" -- halaman ini dibuka untuk
  * menagih, bukan untuk melihat riwayat semua invoice.
@@ -647,142 +771,50 @@ function ivSembunyiBatalUbah_(nilai){
 function ivRender(){
   const wadah = document.getElementById("iv-tabel");
   if(!wadah) return;
+  ivRapikan_();
   const barisMasuk = IV_BARIS_MASUK; IV_BARIS_MASUK = false;
-  const semua = window.IV_DAFTAR || [];
-  const r = window.IV_RINGKASAN || {};
-  const cari = (document.getElementById("iv-cari").value || "").trim().toLowerCase();
-  // v281: opsi "Dibatalkan" disuntik lewat JS (template tidak berubah), seperti kontrol lain.
-  const selStatus = document.getElementById("iv-status");
-  if (selStatus && !selStatus.querySelector('option[value="batal"]')) {
-    const o = document.createElement("option"); o.value = "batal"; o.textContent = "Dibatalkan"; selStatus.appendChild(o);
-  }
-  const fStatus = selStatus.value;
-  // v440: centang disuntik SEKALI di sebelah <select> status (template tidak berubah), tampak hanya di "Semua invoice".
-  let kotakBatal = document.getElementById("iv-sembunyi-batal-wrap");
-  if(selStatus && !kotakBatal && selStatus.parentNode){
-    kotakBatal = document.createElement("label");
-    kotakBatal.id = "iv-sembunyi-batal-wrap"; kotakBatal.className = "iv-sembunyi-batal";
-    kotakBatal.innerHTML = '<input type="checkbox" id="iv-sembunyi-batal" onchange="ivSembunyiBatalUbah_(this.checked)"/>' +
-      '<span>Sembunyikan yang dibatalkan</span>';
-    selStatus.parentNode.insertBefore(kotakBatal, selStatus.nextSibling);
-  }
-  if(kotakBatal){
-    kotakBatal.style.display = fStatus === "" ? "" : "none";
-    const cb = document.getElementById("iv-sembunyi-batal"); if(cb) cb.checked = ivSembunyiBatal_();
-  }
-  if(!Array.isArray(window.IV_DAFTAR)){ wadah.innerHTML = ivBelumAdaHtml_(); return; }
-  const sembunyiBatal = fStatus === "" && ivSembunyiBatal_();
-  const cocokCari = function(p){ return !cari || [p.idInvoice, p.idPurchaseOrder, p.namaKlien].join(" ").toLowerCase().indexOf(cari) !== -1; };
-  // Yang disembunyikan DIHITUNG (yang juga cocok dengan pencarian) dan disebut di bawah -- baris yang hilang tanpa kabar
-  // terbaca "tidak ada", bukan "disembunyikan".
-  const tersembunyi = sembunyiBatal ? semua.filter(function(p){ return p.batal && cocokCari(p); }).length : 0;
+  const semua = window.IV_DAFTAR, ada = Array.isArray(semua);
+  ivSaringan_(ada ? semua : null);
+  if(!ada){ wadah.innerHTML = ivBelumAdaHtml_(); return; }
+  ivIngatKlien_(semua);
+  ivRingkas_();   // ringkasan umur -- angka yang paling sering ditanyakan sebelum daftarnya dibaca
 
+  const cari = (document.getElementById("iv-cari").value || "").trim().toLowerCase(), f = document.getElementById("iv-status").value;
+  const umur = f.indexOf("bucket:") === 0 ? f.slice(7) : "", sembunyi = f === "" && ivSembunyiBatal_();
+  const cocok = function(p){ return !cari || [p.idInvoice, p.idPurchaseOrder, p.namaKlien, p.artikel].join(" ").toLowerCase().indexOf(cari) !== -1; };
   const hasil = semua.filter(function(p){
-    if(sembunyiBatal && p.batal) return false;
-    if(fStatus === "belum" && p.lunas) return false;
-    if(fStatus === "lunas" && (!p.lunas || p.batal)) return false;   // v281: batal bukan lunas
-    if(fStatus === "batal" && !p.batal) return false;
-    if(fStatus && fStatus.indexOf("bucket:") === 0 && p.bucket !== fStatus.slice(7)) return false;
-    return cocokCari(p);
+    if(sembunyi && p.batal) return false;
+    if(f === "belum" && p.lunas) return false;
+    if(f === "lunas" && (!p.lunas || p.batal)) return false;   // v281: batal bukan lunas
+    if(f === "batal" && !p.batal) return false;
+    if(umur && p.bucket !== umur) return false;
+    return cocok(p);
   });
-  const kabarSembunyi = tersembunyi ? tersembunyi + ' dibatalkan disembunyikan' : '';
-
-  // Ringkasan aging -- angka yang paling sering ditanyakan sebelum tabelnya dibaca.
-  const bucket = r.bucket || {};
-  document.getElementById("iv-ringkas").innerHTML =
-    '<div class="iv-kartu iv-kartu-utama"><div class="iv-kartu-angka">' + ivFormatRupiah_(r.totalPiutang || 0) + '</div>' +
-      '<div class="iv-kartu-label">total piutang &#183; ' + (r.jumlahBelumLunas || 0) + ' invoice</div></div>' +
-    // v309 (K5 KT-2 web): kelebihan bayar dijumlahkan server TERPISAH dari piutang; kartu hanya tampil kalau ada.
-    ((r.totalKelebihanBayar || 0) > 0
-      ? '<div class="iv-kartu iv-kartu-lebih" title="Dibayar melebihi nilai transfer -- kewajiban RJD ke klien"><div class="iv-kartu-angka">' + ivFormatRupiah_(r.totalKelebihanBayar) + '</div>' +
-        '<div class="iv-kartu-label">kelebihan bayar &#183; ' + (r.jumlahKelebihanBayar || 0) + ' invoice</div></div>'
-      : '') +
-    ["0-30", "31-60", "61-90", "90+"].map(function(b){
-      const bahaya = (b === "61-90" || b === "90+") && bucket[b] > 0;
-      // data-bucket, bukan interpolasi ke atribut onclick -- lihat catatan di
-      // ivRenderPengiriman. Pola lama di sini SUDAH RUSAK sejak awal (kutip
-      // ganda dari JSON.stringify memutus atribut), jadi kartu bucket ini
-      // sebenarnya tidak pernah bisa diklik. Ikut diperbaiki di sini.
-      return '<div class="iv-kartu iv-bucket' + (bahaya ? ' bahaya' : '') + '"' +
-        ' data-bucket="' + rjdEscapeHtml_(b) + '" onclick="ivFilterBucket(this.dataset.bucket)">' +
-        '<div class="iv-kartu-angka">' + ivFormatRupiah_(bucket[b] || 0) + '</div>' +
-        '<div class="iv-kartu-label">umur ' + b + ' hari</div></div>';
-    }).join("");
-
+  // Yang disembunyikan DIHITUNG (yang juga cocok dengan pencarian) dan disebut di kepala daftar -- baris yang hilang tanpa kabar
+  // terbaca "tidak ada", bukan "disembunyikan".
+  const nBatal = f === "" ? semua.filter(function(p){ return p.batal && cocok(p); }).length : 0;
+  const judul = umur ? "Umur " + (umur === "90+" ? "di atas 90" : umur.replace("-", "&#8211;")) + " hari" : { belum: "Belum lunas", lunas: "Lunas", batal: "Dibatalkan" }[f] || "Semua invoice";
+  const kepala = '<header class="iv-l-kepala"><b>' + judul + '</b><span>' + hasil.length + ' invoice' + (cari ? " cocok" : "") + '</span>' +
+    (nBatal ? '<button type="button" id="iv-sembunyi-batal" onclick="ivSembunyiBatalUbah_(' + !sembunyi + ')">' + (sembunyi ? "Tampilkan " : "Sembunyikan ") + nBatal + ' yang batal</button>' : '') + '</header>';
   if(!hasil.length){
-    wadah.innerHTML = '<p style="font-size:12.5px;color:var(--ink-soft)">Tidak ada invoice yang cocok dengan filter.' +
-      (kabarSembunyi ? ' (' + kabarSembunyi + ')' : '') + '</p>';
+    wadah.innerHTML = '<div class="iv-l">' + kepala + '<p class="iv-l-kosong">' + (cari ? "Tidak ada invoice yang cocok." : f === "belum" ? "Semua invoice sudah lunas." : "Tidak ada invoice di sini.") + '</p></div>';
     return;
   }
-
-  wadah.innerHTML =
-    '<div class="iv-jumlah">' + hasil.length + ' dari ' + semua.length + ' invoice' +
-      (kabarSembunyi ? ' &#183; ' + kabarSembunyi : '') + '</div>' +
-    '<div class="iv-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="iv-tabel"><thead><tr>' +
-      '<th>Invoice</th><th>Klien</th><th>PO</th><th class="num">Total</th>' +
-      '<th class="num">Dibayar</th><th class="num">Sisa</th><th>Tanggal</th><th>Umur</th><th>Status</th>' +
-    '</tr></thead><tbody>' +
-    hasil.map(function(p){
-      const kelas = p.batal ? "batal" : p.lunas ? "lunas" : (p.bucket === "61-90" || p.bucket === "90+" ? "bahaya" : "belum");
-      const idInv = String(p.idInvoice || "").trim();
-      return '<tr' + (p.batal ? ' class="iv-baris-batal"' : '') + '>' +
-        // Tautan cetak DITARUH DI DALAM sel nomor, bukan jadi kolom ke-10.
-        // Tabel ini sudah kehabisan ruang: sembilan kolom, dan tujuh di
-        // antaranya nowrap, sehingga kolom Klien yang jadi korban -- nama
-        // panjang terpenggal di tengah kata ("PT Baha / gia / Bervi / si").
-        // Menambah kolom akan memperparah persis masalah itu. Portal Klien
-        // menempatkannya di dalam kartu dengan alasan yang sama.
-        '<td><b class="iv-nomor">' + rjdEscapeHtml_(p.idInvoice) + '</b>' +
-          (p.artikel ? '<div class="iv-sub">' + rjdEscapeHtml_(p.artikel) + '</div>' : '') +
-          // v284: "Lihat" membuka dokumen di MODAL (iframe /p/cetak.html); Cetak &
-          // Buka tab baru ada di kaki modal. Tab baru per invoice tidak lagi perlu.
-          (idInv
-            ? '<a href="#" class="iv-cetak-link" data-id="' + rjdEscapeHtml_(idInv) + '" onclick="ivLihatInvoice(this.dataset.id); return false;">&#128196; Lihat</a>'
-            : '') +
-          // v281: KOREKSI TANPA HAPUS. Ubah = kolom input (dibatasi sesudah ada
-          // pembayaran); Batalkan = status + alasan, pengganti dibuat lewat tab
-          // Buat Invoice. Invoice batal tidak punya keduanya. data-id, bukan
-          // interpolasi ke onclick (lihat catatan kartu bucket).
-          (idInv && !p.batal
-            ? ' <a href="#" class="iv-aksi-link" data-id="' + rjdEscapeHtml_(idInv) + '" onclick="ivBukaUbah(this.dataset.id); return false;">Ubah</a>' +
-              ' <a href="#" class="iv-aksi-link iv-aksi-batal" data-id="' + rjdEscapeHtml_(idInv) + '" onclick="ivBukaBatal(this.dataset.id); return false;">Batalkan</a>'
-            : '') +
-          // v285: bukti potong PPh -- tautan Drive kalau sudah ada, tombol unggah kalau belum
-          // (hanya invoice yang PPh-nya terisi atau klien pemotong; invoice batal tidak).
-          (idInv && !p.batal
-            ? (p.buktiPotongUrl
-                ? ' <a class="iv-aksi-link iv-aksi-bukti" target="_blank" rel="noopener" href="' + rjdEscapeHtml_(p.buktiPotongUrl) + '" title="Buka berkas bukti potong di Drive">&#128206; Bukti potong</a>'
-                : ((Number(p.potonganPajak) || 0) > 0
-                    ? ' <a href="#" class="iv-aksi-link iv-aksi-bukti" data-id="' + rjdEscapeHtml_(idInv) + '" onclick="ivUnggahBuktiPotong(this.dataset.id); return false;" title="Unggah PDF/JPG bukti potong PPh">+ Bukti potong</a>'
-                    : ''))
-            : '') +
-          (p.batal
-            ? '<div class="iv-sub iv-batal-info">Dibatalkan' + (p.alasanBatal ? ': ' + rjdEscapeHtml_(p.alasanBatal) : '') +
-              (p.digantiOleh ? ' &#183; diganti oleh <b>' + rjdEscapeHtml_(p.digantiOleh) + '</b>' : ' &#183; belum ada pengganti') + '</div>'
-            : '') +
-          (p.menggantikan ? '<div class="iv-sub iv-pengganti-sub">menggantikan ' + rjdEscapeHtml_(p.menggantikan) + '</div>' : '') +
-          '</td>' +
-        '<td class="iv-klien">' + rjdEscapeHtml_(p.namaKlien) + '</td>' +
-        '<td class="iv-sub">' + rjdEscapeHtml_(p.idPurchaseOrder || "-") + '</td>' +
-        '<td class="num">' + ivFormatRupiah_(p.total) + '</td>' +
-        '<td class="num">' + ivFormatRupiah_(p.dibayar) + '</td>' +
-        // v309 (AUDIT-KEUANGAN K5 KT-2 web, gs >= @343): kelebihan bayar = kewajiban RJD ke klien, TERPISAH dari
-        // piutang. Dulu tampil "-" persis seperti invoice yang pas lunas.
-        '<td class="num ' + (p.sisa > 0 ? "kurang" : (p.kelebihanBayar > 0 ? "iv-lebih" : "")) + '">' +
-          (p.sisa > 0 ? ivFormatRupiah_(p.sisa)
-            : (p.kelebihanBayar > 0 ? '<span class="iv-lebih-ket" title="Dibayar melebihi nilai transfer -- kewajiban RJD ke klien">lebih ' + ivFormatRupiah_(p.kelebihanBayar) + '</span>' : "-")) + '</td>' +
-        '<td class="iv-tgl">' + rjdEscapeHtml_(p.tanggalInvoice || "-") + '</td>' +
-        '<td class="iv-tgl">' + (p.lunas ? '-' : (p.umurHari + ' hari')) + '</td>' +
-        '<td><span class="iv-status ' + kelas + '">' + rjdEscapeHtml_(p.status) + '</span>' +
-          // v309 (K5 KT-1 web): `lunas`/warna dari ANGKA pelunasan, teks dari sheet. Kalau keduanya bertentangan
-          // (sheet "Lunas" tapi angka belum, atau sebaliknya) itu status turunan yang basi -- sebut, jangan sembunyikan.
-          (!p.batal && p.statusTurunan && ((p.lunas && p.statusTurunan !== "Lunas") || (!p.lunas && p.statusTurunan === "Lunas"))
-            ? '<div class="iv-sub iv-status-beda" title="Status di sheet tidak sama dengan hitungan dari SD Pelunasan">angka: ' + (p.lunas ? "lunas" : "belum lunas") + '</div>'
-            : '') +
-        '</td>' +
-      '</tr>';
-    }).join("") +
-    '</tbody></table></div>';
+  // Per klien hanya di tampilan menagih (belum lunas, umur): klien yang tagihannya paling lama di atas, mengikuti urutan dari server.
+  const grup = f === "belum" || !!umur;
+  let isi;
+  if(grup){
+    const per = {}, urut = [];
+    hasil.forEach(function(p){ const k = p.idKlien || p.namaKlien; if(!per[k]){ per[k] = []; urut.push(k); } per[k].push(p); });
+    isi = urut.map(function(k){
+      const d = per[k], jumlah = d.reduce(function(a, p){ return a + (Number(p.sisa) || 0); }, 0);
+      return '<tbody><tr class="iv-g"><th colspan="10" scope="rowgroup"><div><b>' + rjdEscapeHtml_(d[0].namaKlien) + '</b><span>' + d.length + ' invoice</span>' + (d.length > 1 ? '<em>' + ivAngka_(jumlah) + '</em>' : '') + '</div></th></tr>' +
+        d.map(ivBarisHtml_).join("") + '</tbody>';
+    }).join("");
+  } else isi = '<tbody>' + hasil.map(ivBarisHtml_).join("") + '</tbody>';
+  wadah.innerHTML = '<div class="iv-l ' + (grup ? "grup" : "datar") + (barisMasuk ? " rjd-baris-masuk" : "") + '">' + kepala +
+    '<table><thead><tr><th class="c-judul">Invoice</th><th class="c-klien">Klien</th><th class="c-po">PO / artikel</th><th class="c-tgl">Tanggal</th><th class="c-tot">Tagihan</th><th class="c-byr">Dibayar</th>' +
+    '<th class="c-sisa-lap">Sisa</th><th class="c-st">' + (grup ? "Umur" : "Status") + '</th></tr></thead>' + isi + '</table></div>';
 }
 
 /* ============================================================
@@ -1046,7 +1078,12 @@ function ivCetakDok_() {
 
 /** Klik kartu bucket aging -> saring tabel ke bucket itu. */
 function ivFilterBucket(b){
-  document.getElementById("iv-status").value = "bucket:" + b;
+  // Sampai v532 nilai "bucket:..." diberikan ke <select> yang tidak punya pilihannya, jadi nilainya menjadi "" dan yang tampil justru semua invoice.
+  const sel = document.getElementById("iv-status"), nilai = "bucket:" + b;
+  if(!sel.querySelector('option[value="' + nilai + '"]')){
+    const o = document.createElement("option"); o.value = nilai; o.hidden = true; o.textContent = "Umur " + b + " hari"; sel.appendChild(o);
+  }
+  sel.value = sel.value === nilai ? "belum" : nilai;   // ditekan sekali lagi = saringannya dilepas
   ivRender();
 }
 
@@ -1081,6 +1118,7 @@ function ivSetupTombolGoogle(){
  *  dibuka pertama kali, bukan saat halaman dimuat (halaman ini paling sering
  *  dibuka untuk melihat piutang, bukan untuk membuat invoice). */
 function ivSwitchTab(tab) {
+  ivRapikan_();
   var panelTuju_ = document.getElementById("iv-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".iv-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === tab);
@@ -1142,6 +1180,7 @@ function ivRenderPengiriman() {
   const semua = lengkap.filter(function (p) { return disimpan.indexOf(p.idPengiriman) === -1; }), sembunyi = lengkap.length - semua.length;
   const ket = sembunyi ? '<p class="iv-buat-info">' + sembunyi + ' pengiriman sedang disimpan sebagai invoice.</p>' : '';
   const cari = (document.getElementById("iv-kirim-cari").value || "").trim().toLowerCase();
+  ivIngatKlien_(lengkap);
 
   const hasil = semua.filter(function (p) {
     if (!cari) return true;
@@ -1157,6 +1196,8 @@ function ivRenderPengiriman() {
     return;
   }
 
+  const pilih = window.IV_DIPILIH || {}, e = rjdEscapeHtml_;
+  const klienPilih = semua.filter(function (p) { return pilih[p.idPengiriman]; }).map(function (p) { return p.idKlien; })[0];
   const perKlien = {};
   const urutan = [];
   hasil.forEach(function (p) {
@@ -1164,51 +1205,43 @@ function ivRenderPengiriman() {
     if (!perKlien[k]) { perKlien[k] = []; urutan.push(k); }
     perKlien[k].push(p);
   });
+  const btj = function (p) { return p.btj ? '<small>+ BTJ ' + p.btj + (p.btjDitagih ? ', ditagih ' + p.btjDitagih : ', tidak ditagih') + '</small>' : ''; };
 
-  // v284: di dalam tiap klien, pengiriman dikelompokkan per PO dengan kotak
-  // centang PO (centang/lepas semua pengirimannya sekaligus). Satu invoice
-  // lazimnya satu PO, jadi inilah satuan pilih yang sebenarnya.
+  // v284: satuan pilihnya PO (satu invoice lazimnya satu PO); satu centang = semua pengirimannya. 15 Des 2026: surat jalannya baru tampil kalau
+  // barisnya dibuka, atau sendirinya kalau baru sebagian yang tercentang atau nomornya yang dicari. PO bersurat jalan satu tidak punya isi yang
+  // dibuka: nomor dan tanggalnya di baris PO itu, dan centangnya ber-data-id seperti centang surat jalan.
+  // Nilai dinamis lewat data-*, BUKAN diinterpolasi ke atribut onchange: kutip ganda JSON.stringify memutus atributnya dan handler-nya tidak pernah jalan.
   wadah.innerHTML = ket + urutan.map(function (k) {
-    const perPo = {}, urutPo = [];
+    const perPo = {}, urutPo = [], lain = klienPilih && perKlien[k][0].idKlien !== klienPilih;
     perKlien[k].forEach(function (p) {
       const po = p.idPurchaseOrder || "(tanpa PO)";
       if (!perPo[po]) { perPo[po] = []; urutPo.push(po); }
       perPo[po].push(p);
     });
-    return '<div class="iv-kirim-grup"><div class="iv-kirim-klien">' + rjdEscapeHtml_(k) + '</div>' +
+    return '<div class="iv-kirim-grup' + (lain ? ' lain' : '') + '"><h4 class="iv-kirim-klien">' + e(k) + (lain ? '<span>invoice terpisah</span>' : '') + '</h4>' +
       urutPo.map(function (po) {
-        const daftar = perPo[po];
+        const daftar = perPo[po], satu = daftar.length === 1 ? daftar[0] : null;
         const ids = daftar.map(function (p) { return p.idPengiriman; });
-        const nPilih = ids.filter(function (id) { return !!(window.IV_DIPILIH || {})[id]; }).length;
+        const nPilih = ids.filter(function (id) { return !!pilih[id]; }).length, penuh = nPilih === ids.length, sebagian = nPilih > 0 && !penuh;
         const pcs = daftar.reduce(function (a, p) { return a + (Number(p.jumlah) || 0); }, 0);
-        const artikel = daftar.map(function (p) { return p.artikel; }).filter(Boolean).filter(function (x, i, arr) { return arr.indexOf(x) === i; }).join(", ");
-        return '<div class="iv-kirim-po-grup">' +
-          '<label class="iv-kirim-po' + (nPilih === ids.length ? ' dipilih' : '') + '">' +
-            '<input type="checkbox" class="iv-po-cek" data-ids="' + rjdEscapeHtml_(ids.join(",")) + '"' + (nPilih === ids.length ? ' checked="checked"' : '') +
-              (nPilih && nPilih < ids.length ? ' data-sebagian="1"' : '') + ' onchange="ivTogglePO(this)"/>' +
-            '<div class="iv-kirim-po-isi"><b>PO ' + rjdEscapeHtml_(po) + '</b>' + (artikel ? ' <span class="iv-kirim-sub">' + rjdEscapeHtml_(artikel) + '</span>' : '') +
-              '<div class="iv-kirim-sub">' + ids.length + ' pengiriman &#183; ' + pcs + ' pcs' + (nPilih ? ' &#183; ' + nPilih + ' dipilih' : '') + '</div></div>' +
+        const jumlahBtj = function (k) { return daftar.reduce(function (a, p) { return a + (Number(p[k]) || 0); }, 0); };
+        const artikel = daftar.map(function (p) { return p.artikel; }).filter(function (x, i, arr) { return x && arr.indexOf(x) === i && po.toLowerCase().indexOf(String(x).toLowerCase()) === -1; }).join(", ");
+        const buka = !satu && (IV_BUKA_PO[po] !== undefined ? IV_BUKA_PO[po] : sebagian || !!cari && ids.join(" ").toLowerCase().indexOf(cari) !== -1);
+        return '<div class="iv-kirim-po-grup' + (buka ? ' buka' : '') + (nPilih ? ' terpilih' : '') + '" data-po="' + e(po) + '"><div class="iv-po-atas">' +
+          '<label class="iv-kirim-po' + (penuh ? ' dipilih' : '') + '">' +
+            '<input type="checkbox" class="iv-po-cek" data-ids="' + e(ids.join(",")) + '"' + (satu ? ' data-id="' + e(ids[0]) + '"' : '') + (penuh ? ' checked="checked"' : '') +
+              (sebagian ? ' data-sebagian="1"' : '') + ' onchange="ivTogglePO(this)"/>' +
+            '<span class="iv-kirim-isi"><b>' + e(po) + '</b><span class="iv-kirim-sub">' + (artikel ? e(artikel) + ' &#183; ' : '') +
+              (satu ? '<span class="iv-kirim-id">' + e(ids[0]) + '</span> &#183; ' + e(ivTgl_(satu.tanggal)) : sebagian ? nPilih + ' dari ' + ids.length + ' pengiriman dipilih' : ids.length + ' pengiriman') + '</span></span>' +
+            '<span class="iv-kirim-qty">' + ivAngka_(pcs) + ' pcs' + btj(satu || { btj: jumlahBtj("btj"), btjDitagih: jumlahBtj("btjDitagih") }) + '</span>' +
           '</label>' +
-          daftar.map(function (p) {
-        const dipilih = !!(window.IV_DIPILIH || {})[p.idPengiriman];
-        return '<label class="iv-kirim-baris' + (dipilih ? ' dipilih' : '') + '">' +
-          // Nilai dinamis lewat data-id, BUKAN diinterpolasi ke dalam atribut
-          // onchange. JSON.stringify menghasilkan string BERKUTIP GANDA; kalau
-          // ditaruh di atribut yang juga berkutip ganda, HTML parser memutus
-          // atributnya di kutip kedua dan handler-nya tidak pernah jalan --
-          // gejalanya checkbox tercentang (perilaku bawaan browser) tapi tombol
-          // lanjut tetap mati. Pola data-* ini kebal terhadap isi nilainya.
-          '<input type="checkbox" data-id="' + rjdEscapeHtml_(p.idPengiriman) + '"' +
-            (dipilih ? ' checked="checked"' : '') +
-            ' onchange="ivTogglePilih(this.dataset.id)"/>' +
-          '<div class="iv-kirim-isi">' +
-            '<div class="iv-kirim-id">' + rjdEscapeHtml_(p.idPengiriman) + '</div>' +
-            '<div class="iv-kirim-sub">' + rjdEscapeHtml_(p.tanggal || "-") +
-              ' &#183; PO ' + rjdEscapeHtml_(p.idPurchaseOrder || "-") + '</div>' +
-          '</div>' +
-          '<div class="iv-kirim-qty">' + (p.jumlah || 0) + ' pcs' + (p.btj ? '<div class="iv-kirim-sub">+ BTJ ' + p.btj + (p.btjDitagih ? ', ditagih ' + p.btjDitagih : ', tidak ditagih') + '</div>' : '') + '</div>' +
-        '</label>';
-          }).join("") +
+          (satu ? '' : '<button type="button" class="iv-po-buka" aria-expanded="' + buka + '" aria-label="Rincian pengiriman ' + e(po) + '" onclick="ivBukaPO_(this)">' +
+            '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>') + '</div>' +
+          (satu ? '' : '<div class="iv-po-sj">' + daftar.map(function (p) {
+            const dipilih = !!pilih[p.idPengiriman];
+            return '<label class="iv-kirim-baris' + (dipilih ? ' dipilih' : '') + '"><input type="checkbox" data-id="' + e(p.idPengiriman) + '"' + (dipilih ? ' checked="checked"' : '') + ' onchange="ivTogglePilih(this.dataset.id)"/>' +
+              '<span class="iv-kirim-isi"><b class="iv-kirim-id">' + e(p.idPengiriman) + '</b> <i>' + e(ivTgl_(p.tanggal)) + '</i></span><span class="iv-kirim-qty">' + ivAngka_(p.jumlah) + ' pcs' + btj(p) + '</span></label>';
+          }).join("") + '</div>') +
         '</div>';
       }).join("") +
     '</div>';
@@ -1217,6 +1250,13 @@ function ivRenderPengiriman() {
   Array.prototype.forEach.call(wadah.querySelectorAll('.iv-po-cek[data-sebagian="1"]'), function (c) { c.indeterminate = true; });
 
   ivUpdateTombolLanjut();
+}
+/** Buka / tutup surat jalan satu PO. Pilihan orangnya diingat; sebelum ia menyentuhnya, terbuka sendiri kalau baru sebagian yang tercentang. */
+var IV_BUKA_PO = {};
+function ivBukaPO_(el) {
+  const grup = el.closest(".iv-kirim-po-grup"), buka = grup.classList.toggle("buka");
+  el.setAttribute("aria-expanded", String(buka));
+  IV_BUKA_PO[grup.dataset.po] = buka;
 }
 
 /** v284: centang/lepas semua pengiriman satu PO. Aturan satu-klien tetap dijaga sekali untuk seluruh kelompok. */
@@ -1275,9 +1315,13 @@ function ivTogglePilih(id) {
 function ivUpdateTombolLanjut() {
   const btn = document.getElementById("iv-lanjut-btn");
   if (!btn) return;
-  const n = Object.keys(window.IV_DIPILIH || {}).length;
+  const pilih = window.IV_DIPILIH || {}, n = Object.keys(pilih).length;
   btn.disabled = IV_MENYUSUN || (n === 0);
-  btn.textContent = IV_MENYUSUN ? "Menyusun..." : n ? ("Susun Invoice dari " + n + " pengiriman") : "Pilih pengiriman dulu";
+  btn.classList.toggle("iv-kosong", n === 0 && !IV_MENYUSUN);   // tidak ada yang dicentang = tombolnya tidak tampil
+  if (IV_MENYUSUN || !n) { btn.textContent = IV_MENYUSUN ? "Menyusun..." : "Pilih pengiriman dulu"; return; }
+  const daftar = (window.IV_PENGIRIMAN || []).filter(function (p) { return pilih[p.idPengiriman]; });
+  btn.innerHTML = '<span>' + n + ' pengiriman' + (daftar.length === n ? ' &#183; ' + ivAngka_(daftar.reduce(function (a, p) { return a + (Number(p.jumlah) || 0); }, 0)) + ' pcs<small>' + rjdEscapeHtml_(daftar[0].namaKlien || "") + '</small>' : '') +
+    '</span><b>Susun invoice</b>';
 }
 
 /** Minta draf ke server. TIDAK menulis apa pun -- cuma menyusun angka. */
@@ -1364,10 +1408,11 @@ function ivKosongkanBiaya_() {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
+  ivBaca_();
 }
 
 /**
- * Tabel draf. Kolom Qty SENGAJA teks biasa, bukan input -- itu inti seluruh
+ * Isi draf. Qty SENGAJA teks biasa, bukan input -- itu inti seluruh
  * perbaikan ini. Kalau qty bisa diketik, masalah lama cuma pindah tempat.
  */
 function ivRenderDraft() {
@@ -1387,7 +1432,7 @@ function ivRenderDraft() {
 
   document.getElementById("iv-draft-kepala").innerHTML =
     '<div><span class="iv-draft-label">Klien</span>' +
-      '<span class="iv-draft-nilai">' + rjdEscapeHtml_(d.idKlien || "-") + '</span></div>' +
+      '<span class="iv-draft-nilai">' + rjdEscapeHtml_(IV_NAMA_KLIEN[d.idKlien] || d.idKlien || "-") + '</span></div>' +
     '<div><span class="iv-draft-label">Purchase Order</span>' +
       '<span class="iv-draft-nilai">' + rjdEscapeHtml_((d.daftarPurchaseOrder || []).join(", ") || "-") + '</span></div>' +
     '<div><span class="iv-draft-label">Pengiriman ditagih</span>' +
@@ -1410,29 +1455,24 @@ function ivRenderDraft() {
           }).join("") + '</div>'
       : '');
 
+  // Baris berturutan yang artikel dan surat jalannya sama berbagi satu kepala: warna, size, qty, harga, dan subtotalnya muat di layar HP tanpa digeser.
+  let grup = null;
   document.getElementById("iv-draft-item").innerHTML =
-    '<div class="iv-tabelwrap"><table class="iv-tabel iv-draft-tabel"><thead><tr>' +
-      '<th>Artikel</th><th>Warna</th><th>Size</th><th class="num">Qty</th>' +
-      '<th class="num">Harga Satuan</th><th class="num">Subtotal</th><th>Dari SJ</th>' +
-    '</tr></thead><tbody>' +
+    '<div class="iv-its"><div class="iv-it-kepala"><span>Warna &#183; size</span><span>Qty</span><span>Harga satuan</span><span>Subtotal</span></div>' +
     d.items.map(function (it, i) {
-      return '<tr' + (it.hargaKosong ? ' class="iv-baris-perhatian"' : '') + '>' +
-        '<td>' + rjdEscapeHtml_([it.brand, it.artikel, it.style].filter(Boolean).join(" / ") || it.deskripsi || "-") +
+      const judul = [it.brand, it.artikel, it.style].filter(Boolean).join(" / ") || it.deskripsi || "-", kunci = judul + "|" + it.idPengiriman, ukuran = [it.warna, it.size].filter(Boolean).join(" \u00b7 ");
+      const kepala = kunci === grup ? '' : '<div class="iv-it-grup"><b>' + rjdEscapeHtml_(judul) + '</b><span>' + rjdEscapeHtml_(it.idPengiriman) + '</span></div>';
+      grup = kunci;
+      return kepala + '<div class="iv-it' + (it.hargaKosong ? ' kosong' : '') + '"><span class="iv-it-nama">' + rjdEscapeHtml_(ukuran || "-") +
           // 3C (v423, butuh gs >= @452): Status Barang selain Normal (Noda / Tanpa Label) dari surat jalan packing -- ikut sebagai KETERANGAN
           // baris invoice (item draf dikirim apa adanya ke simpanInvoiceDariPengiriman); harganya tetap harga baris.
-          (it.keterangan ? ' <span class="iv-status-brg">' + rjdEscapeHtml_(it.keterangan) + '</span>' : '') + '</td>' +
-        '<td>' + rjdEscapeHtml_(it.warna || "-") + '</td>' +
-        '<td>' + rjdEscapeHtml_(it.size || "-") + '</td>' +
+          (it.keterangan ? ' <span class="iv-status-brg">' + rjdEscapeHtml_(it.keterangan) + '</span>' : '') + '</span>' +
         // Qty: teks, BUKAN input. Diturunkan dari surat jalan.
-        '<td class="num">' + it.jumlah + '</td>' +
-        '<td class="num"><input class="iv-harga-input" type="number" min="0" step="1"' +
-          ' value="' + (it.hargaSatuan || 0) + '"' +
-          ' oninput="ivUbahHarga(' + i + ', this.value)"/></td>' +
-        '<td class="num" id="iv-sub-' + i + '">' + ivFormatRupiah_(it.subtotal) + '</td>' +
-        '<td class="iv-sub">' + rjdEscapeHtml_(it.idPengiriman) + '</td>' +
-      '</tr>';
-    }).join("") +
-    '</tbody></table></div>' +
+        '<span class="iv-it-qty">' + ivAngka_(it.jumlah) + ' pcs</span>' +
+        '<input class="iv-harga-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Harga satuan ' + rjdEscapeHtml_(ukuran) + '" placeholder="harga"' +
+          ' value="' + (it.hargaSatuan || "") + '" oninput="ivUbahHarga(' + i + ', this.value)"/>' +
+        '<span class="iv-it-sub" id="iv-sub-' + i + '">' + ivFormatRupiah_(it.subtotal) + '</span></div>';
+    }).join("") + '</div>' +
     (d.adaHargaKosong
       ? '<p class="iv-buat-galat">Ada baris yang harga satuannya belum ketemu di Detail PO (ditandai). ' +
         'Isi manual dulu sebelum disimpan supaya tidak menagih Rp 0.</p>'
@@ -1509,6 +1549,7 @@ function ivHitungTotal() {
     '<div class="iv-total-baris iv-total-tebal"><span>Total Tagihan</span><span>' + ivFormatRupiah_(totalTagihan) + '</span></div>' +
     (pph ? '<div class="iv-total-baris"><span>PPh dipotong klien' + (catatanPph ? ' <small class="iv-pph-catatan" id="iv-pph-catatan">' + catatanPph + '</small>' : '') + '</span><span>-' + ivFormatRupiah_(pph) + '</span></div>' +
       '<div class="iv-total-baris iv-total-tebal"><span>Nilai Transfer</span><span>' + ivFormatRupiah_(nilaiTransfer) + '</span></div>' : '');
+  ivBaca_();
   // penanda manual: terpasang sekali; input oleh tangan mematikan otomatis
   if (pphEl && !pphEl.dataset.hook) { pphEl.dataset.hook = "1"; pphEl.addEventListener("input", function () { pphEl.dataset.auto = "0"; ivHitungTotal(); }); }
 }
@@ -1719,7 +1760,9 @@ function ivTujuanTiba_(){
   if(window.IV_MODE_BAYAR === "split"){ ivSplitTetapFokus_(ivRenderSplit); return; }
   const pilih = window.IV_PILIH_BAYAR, order = window.IV_MODE_BAYAR === "order";
   const ada = !pilih || ((order ? window.IV_TUJUAN.order : window.IV_TUJUAN.invoice) || []).some(function(v){ return (order ? v.idPurchaseOrder : v.id) === pilih; });
-  if(ada) ivHitungUlangBayar(true);
+  const bawa = !!pilih && IV_BAYAR_TUNGGU === pilih;   // dibawa dari daftar invoice: jumlahnya belum pernah diusulkan
+  IV_BAYAR_TUNGGU = "";
+  if(ada) ivHitungUlangBayar(!bawa);
   else {
     // Pilihan yang tidak terlihat di daftar masih bisa disimpan: dilepas, dan sebabnya dikatakan.
     window.IV_PILIH_BAYAR = null;
@@ -1789,126 +1832,100 @@ function ivRenderTujuan(){
   ivPasangKotakPotongan_();   // @KP-9
   const wadah = document.getElementById("iv-bayar-tujuan");
   if(!wadah || !window.IV_TUJUAN) return;
-  const mode = window.IV_MODE_BAYAR || "invoice";
+  const inv = (window.IV_MODE_BAYAR || "invoice") === "invoice", pilih = window.IV_PILIH_BAYAR, e = rjdEscapeHtml_;
   const cari = (document.getElementById("iv-bayar-cari").value || "").toLowerCase().trim();
 
-  let baris;
-  if(mode === "invoice"){
-    // v285: pencarian & tampilan memuat PO dan ARTIKEL -- bukti transfer klien
-    // menyebut artikel/PO, bukan nomor invoice (gs >= @320 mengirim artikel).
-    const daftar = (window.IV_TUJUAN.invoice || []).filter(function(v){
-      if(!cari) return true;
-      return (v.id + " " + v.idPurchaseOrder + " " + v.namaKlien + " " + (v.artikel || "")).toLowerCase().indexOf(cari) !== -1;
-    });
-    if(!daftar.length){
-      wadah.innerHTML = '<p class="iv-buat-info">' +
-        (cari ? "Tidak ada invoice yang cocok." : "Semua invoice sudah lunas.") + '</p>';
-      return;
-    }
-    baris = daftar.map(function(v){
-      const dipilih = window.IV_PILIH_BAYAR === v.id;
-      return '<label class="iv-kirim-baris' + (dipilih ? " dipilih" : "") + '">' +
-        '<input type="radio" name="iv-bayar-tujuan-r" value="' + rjdEscapeHtml_(v.id) + '"' +
-          (dipilih ? " checked" : "") + ' onchange="ivPilihTujuan(this.value)"/>' +
-        '<span class="iv-kirim-isi">' +
-          '<span class="iv-kirim-id">' + rjdEscapeHtml_(v.id) + '</span>' +
-          '<span class="iv-kirim-sub">' + rjdEscapeHtml_(v.namaKlien) + ' &#183; ' +
-            rjdEscapeHtml_(v.tanggal) + '</span>' +
-          '<span class="iv-kirim-sub iv-tujuan-artikel">' + rjdEscapeHtml_(v.idPurchaseOrder || "-") +
-            (v.artikel ? ' &#183; ' + rjdEscapeHtml_(v.artikel) : '') + (v.jumlahPcs ? ' &#183; ' + v.jumlahPcs + ' pcs' : '') +
-            (v.totalTagihan ? ' &#183; tagihan ' + formatRupiah(v.totalTagihan) : '') + '</span>' +
-        '</span>' +
-        '<span class="iv-kirim-qty">' + formatRupiah(v.sisa) +
-          '<span class="iv-bayar-ket">sisa</span></span>' +
-      '</label>';
-    }).join("");
-  } else {
-    const daftar = (window.IV_TUJUAN.order || []).filter(function(v){
-      if(!cari) return true;
-      return (v.idPurchaseOrder + " " + v.idProforma + " " + v.namaKlien).toLowerCase().indexOf(cari) !== -1;
-    });
-    if(!daftar.length){
-      wadah.innerHTML = '<p class="iv-buat-info">' +
-        (cari ? "Tidak ada order yang cocok."
-              : "Belum ada order dengan proforma aktif. Terbitkan proforma dulu di halaman Daftar Order.") +
-        '</p>';
-      return;
-    }
-    baris = daftar.map(function(v){
-      const dipilih = window.IV_PILIH_BAYAR === v.idPurchaseOrder;
-      // Yang ditonjolkan adalah KURANG DP, bukan nilai order: itu angka yang
-      // sedang ditunggu masuk. Nilai order lengkap ada di dokumen proformanya.
-      const kurang = v.kurangDP > 0
-        ? formatRupiah(v.kurangDP) + '<span class="iv-bayar-ket">kurang DP</span>'
-        : '<span class="iv-bayar-ok">DP lengkap</span>';
-      return '<label class="iv-kirim-baris' + (dipilih ? " dipilih" : "") + '">' +
-        '<input type="radio" name="iv-bayar-tujuan-r" value="' + rjdEscapeHtml_(v.idPurchaseOrder) + '"' +
-          (dipilih ? " checked" : "") + ' onchange="ivPilihTujuan(this.value)"/>' +
-        '<span class="iv-kirim-isi">' +
-          '<span class="iv-kirim-id">' + rjdEscapeHtml_(v.idProforma) +
-            (v.versi > 1 ? ' v' + v.versi : '') + '</span>' +
-          '<span class="iv-kirim-sub">' + rjdEscapeHtml_(v.namaKlien) + ' &#183; ' +
-            rjdEscapeHtml_(v.idPurchaseOrder) +
-            (v.kodeTermin ? ' &#183; ' + rjdEscapeHtml_(v.kodeTermin) : '') + '</span>' +
-        '</span>' +
-        '<span class="iv-kirim-qty">' + kurang + '</span>' +
-      '</label>';
-    }).join("");
+  // v285: pencarian & tampilan memuat PO dan ARTIKEL -- bukti transfer klien menyebut artikel/PO, bukan nomor invoice (gs >= @320 mengirim artikel).
+  // Uang muka: yang ditonjolkan KURANG DP, bukan nilai order -- itu angka yang sedang ditunggu masuk.
+  const semua = ((inv ? window.IV_TUJUAN.invoice : window.IV_TUJUAN.order) || []).map(function(v){
+    return inv
+      ? { nilai: v.id, klien: v.namaKlien, sub: '<span class="iv-kirim-sub"><span class="iv-tujuan-artikel">' + ivPOArtikelHtml_(v) + '</span> &#183; ' + e(ivTgl_(v.tanggal)) + '</span>',
+          angka: ivAngka_(v.sisa), ket: v.sudahDibayar > 0 ? "dari " + ivAngka_(v.nilaiTransfer) : "", cari: [v.id, v.idPurchaseOrder, v.namaKlien, v.artikel] }
+      : { nilai: v.idPurchaseOrder, klien: v.namaKlien, sub: '<span class="iv-kirim-sub">' + [v.idProforma + (v.versi > 1 ? " v" + v.versi : ""), v.kodeTermin].filter(Boolean).map(e).join(" &#183; ") + '</span>',
+          angka: v.kurangDP > 0 ? ivAngka_(v.kurangDP) : "Lengkap", ket: v.kurangDP > 0 ? "kurang DP" : "", cari: [v.idPurchaseOrder, v.idProforma, v.namaKlien] };
+  });
+  // Isiannya baru tampil sesudah tujuannya dipilih; di HP yang tampil tinggal pilihannya dan tombol Ganti pilihan (simpro-invoice.css).
+  document.getElementById("iv-bayar-tunggal").classList.toggle("iv-terpilih", !!pilih && semua.some(function(v){ return v.nilai === pilih; }));
+  const daftar = semua.filter(function(v){ return v.nilai === pilih || !cari || v.cari.join(" ").toLowerCase().indexOf(cari) !== -1; });
+  if(!daftar.length){
+    wadah.innerHTML = '<p class="iv-buat-info">' + (cari ? "Tidak ada yang cocok." : inv ? "Semua invoice sudah lunas."
+      : "Belum ada order dengan proforma aktif. Terbitkan proforma dulu di halaman Daftar Order.") + '</p>';
+    return;
   }
-  wadah.innerHTML = baris;
+  const per = {}, urut = [];
+  daftar.forEach(function(v){ const k = v.klien || "(tanpa klien)"; if(!per[k]){ per[k] = []; urut.push(k); } per[k].push(v); });
+  wadah.innerHTML = urut.map(function(k){
+    return '<div class="iv-kirim-grup' + (per[k].some(function(v){ return v.nilai === pilih; }) ? " ada" : "") + '"><h4 class="iv-kirim-klien">' + e(k) + '</h4>' + per[k].map(function(v){
+      const dipilih = v.nilai === pilih;
+      return '<label class="iv-kirim-baris' + (dipilih ? " dipilih" : "") + '"><input type="radio" name="iv-bayar-tujuan-r" value="' + e(v.nilai) + '"' + (dipilih ? " checked" : "") + ' onchange="ivPilihTujuan(this.value)"/>' +
+        '<span class="iv-kirim-isi"><b class="iv-kirim-id">' + e(v.nilai) + '</b>' + v.sub + '</span><span class="iv-kirim-qty">' + v.angka + (v.ket ? '<small>' + v.ket + '</small>' : '') + '</span></label>';
+    }).join("") + '</div>';
+  }).join("") + '<button type="button" class="iv-ganti-pilihan" onclick="ivPilihTujuan(null)">Ganti pilihan</button>';
 }
 
-function ivPilihTujuan(nilai){
+function ivPilihTujuan(nilai){   // null = pilihannya dilepas (tombol Ganti pilihan)
   window.IV_PILIH_BAYAR = nilai;
   ivRenderTujuan();
   ivHitungUlangBayar();
+}
+/** "Catat pembayaran" di baris invoice: tab Pembayaran terbuka dengan invoice itu sudah terpilih. Daftar tagihannya bisa belum dimuat;
+ *  IV_BAYAR_TUNGGU = pilihan yang jumlahnya masih harus diusulkan begitu daftarnya tiba (ivTujuanTiba_). */
+var IV_BAYAR_TUNGGU = "";
+function ivBayarIni_(no){
+  ivSwitchTab("bayar");
+  ivGantiTujuanBayar("invoice");
+  window.IV_PILIH_BAYAR = IV_BAYAR_TUNGGU = no;
+  if(window.IV_TUJUAN) ivTujuanTiba_();
+  window.scrollTo({ top: 0 });
 }
 
 /** Isi otomatis jumlah dengan angka yang PALING MUNGKIN benar, lalu tampilkan
  *  konteksnya. Tetap bisa diubah -- bukti transfer selalu lebih benar daripada
  *  tebakan sistem. */
 function ivHitungUlangBayar(hanyaInfo){   // hanyaInfo: daftarnya yang baru, bukan pilihannya -- kotak jumlah dan tombol tidak disentuh
-  const mode = window.IV_MODE_BAYAR || "invoice";
+  const inv = (window.IV_MODE_BAYAR || "invoice") === "invoice";
   const pilih = window.IV_PILIH_BAYAR;
   const info = document.getElementById("iv-bayar-info");
   const input = document.getElementById("iv-bayar-jumlah");
   const btn = document.getElementById("iv-bayar-simpan");
 
+  // 15 Des 2026: usulan sistem pergi bersama pilihannya. Dulu ia tertinggal: pilih invoice A lalu B, dan sisa A-lah yang siap dicatat ke B.
+  // Yang diketik orang tetap, juga kalau angkanya kebetulan sama dengan usulannya (ivBaca_ melepas tandanya begitu kotaknya diketik).
+  if(input && !hanyaInfo && input.value && input.value === input.dataset.usulan) input.value = "";
   if(!pilih || !window.IV_TUJUAN){
     if(info) info.innerHTML = "";
     if(btn){ btn.disabled = true; btn.textContent = "Pilih tujuan pembayaran dulu"; }
+    ivBaca_();
     return;
   }
   if(btn && !hanyaInfo){ btn.disabled = false; btn.textContent = "Catat Pembayaran"; }
 
-  let saran = 0, teks = "";
-  if(mode === "invoice"){
-    const v = (window.IV_TUJUAN.invoice || []).filter(function(x){ return x.id === pilih; })[0];
-    if(!v) return;
-    saran = v.sisa;
-    teks = '<b>' + rjdEscapeHtml_(v.id) + '</b> &#183; ' + rjdEscapeHtml_(v.namaKlien) +
-      '<br/>Nilai transfer ' + formatRupiah(v.nilaiTransfer) +
-      ' &#183; sudah dibayar ' + formatRupiah(v.sudahDibayar) +
-      ' &#183; <b>sisa ' + formatRupiah(v.sisa) + '</b>';
-  } else {
-    const v = (window.IV_TUJUAN.order || []).filter(function(x){ return x.idPurchaseOrder === pilih; })[0];
-    if(!v) return;
-    saran = v.kurangDP;
-    teks = '<b>' + rjdEscapeHtml_(v.idProforma) + '</b> &#183; ' + rjdEscapeHtml_(v.namaKlien) +
-      '<br/>Nilai order ' + formatRupiah(v.nilaiProforma) +
-      ' &#183; DP diminta ' + formatRupiah(v.nilaiDPDiminta) +
-      ' &#183; sudah masuk ' + formatRupiah(v.uangMukaMasuk) +
-      (v.kurangDP > 0 ? ' &#183; <b>kurang ' + formatRupiah(v.kurangDP) + '</b>' : '') +
-      (v.jatuhTempoDP ? '<br/>Jatuh tempo DP: ' + rjdEscapeHtml_(v.jatuhTempoDP) : '');
-  }
-  if(info) info.innerHTML = teks;
+  const v = ((inv ? window.IV_TUJUAN.invoice : window.IV_TUJUAN.order) || []).filter(function(x){ return (inv ? x.id : x.idPurchaseOrder) === pilih; })[0];
+  if(!v){ ivBaca_(); return; }
+  const saran = inv ? v.sisa : v.kurangDP;
+  const baris = inv ? [["Nilai transfer", v.nilaiTransfer], ["Sudah dibayar", v.sudahDibayar], ["Sisa", v.sisa]]
+    : [["Nilai order", v.nilaiProforma], ["DP diminta", v.nilaiDPDiminta], ["Sudah masuk", v.uangMukaMasuk], ["Kurang", v.kurangDP]];
+  if(info) info.innerHTML = baris.map(function(x, i){
+    return '<div class="iv-ib' + (i === baris.length - 1 ? " akhir" : "") + '"><span>' + x[0] + '</span> <b>' + ivFormatRupiah_(x[1]) + '</b></div>';
+  }).join("") + (!inv && v.jatuhTempoDP ? '<div class="iv-ib"><span>Jatuh tempo DP</span> <b>' + rjdEscapeHtml_(v.jatuhTempoDP) + '</b></div>' : '');
   // Hanya diisikan kalau kolomnya masih kosong -- kalau staf sudah mengetik
   // angka dari bukti transfer, menimpanya adalah cara cepat mencatat angka
   // yang salah.
-  if(input && !hanyaInfo && !input.value && saran > 0) input.value = saran;
+  if(input && !hanyaInfo && !input.value && saran > 0){ input.value = saran; input.dataset.usulan = input.value; }
+  ivBaca_();
   // @KP-9: ringkasan potongan menyebut SISA tujuan terpilih, jadi ia harus
   // disegarkan setiap tujuan berubah -- bukan hanya saat kotak potongan diketik.
   if(typeof ivPotonganUbah_ === "function") ivPotonganUbah_();
+}
+/** Angka rupiah dibacakan bertitik di bawah kotaknya ("Rp 17.600.000"). Nilai kotaknya sendiri tidak disentuh. */
+function ivBaca_(){
+  ["iv-bayar-jumlah", "iv-split-total", "iv-draft-biaya-kirim", "iv-draft-biaya-tambahan", "iv-draft-biaya-lain", "iv-draft-potongan-lain", "iv-draft-pph"].forEach(function(id){
+    const el = document.getElementById(id); if(!el) return;
+    let b = el.parentNode.querySelector(".iv-baca");
+    if(!b){ b = document.createElement("small"); b.className = "iv-baca"; el.parentNode.appendChild(b); el.addEventListener("input", function(){ delete el.dataset.usulan; ivBaca_(); }); }
+    const n = Number(el.value) || 0;
+    b.textContent = n >= 1000 ? ivFormatRupiah_(n) : "";
+  });
 }
 
 function ivSimpanPembayaran(){
@@ -1994,6 +2011,7 @@ function ivSimpanPembayaran(){
     window.IV_POT_JENIS1 = null;
     if(typeof ivPotonganUbah_ === "function") ivPotonganUbah_();
     window.IV_PILIH_BAYAR = null;
+    ivBaca_();
     // Daftar tujuan & daftar piutang sama-sama dimuat ulang: angka sisa di
     // keduanya baru saja berubah, dan daftar yang basi di layar keuangan lebih
     // berbahaya daripada layar yang berkedip sebentar.
@@ -2036,43 +2054,35 @@ function ivMuatRiwayat(){
     }
     const daftar = (d.data && d.data.daftar) || [];
     if(!daftar.length){ wadah.innerHTML = '<p class="iv-buat-info">Belum ada pembayaran tercatat.</p>'; return; }
-    wadah.innerHTML =
-      '<div class="iv-tabelwrap"><table class="iv-tabel iv-riwayat-tabel"><thead><tr>' +
-        '<th>ID</th><th>Tanggal</th><th>Tujuan</th><th class="num">Jumlah</th><th>Metode</th><th/>' +
-      '</tr></thead><tbody>' +
-      daftar.map(function(v){
-        const tujuan = v.tujuan === "order"
-          ? '<span class="iv-status bahaya">Uang Muka</span><div class="iv-sub">' + rjdEscapeHtml_(v.idPurchaseOrder) + '</div>'
-          : '<span class="iv-status belum">Invoice</span><div class="iv-sub">' + rjdEscapeHtml_(v.idInvoice) + '</div>';
-        return '<tr>' +
-          '<td class="iv-nomor">' + rjdEscapeHtml_(v.idPelunasan || "-") + '</td>' +
-          '<td class="iv-tgl">' + rjdEscapeHtml_(v.tanggal || "-") + '</td>' +
-          '<td>' + tujuan + '</td>' +
-          // @K17 PB-8 (v362, gs >= @389): potongan (biaya transfer) ikut tampil. Dulu Rp 9.947.500
-          // untuk tagihan Rp 9.950.000 tampil tanpa penjelasan, dan invoice-nya "Lunas".
-          '<td class="num' + (v.jumlah < 0 ? ' iv-negatif' : '') + '">' + formatRupiah(v.jumlah) +
-            (Number(v.potongan) ? '<div class="iv-sub iv-riw-potongan">' + (Number(v.potongan) < 0 ? '&#8722; ' : '+ ') + 'potongan ' + formatRupiah(Math.abs(Number(v.potongan))) +
-              // 27 Nov 2026 (gs >= @479): baris berpotongan beberapa jenis membawa rincianPotongan -- ditampilkan per jenis, bukan teks mentah.
-              (Array.isArray(v.rincianPotongan) && v.rincianPotongan.length > 1
-                ? ' (' + v.rincianPotongan.map(function(b){ return rjdEscapeHtml_(b.jenis) + ' ' + formatRupiah(Math.abs(Number(b.jumlah) || 0)); }).join(' + ') + ')'
-                : (v.jenisPotongan ? ' (' + rjdEscapeHtml_(v.jenisPotongan) + ')' : '')) + '</div>' : '') + '</td>' +
-          '<td>' + rjdEscapeHtml_(v.metode || "-") +
-          (v.noReferensi ? '<div class="iv-sub">' + rjdEscapeHtml_(v.noReferensi) + '</div>' : '') +
-          (v.pembalik ? '<div class="iv-sub">' + rjdEscapeHtml_(v.catatan || "pembalik") + '</div>' : '') + '</td>' +
-          // v281: "Hapus" -> "Koreksi" (baris pembalik, bukan deleteRow). Baris
-          // pembalik dan baris yang sudah dikoreksi tidak punya tautan.
-          '<td>' + (v.pembalik
-            ? '<span class="iv-status batal">pembalik</span>'
-            : v.dibalikOleh
-              ? '<span class="iv-sub">dikoreksi: ' + rjdEscapeHtml_(v.dibalikOleh) + '</span>'
-              : (v.bisaDihapus
-                ? '<a href="#" class="iv-hapus-link" data-id="' + rjdEscapeHtml_(v.idPelunasan) + '" data-sebut="' + rjdEscapeHtml_([v.tanggal, formatRupiah(v.jumlah), v.idInvoice || v.idPurchaseOrder].filter(Boolean).join(" \u00b7 ")) + '" onclick="ivHapusPembayaran(this.dataset.id, this.dataset.sebut); return false;">Koreksi</a>'
-                : '')) + '</td>' +
-        '</tr>';
-      }).join("") +
-      '</tbody></table></div>';
+    let hari = null;
+    wadah.innerHTML = '<ul class="iv-bs">' + daftar.map(function(v){
+      const kepala = v.tanggal !== hari ? '<li class="iv-b-hari">' + rjdEscapeHtml_(ivHari_(v.tanggalIso, v.tanggal)) + '</li>' : '';
+      hari = v.tanggal;
+      return kepala + ivBarisBayarHtml_(v);
+    }).join("") + '</ul>';
   })
   .catch(function(){ wadah.innerHTML = '<div class="iv-buat-galat">Gagal menghubungi server.</div>'; });
+}
+/** "Selasa, 8 Des" */
+function ivHari_(iso, teks){
+  const d = new Date(iso + "T00:00:00");
+  return (isNaN(d) ? "" : ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][d.getDay()] + ", ") + ivTgl_(teks);
+}
+function ivBarisBayarHtml_(v){
+  const e = rjdEscapeHtml_, order = v.tujuan === "order", pot = Number(v.potongan) || 0, mati = v.pembalik || v.dibalikOleh, minus = function(n){ return n < 0 ? "&#8722;" : ""; };
+  // @K17 PB-8 (v362, gs >= @389): potongan ikut tampil -- dulu Rp 9.947.500 untuk tagihan Rp 9.950.000 tampil tanpa penjelasan.
+  // 27 Nov 2026 (gs >= @479): baris berpotongan beberapa jenis membawa rincianPotongan -- ditampilkan per jenis, bukan teks mentah.
+  const rinciPot = !pot ? "" : minus(pot) + ivFormatRupiah_(Math.abs(pot)) + (Array.isArray(v.rincianPotongan) && v.rincianPotongan.length > 1
+    ? ' (' + v.rincianPotongan.map(function(b){ return e(b.jenis) + ' ' + ivAngka_(Math.abs(Number(b.jumlah) || 0)); }).join(" + ") + ')' : v.jenisPotongan ? ' (' + e(v.jenisPotongan) + ')' : '');
+  // v281: "Koreksi" menulis baris pembalik, bukan menghapus. Baris pembalik dan yang sudah dikoreksi tidak punya tombolnya.
+  return '<li class="iv-b' + (mati ? " mati" : "") + '"><button type="button" class="iv-r-tombol" aria-expanded="false">' + e((order ? v.idPurchaseOrder : v.idInvoice) || "-") + '</button>' +
+    '<b class="iv-b-rp' + (v.jumlah < 0 ? " iv-negatif" : "") + '">' + minus(v.jumlah) + ivAngka_(Math.abs(v.jumlah)) + '</b>' +
+    '<span class="iv-b-sub">' + (order ? "Uang muka &#183; " : "") + e(v.metode || "-") + (pot ? ' &#183; potongan ' + minus(pot) + ivAngka_(Math.abs(pot)) : '') + (v.pembalik ? " &#183; pembalik" : v.dibalikOleh ? " &#183; sudah dikoreksi" : "") + '</span>' +
+    '<div class="iv-r-rinci"><div class="iv-kvs">' + ivKv_("Nomor", e(v.idPelunasan || "-")) + ivKv_("Referensi", e(v.noReferensi || "")) + ivKv_("Potongan", rinciPot, "iv-riw-potongan") +
+      ivKv_("Catatan", e(v.catatan || "")) + ivKv_("Dikoreksi", e(v.dibalikOleh || "")) + '</div>' +
+      (v.bisaDihapus && !mati ? '<div class="iv-r-aksi"><button type="button" class="iv-hapus-link" data-id="' + e(v.idPelunasan) + '" data-sebut="' + e([v.tanggal, formatRupiah(v.jumlah), v.idInvoice || v.idPurchaseOrder].filter(Boolean).join(" \u00b7 ")) +
+        '" onclick="ivHapusPembayaran(this.dataset.id, this.dataset.sebut)">Koreksi</button></div>' : '') +
+    '</div></li>';
 }
 
 /** Penghapusan diberi peringatan yang menyebut AKIBATNYA, bukan sekadar
@@ -2351,11 +2361,8 @@ function ivRenderSplit(){
       // data-kunci: ivSplitSelaraskanBaris_ menemukan barisnya saat alokasi diketik (27 Nov 2026)
       return '<div class="iv-split-baris' + (nilai ? " terisi" : "") + '" data-kunci="' + rjdEscapeHtml_(kunci) + '">' +
         '<div class="iv-split-isi">' +
-          '<span class="iv-kirim-id">' + rjdEscapeHtml_(v.id) + '</span>' +
-          '<span class="iv-kirim-sub">' + rjdEscapeHtml_(v.namaKlien) + ' &#183; ' +
-            rjdEscapeHtml_(v.tanggal) + ' &#183; sisa ' + formatRupiah(v.sisa) + '</span>' +
-          '<span class="iv-kirim-sub iv-tujuan-artikel">' + rjdEscapeHtml_(v.idPurchaseOrder || "-") +   // v285
-            (v.artikel ? ' &#183; ' + rjdEscapeHtml_(v.artikel) : '') + '</span>' +
+          '<p><b class="iv-kirim-id">' + rjdEscapeHtml_(v.id) + '</b><b>' + ivAngka_(v.sisa) + '</b></p>' +
+          '<p class="iv-kirim-sub">' + rjdEscapeHtml_(v.namaKlien) + ' &#183; <span class="iv-tujuan-artikel">' + ivPOArtikelHtml_(v) + '</span> &#183; ' + rjdEscapeHtml_(ivTgl_(v.tanggal)) + '</p>' +   // PO & artikel: v285
         '</div>' +
         '<input class="iv-split-input" type="number" min="0" step="1" placeholder="0" value="' + nilai + '"' +
           ' oninput="ivSetAlokasi(\'' + ivAttr_(kunci) + '\', this.value)"/>' +
@@ -2379,11 +2386,8 @@ function ivRenderSplit(){
       const nilai = alokasi[kunci] || "";
       return '<div class="iv-split-baris' + (nilai ? " terisi" : "") + '" data-kunci="' + rjdEscapeHtml_(kunci) + '">' +
         '<div class="iv-split-isi">' +
-          '<span class="iv-kirim-id">' + rjdEscapeHtml_(v.idProforma) + '</span>' +
-          '<span class="iv-kirim-sub">' + rjdEscapeHtml_(v.namaKlien) + ' &#183; ' +
-            rjdEscapeHtml_(v.idPurchaseOrder) +
-            (v.kurangDP > 0 ? ' &#183; kurang DP ' + formatRupiah(v.kurangDP) : ' &#183; DP lengkap') +
-          '</span>' +
+          '<p><b class="iv-kirim-id">' + rjdEscapeHtml_(v.idPurchaseOrder) + '</b><b>' + (v.kurangDP > 0 ? ivAngka_(v.kurangDP) : "DP lengkap") + '</b></p>' +
+          '<p class="iv-kirim-sub">' + [v.namaKlien, v.idProforma].map(rjdEscapeHtml_).join(" &#183; ") + '</p>' +
         '</div>' +
         '<input class="iv-split-input" type="number" min="0" step="1" placeholder="0" value="' + nilai + '"' +
           ' oninput="ivSetAlokasi(\'' + ivAttr_(kunci) + '\', this.value)"/>' +
@@ -2400,7 +2404,7 @@ function ivRenderSplit(){
   const barisHilang = Object.keys(alokasi).filter(function(k){ return !ada[k]; }).map(function(k){
     const inv = k.indexOf("INV:") === 0, id = k.slice(inv ? 4 : 3);
     return '<div class="iv-split-baris terisi" data-kunci="' + rjdEscapeHtml_(k) + '">' +
-        '<div class="iv-split-isi"><span class="iv-kirim-id">' + rjdEscapeHtml_(id) + '</span></div>' +
+        '<div class="iv-split-isi"><p><b class="iv-kirim-id">' + rjdEscapeHtml_(id) + '</b></p></div>' +
         '<input class="iv-split-input" type="number" min="0" step="1" placeholder="0" value="' + alokasi[k] + '"' +
           ' oninput="ivSetAlokasi(\'' + ivAttr_(k) + '\', this.value)"/>' +
         (inv ? ivSplitPotKotakHtml_(k) : '') +
@@ -2414,6 +2418,7 @@ function ivRenderSplit(){
     ((!barisInvoice && !barisOrder) ? '<p class="iv-buat-info">Tidak ada tujuan yang cocok.</p>' : '');
 
   ivHitungSisaSplit();
+  ivBaca_();
   ivSegarkanJenisPotonganSplit_();   // @KP-9: dropdown jenis ikut tiap peta potongan berubah
 }
 

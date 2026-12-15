@@ -5,11 +5,23 @@
  *
  * Token warna dipindah ke simpro-global.css (Tahap 2 beres-beres teknis) --
  * dulu di-copy manual per cabang, sekarang cukup 1 sumber di global.
+ *
+ * 15 Des 2026: rupa halaman ini ditulis ulang (Femri memilih usulan A, daftar per klien, dari pratinjau). Bahasa bentuknya yang sudah
+ * disetujui di halaman lain: tab kartu (Portal, Kas), subtab krem muda bergaris merah (Produksi), daftar dua baris (Kas v520).
+ * NISAN -- aturan yang dibuang bersama markup-nya, supaya tidak dihidupkan lagi tanpa sebab:
+ *   - .iv-tabel / .iv-tabelwrap (tabel sembilan kolom, min-width 1020 px, digeser ke samping di HP) dan .iv-riwayat-tabel, .iv-draft-tabel.
+ *     Lebar minimum itu ada karena nama klien pecah di tengah kata begitu tabelnya digencet. Daftar sekarang tidak punya kolom di bawah
+ *     900 px, dan di atasnya kolom Klien / PO dipotong dengan titik tiga, jadi tidak ada lagi yang digencet. jalan116.
+ *   - .iv-kartu*, .iv-jumlah, .iv-sembunyi-batal, .iv-cetak-link / .iv-aksi-link / .iv-hapus-link sebagai tautan kecil (namanya tetap
+ *     dipakai, sekarang tombol di .iv-r-aksi).
  * ============================================================ */
 
 body { padding-top: 0; }
 #iv-hero { position: relative; z-index: 1; animation: dbFadeUp .6s ease-out backwards; }
 .iv-wrap { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 100px; }
+@media (max-width: 760px) {
+  .iv-wrap { padding: 0 12px 72px; }
+}
 
 .iv-kotak { max-width: 420px; margin: 60px auto; text-align: center; background: var(--white);
   border: 1px solid var(--line-soft); border-radius: 14px; padding: 28px 24px; }
@@ -17,172 +29,309 @@ body { padding-top: 0; }
 .iv-kotak p { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 18px; }
 #iv-google-btn { display: flex; justify-content: center; }
 
-/* Ringkasan aging -- kartu pertama total piutang, empat berikutnya per bucket.
-   Bucket bisa diklik untuk menyaring tabel ke umur itu. */
-.iv-ringkas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-.iv-kartu { background: var(--white); border: 1px solid var(--line-soft); border-radius: 12px;
-  padding: 14px 20px; min-width: 150px; }
-.iv-kartu-utama { background: var(--ink); border-color: var(--ink); }
-.iv-kartu-utama .iv-kartu-angka { color: var(--white); }
-.iv-kartu-utama .iv-kartu-label { color: rgba(255,255,255,.7); }
-.iv-bucket { cursor: pointer; transition: border-color .15s; }
-.iv-bucket:hover { border-color: var(--thread); }
-.iv-kartu.bahaya { border-color: var(--terra-light); background: #FCF3E3; }
-.iv-kartu-angka { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 19px; color: var(--ink); white-space: nowrap; }
-.iv-kartu-label { font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
+/* ---------- tab halaman: rupanya .rjd-tabkartu (simpro-global.css), dibungkus ivRapikan_. Di sini hanya ukurannya: tiga tab, jadi muat lebih besar ---------- */
+.iv-tabs > .iv-tab { flex: 1 1 auto; font-size: 13.5px; }
+@media (max-width: 760px) { .iv-tabs > .iv-tab { font-size: 13px; } }
 
-.iv-alat { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 10px; }
-.iv-alat input { flex: 1 1 260px; margin: 0; padding: 8px 12px; background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 9px; }
-.iv-alat select { flex: 0 1 220px; margin: 0; padding: 8px 10px; background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 9px; font-size: 12.5px; }
-/* v440: centang "Sembunyikan yang dibatalkan". Kotak centang 16 px (bawaan Chromium 13 px) -- sasaran sentuh di HP; jalan159 G
-   menuntut 15-20 px. .iv-alat input (flex 1 1 260px, padding, border) memang COCOK dengan kotak centang ini, tapi TERUKUR tidak
-   berefek di Chromium (checkbox appearance:auto mengabaikan flex-basis & padding: lebar tetap 13 px); flex/padding/border di
-   bawah dinolkan sebagai pengaman untuk mesin lain, bukan karena ada cacat yang terlihat. (0,2,1) mengalahkan (0,1,1). */
-.iv-alat .iv-sembunyi-batal { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 12.5px;
-  color: var(--ink-soft); white-space: nowrap; cursor: pointer; }
-.iv-alat .iv-sembunyi-batal input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; padding: 0; border: 0; cursor: pointer; }
-
-.iv-jumlah { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--ink-soft); margin-bottom: 8px; }
-.iv-tabelwrap { overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--white); }
-.iv-tabel { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.iv-tabel th { background: var(--cream); border-bottom: 1.5px solid var(--line); padding: 9px 11px;
-  text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-soft);
-  font-weight: 700; white-space: nowrap; }
-.iv-tabel td { border-bottom: 1px solid var(--line-soft); padding: 9px 11px; vertical-align: top; }
-.iv-tabel tbody tr:last-child td { border-bottom: none; }
-.iv-tabel tbody tr:hover td { background: var(--cream); }
-.iv-tabel .num { text-align: right; white-space: nowrap; font-weight: 700; }
-.iv-tabel td.kurang { color: var(--thread); }
-
-.iv-nomor { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; white-space: nowrap; }
-.iv-sub { font-size: 11px; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; }
-
-.iv-status { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px;
-  border-radius: 20px; white-space: nowrap; background: var(--cream); color: var(--ink-soft); }
-.iv-status.lunas { background: #EAF4EC; color: #2C6B3F; }
-.iv-status.belum { background: var(--cream); color: var(--ink-soft); }
-.iv-status.bahaya { background: #FCF3E3; color: #8A5D1F; }
-.iv-status.batal { background: #EEECE8; color: #6B6B6B; text-decoration: line-through; }   /* v281 */
-
-@media (max-width: 640px) {
-  .iv-kartu { flex: 1 1 calc(50% - 6px); }
-  .iv-alat select { flex: 1 1 100%; }
-}
-
-/* ============================================================
- * TAB "BUAT INVOICE" -- invoice dirakit dari pengiriman
- * ============================================================
- * Pola tab meniru .qc-tabs di simpro-qc.css: SENGAJA sama, supaya tidak ada
- * bahasa visual baru yang harus dipelajari. Prefiks .iv- dipertahankan biar
- * tidak bentrok dengan CSS global lama.
- * ============================================================ */
-
-.iv-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: var(--paper-2, var(--cream-deep));
-  border-radius: 12px; padding: 4px; }
-.iv-tab { flex: 1; padding: 10px 12px; border-radius: 9px; font-size: 13px; font-weight: 600;
-  color: var(--ink-soft); background: transparent; border: none; cursor: pointer; transition: all .15s; }
-.iv-tab:hover { color: var(--navy); }
-.iv-tab.active { background: var(--white); color: var(--navy); box-shadow: var(--shadow-sm); }
-
-.iv-buat-card { background: var(--white); border: 1px solid var(--line-soft); border-radius: 16px;
-  padding: 20px; box-shadow: var(--shadow-sm); }
-.iv-buat-judul { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 15px;
-  color: var(--ink); margin: 0 0 4px; }
-.iv-buat-info { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 14px; }
+/* ---------- kartu isi ---------- */
+.iv-buat-card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px 20px; box-shadow: var(--shadow-sm); }
+.iv-buat-judul { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 17px; line-height: 1.3; color: var(--ink); margin: 0 0 4px; }
+.iv-buat-info { font-size: 13.5px; line-height: 1.5; color: #555E6C; margin: 0 0 14px; }
 .iv-buat-galat { font-size: 12.5px; color: var(--thread); background: #FDECEA;
   border: 1px solid #E8A49C; border-radius: 9px; padding: 10px 12px; margin: 12px 0 0; }
 /* Invoice tersimpan selagi yang berikutnya disusun (ivKabarInvoice_); rupanya sama dengan kotak tersimpan surat jalan (.kr-buat-sukses). */
 .iv-buat-kabar { font-size: 13px; color: #2C6B3F; background: #EAF4EC; border: 1px solid #9FCBA9; border-radius: 12px;
   padding: 14px 16px; margin: 0 0 14px; }
+.iv-sub { font-size: 11px; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; }
+@media (max-width: 760px) { .iv-buat-card { padding: 15px 14px 16px; } }
+/* Baris yang terlalu lebar memisahkan nama dari angkanya, jadi di laptop lebarnya dibatasi. */
+#iv-panel-buat, #iv-bayar-split { max-width: 960px; margin-left: auto; margin-right: auto; }
 
-/* ---- Langkah 1: pilih pengiriman ---- */
-.iv-kirim-cari { width: 100%; padding: 9px 12px; background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 9px; font-size: 13px; margin-bottom: 12px; }
-.iv-kirim-daftar { max-height: 420px; overflow-y: auto; margin-bottom: 14px; }
-.iv-kirim-grup { margin-bottom: 14px; }
-.iv-kirim-klien { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700;
-  color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+/* ---------- subtab (saringan daftar dan cara bayar): yang aktif krem muda bergaris merah; navy hanya untuk tab halaman ---------- */
+.iv-sub3, .iv-bayar-modes { display: flex; gap: 6px; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow-x: auto; scrollbar-width: none; }
+.iv-bayar-modes { margin: 14px 0 16px; }
+.iv-sub3::-webkit-scrollbar, .iv-bayar-modes::-webkit-scrollbar { display: none; }
+.iv-sub3 > button, .iv-bayar-modes > button { flex: 1 0 auto; min-height: 40px; margin: 0; padding: 8px 14px 10px; border: 1px solid var(--line); border-radius: 10px; background: transparent;
+  color: #555E6C; font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; white-space: nowrap; cursor: pointer; }
+.iv-sub3 i { font-style: normal; font-weight: 500; color: var(--ink-soft); }
+.iv-bayar-mode small { display: block; margin-top: 2px; font-family: 'Public Sans', sans-serif; font-size: 12px; font-weight: 400; color: #555E6C; }
+@media (hover: hover) { .iv-sub3 > button:hover, .iv-bayar-modes > button:hover { background: var(--line-soft); color: var(--navy); } }
+.iv-sub3 > button[aria-pressed="true"], .iv-bayar-modes > button.active { padding-bottom: 8px; border-bottom: 3px solid var(--thread); background: var(--line-soft); color: var(--navy); }
+@media (max-width: 760px) {
+  .iv-sub3, .iv-bayar-modes { gap: 4px; padding: 5px; }
+  .iv-sub3 > button, .iv-bayar-modes > button { padding-left: 6px; padding-right: 6px; font-size: 12.5px; }
+  .iv-bayar-mode small { display: none; }
+}
+/* HP sempit: ketiganya tetap satu layar tanpa digeser (di 375 px 'Split Transfer' tadinya terpotong 4 px); di bawah 351 px tulisannya boleh dua baris. */
+@media (max-width: 389px) {
+  .iv-bayar-modes > button, .iv-sub3 > button { padding-left: 3px; padding-right: 3px; }
+  .iv-bayar-modes > button { font-size: 12px; }
+}
+@media (max-width: 350px) {
+  .iv-bayar-modes > button { flex: 1 1 0; min-width: 0; white-space: normal; }
+  #iv-tabbilah .rjd-tabkartu-deret > button { padding-left: 3px; padding-right: 3px; }
+}
 
-.iv-kirim-baris { display: flex; align-items: center; gap: 11px; padding: 10px 12px;
-  border: 1px solid var(--line-soft); border-radius: 10px; margin-bottom: 6px; cursor: pointer;
-  transition: border-color .15s, background .15s; }
-.iv-kirim-baris:hover { border-color: var(--thread); }
-.iv-kirim-baris.dipilih { border-color: var(--ink); background: var(--cream); }
-.iv-kirim-baris input { flex-shrink: 0; width: 16px; height: 16px; cursor: pointer; }
+/* ---------- ringkasan piutang: satu kartu; umur piutang = tombol saringan ---------- */
+.iv-ringkas { margin-bottom: 14px; }
+.iv-ps { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.iv-ps-total { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: center; gap: 2px 12px; padding: 14px 16px 15px; background: var(--navy); color: #fff; }
+.iv-ps-total span { font-size: 13.5px; color: rgba(255, 255, 255, .84); }
+.iv-ps-total em { font-style: normal; font-size: 12.5px; color: rgba(255, 255, 255, .78); }
+.iv-ps-total b { grid-column: 1 / -1; font-family: 'Archivo', sans-serif; font-size: 29px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+.iv-ps-umur { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+.iv-ps-umur button { min-width: 0; margin: 0; padding: 11px 16px 12px; border: 0; border-radius: 0; background: #fff; font-family: 'Public Sans', sans-serif; text-align: left; color: var(--navy); cursor: pointer; }
+.iv-ps-umur button span { display: block; font-size: 12.5px; line-height: 17px; color: #555E6C; }
+.iv-ps-umur button b { display: block; margin-top: 2px; font-size: 17px; font-weight: 700; line-height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.iv-ps-umur button.tua b { color: #8f2c22; }
+.iv-ps-umur button:disabled { cursor: default; }
+.iv-ps-umur button:disabled b { color: #8A8F99; font-weight: 500; }
+.iv-ps-umur button[aria-pressed="true"] { background: #E9EEF7; box-shadow: inset 0 -3px 0 #2F4A7A; }
+.iv-ps-umur button[aria-pressed="true"] span { color: #2F4A7A; font-weight: 600; }
+.iv-ps-umur button:focus-visible { outline: 2px solid var(--navy); outline-offset: -3px; }
+@media (hover: hover) { .iv-ps-umur button:not(:disabled, [aria-pressed="true"]):hover { background: var(--cream); } }
+@media (max-width: 359px) { .iv-ps-umur button { padding-left: 12px; padding-right: 8px; } .iv-ps-umur button b { font-size: 15.5px; } }
+.iv-ps-lebih { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding: 9px 16px; background: #FFF9E0; font-size: 13px; color: #7A5A00; }
+@media (min-width: 901px) {
+  .iv-ps { display: flex; }
+  .iv-ps-total { flex: 0 0 310px; box-sizing: border-box; padding: 14px 20px 15px; }
+  .iv-ps-umur { flex: 1; grid-template-columns: repeat(4, 1fr); }
+  .iv-ps-umur button { padding: 15px 18px; }
+  .iv-ps-umur button b { margin-top: 5px; font-size: 18px; }
+}
+
+/* ---------- cari dan saring ---------- */
+.iv-alat { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 12px; }
+.iv-alat select { display: none; }   /* keadaannya tetap di sini, diubah lewat .iv-sub3 dan kartu umur (ivSaringan_) */
+.iv-alat .iv-sub3 { flex: 0 1 auto; order: -1; }
+.iv-alat > input, .iv-kirim-cari { box-sizing: border-box; height: 46px; margin: 0; padding: 0 14px; border: 1px solid #D3CCBC; border-radius: 12px; background: #fff;
+  font-family: 'Public Sans', sans-serif; font-size: 16px; color: var(--navy); }   /* 16 px: lantai zoom iOS */
+.iv-alat > input { flex: 1 1 260px; }
+.iv-kirim-cari { width: 100%; }
+.iv-alat > input::placeholder, .iv-kirim-cari::placeholder { color: #7B818C; }
+@media (min-width: 761px) { .iv-alat > input { height: auto; min-height: 54px; } .iv-alat > input, .iv-kirim-cari { font-size: 14.5px; } }
+@media (max-width: 760px) { .iv-alat > input, .iv-alat .iv-sub3 { flex: 1 1 100%; } }
+
+/* ============================================================
+ * DAFTAR INVOICE
+ * ============================================================
+ * Satu markup, dua susunan, dipilih lebar WADAHNYA (bukan layarnya): sampai 900 px dua baris per invoice dengan angkanya di kanan, di atasnya
+ * satu baris berkolom. Rinciannya (.iv-r-rinci) ada di baris yang sama dan dibuka dengan mengetuknya. Tidak ada geser ke samping di lebar mana pun.
+ * <table> dipakai untuk artinya; susunannya grid, jadi display bawaan tabel dimatikan lewat :where() (kekuatan 0, mudah ditimpa di bawahnya).
+ * ============================================================ */
+#iv-tabel { container: ivdaftar / inline-size; }
+.iv-l { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); font-family: 'Public Sans', sans-serif; }
+.iv-l-kepala { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 18px; font-size: 13px; line-height: 20px; color: #555E6C; }
+.iv-l-kepala b { font-family: 'Archivo', sans-serif; font-size: 15px; font-weight: 700; color: var(--navy); }
+.iv-l-kepala button { margin: -6px 0 -6px auto; padding: 6px 0; border: 0; background: none; font: inherit; font-weight: 600; color: #2F4A7A; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.iv-l-kosong { margin: 0; padding: 20px 18px 24px; border-top: 1px solid var(--line); font-size: 14px; color: #555E6C; }
+.iv-l :where(table, thead, tbody, tr.iv-g, tr.iv-g > th) { display: block; width: auto; margin: 0; padding: 0; border: 0; }
+.iv-l table { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.iv-g > th > div { display: flex; align-items: baseline; gap: 2px 10px; padding: 10px 18px; background: var(--cream); border-top: 1px solid var(--line); font-size: 13px; font-weight: 400; line-height: 20px; text-align: left; color: #555E6C; }
+.iv-l tbody:first-of-type > .iv-g > th > div { border-top: 0; }
+.iv-g b { min-width: 0; font-size: 14px; font-weight: 700; color: var(--navy); }
+.iv-g span { flex: none; white-space: nowrap; font-size: 12.5px; }
+.iv-g em { margin-left: auto; font-style: normal; font-size: 14px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+tr.iv-r { display: grid; margin: 0; padding: 0 18px; border: 0; background: #fff; cursor: pointer; }
+tr.iv-r > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; font-size: 13.5px; line-height: 20px; color: #555E6C; }
+.iv-r-tombol { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--navy); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.iv-r-tombol:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 3px; }
+tr.iv-r > :is(.c-sisa, .c-sisa-lap) { text-align: right; white-space: nowrap; color: var(--navy); }
+tr.iv-r > :is(.c-sisa, .c-sisa-lap) > b { font-weight: 700; }
+.iv-status { white-space: nowrap; }
+.iv-status.bahaya { color: #8f2c22; font-weight: 700; }
+.iv-status.lunas { color: #2C6B3F; font-weight: 600; }
+.iv-status.batal { color: #6C665A; font-weight: 600; }
+.iv-status-beda { display: block; font-size: 12px; font-weight: 600; color: #B4482F; }
+.iv-lebih-ket { font-size: 11.5px; font-weight: 600; color: #7A5A00; background: #FFF4CC; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+tr.iv-r.iv-baris-batal :is(.iv-r-tombol, .c-sisa b, .c-tot) { color: #6C665A; text-decoration: line-through; }
+tr.iv-r > .iv-r-rinci { grid-area: rinci; display: none; cursor: auto; }
+tr.iv-r.buka { background: #F2F5FA; }
+tr.iv-r.buka > .iv-r-rinci { display: block; }
+@media (hover: hover) { tr.iv-r:not(.buka):hover { background: #F7F9FC; } }
+
+/* Rincian satu invoice / satu pembayaran, dan tindakannya. PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026), sama dengan Kas: netral tulisan navy
+   bergaris #7A8499, bahaya (Batalkan) tulisan merah; yang paling sering dipakai (Catat pembayaran) navy penuh. Bukti potong tetap hijau: ia penanda
+   keadaan, bukan tindakan. jalan208 menjaganya. */
+.iv-kvs { display: grid; gap: 5px 14px; font-size: 13.5px; line-height: 20px; color: var(--navy); }
+.iv-kv { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 12px; }
+.iv-kv > span { color: #555E6C; }
+.iv-kv > div { overflow-wrap: anywhere; }
+.iv-r-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.iv-r-aksi > * { box-sizing: border-box; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 0 14px; border: 1px solid #7A8499; border-radius: 9px; background: #fff;
+  font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; color: var(--navy); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.iv-r-aksi > .utama { border-color: var(--navy); background: var(--navy); color: #fff; }
+.iv-r-aksi > .iv-aksi-batal { color: #8f2c22; }
+.iv-r-aksi > .iv-aksi-bukti { color: #2F6B3A; }
+@media (hover: hover) { .iv-r-aksi > :not(.utama):hover { background: #EEF1F6; border-color: var(--navy); } }
+
+/* HP dan tablet: dua baris, angkanya di kanan */
+@container ivdaftar (max-width: 900px) {
+  .iv-l thead { display: none; }
+  .iv-l-kepala, .iv-g > th > div, tr.iv-r { padding-left: 14px; padding-right: 14px; }
+  tr.iv-r { grid-template-columns: minmax(0, 1fr) auto auto; gap: 1px 0; padding-top: 11px; padding-bottom: 11px; grid-template-areas: "judul judul sisa" "sub st st" "rinci rinci rinci"; border-top: 1px solid var(--line-soft); }
+  .iv-l tbody:first-of-type > tr.iv-r:first-child { border-top: 0; }
+  tr.iv-r > :is(.c-klien, .c-po, .c-tgl, .c-tot, .c-byr, .c-sisa-lap) { display: none; }
+  tr.iv-r > .c-judul { grid-area: judul; font-size: 15px; line-height: 22px; }
+  tr.iv-r > :is(.c-sisa, .c-st) { padding-left: 12px; }
+  tr.iv-r > .c-sisa { grid-area: sisa; font-size: 15.5px; line-height: 22px; }
+  tr.iv-r > .c-sub { grid-area: sub; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  tr.iv-r > .c-st { grid-area: st; text-align: right; font-size: 13px; }
+  .iv-dari { white-space: nowrap; }
+  .iv-dari::after { content: " \00b7  "; }
+  .iv-l.grup .j-klien, .iv-l.datar .j-klien + .iv-nomor, .iv-l.grup .c-sub .j-no { display: none; }
+  tr.iv-r > .iv-r-rinci { margin-top: 10px; padding-top: 10px; border-top: 1px solid #D5DDEA; }
+  .iv-l .iv-r-aksi > * { flex: 1 1 auto; min-height: 42px; padding: 0 10px; }
+  .iv-l .iv-r-aksi > .utama { flex: 1 0 100%; min-height: 44px; font-size: 14px; }
+  /* empat tombol kecil = dua-dua, bukan tiga lalu satu yang melebar sendiri */
+  .iv-l :is(.iv-r-aksi:has(> .utama):has(> :nth-child(5)), .iv-r-aksi:not(:has(> .utama)):has(> :nth-child(4))) > :not(.utama) { flex-basis: calc(50% - 4px); }
+}
+/* Laptop: satu baris per invoice */
+@container ivdaftar (width > 900px) {
+  .iv-l thead > tr, tr.iv-r { display: grid; grid-template-columns: 138px minmax(0, 1fr) 84px 124px 124px 124px 84px; column-gap: 18px; padding: 0 18px; }
+  .iv-l.datar thead > tr, .iv-l.datar tr.iv-r { grid-template-columns: 138px minmax(0, 1.1fr) minmax(0, 1fr) 84px 116px 116px 116px 84px; }
+  .iv-l thead > tr { background: var(--cream-deep); }
+  .iv-l th[class^="c-"] { padding: 10px 0; border: 0; background: none; font-family: 'Public Sans', sans-serif; font-size: 12.5px; font-weight: 600; text-align: left; text-transform: none; letter-spacing: 0; color: #555E6C; white-space: nowrap; }
+  .iv-l th:is(.c-tot, .c-byr, .c-sisa-lap, .c-st), tr.iv-r > :is(.c-tot, .c-byr, .c-sisa-lap, .c-st) { text-align: right; white-space: nowrap; }
+  .iv-l tbody > tr.iv-r { border-top: 1px solid var(--line-soft); }
+  .iv-g em { margin-right: 102px; }   /* lurus dengan kolom Sisa */
+  tr.iv-r > td { padding: 12px 0; font-size: 14px; }
+  tr.iv-r > :is(.c-sub, .c-sisa) { display: none; }
+  .iv-l .j-klien, .iv-l.grup .c-klien { display: none; }
+  tr.iv-r > :is(.c-klien, .c-po) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tr.iv-r > .c-klien { color: var(--navy); }
+  .iv-dari { display: none; }
+  tr.iv-r > .iv-r-rinci { grid-area: auto; grid-column: 1 / -1; padding: 12px 0 16px; border-top: 1px solid #D5DDEA; }
+  .iv-l .iv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 28px; }
+  .iv-l .k-sempit { display: none; }   /* sudah jadi kolom */
+}
+/* Baris masuk HANYA saat data dimuat (keputusan Femri 8 Des 2026): daftar ini digambar ulang tiap ketukan di kotak cari, jadi animasinya digantungkan
+   pada kelas rjd-baris-masuk yang dipasang pemuat data (ivMuat). loItemIn disalin dengan nama & isi yang sama dengan simpro-omset.css: halaman ini tidak memuatnya. */
+@keyframes loItemIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media screen {
+  .iv-l.rjd-baris-masuk tbody > tr { animation: loItemIn 0.35s ease-out backwards; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(2) { animation-delay: 0.04s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(3) { animation-delay: 0.08s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(4) { animation-delay: 0.12s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(5) { animation-delay: 0.16s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(6) { animation-delay: 0.20s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(7) { animation-delay: 0.24s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(8) { animation-delay: 0.28s; }
+  .iv-l.rjd-baris-masuk tbody > tr:nth-child(n+9) { animation-delay: 0.32s; }
+}
+
+/* ============================================================
+ * MEMILIH DARI DAFTAR PER KLIEN: pengiriman (Buat Invoice) dan tagihan (Pembayaran)
+ * ============================================================
+ * Dua-duanya memakai kelas yang sama karena pekerjaannya sama bentuknya: pilih dari daftar, isi beberapa kotak, simpan. Daftarnya
+ * tidak lagi bergulir di dalam kotak 420 px: di HP orang menggulir kotaknya, bukan halamannya.
+ * ============================================================ */
+.iv-kirim-daftar { margin: 12px 0 0; }
+.iv-kirim-grup { overflow: hidden; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-family: 'Public Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.iv-kirim-grup > .iv-kirim-klien { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--cream);
+  font-family: inherit; font-size: 14px; font-weight: 700; line-height: 20px; color: var(--navy); }
+.iv-kirim-klien > span { font-size: 12.5px; font-weight: 500; color: #555E6C; white-space: nowrap; }
+.iv-kirim-po-grup + .iv-kirim-po-grup, .iv-kirim-baris + .iv-kirim-baris { border-top: 1px solid var(--line-soft); }
+.iv-po-atas { display: flex; align-items: stretch; }
+.iv-kirim-grup label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; font-size: 13px; font-weight: 400; line-height: 19px; color: #555E6C; cursor: pointer; }
+.iv-kirim-grup input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); cursor: pointer; }
 .iv-kirim-isi { flex: 1; min-width: 0; }
-.iv-kirim-id { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; font-weight: 700; color: var(--ink); }
-.iv-kirim-sub { font-size: 11px; color: var(--ink-soft); margin-top: 1px; }
-.iv-kirim-qty { flex-shrink: 0; font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.iv-kirim-isi > b { display: block; font-size: 15px; font-weight: 600; line-height: 21px; color: var(--navy); overflow-wrap: anywhere; }
+.iv-kirim-sub { display: block; font-size: 13px; line-height: 19px; color: #555E6C; }
+.iv-kirim-qty { flex: none; text-align: right; font-size: 14.5px; font-weight: 600; line-height: 21px; color: var(--navy); white-space: nowrap; }
+.iv-kirim-qty small { display: block; font-size: 12px; font-weight: 400; line-height: 19px; color: #555E6C; }
+.iv-po-buka { flex: none; width: 46px; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line-soft); background: none; color: #555E6C; cursor: pointer; }
+.iv-po-buka svg { display: block; width: 20px; height: 20px; margin: auto; transition: transform .18s; }
+.iv-kirim-po-grup.buka .iv-po-buka svg { transform: rotate(180deg); }
+.iv-po-sj { display: none; padding: 0 0 6px 20px; }
+.iv-kirim-po-grup.buka .iv-po-sj { display: block; }
+.iv-po-sj label { padding: 9px 60px 9px 14px; border-top: 1px solid var(--line-soft); }
+.iv-po-sj .iv-kirim-isi :is(b, i) { display: inline; font-size: inherit; font-style: normal; line-height: inherit; white-space: nowrap; }
+.iv-po-sj .iv-kirim-isi b { margin-right: 4px; }
+.iv-po-sj .iv-kirim-qty { font-size: 13.5px; font-weight: 500; line-height: 19px; }
+.iv-kirim-po-grup.terpilih, #iv-bayar-tujuan .iv-kirim-baris.dipilih { background: #F2F5FA; }
+.iv-kirim-grup.lain > * { opacity: .62; }   /* klien lain selagi satu klien dipilih: satu invoice, satu klien */
+@media (hover: hover) { .iv-kirim-grup label:hover, .iv-po-buka:hover { background: #F2F5FA; } }
+#iv-bayar-tujuan .iv-kirim-qty { font-size: 15px; font-weight: 700; }
+#iv-bayar-tujuan .iv-kirim-qty small { font-size: 12.5px; }
+@media (max-width: 760px) { .iv-po-depan { display: none; } }
+.iv-ganti-pilihan { display: none; box-sizing: border-box; width: 100%; min-height: 40px; margin: -2px 0 4px; border: 1px solid #7A8499; border-radius: 10px; background: #fff; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; }
 
-.iv-aksi-btn { width: 100%; padding: 12px 0; background: var(--ink); color: var(--white);
-  border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
-  transition: opacity .15s; }
+/* ---------- tombol besar ---------- */
+.iv-aksi-btn { width: 100%; min-height: 48px; padding: 0 14px; background: var(--ink); color: var(--white); border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
 .iv-aksi-btn:hover { opacity: .88; }
 .iv-aksi-btn:disabled { opacity: .4; cursor: not-allowed; }
-.iv-aksi-btn.sekunder { background: var(--white); color: var(--ink); border: 1px solid var(--line-soft); }
+.iv-aksi-btn.sekunder { background: var(--white); color: var(--ink); border: 1px solid #7A8499; }
 .iv-aksi-btn.sekunder:hover { border-color: var(--ink); opacity: 1; }
 .iv-aksi-baris { display: flex; gap: 10px; margin-top: 16px; }
 .iv-aksi-baris .iv-aksi-btn { flex: 1; }
+.iv-aksi-baris .iv-aksi-btn.sekunder { flex: 0 1 130px; }
+/* Susun invoice: menempel di dasar layar selama ada yang dicentang, jadi tidak perlu digulir ke ujung daftar. */
+#iv-lanjut-btn { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; padding: 10px 18px; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 22, 35, .28); text-align: left; opacity: 1; }
+#iv-lanjut-btn.iv-kosong { display: none; }
+#iv-lanjut-btn span { min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 20px; }
+#iv-lanjut-btn small { display: block; font-size: 12.5px; font-weight: 400; color: rgba(255, 255, 255, .8); }
+#iv-lanjut-btn b { flex: none; padding: 9px 14px; border-radius: 9px; background: #fff; color: var(--navy); font-size: 14px; font-weight: 700; }
 
-/* ---- Langkah 2: draf invoice ---- */
-.iv-draft-kepala { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px; background: var(--cream); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
-.iv-draft-label { display: block; font-size: 10.5px; color: var(--ink-soft);
-  text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px; }
-.iv-draft-nilai { display: block; font-size: 13px; font-weight: 600; color: var(--ink); word-break: break-word; }
+/* ---------- kotak isian ---------- */
+.iv-biaya-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 18px 0 0; }
+.iv-biaya-field { min-width: 0; }
+.iv-biaya-field > label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #3C4658; }
+/* Kotak dan dropdown sama ukuran dan tepinya (v449: dropdown Metode dulu kotak kecil bawaan browser di samping isian selebar kolom). 16 px = lantai zoom iOS. */
+.iv-biaya-field > input, .iv-biaya-field > select { box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin: 0; padding: 0 12px; border: 1px solid #D3CCBC; border-radius: 10px; background: var(--white);
+  font-family: 'Public Sans', sans-serif; font-size: 16px; color: var(--navy); }
+:is(.iv-biaya-field > input, .iv-biaya-field > select, .iv-kirim-cari, .iv-alat > input, .iv-harga-input, .iv-split-input, .iv-split-pot):focus { outline: 2px solid #2F4A7A; outline-offset: -1px; border-color: #2F4A7A; }
+/* Safari iOS menggambar kotak tanggal lebih lebar daripada kolomnya dan isinya di tengah */
+@supports (-webkit-touch-callout: none) { .iv-biaya-field > input[type=date], .iv-ub-lbl input[type=date] { -webkit-appearance: none; appearance: none; } .iv-wrap input[type=date]::-webkit-date-and-time-value { text-align: left; } }
+.iv-baca { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: #2F4A7A; }
+.iv-baca:empty { display: none; }
+#iv-bayar-jumlah, #iv-split-total { font-size: 19px; font-weight: 700; }
+@media (max-width: 760px) {
+  .iv-biaya-grid { grid-template-columns: 1fr 1fr; gap: 13px 10px; }
+  .iv-biaya-field > label { font-size: 12.5px; }
+  .iv-biaya-field:has(> #iv-bayar-jumlah, > #iv-split-total, > #iv-split-ref, > #iv-bayar-catatan, > #iv-bayar-ref, > #iv-split-catatan, > #iv-draft-tanggal, > #iv-draft-pph) { grid-column: 1 / -1; }
+  #iv-panel-bayar .iv-biaya-field > input[type=date], #iv-panel-bayar .iv-biaya-field > select { padding: 0 9px; }
+}
 
-/* Kolom Qty SENGAJA bukan input; lihat catatan di simpro-invoice.js. */
-.iv-draft-tabel td { vertical-align: middle; }
-.iv-harga-input { width: 110px; padding: 6px 8px; border: 1px solid var(--line-soft);
-  border-radius: 7px; font-family: 'Inter', sans-serif; font-size: 12.5px; text-align: right; color: var(--ink); }
-.iv-harga-input:focus { outline: none; border-color: var(--ink); }
-.iv-baris-perhatian td { background: #FCF3E3; }
-
-.iv-biaya-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px; margin: 18px 0 0; }
-/* @KP-9 (K12): kotak potongan per baris split -- sempit, pelengkap kotak jumlah.
-   16px supaya Safari iOS tidak memperbesar halaman saat kotaknya difokuskan. */
-.iv-split-pot { width: 74px; flex: none; padding: 8px 8px; font-size: 16px;
-  text-align: right; border: 1px solid var(--line-soft); border-radius: 8px;
-  background: #FFFDF6; color: var(--ink); font-family: inherit; }
-.iv-split-pot:focus { outline: none; border-color: var(--thread); }
-/* 27 Nov 2026: beberapa jenis potongan per pembayaran + bantu hitung kurang terima (qty x harga per pcs). Semua kotak 16px
-   (lantai zoom iOS, PF-12). Selektor berawalan .iv-biaya-field supaya mengalahkan `.iv-biaya-field input { width: 100%; 13px }`
-   (0,1,1) -- satu kelas saja (0,1,0) kalah seri spesifisitas. */
-.iv-pot-kt { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; margin-top: 8px; }
-.iv-biaya-field .iv-pot-kt label, .iv-split-potlain .iv-pot-kt label { display: flex; flex-direction: column; gap: 3px;
-  margin: 0; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
-.iv-biaya-field .iv-pot-angka, .iv-split-potlain .iv-pot-angka { width: 120px; padding: 8px 9px; font-size: 16px; text-align: right;
-  border: 1px solid var(--line-soft); border-radius: 8px; background: var(--white); color: var(--ink); font-family: 'Inter', sans-serif; }
-.iv-pot-x { padding-bottom: 10px; color: var(--ink-soft); }
-.iv-pot-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding: 8px;
-  border: 1px dashed var(--line-soft); border-radius: 9px; }
-.iv-pot-baris .iv-pot-jenis { flex: 1 1 170px; min-width: 0; padding: 8px 9px; font-size: 16px; border: 1px solid var(--line-soft);
-  border-radius: 8px; background: var(--white); color: var(--ink); font-family: inherit; }
-.iv-pot-baris .iv-pot-kt { flex: 1 1 100%; margin-top: 0; }
-.iv-pot-hapus { flex: none; min-height: 34px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--ink-soft);
-  background: var(--white); border: 1px solid var(--line-soft); border-radius: 8px; cursor: pointer; }
-.iv-pot-tambah { display: inline-block; margin-top: 8px; min-height: 34px; padding: 7px 11px; font-size: 12px; font-weight: 700;
-  color: var(--ink); background: var(--white); border: 1px dashed var(--ink-soft); border-radius: 8px; cursor: pointer; }
-.iv-split-potlain { margin: -2px 0 8px 12px; }
-.iv-split-potlain:empty { display: none; }
-/* Ringkasan hidup di bawah kotak potongan pembayaran tunggal. */
-.iv-bayar-info-kecil { margin-top: 6px; font-size: 11.5px; line-height: 1.5;
-  color: var(--ink-soft); }
-.iv-biaya-field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-soft);
-  margin-bottom: 5px; }
-.iv-biaya-field input { width: 100%; padding: 9px 11px; background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 9px; font-family: 'Inter', sans-serif;
-  font-size: 13px; color: var(--ink); }
-
-.iv-total-kotak { background: var(--cream); border-radius: 10px; padding: 14px 16px; margin-top: 18px; }
-.iv-total-baris { display: flex; justify-content: space-between; gap: 12px; font-size: 13px;
-  color: var(--ink-soft); padding: 4px 0; }
+/* ---------- draf invoice ---------- */
+.iv-draft-kepala { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 20px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 14px 16px; margin-bottom: 16px; }
+.iv-draft-label { display: block; font-size: 12.5px; color: #555E6C; margin-bottom: 3px; }
+.iv-draft-nilai { display: block; font-size: 14.5px; font-weight: 600; line-height: 20px; color: var(--ink); word-break: break-word; }
+.iv-its { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-family: 'Public Sans', sans-serif; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--navy); }
+.iv-it, .iv-it-kepala { display: grid; grid-template-columns: minmax(0, 1fr) 90px 150px 150px; align-items: center; gap: 0 18px; padding: 8px 18px; }
+.iv-it { border-top: 1px solid var(--line-soft); }
+.iv-it-kepala { padding: 10px 18px; background: var(--cream-deep); font-size: 12.5px; font-weight: 600; color: #555E6C; }
+.iv-it > :nth-child(n+2), .iv-it-kepala > :nth-child(n+2) { text-align: right; }
+.iv-it-grup { display: flex; justify-content: space-between; gap: 12px; padding: 9px 18px; border-top: 1px solid var(--line); background: var(--cream); font-size: 13px; color: #555E6C; }
+.iv-it-grup b { font-size: 14px; color: var(--navy); }
+.iv-it-grup + .iv-it { border-top: 0; }
+.iv-it-nama { font-weight: 600; }
+.iv-it-qty { color: #555E6C; }   /* SENGAJA bukan input; lihat catatan di simpro-invoice.js */
+.iv-it-sub { font-weight: 600; white-space: nowrap; }
+.iv-it.kosong { background: #FCF3E3; }
+.iv-harga-input { box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 10px; border: 1px solid #D3CCBC; border-radius: 9px; background: #fff; font-family: inherit; font-size: 16px; color: var(--ink); -moz-appearance: textfield; appearance: textfield; }
+.iv-harga-input::-webkit-inner-spin-button { display: none; }
+/* 3C (v423): label status barang (Noda / Tanpa Label) di baris draf invoice -- ikut sebagai keterangan baris. */
+.iv-status-brg { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--thread); border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) {
+  .iv-it, .iv-it-grup { padding-left: 12px; padding-right: 12px; }
+  .iv-it-kepala { display: none; }
+  .iv-it-kepala + .iv-it-grup { border-top: 0; }
+  .iv-it { grid-template-columns: minmax(0, 1fr) 92px 106px; gap: 0 10px; grid-template-areas: "nama harga sub" "qty harga sub"; }
+  .iv-it > .iv-it-nama { grid-area: nama; }
+  .iv-it > .iv-it-qty { grid-area: qty; text-align: left; font-size: 13px; line-height: 18px; }
+  .iv-it > .iv-harga-input { grid-area: harga; }
+  .iv-it > .iv-it-sub { grid-area: sub; font-size: 13.5px; }
+}
+.iv-total-kotak { background: var(--cream); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 18px; }
+.iv-total-baris { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink-soft); padding: 4px 0; }
 .iv-total-baris span:last-child { font-variant-numeric: tabular-nums; }
-.iv-total-tebal { font-weight: 800; font-size: 15px; color: var(--ink);
-  border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
+.iv-total-tebal { font-weight: 800; font-size: 17px; color: var(--ink); border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
+.iv-pph-catatan { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 400; }   /* v283 */
+.iv-pengganti-info { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #FFF4D6; border: 1px solid #E8C978; font-size: 12.5px; }
+.iv-pengganti-info .iv-sub { white-space: normal; margin-top: 3px; }
+.iv-pengganti-pilih { display: block; margin-top: 6px; white-space: normal; cursor: pointer; }   /* v282 */
+#iv-draft-btj { white-space: normal; }
 
 /* ---- Langkah 3: sukses ---- */
 .iv-sukses-kotak { text-align: center; padding: 36px 24px; }
@@ -191,284 +340,134 @@ body { padding-top: 0; }
   color: var(--ink); margin-bottom: 6px; }
 .iv-sukses-rincian { font-size: 12.5px; color: var(--ink-soft); margin-bottom: 22px; }
 
-@media (max-width: 640px) {
-  .iv-aksi-baris { flex-direction: column; }
-  .iv-harga-input { width: 90px; }
-  .iv-kirim-daftar { max-height: 320px; }
-}
-
-/* ============================================================
- * TAUTAN CETAK + PERBAIKAN KOLOM KLIEN TERPENGGAL
- * ============================================================
- * KENAPA NAMA KLIEN PECAH DI TENGAH KATA ("PT Baha / gia / Bervi / si / Muli / a"):
- * .iv-tabel dipaksa `width: 100%`, sementara TUJUH dari sembilan kolomnya
- * nowrap (th, .num, .iv-nomor, .iv-sub, .iv-status). Satu-satunya kolom yang
- * bisa mengalah adalah Klien -- jadi browser menyempitkannya sampai di bawah
- * lebar kata terpendeknya, lalu terpaksa memenggal kata.
- *
- * Penyebabnya BUKAN word-break di kolom itu; kolomnya memang tidak punya
- * aturan apa pun. Jadi menambahkan `word-break: normal` tidak akan menolong.
- * Yang harus diperbaiki adalah tabelnya diberi lebar minimum, supaya
- * `overflow-x: auto` di .iv-tabelwrap benar-benar bekerja (menggeser) alih-alih
- * menggencet. Gulir horizontal di tabel sembilan kolom itu wajar; nama klien
- * yang tidak terbaca tidak.
- * ============================================================ */
-.iv-tabel { min-width: 1020px; }
-.iv-klien { min-width: 150px; overflow-wrap: break-word; word-break: normal; hyphens: none; }
-/* Tanggal & Umur: "7 Maret 2026" pecah jadi tiga baris kalau dibiarkan, dan
-   itu memelarkan tinggi SELURUH baris sehingga tabelnya susah dipindai. */
-.iv-tgl { white-space: nowrap; }
-
-/* Tautan cetak: sengaja kecil & di dalam sel nomor, BUKAN kolom sendiri --
-   menambah kolom ke-10 akan memperparah gencetan yang baru saja diperbaiki. */
-.iv-cetak-link { display: inline-block; margin-top: 5px; font-family: 'IBM Plex Mono', monospace;
-  font-size: 10.5px; font-weight: 700; color: var(--ink-soft); text-decoration: none;
-  border: 1px solid var(--line-soft); border-radius: 6px; padding: 2px 7px;
-  white-space: nowrap; transition: border-color .15s, color .15s; }
-.iv-cetak-link:hover { color: var(--ink); border-color: var(--ink); }
-
-/* CATATAN LEBAR: 1020px bukan angka karangan. Dijumlah dari kebutuhan tiap
-   kolom pada font 12.5px: Invoice ~109, Klien ~136, PO ~136, Total/Dibayar/Sisa
-   ~104 masing-masing, Tanggal ~98, Umur ~73, Status ~120 -- totalnya ~984,
-   dibulatkan ke atas untuk nama klien & nomor PO yang lebih panjang.
-   Versi pertama perbaikan ini dipasang 900px dan itu MASIH KURANG: kolom
-   Tanggal & Umur tetap pecah. Kalau nanti ada kolom ditambahkan, angka ini
-   harus ikut naik -- kalau tidak, gejalanya balik lagi di kolom terlemah. */
-
-@media (max-width: 640px) {
-  /* Di HP tabelnya memang digulir. Diturunkan sedikit supaya gulirannya tidak
-     lebih panjang dari perlunya, tapi tetap di atas ambang yang bikin kolom
-     Klien tergencet. */
-  .iv-tabel { min-width: 960px; }
-}
-
 /* ============================================================
  * TAB PEMBAYARAN
  * ============================================================
- * Sebagian besar tampilannya MEMAKAI ULANG kelas tab "Buat Invoice"
- * (.iv-kirim-baris, .iv-buat-card, .iv-aksi-btn) -- bukan karena hemat,
- * tapi karena keduanya memang pekerjaan yang sama bentuknya: pilih satu
- * baris dari daftar, isi beberapa field, simpan. Bahasa visual yang sama
- * berarti tidak ada yang harus dipelajari dua kali.
+ * Pilih tagihannya dulu, isiannya muncul sesudahnya (.iv-terpilih, ivRenderTujuan). Kotak konteks (nilai transfer, sudah dibayar, sisa) di atas
+ * kolom jumlah supaya angka yang diketik punya pembanding di layar yang sama. Laptop: daftar di kiri, isian di kanan. HP: yang tampil tinggal
+ * pilihannya dan tombol Ganti pilihan. Pesan dan status simpan (#iv-bayar-info, #iv-bayar-status) TIDAK ikut disembunyikan.
  * ============================================================ */
-
-/* Pemilih tujuan: Invoice vs Uang Muka. Bentuknya sengaja BEDA dari .iv-tabs
-   di atasnya -- itu navigasi halaman, ini pilihan di dalam satu formulir.
-   Kalau bentuknya sama, orang mengira sedang berpindah halaman. */
-.iv-bayar-modes { display: flex; gap: 8px; margin-bottom: 14px; }
-.iv-bayar-mode {
-  flex: 1; padding: 11px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
-  color: var(--ink-soft); background: var(--white); border: 1px solid var(--line-soft);
-  cursor: pointer; transition: all .15s; text-align: left;
-}
-.iv-bayar-mode small { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; opacity: .8; }
-.iv-bayar-mode:hover { border-color: var(--thread); }
-.iv-bayar-mode.active { border-color: var(--ink); background: var(--cream); color: var(--ink); }
-
-.iv-bayar-ket { display: block; font-size: 10px; font-weight: 400; color: var(--ink-soft); margin-top: 1px; }
 .iv-bayar-ok { color: #2C6B3F; font-weight: 700; }
 .iv-bayar-galat { color: var(--thread); font-weight: 600; }
-
-/* Kotak konteks: nilai tagihan, sudah dibayar, sisa. Ditampilkan SEBELUM
-   kolom jumlah, supaya angka yang diketik punya pembanding di layar yang
-   sama -- bukan di tab lain yang harus dibuka bergantian. */
-.iv-bayar-info {
-  background: var(--cream); border-radius: 10px; padding: 12px 14px;
-  font-size: 12.5px; color: var(--ink-soft); line-height: 1.7; margin-bottom: 14px;
-}
+.iv-bayar-info { margin: 0; padding: 12px 14px; border: 1px solid #D5DDEA; border-radius: 10px; background: #F2F5FA; font-size: 13.5px; line-height: 21px; color: #555E6C; }
 .iv-bayar-info:empty { display: none; }
-.iv-bayar-info b { color: var(--ink); }
-
-.iv-bayar-warn {
-  background: #FCF3E3; border: 1px solid #EBCFA0; border-radius: 9px;
-  padding: 10px 12px; font-size: 12px; color: #6B4310; line-height: 1.6; margin-top: 8px;
-}
-
+.iv-bayar-info b { font-weight: 500; color: var(--navy); }
+.iv-ib { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.iv-ib.akhir b { font-weight: 700; }
+.iv-bayar-warn { background: #FCF3E3; border: 1px solid #EBCFA0; border-radius: 9px;
+  padding: 10px 12px; font-size: 12px; color: #6B4310; line-height: 1.6; margin-top: 8px; }
 .iv-bayar-status { font-size: 12.5px; margin-top: 12px; line-height: 1.6; }
-
-/* Riwayat: kolomnya sedikit, jadi min-width tabel piutang (1020px) terlalu
-   lebar dan memaksa gulir horizontal tanpa alasan. */
-.iv-riwayat-tabel { min-width: 620px; }
-.iv-hapus-link {
-  font-size: 11px; font-weight: 700; color: var(--ink-soft); text-decoration: none;
-  border: 1px solid var(--line-soft); border-radius: 6px; padding: 2px 8px; white-space: nowrap;
-  transition: border-color .15s, color .15s;
+#iv-bayar-tunggal:not(.iv-terpilih) > :is(.iv-biaya-grid, .iv-pot-blok, .iv-aksi-baris) { display: none; }
+@media (max-width: 999px) {
+  .iv-terpilih > .iv-kirim-cari, .iv-terpilih .iv-kirim-grup:not(.ada), .iv-terpilih .iv-kirim-baris:not(.dipilih) { display: none; }
+  .iv-terpilih .iv-ganti-pilihan { display: block; }
+  .iv-terpilih .iv-kirim-baris.dipilih { border-top: 0; }
+  .iv-terpilih .iv-kirim-grup { border-color: #A9B6CF; }
+  .iv-terpilih > .iv-bayar-info { margin-top: 12px; }
+  .iv-terpilih > .iv-kirim-daftar { margin-top: 0; }
 }
-.iv-hapus-link:hover { color: var(--thread); border-color: var(--thread); }
-
-@media (max-width: 640px) {
-  .iv-bayar-modes { flex-direction: column; }
-  .iv-riwayat-tabel { min-width: 560px; }
+@media (min-width: 1000px) {
+  #iv-bayar-tunggal:not(.hidden) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: 46px auto auto auto auto auto 1fr; gap: 0 28px; }
+  #iv-bayar-tunggal > * { grid-column: 2; }
+  #iv-bayar-tunggal > #iv-bayar-cari { grid-area: 1 / 1; }
+  #iv-bayar-tunggal > #iv-bayar-tujuan { grid-area: 2 / 1 / 8 / 2; }
+  #iv-bayar-tunggal::after { content: "Isi pembayaran"; grid-area: 1 / 2; align-self: center; font-family: 'Archivo', sans-serif; font-size: 15px; font-weight: 700; color: var(--navy); }
+  #iv-bayar-tunggal:not(.iv-terpilih)::after { content: "Pilih tagihannya di kiri. Isiannya muncul di sini."; font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 400; color: #555E6C; }
+  #iv-bayar-tunggal > .iv-bayar-info { grid-row: 2; margin-top: 12px; }
+  #iv-bayar-tunggal > .iv-biaya-grid { grid-row: 3; grid-template-columns: 1fr 1fr; margin-top: 16px; }
+  #iv-bayar-tunggal > .iv-pot-blok { grid-row: 4; }
+  #iv-bayar-tunggal > .iv-aksi-baris { grid-row: 5; }
+  #iv-bayar-tunggal > .iv-bayar-status { grid-row: 6; }
 }
+
+/* ---------- pembayaran terakhir: dua baris per pembayaran, berkepala hari; rinciannya dibuka seperti daftar invoice ---------- */
+.iv-bs { margin: 0 -20px -20px; padding: 0; list-style: none; border-top: 1px solid var(--line); border-radius: 0 0 15px 15px; overflow: hidden; font-family: 'Public Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.iv-bs > .iv-b-hari { margin: 0; padding: 9px 20px; background: var(--cream); border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; line-height: 19px; color: #555E6C; }
+.iv-bs > .iv-b-hari:first-child { border-top: 0; }
+.iv-bs > .iv-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; margin: 0; padding: 11px 20px; border-top: 1px solid var(--line-soft); font-size: 13px; line-height: 19px; color: #555E6C; cursor: pointer; }
+.iv-bs > .iv-b-hari + .iv-b { border-top: 0; }
+.iv-b .iv-r-tombol { font-size: 15px; line-height: 22px; }
+.iv-b-rp { font-size: 15px; font-weight: 700; line-height: 22px; color: var(--navy); white-space: nowrap; }
+.iv-b-rp.iv-negatif { color: #8f2c22; }
+.iv-b-sub { grid-column: 1 / -1; }
+.iv-b.mati :is(.iv-r-tombol, .iv-b-rp) { color: #6C665A; font-weight: 500; }
+.iv-b > .iv-r-rinci { display: none; grid-column: 1 / -1; margin-top: 9px; padding-top: 10px; border-top: 1px solid #D5DDEA; cursor: auto; }
+.iv-b.buka { background: #F2F5FA; }
+.iv-b.buka > .iv-r-rinci { display: block; }
+@media (max-width: 760px) { .iv-bs { margin: 0 -14px -16px; } .iv-bs > .iv-b-hari, .iv-bs > .iv-b { padding-left: 14px; padding-right: 14px; } }
+@media (hover: hover) { .iv-b:not(.buka):hover { background: #F7F9FC; } }
 
 /* ---- Mode SPLIT: satu transfer, banyak tujuan ---- */
-.iv-split-grup {
-  font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700;
-  color: var(--ink-soft); text-transform: uppercase; letter-spacing: .07em;
-  margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line-soft);
-}
+.iv-split-grup { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-family: 'Public Sans', sans-serif; font-size: 13px; font-weight: 700; color: var(--navy); }
 .iv-split-grup:first-child { margin-top: 0; padding-top: 0; border-top: none; }
-
-.iv-split-baris {
-  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border: 1px solid var(--line-soft); border-radius: 10px; margin-bottom: 6px;
-  transition: border-color .15s, background .15s;
-}
+.iv-split-baris { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-family: 'Public Sans', sans-serif; transition: border-color .15s, background .15s; }
 /* Baris yang SUDAH diisi ditandai jelas -- pada daftar belasan invoice, tanpa
    penanda ini orang kehilangan jejak mana yang sudah dialokasikan. */
-.iv-split-baris.terisi { border-color: var(--ink); background: var(--cream); }
+.iv-split-baris.terisi { border-color: #A9B6CF; background: #F2F5FA; }
 .iv-split-isi { flex: 1; min-width: 0; }
-
-.iv-split-input {
-  flex-shrink: 0; width: 130px; padding: 7px 9px; text-align: right;
-  border: 1px solid var(--line-soft); border-radius: 8px;
-  font-family: 'Inter', sans-serif; font-size: 13px; color: var(--ink);
-}
-.iv-split-input:focus { outline: none; border-color: var(--ink); }
-
-.iv-split-penuh {
-  flex-shrink: 0; padding: 6px 10px; font-size: 11px; font-weight: 700;
-  color: var(--ink-soft); background: var(--white);
-  border: 1px solid var(--line-soft); border-radius: 7px; cursor: pointer;
-  transition: border-color .15s, color .15s;
-}
-.iv-split-penuh:hover { color: var(--ink); border-color: var(--ink); }
-
-/* Papan sisa: satu-satunya angka yang menentukan tombol simpan aktif atau
-   tidak, jadi tampil paling menonjol di layar ini. */
-.iv-split-sisa {
-  border-radius: 10px; padding: 12px 16px; margin: 14px 0 0;
-  font-size: 13.5px; font-weight: 700; text-align: center;
-  background: var(--cream); color: var(--ink-soft);
-}
-.iv-split-sisa.kurang { background: #FCF3E3; color: #6B4310; border: 1px solid #EBCFA0; }
-.iv-split-sisa.lebih { background: #FDECEA; color: var(--thread); border: 1px solid #E8A49C; }
-.iv-split-sisa.pas { background: #EAF4EC; color: #2C6B3F; border: 1px solid #A9CDB5; }
-
-.iv-split-alat { display: flex; gap: 8px; margin-bottom: 10px; }
-.iv-split-alat button {
-  padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--ink-soft);
-  background: var(--white); border: 1px solid var(--line-soft); border-radius: 8px;
-  cursor: pointer; transition: border-color .15s, color .15s;
-}
-.iv-split-alat button:hover { color: var(--ink); border-color: var(--ink); }
-
-.iv-split-hasil {
-  font-size: 12px; color: var(--ink-soft); padding: 5px 0 0; line-height: 1.6;
-}
+.iv-split-isi > p { margin: 0; }
+.iv-split-isi > p:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 21px; color: var(--navy); }
+.iv-split-isi b { font-weight: 600; }
+.iv-split-isi b + b { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.iv-split-input, .iv-split-baris .iv-split-pot { box-sizing: border-box; flex: none; height: 42px; margin: 0; padding: 7px 9px; border: 1px solid #D3CCBC; border-radius: 9px; background: #fff;
+  font-family: 'Public Sans', sans-serif; font-size: 16px; font-weight: 600; text-align: right; color: var(--ink); }   /* 16 px: lantai zoom iOS */
+.iv-split-input { width: 150px; }
+.iv-split-baris .iv-split-pot { width: 74px; padding: 8px; }   /* @KP-9 (K12): potongan per baris -- sempit, pelengkap kotak jumlah */
+.iv-split-penuh { flex: none; height: 42px; padding: 6px 10px; border: 1px solid #7A8499; border-radius: 9px; background: var(--white); font-size: 13px; font-weight: 700; color: var(--navy); cursor: pointer; }
+@media (hover: hover) { .iv-split-penuh:hover, .iv-split-alat button:hover { background: #EEF1F6; border-color: var(--navy); } }
+/* Papan sisa: satu-satunya angka yang menentukan tombol simpan aktif atau tidak, jadi ia ikut terlihat selama daftarnya digulir. */
+.iv-split-sisa { position: sticky; bottom: 10px; z-index: 5; margin: 14px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream); box-shadow: 0 6px 18px rgba(15, 22, 35, .14);
+  font-size: 14px; font-weight: 700; text-align: center; color: var(--ink-soft); }
+.iv-split-sisa.kurang { background: #FCF3E3; color: #6B4310; border-color: #EBCFA0; }
+.iv-split-sisa.lebih { background: #FDECEA; color: var(--thread); border-color: #E8A49C; }
+.iv-split-sisa.pas { background: #EAF4EC; color: #2C6B3F; border-color: #A9CDB5; }
+/* Penyaring klien SEBARIS dengan tombol isi otomatis: urutan bacanya memang "pilih klien, lalu isi otomatis". */
+.iv-split-alat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.iv-split-alat > button, .iv-split-alat > select { box-sizing: border-box; height: 42px; border: 1px solid #7A8499; border-radius: 10px; background: #fff; font-size: 13px; color: var(--navy); }
+.iv-split-alat > button { flex: 0 0 auto; padding: 7px 12px; font-weight: 600; cursor: pointer; }
+.iv-split-alat > select { flex: 1 1 200px; min-width: 0; padding: 7px 10px; border-color: #D3CCBC; font-size: 16px; }
+.iv-split-hasil { font-size: 12px; color: var(--ink-soft); padding: 5px 0 0; line-height: 1.6; }
 .iv-split-hasil b { color: var(--ink); font-family: 'IBM Plex Mono', monospace; }
-
-@media (max-width: 640px) {
-  .iv-split-input { width: 100px; }
-  .iv-split-penuh { display: none; }
+.iv-split-potlain { margin: -2px 0 8px 12px; }
+.iv-split-potlain:empty { display: none; }
+@media (max-width: 760px) {
+  .iv-split-baris { flex-wrap: wrap; }
+  .iv-split-isi { flex: 1 0 100%; }
+  .iv-split-input { flex: 1 1 110px; width: auto; min-width: 0; }
+  .iv-split-penuh { padding: 0 16px; }   /* sampai v532 tersembunyi di HP: sisanya harus diketik ulang */
+  .iv-split-alat > select { flex: 1 0 100%; }
+  .iv-split-alat > button { flex: 1 1 auto; }
 }
-
-/* Penyaring klien di layar split. Ditaruh SEBARIS dengan tombol isi otomatis,
-   bukan di grid field di atas: urutan bacanya memang "pilih klien, lalu isi
-   otomatis" -- menjauhkannya dari tombol itu memutus hubungan sebab-akibat
-   yang justru ingin ditunjukkan. */
-.iv-split-alat select {
-  flex: 1 1 200px; min-width: 0; padding: 7px 10px; font-size: 12px;
-  background: var(--white); border: 1px solid var(--line-soft); border-radius: 8px;
-  color: var(--ink);
-}
-.iv-split-alat { flex-wrap: wrap; align-items: center; }
-.iv-split-alat button { flex: 0 0 auto; }
-
-
-/* ---------- v281: koreksi invoice tanpa hapus ---------- */
-.iv-aksi-link { display: inline-block; margin-top: 5px; margin-left: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
-  color: var(--ink-soft); border: 1px solid var(--line, #E5E0D6); border-radius: 999px; padding: 1px 8px; text-decoration: none; }
-.iv-aksi-link:hover { color: var(--ink); border-color: var(--ink); }
-.iv-aksi-link.iv-aksi-batal:hover { color: #8f2c22; border-color: #8f2c22; }
-/* PERAN + GARIS NAVY tombol kecil (Femri 11 Des 2026, dipilih dari pratinjau sekarang / peran saja / peran + garis navy).
-   Dulu Lihat, Ubah, Batalkan, Koreksi dan Hapus potongan sama-sama abu-abu bergaris pucat (1,2 : 1): tidak terbaca mana yang
-   berbahaya. Sekarang sama dengan Kas: NETRAL tulisan navy, BAHAYA tulisan merah #8f2c22 (Batalkan invoice, Hapus potongan),
-   garis #7A8499 dan isi putih. Tidak ada tombol MAJU kecil di halaman ini. Ukuran & letak tidak berubah.
-   LETAK DISENGAJA: blok ini di ATAS .iv-aksi-bukti -- tautan Bukti potong tetap hijau (ia penanda keadaan, bukan tindakan).
-   Sorotan Batalkan tetap aturan (0,3,0) di atas. jalan208 menjaganya. */
-.iv-cetak-link, .iv-hapus-link, .iv-aksi-link, .iv-pot-hapus { border-color: #7A8499; background: #FFFFFF; color: var(--navy, #172134); }
-.iv-aksi-link.iv-aksi-batal, .iv-pot-hapus { color: #8f2c22; }
-.iv-cetak-link:hover, .iv-hapus-link:hover, .iv-aksi-link:hover { color: var(--navy, #172134); border-color: var(--navy, #172134); }
-.iv-aksi-link.iv-aksi-batal:hover { color: #8f2c22; }
-@media (hover: hover) { .iv-cetak-link:hover, .iv-hapus-link:hover, .iv-aksi-link:hover, .iv-pot-hapus:hover { background: #EEF1F6; } }
-tr.iv-baris-batal .iv-nomor { text-decoration: line-through; color: var(--ink-soft); }
-tr.iv-baris-batal td { color: var(--ink-soft); }
-.iv-batal-info { margin-top: 4px; color: #8f2c22; white-space: normal; }
-.iv-pengganti-sub { margin-top: 2px; white-space: normal; }
-.iv-pengganti-info { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #FFF4D6; border: 1px solid #E8C978; font-size: 12.5px; }
-.iv-pengganti-info .iv-sub { white-space: normal; margin-top: 3px; }
-.iv-pengganti-pilih { display: block; margin-top: 6px; white-space: normal; cursor: pointer; }   /* v282 */
-.iv-negatif { color: #8f2c22; }
-.iv-modal { position: fixed; inset: 0; background: rgba(23, 33, 47, .45); z-index: 96; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.iv-modal.hidden { display: none; }
-.iv-modal-kotak { background: #fff; border-radius: 14px; width: min(620px, 100%); max-height: 92vh; overflow: auto; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
-.iv-modal-judul { font: 700 17px/1.2 'Archivo', sans-serif; padding: 16px 18px 6px; color: var(--navy, #17212F); }
-.iv-modal-isi { padding: 6px 18px 10px; font-size: 13px; }
-.iv-modal-kaki { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 18px 16px; border-top: 1px solid var(--line, #E5E0D6); }
-.iv-modal-pesan { margin-top: 10px; font-size: 12.5px; color: #2F6B3A; }
-.iv-modal-pesan.galat { color: #8f2c22; }
-.iv-ub-tetap { padding: 8px 10px; border-radius: 8px; background: var(--cream, #F7F3EC); margin-bottom: 8px; }
-.iv-ub-tetap .iv-sub { white-space: normal; margin-top: 4px; }
-.iv-ub-catatan { padding: 8px 10px; border-radius: 8px; background: #FFF4D6; border: 1px solid #E8C978; font-size: 12.5px; margin-bottom: 8px; }
-.iv-ub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-.iv-ub-lbl { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-soft); }
-.iv-ub-lbl input, .iv-ub-lbl textarea { font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid var(--line, #E5E0D6); border-radius: 8px; color: var(--ink); background: #fff; }
-.iv-ub-lbl.terkunci { opacity: .55; }
-.iv-ub-lbl textarea { grid-column: 1 / -1; resize: vertical; }
-.iv-btn { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, #d8d3c8); background: #fff; color: var(--ink); cursor: pointer; }
-.iv-btn-utama { background: var(--ink, #1e2330); color: #fff; border-color: var(--ink, #1e2330); }
-.iv-btn-bahaya { background: #8f2c22; color: #fff; border-color: #8f2c22; }
-.iv-btn:disabled { opacity: .6; cursor: default; }
-@media (max-width: 640px) { .iv-ub-grid { grid-template-columns: 1fr; } .iv-modal-kotak { border-radius: 10px; } }
-@media print { .iv-aksi-link, #iv-modal { display: none !important; } }
-.iv-pph-catatan { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 400; }   /* v283 */
-
-
-/* ---------- v284: kelompok PO di daftar pengiriman + modal lihat invoice ---------- */
-.iv-kirim-po-grup { margin: 6px 0 10px; }
-.iv-kirim-po { display: flex; align-items: center; gap: 11px; padding: 8px 12px; border: 1px dashed var(--line, #E5E0D6); border-radius: 10px; cursor: pointer; background: #fff; }
-.iv-kirim-po.dipilih { border-style: solid; border-color: var(--ink); background: var(--cream); }
-.iv-kirim-po input { flex-shrink: 0; width: 16px; height: 16px; cursor: pointer; }
-.iv-kirim-po-isi { font-size: 13px; color: var(--ink); }
-.iv-kirim-po-isi .iv-kirim-sub { display: inline; }
-.iv-kirim-po-isi > .iv-kirim-sub { display: block; }
-.iv-kirim-po-grup .iv-kirim-baris { margin-left: 22px; margin-top: 6px; }
-.iv-dok { max-width: 980px; height: 88vh; }
-.iv-dok-body { padding: 0; position: relative; background: var(--cream); }
-.iv-dok-body iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
-.iv-dok-muat { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--ink-soft); background: var(--cream); }
-.iv-dok .rjd-modal-foot .iv-btn { text-decoration: none; }
-@media (max-width: 640px) { .iv-dok { height: 92vh; } .iv-kirim-po-grup .iv-kirim-baris { margin-left: 10px; } }
-
-/* ---------- v285: bukti potong & artikel di tujuan pembayaran ---------- */
-.iv-aksi-bukti { color: #2F6B3A; border-color: #A7C8B9; }
-.iv-aksi-bukti:hover { color: #1f4d29; border-color: #2F6B3A; }
-.iv-tujuan-artikel { display: block; color: var(--ink); font-weight: 600; white-space: normal; }
-.iv-kirim-isi .iv-kirim-sub + .iv-tujuan-artikel { margin-top: 2px; }
-.iv-kirim-id { display: block; }
-
-/* v309 (AUDIT-KEUANGAN K5 web): kelebihan bayar & status turunan yang bertentangan dengan angka */
-.iv-tabel td.iv-lebih { color: var(--ink); }
-.iv-lebih-ket { font-size: 11.5px; font-weight: 600; color: #7A5A00; background: #FFF4CC; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
-.iv-status-beda { color: #B4482F; font-weight: 600; }
-.iv-kartu-lebih { border-color: #E4C65A; background: #FFF9E0; }
-.iv-kartu-lebih .iv-kartu-angka { color: #7A5A00; }
-
-/* 3C (v423): label status barang (Noda / Tanpa Label) di baris draf invoice -- ikut sebagai keterangan baris. */
-.iv-status-brg { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--thread); border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 
 /* ============================================================
- * v449 -- POTONGAN PEMBAYARAN TUNGGAL = BLOK SELEBAR FORM (#iv-bayar-potongan-blok, ivPasangKotakPotongan_), bukan sel grid.
+ * POTONGAN
+ * ============================================================
+ * 27 Nov 2026: beberapa jenis potongan per pembayaran + bantu hitung kurang terima (qty x harga per pcs). Semua kotak 16px (lantai zoom iOS, PF-12). */
+.iv-pot-kt { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; margin-top: 8px; }
+.iv-split-potlain .iv-pot-kt label { display: flex; flex-direction: column; gap: 3px; margin: 0; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+.iv-split-potlain .iv-pot-angka { width: 120px; padding: 8px 9px; font-size: 16px; text-align: right;
+  border: 1px solid var(--line-soft); border-radius: 8px; background: var(--white); color: var(--ink); font-family: 'Inter', sans-serif; }
+.iv-pot-x { padding-bottom: 10px; color: var(--ink-soft); }
+.iv-pot-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding: 8px;
+  border: 1px dashed var(--line-soft); border-radius: 9px; }
+.iv-pot-baris .iv-pot-jenis { flex: 1 1 170px; min-width: 0; padding: 8px 9px; font-size: 16px; border: 1px solid var(--line-soft);
+  border-radius: 8px; background: var(--white); color: var(--ink); font-family: inherit; }
+.iv-pot-baris .iv-pot-kt { flex: 1 1 100%; margin-top: 0; }
+.iv-pot-hapus { flex: none; min-height: 34px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #8f2c22;
+  background: #FFFFFF; border: 1px solid #7A8499; border-radius: 8px; cursor: pointer; }   /* peran BAHAYA, jalan208 */
+@media (hover: hover) { .iv-pot-hapus:hover { background: #EEF1F6; } }
+.iv-pot-tambah { display: inline-block; margin-top: 8px; min-height: 34px; padding: 7px 11px; font-size: 12px; font-weight: 700;
+  color: var(--ink); background: var(--white); border: 1px dashed var(--ink-soft); border-radius: 8px; cursor: pointer; }
+/* Ringkasan hidup di bawah kotak potongan. */
+.iv-bayar-info-kecil { margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); }
+/* v449 -- POTONGAN PEMBAYARAN TUNGGAL = BLOK SELEBAR FORM (#iv-bayar-potongan-blok, ivPasangKotakPotongan_), bukan sel grid.
  * Tiap jenis potongan satu baris berkolom sama: jumlah | jenis | qty x harga (kurang terima) | hapus. Kolom diikat lewat
- * grid-column, jadi baris tanpa qty x harga tetap menaruh Hapus di kolom keempat. Semua kotak 16 px (lantai zoom iOS, PF-12);
- * selektor berawalan .iv-pot-blok (0,2,0) mengalahkan aturan lama .iv-pot-baris (0,1,0) yang tetap dipakai split.
- * Ringkasan = pita krem selebar blok, kosong = tidak tampil.
- * ============================================================ */
-.iv-pot-blok { margin-top: 14px; padding: 12px 14px 14px; border: 1px solid var(--line-soft); border-radius: 12px; background: #FFFDF8; }
+ * grid-column, jadi baris tanpa qty x harga tetap menaruh Hapus di kolom keempat. Selektor berawalan .iv-pot-blok (0,2,0)
+ * mengalahkan .iv-pot-baris (0,1,0) yang tetap dipakai split. Ringkasan = pita krem selebar blok, kosong = tidak tampil. */
+.iv-pot-blok { container: ivpot / inline-size; margin-top: 14px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .iv-pot-kepala { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 8px; }
-.iv-pot-judul { font-size: 13px; font-weight: 800; color: var(--ink); }
-.iv-pot-sub { font-size: 11.5px; color: var(--ink-soft); }
+.iv-pot-judul { font-size: 14px; font-weight: 800; color: var(--ink); }
+.iv-pot-sub { font-size: 13px; color: #555E6C; }
 .iv-pot-blok .iv-pot-baris { display: grid; grid-template-columns: 160px minmax(190px, 250px) auto auto; justify-content: start; align-items: end;
   gap: 8px 12px; margin: 0; padding: 0; border: 0; border-radius: 0; }
 #iv-bayar-potongan-lain .iv-pot-baris { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-soft); }
@@ -476,67 +475,69 @@ tr.iv-baris-batal td { color: var(--ink-soft); }
 .iv-pot-blok .iv-pot-sel:first-child, .iv-pot-blok .iv-pot-jumlah { grid-column: 1; }
 .iv-pot-blok #iv-bayar-jenispotongan-wrap, .iv-pot-blok .iv-pot-jenis { grid-column: 2; }
 .iv-pot-blok .iv-pot-kt { grid-column: 3; margin: 0; flex-wrap: nowrap; }
-.iv-pot-blok .iv-pot-hapus { grid-column: 4; }
-.iv-pot-blok label { display: block; margin: 0 0 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+.iv-pot-blok .iv-pot-hapus { grid-column: 4; height: 44px; white-space: nowrap; }
+.iv-pot-blok label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #3C4658; }
 .iv-pot-blok .iv-pot-kt label { display: flex; flex-direction: column; gap: 3px; margin: 0; }
-.iv-pot-blok .iv-pot-angka { width: 100%; padding: 8px 9px; font-size: 16px; text-align: right; border: 1px solid var(--line-soft);
-  border-radius: 8px; background: var(--white); color: var(--ink); font-family: 'Inter', sans-serif; }
+.iv-pot-blok :is(.iv-pot-angka, .iv-pot-jenis, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 8px 9px; border: 1px solid #D3CCBC; border-radius: 10px; background: var(--white);
+  font-family: 'Public Sans', sans-serif; font-size: 16px; color: var(--navy); }
+.iv-pot-blok .iv-pot-angka { text-align: right; }
 .iv-pot-blok .iv-pot-kt .iv-pot-angka { width: 110px; }
-.iv-pot-blok select { width: 100%; min-width: 0; padding: 8px 9px; font-size: 16px; border: 1px solid var(--line-soft); border-radius: 8px;
-  background: var(--white); color: var(--ink); font-family: inherit; }
 .iv-pot-blok .iv-pot-tambah { margin-top: 10px; }
 .iv-pot-blok .iv-pot-ringkas { margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: var(--cream); font-size: 12.5px;
   line-height: 1.6; color: var(--ink); }
 .iv-pot-blok .iv-pot-ringkas:empty { display: none; }
+/* Susunannya mengikuti lebar BLOKNYA, bukan lebar layar: di laptop isian pembayaran sekarang separuh kartu (452-695 px), dan empat kolom di
+   sana menggencet Hapus sampai hurufnya pecah dua baris. Di bawah 720 px qty x harga turun ke barisnya sendiri; kolom Hapus lebarnya tetap,
+   jadi kotak jenis baris utama (tanpa Hapus) dan baris tambahan sama lebar. jalan164 G1. */
+@container ivpot (width < 720px) {
+  .iv-pot-blok .iv-pot-baris { grid-template-columns: 150px minmax(0, 300px) 64px; }
+  .iv-pot-blok .iv-pot-hapus { grid-column: 3; grid-row: 1; }
+  .iv-pot-blok .iv-pot-kt { grid-column: 1 / -1; grid-row: 2; }
+}
 /* HP: jumlah (+ Hapus di sebelahnya) baris 1, jenis SELEBAR blok baris 2, qty x harga baris 3. Diukur pratinjau 390 px: jumlah | jenis
    berdampingan memotong nama jenis ("Ongkir dipotong kli") -- select 16 px tidak bisa dikecilkan (lantai zoom iOS). Jenis muncul DI BAWAH
    kotak jumlah yang sedang diketik, jadi kemunculannya tidak menggeser kotak itu. */
-@media (max-width: 640px) {
-  .iv-pot-blok { padding: 10px 10px 12px; }
+@container ivpot (width < 440px) {
   .iv-pot-blok .iv-pot-baris { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; }
   .iv-pot-blok .iv-pot-sel:first-child, .iv-pot-blok .iv-pot-jumlah { grid-column: 1; grid-row: 1; }
   .iv-pot-blok .iv-pot-hapus { grid-column: 2; grid-row: 1; justify-self: end; }
   .iv-pot-blok #iv-bayar-jenispotongan-wrap, .iv-pot-blok .iv-pot-jenis { grid-column: 1 / -1; grid-row: 2; }
   .iv-pot-blok .iv-pot-kt { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; }
 }
+@media (max-width: 640px) { .iv-pot-blok { padding: 10px 10px 12px; } }
 
-/* v449 (Femri 28 Nov 2026): dropdown Metode bayar (#iv-bayar-metode, #iv-split-metode -- satu-satunya <select> di .iv-biaya-field)
-   dulu tanpa aturan sama sekali: kotak kecil bergaya bawaan browser di samping kotak isian selebar kolom. Disamakan dengan
-   .iv-biaya-field input (lebar penuh, padding, tepi, sudut, font). */
-.iv-biaya-field select { width: 100%; padding: 9px 11px; background: var(--white); border: 1px solid var(--line-soft); border-radius: 9px;
-  font-family: 'Inter', sans-serif; font-size: 13px; color: var(--ink); }
-.iv-biaya-field select:focus { outline: none; border-color: var(--ink); }
+/* ---------- kartu Ubah dan Batalkan (v281: koreksi invoice tanpa hapus) ---------- */
+.iv-modal { position: fixed; inset: 0; background: rgba(23, 33, 47, .45); z-index: 96; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.iv-modal.hidden { display: none; }
+.iv-modal-kotak { background: #fff; border: 1px solid var(--line); border-radius: 16px; width: min(620px, 100%); max-height: 92vh; overflow: auto; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.iv-modal-judul { font: 700 17px/1.2 'Archivo', sans-serif; padding: 16px 18px 6px; color: var(--navy, #17212F); }
+.iv-modal-isi { padding: 6px 18px 10px; font-size: 14px; }
+.iv-modal-kotak .iv-sub { font-size: 13px; line-height: 19px; white-space: normal; }
+.iv-modal-kaki { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 18px 16px; border-top: 1px solid var(--line, #E5E0D6); }
+.iv-modal-pesan { margin-top: 10px; font-size: 12.5px; color: #2F6B3A; }
+.iv-modal-pesan.galat { color: #8f2c22; }
+.iv-ub-tetap { padding: 8px 10px; border-radius: 8px; background: var(--cream, #F7F3EC); margin-bottom: 8px; }
+.iv-ub-tetap .iv-sub { margin-top: 4px; }
+.iv-ub-catatan { padding: 8px 10px; border-radius: 8px; background: #FFF4D6; border: 1px solid #E8C978; font-size: 12.5px; margin-bottom: 8px; }
+.iv-ub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.iv-ub-lbl { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; color: #3C4658; }
+.iv-ub-lbl input, .iv-ub-lbl textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 7px 9px; border: 1px solid #D3CCBC; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; color: var(--ink); }
+@media (max-width: 359px) { .iv-ub-lbl:has(> input[type=date]) { grid-column: 1 / -1; } }
+.iv-ub-lbl.terkunci { opacity: .55; }
+.iv-ub-lbl textarea { grid-column: 1 / -1; resize: vertical; }
+.iv-btn { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, #d8d3c8); background: #fff; color: var(--ink); cursor: pointer; }
+.iv-btn-utama { background: var(--ink, #1e2330); color: #fff; border-color: var(--ink, #1e2330); }
+.iv-btn-bahaya { background: #8f2c22; color: #fff; border-color: #8f2c22; }
+.iv-btn:disabled { opacity: .6; cursor: default; }
+.iv-modal-kaki .iv-btn { min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.iv-modal-kaki .iv-btn:not(.iv-btn-utama, .iv-btn-bahaya) { border-color: #7A8499; }
 
-/* ============================================================================================================================
-   v492 -- tabel halaman Invoice bergaya tabel Laporan SPT (perintah Femri 7-8 Des 2026, pratinjau disetujui).
-   Hanya layar (kertas tidak berubah). Tabel ISIAN (selnya berisi kotak isian) hanya ikut kepala kolom, sorot dan kartu.
-   HP & tablet tetap rapat. loItemIn disalin dengan nama & isi yang sama dengan simpro-omset.css: halaman ini tidak memuatnya.
-   ============================================================================================================================ */
-@keyframes loItemIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@media screen {
-  /* Pembungkus jadi kartu. overflow-y hidden: baris masuk mulai 10 px di bawah tempatnya dan overflow-x auto memaksa overflow-y ikut auto --
-     tanpa ini bilah gulir tegak berkedip selama animasi (v491). Pembungkus ini tidak pernah menggulir tegak. */
-  .iv-tabelwrap { border: 1px solid var(--line, #E5E0D6); border-radius: 16px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15,22,35,.08)); overflow-y: hidden; }
-  /* Kepala kolom: di SEMUA lebar hanya warnanya (latar krem tua, garis 2 px). Huruf kapital, jarak huruf, ukuran dan angka tabular hanya di
-     761 px ke atas: terukur di HP kapital melebarkan tabel riwayat pembayaran sampai 42 px (kepala kolomnya nowrap). */
-  .iv-tabel th { color: var(--ink-soft, #5F6B7A); background: var(--cream-deep, #F0EBE0); border-bottom: 2px solid var(--line, #E5E0D6); }
-  .iv-tabel tbody tr, .iv-tabel tbody tr td { transition: background .15s; }
-  /* Baris masuk HANYA saat data dimuat (keputusan Femri 8 Des 2026): daftar ini dirender ulang tiap ketukan di kotak cari, jadi
-     animasinya digantungkan pada kelas rjd-baris-masuk yang dipasang pemuat data (ivMuat), bukan pada tabelnya. */
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr { animation: loItemIn 0.35s ease-out backwards; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(2) { animation-delay: 0.04s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(3) { animation-delay: 0.08s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(4) { animation-delay: 0.12s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(5) { animation-delay: 0.16s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(6) { animation-delay: 0.20s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(7) { animation-delay: 0.24s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(8) { animation-delay: 0.28s; }
-  .iv-tabelwrap.rjd-baris-masuk > table > tbody > tr:nth-child(n+9) { animation-delay: 0.32s; }
-}
-@media screen and (min-width: 761px) {
-  .iv-tabel th { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-  .iv-tabel td { font-variant-numeric: tabular-nums; }
-  .iv-tabel:not(:has(input, select, textarea)) { font-size: 13px; }
-  .iv-tabel:not(:has(input, select, textarea)) th { padding: 12px 14px; }
-  .iv-tabel:not(:has(input, select, textarea)) td { padding: 10px 14px; }
-}
+/* ---------- v284: dokumen invoice di kartu besar ---------- */
+.iv-dok { max-width: 980px; height: 88vh; }
+.iv-dok-body { padding: 0; position: relative; background: var(--cream); }
+.iv-dok-body iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+.iv-dok-muat { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--ink-soft); background: var(--cream); }
+.iv-dok .rjd-modal-foot .iv-btn { text-decoration: none; }
+@media (max-width: 640px) { .iv-dok { height: 92vh; } }
+
+@media print { .iv-r-aksi, .iv-alat, .iv-po-buka, #iv-modal { display: none !important; } }
