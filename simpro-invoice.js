@@ -2061,7 +2061,7 @@ function ivMuatRiwayat(){
             : v.dibalikOleh
               ? '<span class="iv-sub">dikoreksi: ' + rjdEscapeHtml_(v.dibalikOleh) + '</span>'
               : (v.bisaDihapus
-                ? '<a href="#" class="iv-hapus-link" data-id="' + rjdEscapeHtml_(v.idPelunasan) + '" onclick="ivHapusPembayaran(this.dataset.id); return false;">Koreksi</a>'
+                ? '<a href="#" class="iv-hapus-link" data-id="' + rjdEscapeHtml_(v.idPelunasan) + '" data-sebut="' + rjdEscapeHtml_([v.tanggal, formatRupiah(v.jumlah), v.idInvoice || v.idPurchaseOrder].filter(Boolean).join(" \u00b7 ")) + '" onclick="ivHapusPembayaran(this.dataset.id, this.dataset.sebut); return false;">Koreksi</a>'
                 : '')) + '</td>' +
         '</tr>';
       }).join("") +
@@ -2074,29 +2074,31 @@ function ivMuatRiwayat(){
  *  "yakin?". Menghapus baris menurunkan Total Dibayar dan bisa mengembalikan
  *  invoice yang sudah Lunas jadi piutang -- itu yang perlu diketahui sebelum
  *  menekan, bukan sesudah. */
-function ivHapusPembayaran(id){
+/* 15 Des 2026: satu kartu melayang (rjdKartu_) menggantikan kotak konfirmasi + kotak alasan + kotak pesan peramban. Alasannya tidak lagi
+ * berisi "salah input" sejak awal: kotak kosong lebih aman daripada isian otomatis yang dibiarkan. Batal / tutup kartu = tidak ada yang berubah
+ * (@K17 RA-7 v362). Penolakan server dan jawaban yang tidak sampai tampil di kartu, alasannya utuh. */
+function ivHapusPembayaran(id, sebut){
   if(!id) return;
   // v281: KOREKSI = baris pembalik bernilai negatif (gs >= @316). Baris asli
   // tetap ada sebagai jejak; nama fungsi & aksi dipertahankan untuk kompatibilitas.
-  if(!window.confirm("Koreksi pembayaran " + id + "?\n\n" +
-    "Baris PEMBALIK bernilai negatif akan dicatat; baris aslinya tetap ada sebagai jejak. " +
-    "Total Dibayar akan TURUN sebesar jumlah ini, dan status invoice terkait bisa " +
-    "berubah dari Lunas kembali jadi belum lunas.\n\nLakukan hanya untuk memperbaiki salah input.")) return;
-  const alasanMentah = window.prompt("Alasan koreksi (wajib, min. 5 huruf, dicatat di baris pembalik):", "salah input");
-  if(alasanMentah === null) return;   // @K17 RA-7 (v362): Batal di kotak alasan = batal, bukan "lanjut tanpa alasan"
-  const alasan = String(alasanMentah).trim();
-  if(alasan.length < 5){ window.alert("Alasan koreksi minimal 5 huruf -- koreksi dibatalkan, tidak ada yang berubah."); return; }
-
-  ivKirimTulis_({ action: "hapusPembayaran", idPelunasan: id, alasan: alasan })   // v308 (KF-3)
+  rjdKartu_({ id: "iv-koreksi-bayar", judul: "Koreksi pembayaran", siapa: '<b>' + rjdEscapeHtml_(id) + '</b>' + (sebut ? ' &#183; ' + rjdEscapeHtml_(sebut) : ''),
+    ket: "Baris <b>pembalik</b> bernilai negatif dicatat; baris aslinya tetap ada sebagai jejak. Total Dibayar turun sebesar jumlah ini, dan invoice yang Lunas " +
+      "bisa kembali belum lunas. Lakukan hanya untuk memperbaiki salah input.",
+    isian: [{ nama: "alasan", label: "Alasan koreksi", min: 5, maks: 300, petunjuk: "mis. salah input nominal" }], tombol: "Koreksi pembayaran", bahaya: true,
+    kirim: function (n) { return ivKoreksiKirim_(id, n.alasan); }, diLuar: function (t) { alert(t); } });
+}
+function ivKoreksiKirim_(id, alasan){
+  return ivKirimTulis_({ action: "hapusPembayaran", idPelunasan: id, alasan: alasan })   // v308 (KF-3)
   .then(function(d){
     window.IV_DAFTAR = null;   // v308 (AUDIT-KEUANGAN K8 KF-1): dulu IV_DATA -- variabel hantu (ditulis 3x, tidak pernah dibaca); daftar piutang tidak pernah dimuat ulang sesudah bayar
     ivTujuanBerubah_();
     ivMuat();
+    return true;
   })
   .catch(function(e){
     // v308 (KF-3): koreksiPembayaran_ idempoten & terkunci di server -- kalau jawaban tidak sampai, cukup baca ulang.
-    if (ivGalatJaringan_(e)) { window.alert(ivSesudahPutus_("koreksi " + id)); return; }
-    window.alert((e && e.message) || "Gagal menghapus.");
+    if (ivGalatJaringan_(e)) return ivSesudahPutus_("koreksi " + id);
+    return (e && e.message) || "Gagal menghapus.";
   });
 }
 

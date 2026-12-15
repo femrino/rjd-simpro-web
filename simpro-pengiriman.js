@@ -410,7 +410,7 @@ function krRincianHtml_(p){
         '<td>' + rjdEscapeHtml_(k.catatan || "") + (k.batal ? '<div class="kr-batal-ket">Dibatalkan' +
           (k.waktuDibatalkan ? ' ' + rjdEscapeHtml_(k.waktuDibatalkan) : '') + (k.dibatalkanOleh ? ' oleh ' + rjdEscapeHtml_(k.dibatalkanOleh) : '') +
           (k.alasanBatal ? ': ' + rjdEscapeHtml_(k.alasanBatal) : '') + '</div>' : '') + '</td>' +
-        '<td class="kr-aksi-sj">' + (idSj && !k.batal ? '<button type="button" class="kr-batal-btn" data-sj="' + rjdEscapeHtml_(idSj) + '" onclick="krBatalSJ(this)"' +
+        '<td class="kr-aksi-sj">' + (idSj && !k.batal ? '<button type="button" class="kr-batal-btn" data-sj="' + rjdEscapeHtml_(idSj) + '" data-sebut="' + rjdEscapeHtml_([k.tanggal, k.artikel].filter(Boolean).join(" \u00b7 ")) + '" onclick="krBatalSJ(this)"' +
           (putus ? '' : ' disabled title="Hanya pemilik atau admin"') + '>Batalkan</button>' : '') + '</td>' +
       '</tr>';
     }).join("") +
@@ -425,24 +425,32 @@ function krBolehPutus_(){
 
 /** 3C (butuh gs >= @452): batalkan satu surat jalan. Alasan wajib; nomornya tidak dipakai ulang; packing tertautnya kembali Ditutup.
  *  Kiriman ulang aman (server menjawab sudahBatal), jadi jawaban yang hilang cukup dicoba lagi. */
+/* 15 Des 2026: alasannya diminta kartu melayang (rjdKartu_), bukan kotak tanya peramban; penolakan server dan jawaban yang tidak sampai tampil
+ * di kartu dengan alasannya utuh. Yang berhasil tetap diberitahukan kotak pesan sesudah kartunya tertutup, seperti dulu. */
 function krBatalSJ(tombol){
   const id = String(tombol.getAttribute("data-sj") || "").trim(); if(!id || tombol.disabled) return;
-  const alasan = window.prompt("Alasan membatalkan surat jalan " + id + " (minimal 5 huruf).\n\nNomornya tidak dipakai ulang. Surat jalan yang sudah ditagih invoice aktif tidak bisa dibatalkan.", "");
-  if(alasan === null) return;
-  if(String(alasan).trim().length < 5){ alert("Alasan batal wajib diisi (minimal 5 huruf)."); return; }
+  const sebut = String(tombol.getAttribute("data-sebut") || "");
+  rjdKartu_({ id: "kr-batal-sj", judul: "Batalkan surat jalan", siapa: '<b>' + rjdEscapeHtml_(id) + '</b>' + (sebut ? ' &#183; ' + rjdEscapeHtml_(sebut) : ''),
+    ket: "Nomornya tidak dipakai ulang. Surat jalan yang sudah ditagih invoice aktif tidak bisa dibatalkan.",
+    isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 300, petunjuk: "mis. salah pilih PO" }], tombol: "Batalkan surat jalan", bahaya: true,
+    kirim: function (n) { return krBatalSJKirim_(tombol, id, n.alasan); }, diLuar: function (t) { alert(t); } });
+}
+function krBatalSJKirim_(tombol, id, alasan){
   tombol.disabled = true; tombol.textContent = "Membatalkan...";
-  fetch(KR_API_URL, { method: "POST", body: JSON.stringify({ idToken: KR_ID_TOKEN, action: "batalkanSJ", payload: { idPengiriman: id, alasan: String(alasan).trim() } }) })
+  return fetch(KR_API_URL, { method: "POST", body: JSON.stringify({ idToken: KR_ID_TOKEN, action: "batalkanSJ", payload: { idPengiriman: id, alasan: alasan } }) })
   .then(function(r){ return r.json(); })
   .then(function(h){
-    if(!h || !h.success){ tombol.disabled = false; tombol.textContent = "Batalkan"; alert((h && h.error) || "Surat jalan tidak dibatalkan."); return; }
+    if(!h || !h.success){ tombol.disabled = false; tombol.textContent = "Batalkan"; return (h && h.error) || "Surat jalan tidak dibatalkan."; }
+    rjdMlTutup_();
     alert("Surat jalan " + h.idPengiriman + (h.sudahBatal ? " sudah dibatalkan sebelumnya." : " dibatalkan.") + (h.packingKembali ? " Packing " + h.idPacking + " kembali Ditutup." : ""));
     // Daftar berubah (terkirim & status kirim) -- dimuat ulang dari server, BUKAN dari snapshot (sesudah tulis, snapshot = keadaan lama).
     window.KR_DAFTAR = null; KR_SUDAH_SEGAR = true;
     krMuat();
+    return true;
   })
   .catch(function(){
     tombol.disabled = false; tombol.textContent = "Batalkan";
-    alert("Jawaban server tidak sampai -- surat jalan BELUM PASTI dibatalkan.\n\nTekan Batalkan lagi: server mengenali surat jalan yang sudah dibatalkan.");
+    return "Jawaban server tidak sampai -- surat jalan BELUM PASTI dibatalkan. Tekan Batalkan surat jalan lagi: server mengenali surat jalan yang sudah dibatalkan.";
   });
 }
 

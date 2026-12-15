@@ -8958,3 +8958,104 @@ function rjdTabKartuRoda_(deret) {
     e.preventDefault(); deret.scrollLeft += d;
   }, { passive: false });
 }
+
+
+/* ============================================================================
+ * KARTU MELAYANG BERSAMA -- rjdKartu_ (Femri 15 Des 2026: "Buat form di halaman lain melayang juga", lalu memilih kotak tanya + Upah).
+ * Menggantikan kotak tanya bawaan peramban (window.prompt) di Upah, Kalkulator, Produksi, Invoice, dan Pengiriman, dan menjadi wadah form
+ * Ubah slip draf dan Catat nominasi di Upah. Bentuknya kembaran kartu tab Kasbon (v517, #ks-kb-ml di simpro-kas.js): satu <dialog> di badan
+ * halaman, menempel di atas layar HP (--tinggi = bagian layar yang tidak tertutup papan ketik), tombolnya menempel di bawah isinya.
+ * Halaman Kas tetap memakai kartunya sendiri.
+ *   o.id (id form), o.judul, o.siapa dan o.ket (HTML: datanya sudah di-escape pemanggil), o.isian = [{ nama, label, jenis: teks|tanggal|angka|pilih,
+ *   awal, petunjuk, maks, min, hurufSaja, wajib (bawaan true), separuh, id, pilihan: [[nilai, teks], ...] }], o.periksa(nilai) -> "" | sebab,
+ *   o.tombol, o.utama (tombol biru tua) | o.bahaya (tulisan merah), o.idTombol, o.tidak, o.kirim(nilai) -> Promise, o.diLuar(teks).
+ * o.kirim menjawab true = tersimpan (kartu ditutup) atau teks sebab gagal (tampil di kartu, isiannya utuh). Penjaga sibuk halaman tetap di
+ * fungsi kirim halamannya; jawabannya ("masih diproses") ikut tampil di kartu.
+ * Kartu boleh ditutup selagi menyimpan: kirimannya jalan terus. Jawaban GAGAL yang tiba sesudah kartunya ditutup / diganti dibawa ke o.diLuar(teks)
+ * -- wajib diisi halaman yang tidak menulis kegagalannya sendiri ke pesan halaman (Pengiriman, Invoice: alert seperti dulu); tanpa itu sebabnya
+ * hilang tanpa jejak. Jawaban kiriman lama tidak menyentuh kartu yang dibuka sesudahnya (RJD_ML). Ketukan di luar kartu menutupnya hanya kalau belum ada isian yang diubah.
+ * Beda dari window.prompt yang digantinya: alasan yang kurang huruf ditolak DI KARTU (isiannya utuh), bukan sesudah kotaknya tertutup.
+ * ========================================================================== */
+let RJD_ML = null;
+function rjdMl_() {
+  let el = document.getElementById("rjd-ml"); if (el) return el;
+  el = document.createElement("dialog"); el.id = "rjd-ml"; el.setAttribute("aria-labelledby", "rjd-ml-judul");
+  el.innerHTML = '<form class="rjd-ml-isi" novalidate></form><div id="rjd-ml-pesan" role="alert" hidden></div><button type="button" class="rjd-ml-x" data-ml-tutup="1" aria-label="Tutup">&#215;</button>';
+  document.body.appendChild(el);
+  el.addEventListener("submit", function (e) { e.preventDefault(); rjdMlKirim_(); });
+  el.addEventListener("input", function () { rjdMlPesan_(""); });
+  let luar = false; el.addEventListener("mousedown", function (e) { luar = e.target === el; });
+  el.addEventListener("click", function (e) {
+    if (e.target === el) { if (luar && !rjdMlTerisi_()) el.close(); return; }   // ketukan di luar kartu menutupnya, kecuali sudah ada isian
+    const t = e.target.closest ? e.target.closest("[data-ml-tutup]") : null; if (t) el.close();
+  });
+  el.addEventListener("close", function () { if (!el.open) el.firstChild.innerHTML = ""; });
+  const v = window.visualViewport, ukur = function () { el.style.setProperty("--tinggi", Math.round(v.height) + "px"); };   // bagian layar yang tidak tertutup papan ketik
+  if (v) { ukur(); v.addEventListener("resize", ukur); }
+  return el;
+}
+function rjdMlIdIsian_(f) { return f.id || "rjd-ml-" + f.nama; }
+function rjdKartu_(o) {
+  const e = rjdEscapeHtml_, el = rjdMl_(), isi = el.firstChild;
+  const kotak = function (f) {
+    const id = e(rjdMlIdIsian_(f)), ph = f.petunjuk ? ' placeholder="' + e(f.petunjuk) + '"' : '', awal = f.awal === undefined || f.awal === null ? "" : String(f.awal);
+    let k;
+    if (f.jenis === "pilih") k = '<select id="' + id + '" name="' + e(f.nama) + '">' + (f.pilihan || []).map(function (p) {
+      return '<option value="' + e(p[0]) + '"' + (String(p[0]) === awal ? ' selected' : '') + '>' + e(p[1]) + '</option>'; }).join("") + '</select>';
+    else k = '<input id="' + id + '" name="' + e(f.nama) + '" type="' + (f.jenis === "tanggal" ? "date" : "text") + '"' + (f.jenis === "angka" ? ' inputmode="numeric"' : '') +
+      ' autocomplete="off"' + (f.maks ? ' maxlength="' + Number(f.maks) + '"' : '') + ph + ' value="' + e(awal) + '">';
+    return '<div class="rjd-beli-field' + (f.separuh ? ' rjd-ml-separuh' : '') + '"><label for="' + id + '">' + e(f.label) + '</label>' + k + '</div>';
+  };
+  isi.id = o.id || "";
+  isi.innerHTML = '<div class="rjd-ml-judul" id="rjd-ml-judul">' + e(o.judul) + '</div>' + (o.siapa ? '<p class="rjd-ml-siapa">' + o.siapa + '</p>' : '') +
+    (o.ket ? '<p class="rjd-ml-ket">' + o.ket + '</p>' : '') + ((o.isian || []).length ? '<div class="rjd-beli-form">' + o.isian.map(kotak).join("") + '</div>' : '') +
+    '<div class="rjd-ml-aksi"><button type="submit" class="rjd-ml-btn' + (o.bahaya ? ' rjd-ml-btn-bahaya' : (o.utama ? ' rjd-ml-btn-utama' : '')) + '"' + (o.idTombol ? ' id="' + e(o.idTombol) + '"' : '') + '>' + e(o.tombol || "Simpan") + '</button>' +
+    '<button type="button" class="rjd-ml-btn" data-ml-tutup="1">' + e(o.tidak || "Tidak jadi") + '</button></div>';
+  RJD_ML = { o: o, sibuk: false };
+  rjdMlPesan_("");
+  if (!el.open) el.showModal();
+  isi.scrollTop = 0;
+  Array.prototype.forEach.call(isi.querySelectorAll("input, select"), function (x) { x.dataset.awal = x.value; });
+  const pertama = isi.querySelector("input, select"); if (pertama && o.fokus !== false) pertama.focus();
+  return el;
+}
+function rjdMlTerisi_() {
+  return Array.prototype.some.call(document.querySelectorAll("#rjd-ml .rjd-ml-isi :is(input, select)"), function (x) { return x.dataset.awal !== undefined && x.dataset.awal !== x.value; });
+}
+/** Menulis ke bilah pesan kartu. true = kartunya terbuka, jadi pesannya terlihat. */
+function rjdMlPesan_(teks, galat) {
+  const el = document.getElementById("rjd-ml"), p = document.getElementById("rjd-ml-pesan"); if (!el || !p) return false;
+  p.textContent = teks || ""; p.hidden = !teks; p.classList.toggle("rjd-ml-galat", !!galat); return el.open;
+}
+/** Isian kartu: nilai yang sudah dipangkas, per nama. */
+function rjdMlNilai_() {
+  const n = {}; ((RJD_ML && RJD_ML.o.isian) || []).forEach(function (f) { const x = document.getElementById(rjdMlIdIsian_(f)); n[f.nama] = x ? String(x.value || "").trim() : ""; });
+  return n;
+}
+function rjdMlSebab_(f, v) {
+  if (!v) return f.wajib === false ? "" : (f.jenis === "pilih" ? "Pilih " + String(f.label).toLowerCase() + " dulu." : f.label + " wajib diisi.");
+  const huruf = f.hurufSaja ? v.replace(/[^A-Za-z]/g, "").length : v.length;
+  if (f.min && huruf < f.min) return f.label + " minimal " + f.min + " huruf.";
+  if (f.jenis === "tanggal" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return f.label + " belum berisi tanggal yang lengkap.";
+  return "";
+}
+function rjdMlKirim_() {
+  const el = document.getElementById("rjd-ml"), st = RJD_ML; if (!el || !el.open || !st || st.sibuk) return;
+  const nilai = rjdMlNilai_(), tombol = el.querySelector('.rjd-ml-aksi [type="submit"]');
+  let sebab = "";
+  (st.o.isian || []).some(function (f) { sebab = rjdMlSebab_(f, nilai[f.nama]); if (sebab) { const x = document.getElementById(rjdMlIdIsian_(f)); if (x) x.focus(); } return !!sebab; });
+  if (!sebab && st.o.periksa) sebab = st.o.periksa(nilai) || "";
+  if (sebab) { rjdMlPesan_(sebab, true); return; }
+  const label = tombol.textContent;
+  st.sibuk = true; tombol.disabled = true; tombol.textContent = "Menyimpan..."; rjdMlPesan_("");
+  const selesai = function (h) {
+    st.sibuk = false;
+    const gagal = h === true ? "" : (typeof h === "string" && h ? h : "Belum tersimpan. Coba lagi.");
+    if (RJD_ML !== st || !el.open) { if (gagal && st.o.diLuar) st.o.diLuar(gagal); return; }   // kartu sudah ditutup atau diganti
+    if (h === true) { el.close(); return; }
+    tombol.disabled = false; tombol.textContent = label;
+    rjdMlPesan_(gagal, true);
+  };
+  Promise.resolve().then(function () { return st.o.kirim(nilai); }).then(selesai, function (e) { selesai(String((e && e.message) || e || "")); });
+}
+function rjdMlTutup_() { const el = document.getElementById("rjd-ml"); if (el && el.open) el.close(); }

@@ -749,13 +749,15 @@ function pjMuatHarga_() {
 }
 function pjFilterKlien(id) { PJ_KLIEN_FILTER = String(id || ""); PJ_DATA = null; pjMuat_(); }
 /** Satu jalur untuk semua aksi tulis: kunci sibuk, pesan, muat ulang. `sesudah(d)` -> teks pesan. */
+/** Jawabannya untuk kartu melayang (rjdKartu_, 15 Des 2026): true = tersimpan, teks = sebab gagal yang tampil di kartu. */
 function pjAksi_(action, payload, sesudah, muatUlang) {
-  if (PJ_SIBUK) return;
+  if (PJ_SIBUK) return Promise.resolve("Yang tadi masih diproses, tunggu sebentar.");
   PJ_SIBUK = true; pjPesan_("Mengirim...", false); pjRender_();
-  pjKirim_(action, payload).then(function (d) {
+  return pjKirim_(action, payload).then(function (d) {
     PJ_SIBUK = false; PJ_PESAN = { teks: sesudah(d), galat: false };
     if (muatUlang === "harga") { PJ_HARGA = null; pjMuatHarga_(); } else { PJ_DATA = null; pjMuat_(); }
-  }).catch(function (e) { PJ_SIBUK = false; pjPesan_(pjPesanGagal_(e, "Permintaan"), true); pjRender_(); });
+    return true;
+  }).catch(function (e) { PJ_SIBUK = false; pjPesan_(pjPesanGagal_(e, "Permintaan"), true); pjRender_(); return pjPesanGagal_(e, "Permintaan"); });
 }
 function pjV_(id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
 function pjAngka_(v) { return khParseRp_(v); }
@@ -792,27 +794,42 @@ function pjBarisWarna_(nama, sizeQty) {
     PJ_SIZE.map(function (s) { return '<td><input data-size="' + s + '" inputmode="numeric" placeholder="' + s + '" value="' + pjE_(sizeQty && sizeQty[s] ? sizeQty[s] : "") + '"></td>'; }).join("") +
     '<td><button type="button" class="pj-kecil pj-bahaya" aria-label="Hapus warna" onclick="this.closest(\'tr\').remove()">&times;</button></td></tr>';
 }
+/* Batal, Setujui di bawah minimum, Perpanjang, dan Jadikan order memakai kartu melayang (rjdKartu_, 15 Des 2026). Sampai v521 tiga kotak tanya
+ * peramban meminta alasan dan tanggal yyyy-mm-dd yang diketik tangan, dan Jadikan order menambah satu kotak konfirmasi. */
+function pjBaris_(no) { return (PJ_DATA && PJ_DATA.baris || []).filter(function (x) { return x.noPenawaran === no; })[0] || {}; }
+function pjSiapa_(b, no) { return '<b>' + rjdEscapeHtml_(b.namaKlien || b.idKlien || "") + '</b> &#183; ' + rjdEscapeHtml_(no) + (b.hargaTawar ? ' &#183; ' + pjRp_(b.hargaTawar) + '/pcs' : ''); }
 function pjStatusUbah(no, status) {
-  const b = (PJ_DATA && PJ_DATA.baris || []).filter(function (x) { return x.noPenawaran === no; })[0] || {};
-  let alasan = "";
-  if (status === "Batal") { alasan = window.prompt("Alasan membatalkan " + no + ":") || ""; if (!alasan.trim()) { pjPesan_("Alasan wajib diisi.", true); return; } }
-  if (status === "Disetujui" && b.perluApprover && !b.disetujuiOleh) {
-    alasan = window.prompt("Harga tawar " + pjRp_(b.hargaTawar) + " di bawah minimum " + pjRp_(b.hargaMinimum) + " (" + (b.sumberMinimum || "") + "). Hanya owner yang bisa menyetujui -- alasan:") || "";
-    if (!alasan.trim()) { pjPesan_("Alasan wajib diisi untuk harga di bawah minimum.", true); return; }
+  const b = pjBaris_(no);
+  const kirim = function (alasan) { return pjAksi_("ubahStatusPenawaran", { noPenawaran: no, status: status, alasan: alasan }, function (d) { return "Penawaran " + d.noPenawaran + " -> " + d.status + (d.disetujuiOleh ? " (disetujui " + d.disetujuiOleh + ")" : "") + "."; }); };
+  const alasan = function (contoh) { return [{ nama: "alasan", label: "Alasan", maks: 300, petunjuk: contoh }]; };
+  if (status === "Batal") {
+    rjdKartu_({ id: "pj-batal", judul: "Batalkan penawaran", siapa: pjSiapa_(b, no), isian: alasan("mis. klien memilih vendor lain"), tombol: "Batalkan penawaran", bahaya: true,
+      kirim: function (n) { return kirim(n.alasan); } });
+    return;
   }
-  pjAksi_("ubahStatusPenawaran", { noPenawaran: no, status: status, alasan: alasan.trim() }, function (d) { return "Penawaran " + d.noPenawaran + " -> " + d.status + (d.disetujuiOleh ? " (disetujui " + d.disetujuiOleh + ")" : "") + "."; });
+  if (status === "Disetujui" && b.perluApprover && !b.disetujuiOleh) {
+    rjdKartu_({ id: "pj-setuju", judul: "Setujui di bawah harga minimum", siapa: pjSiapa_(b, no),
+      ket: "Harga tawar <b>" + pjRp_(b.hargaTawar) + "</b> di bawah minimum <b>" + pjRp_(b.hargaMinimum) + "</b>" + (b.sumberMinimum ? " (" + rjdEscapeHtml_(b.sumberMinimum) + ")" : "") + ". Hanya owner yang bisa menyetujui.",
+      isian: alasan("mis. order besar, pelanggan tetap"), tombol: "Setujui", utama: true, kirim: function (n) { return kirim(n.alasan); } });
+    return;
+  }
+  kirim("");
 }
 function pjPerpanjang(no) {
-  const t = window.prompt("Berlaku sampai (yyyy-mm-dd) untuk " + no + ":") || "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.trim())) { pjPesan_("Tanggal harus yyyy-mm-dd.", true); return; }
-  pjAksi_("ubahStatusPenawaran", { noPenawaran: no, status: "Terkirim", berlakuSampai: t.trim() }, function (d) { return "Penawaran " + d.noPenawaran + " diperpanjang, status " + d.status + "."; });
+  rjdKartu_({ id: "pj-perpanjang", judul: "Perpanjang penawaran", siapa: pjSiapa_(pjBaris_(no), no), ket: "Statusnya kembali Terkirim sampai tanggal ini.",
+    isian: [{ nama: "berlakuSampai", label: "Berlaku sampai", jenis: "tanggal" }], tombol: "Perpanjang", utama: true,
+    kirim: function (n) { return pjAksi_("ubahStatusPenawaran", { noPenawaran: no, status: "Terkirim", berlakuSampai: n.berlakuSampai }, function (d) { return "Penawaran " + d.noPenawaran + " diperpanjang, status " + d.status + "."; }); } });
 }
+/** Target kirim dari penawarannya tidak ditanya lagi (sama dengan dulu); yang belum punya wajib mengisinya di kartu. */
 function pjKonversi(no) {
-  const b = (PJ_DATA && PJ_DATA.baris || []).filter(function (x) { return x.noPenawaran === no; })[0] || {};
-  let target = b.targetKirim || "";
-  if (!target) { target = window.prompt("Target tanggal kirim (yyyy-mm-dd) untuk order dari " + no + ":") || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(target.trim())) { pjPesan_("Target tanggal kirim wajib yyyy-mm-dd.", true); return; } }
-  if (!window.confirm("Jadikan " + no + " order request (Pending) untuk " + (b.namaKlien || b.idKlien) + " dengan harga " + pjRp_(b.hargaTawar) + "/pcs? Setujui Order tetap lewat halaman Order Masuk.")) return;
-  pjAksi_("konversiPenawaran", { noPenawaran: no, targetTanggalKirim: target.trim() }, function (d) {
+  const b = pjBaris_(no), ada = String(b.targetKirim || "").trim();
+  rjdKartu_({ id: "pj-konversi", judul: "Jadikan order request", siapa: pjSiapa_(b, no),
+    ket: "Order request berstatus Pending. Setujui Order tetap lewat halaman Order Masuk." + (ada ? " Target kirim <b>" + rjdEscapeHtml_(ada) + "</b>, dari penawarannya." : ""),
+    isian: ada ? [] : [{ nama: "target", label: "Target tanggal kirim", jenis: "tanggal" }], tombol: "Jadikan order", utama: true,
+    kirim: function (n) { return pjKonversiKirim_(no, ada || n.target); } });
+}
+function pjKonversiKirim_(no, target) {
+  return pjAksi_("konversiPenawaran", { noPenawaran: no, targetTanggalKirim: target }, function (d) {
     return d.sudahTercatat ? "Penawaran " + d.noPenawaran + " SUDAH jadi order " + d.idOrderRequest + " sebelumnya." : "Order request " + d.idOrderRequest + " dibuat dari " + d.noPenawaran + " (" + d.baris + " warna, harga " + pjRp_(d.harga) + "). Setujui di halaman Order Masuk.";
   });
 }

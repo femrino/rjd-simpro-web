@@ -5221,27 +5221,31 @@ function spBatalTercatat_(jenis, i) {
   if (!k) return;
   const id = k[p.kunciId];
 
-  const alasan = prompt("Batalkan catatan " + id + "?\n\n" +
-    "Barisnya TIDAK dihapus \u2014 ditandai batal dan tidak ikut dihitung, " +
-    "supaya jelas pernah ada kesalahan.\n\nAlasan pembatalan:");
-  if (alasan === null) return;
-  if (!alasan.trim()) { alert("Alasan wajib diisi."); return; }
-
-  const payload = {};
-  payload[p.kunciId] = id;
-  payload.alasan = alasan.trim();
-
-  fetch(SP_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ idToken: SP_ID_TOKEN, action: p.aksiBatal, payload: payload })
-  })
-  .then(function (r) { return r.json(); }, spTandaiJaringan_)
-  .then(function (d) {
-    if (!d || !d.success) { alert((d && d.error) || "Gagal membatalkan."); return; }
-    spMuatTercatat_(jenis);
-    p.segarkan();
-  })
-  .catch(function (e) { alert(spPesanGalat_(e, "Batalkan tercatat")); });
+  // 15 Des 2026: alasannya diminta kartu melayang (rjdKartu_, simpro-global.js), bukan kotak tanya peramban. Ditolak server = sebabnya tampil
+  // di kartu dan isiannya utuh. Tersimpan = kartunya ditutup DULU, baru daftar dimuat ulang: cacat render sesudahnya tidak tampil sebagai
+  // penolakan di kartu, tapi lewat diLuar (alert, seperti dulu).
+  rjdKartu_({ id: "sp-tercatat-batal", judul: "Batalkan catatan", siapa: '<b>' + rjdEscapeHtml_(id) + '</b>' + (p.judul ? ' &#183; ' + rjdEscapeHtml_(p.judul) : ''),
+    ket: "Barisnya tidak dihapus: ditandai batal dan tidak ikut dihitung, supaya jelas pernah ada kesalahan.",
+    isian: [{ nama: "alasan", label: "Alasan", maks: 300 }], tombol: "Batalkan catatan", bahaya: true,
+    diLuar: function (t) { alert(t); },
+    kirim: function (n) {
+      const payload = {};
+      payload[p.kunciId] = id;
+      payload.alasan = n.alasan;
+      return fetch(SP_API_URL, {
+        method: "POST",
+        body: JSON.stringify({ idToken: SP_ID_TOKEN, action: p.aksiBatal, payload: payload })
+      })
+      .then(function (r) { return r.json(); }, spTandaiJaringan_)
+      .then(function (d) {
+        if (!d || !d.success) return (d && d.error) || "Gagal membatalkan.";
+        rjdMlTutup_();
+        spMuatTercatat_(jenis);
+        p.segarkan();
+        return true;
+      })
+      .catch(function (e) { return spPesanGalat_(e, "Batalkan tercatat"); });
+    } });
 }
 
 function spRenderRiwayat() {
@@ -5410,34 +5414,39 @@ function spBatalkanCatatan(i) {
   const id = jenis === "cutting" ? k.idCutting
     : (jenis === "setoran" ? k.idSetoran : k.idDistribusi);
 
-  const alasan = prompt("Batalkan catatan " + id + "?\n\n" +
-    "Barisnya TIDAK dihapus \u2014 ditandai batal dan tidak ikut dihitung, " +
-    "supaya jelas pernah ada kesalahan.\n\nAlasan pembatalan:");
-  if (alasan === null) return;
-  if (!alasan.trim()) { alert("Alasan wajib diisi."); return; }
-
-  fetch(SP_API_URL, {
-    method: "POST",
-    body: JSON.stringify({
-      idToken: SP_ID_TOKEN,
-      action: jenis === "cutting" ? "batalkanHasilCutting"
-        : (jenis === "setoran" ? "batalkanSetoran" : "batalkanDistribusi"),
-      payload: jenis === "cutting"
-        ? { idCutting: id, alasan: alasan.trim() }
-        : (jenis === "setoran"
-          ? { idSetoran: id, alasan: alasan.trim() }
-          : { idDistribusi: id, alasan: alasan.trim() })
-    })
-  })
-  .then(function (r) { return r.json(); }, spTandaiJaringan_)
-  .then(function (h) {
-    if (!h || !h.success) { alert((h && h.error) || "Gagal membatalkan."); return; }
-    // Pembatalan mengubah angka di tab lain -- cache dikosongkan supaya sisa &
-    // total tidak menampilkan angka sebelum pembatalan.
-    spSesudahTulis_("qc");   // v312 (P7 PF-1): pembatalan menyentuh semua turunan
-    spMuatRiwayat();
-  })
-  .catch(function (e) { alert(spPesanGalat_(e, "Batalkan catatan")); });
+  // 15 Des 2026: kartu melayang, bukan kotak tanya peramban (pola sama dengan spBatalTercatat_).
+  const apa = jenis === "cutting" ? "Hasil potong" : (jenis === "setoran" ? "Setoran" : "Distribusi");
+  rjdKartu_({ id: "sp-riw-batal", judul: "Batalkan catatan", siapa: '<b>' + rjdEscapeHtml_(id) + '</b> &#183; ' + apa,
+    ket: "Barisnya tidak dihapus: ditandai batal dan tidak ikut dihitung, supaya jelas pernah ada kesalahan.",
+    isian: [{ nama: "alasan", label: "Alasan", maks: 300 }], tombol: "Batalkan catatan", bahaya: true,
+    diLuar: function (t) { alert(t); },
+    kirim: function (n) {
+      const alasan = n.alasan;
+      return fetch(SP_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          idToken: SP_ID_TOKEN,
+          action: jenis === "cutting" ? "batalkanHasilCutting"
+            : (jenis === "setoran" ? "batalkanSetoran" : "batalkanDistribusi"),
+          payload: jenis === "cutting"
+            ? { idCutting: id, alasan: alasan }
+            : (jenis === "setoran"
+              ? { idSetoran: id, alasan: alasan }
+              : { idDistribusi: id, alasan: alasan })
+        })
+      })
+      .then(function (r) { return r.json(); }, spTandaiJaringan_)
+      .then(function (h) {
+        if (!h || !h.success) return (h && h.error) || "Gagal membatalkan.";
+        rjdMlTutup_();
+        // Pembatalan mengubah angka di tab lain -- cache dikosongkan supaya sisa &
+        // total tidak menampilkan angka sebelum pembatalan.
+        spSesudahTulis_("qc");   // v312 (P7 PF-1): pembatalan menyentuh semua turunan
+        spMuatRiwayat();
+        return true;
+      })
+      .catch(function (e) { return spPesanGalat_(e, "Batalkan catatan"); });
+    } });
 }
 
 /* ============================================================
@@ -9428,24 +9437,27 @@ function spBatalGelaran(idGelaran) {
   // Konfirmasi menyebut akibatnya, bukan cuma "yakin?" — membatalkan gelaran
   // mengubah set lengkap dan rekap kain sekaligus.
   // v304 (PL-4): alasan wajib -- server (gs >= @337) menolak tanpa alasan dan mencatat siapa/kapan.
-  const alasan = prompt("Batalkan gelaran " + idGelaran + "?\n\n" +
-    "Barisnya TIDAK dihapus, cuma ditandai batal. Set lengkap dan rekap kain ikut menyesuaikan.\n\n" +
-    "Tulis alasannya (wajib):");
-  if (alasan === null) return;
-  if (!String(alasan).trim()) { alert("Alasan pembatalan wajib diisi."); return; }
-
-  fetch(SP_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ idToken: SP_ID_TOKEN, action: "batalkanGelaran",
-      payload: { idGelaran: idGelaran, alasan: String(alasan).trim() } })
-  })
-  .then(function (r) { return r.json(); }, spTandaiJaringan_)
-  .then(function (d) {
-    if (!d || !d.success) throw new Error((d && d.error) || "Gagal membatalkan.");
-    if (d.peringatan) alert(d.peringatan);
-    spMuatGelaran();
-  })
-  .catch(spGalatAlert_("Pembatalan gelaran"));
+  // 15 Des 2026: alasannya lewat kartu melayang (rjdKartu_); penolakan tampil di kartu, peringatan server tetap alert sesudah kartunya ditutup.
+  rjdKartu_({ id: "sp-gelaran-batal", judul: "Batalkan gelaran", siapa: '<b>' + rjdEscapeHtml_(idGelaran) + '</b>',
+    ket: "Barisnya tidak dihapus, hanya ditandai batal. Set lengkap dan rekap kain ikut menyesuaikan.",
+    isian: [{ nama: "alasan", label: "Alasan", maks: 300 }], tombol: "Batalkan gelaran", bahaya: true,
+    diLuar: function (t) { alert(t); },
+    kirim: function (n) {
+      return fetch(SP_API_URL, {
+        method: "POST",
+        body: JSON.stringify({ idToken: SP_ID_TOKEN, action: "batalkanGelaran",
+          payload: { idGelaran: idGelaran, alasan: n.alasan } })
+      })
+      .then(function (r) { return r.json(); }, spTandaiJaringan_)
+      .then(function (d) {
+        if (!d || !d.success) return (d && d.error) || "Gagal membatalkan.";
+        rjdMlTutup_();
+        if (d.peringatan) alert(d.peringatan);
+        spMuatGelaran();
+        return true;
+      })
+      .catch(function (e) { return spPesanGalat_(e, "Pembatalan gelaran"); });
+    } });
 }
 
 function spRenderSetLengkap_() {
@@ -12901,11 +12913,18 @@ function spBeliKirimGR_(btn) {
     else if (res) spBeliPesan_("sp-gr-pesan", "Tercatat " + res.idGR + (res.statusPOS ? " -- PO kini " + res.statusPOS : "") + ".");
     spMuatBeli_("terima", true); return res; } });
 }
+/** 15 Des 2026: alasannya lewat kartu melayang (rjdKartu_). spKirim_ dipakai banyak rute dan memberi alert sendiri bila ditolak, jadi kartunya
+ *  ditutup begitu dikirim dan jawabannya tetap seperti dulu (tombol barisnya "Membatalkan...", alert bila ditolak). */
 function spBeliBatalGR_(btn) {
-  const id = btn.dataset.id, alasan = prompt("Alasan membatalkan penerimaan " + id + " (baris pembalik akan dicatat, aslinya tetap ada):");
-  if (alasan === null) return;
-  if (!String(alasan).trim()) { alert("Alasan wajib diisi."); return; }
-  spKirim_("batalkanPenerimaan", { idGR: id, alasan: String(alasan).trim() }, { btn: btn, teksSibuk: "Membatalkan...", sukses: function (res) { spMuatBeli_("terima", true); return res; } });
+  const id = btn.dataset.id;
+  rjdKartu_({ id: "sp-gr-batal", judul: "Batalkan penerimaan", siapa: '<b>' + rjdEscapeHtml_(id) + '</b>',
+    ket: "Baris pembalik akan dicatat; penerimaan aslinya tetap ada.",
+    isian: [{ nama: "alasan", label: "Alasan", maks: 300 }], tombol: "Batalkan penerimaan", bahaya: true,
+    kirim: function (n) {
+      rjdMlTutup_();
+      spKirim_("batalkanPenerimaan", { idGR: id, alasan: n.alasan }, { btn: btn, teksSibuk: "Membatalkan...", sukses: function (res) { spMuatBeli_("terima", true); return res; } });
+      return Promise.resolve(true);
+    } });
 }
 
 /* ============================================================================
@@ -13857,8 +13876,9 @@ function spKmsKetik_(e) {
 }
 function spKmsNilai_(id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
 /** Jalankan satu aksi tulis: tombol terkunci, kunci kiriman untuk rute pembuat, muat ulang sesudah berhasil. */
+/** Jawabannya untuk kartu melayang (rjdKartu_, 15 Des 2026): true = tersimpan, teks = sebab gagal (sama dengan pesan di panel). */
 function spKmsJalan_(tombol, action, payload, kunci, suksesTeks) {
-  if (SP_KMS.mengirim) return;
+  if (SP_KMS.mengirim) return Promise.resolve("Yang tadi masih diproses, tunggu sebentar.");
   if (kunci) payload.idPermintaan = typeof rjdKunciIsian_ === "function" ? rjdKunciIsian_(kunci, payload) : String(Date.now());
   SP_KMS.mengirim = true; const lama = tombol ? tombol.textContent : ""; if (tombol) { tombol.disabled = true; tombol.textContent = "Menyimpan..."; }
   spKmsPesan_("Menyimpan...", true);
@@ -13867,11 +13887,19 @@ function spKmsJalan_(tombol, action, payload, kunci, suksesTeks) {
     SP_KMS.mengirim = false;
     spKmsPesan_(typeof suksesTeks === "function" ? suksesTeks(d) : suksesTeks, true);
     spMuatKemas_(true);
+    return true;
   }).catch(function (e) {
     if (kunci && !e.jaringan && typeof rjdKunciLepas_ === "function") rjdKunciLepas_(kunci);
     SP_KMS.mengirim = false; if (tombol) { tombol.disabled = false; tombol.textContent = lama; }
-    spKmsPesan_(e.jaringan ? "Jawaban server tidak sampai -- MUNGKIN sudah tersimpan. Tekan lagi TANPA mengubah isian: server mengenali kiriman yang sama." : "Tidak tersimpan: " + e.message, false);
+    const sebab = e.jaringan ? "Jawaban server tidak sampai -- MUNGKIN sudah tersimpan. Tekan lagi TANPA mengubah isian: server mengenali kiriman yang sama." : "Tidak tersimpan: " + e.message;
+    spKmsPesan_(sebab, false);
+    return sebab;
   });
+}
+/** Kartu alasan pembatalan packing / penerimaan / surat jalan (kotak tanya peramban sampai v521). Minimal 5 huruf, seperti dulu. */
+function spKmsKartuBatal_(o) {
+  rjdKartu_({ id: o.id, judul: o.judul, siapa: '<b>' + rjdEscapeHtml_(o.nomor) + '</b>' + (o.sebut ? ' &#183; ' + rjdEscapeHtml_(o.sebut) : ''), ket: o.ket,
+    isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 300, petunjuk: o.contoh }], tombol: o.tombol, bahaya: true, kirim: function (n) { return o.kirim(n.alasan); } });
 }
 function spKmsKlik_(e) {
   const t = e.target && e.target.closest ? e.target.closest("[data-kms-aksi]") : null; if (!t || t.disabled) return;
@@ -13987,10 +14015,8 @@ function spKmsKlik_(e) {
   }
   if (aksi === "buka-packing") { spKmsJalan_(t, "bukaPacking", { idPacking: pk }, null, function (d) { return d && d.susulanDilepas ? "Tautan ke surat jalan " + d.idPengiriman + " dilepas; packing kembali Draft. Surat jalan dan invoicenya tidak berubah." : "Packing dibuka kembali (Draft)."; }); return; }
   if (aksi === "batal-packing") {
-    const alasan = window.prompt("Alasan membatalkan packing " + pk + " (minimal 5 huruf):", "");
-    if (alasan === null) return;
-    if (String(alasan).trim().length < 5) { spKmsPesan_("Alasan batal wajib diisi (minimal 5 huruf).", false); return; }
-    spKmsJalan_(t, "batalkanPacking", { idPacking: pk, alasan: String(alasan).trim() }, null, "Packing " + pk + " dibatalkan.");
+    spKmsKartuBatal_({ id: "sp-kms-batal-packing", judul: "Batalkan packing", nomor: pk, sebut: (SP_KMS.data && SP_KMS.data.idPurchaseOrder) || "", tombol: "Batalkan packing", contoh: "mis. salah pilih PO",
+      kirim: function (alasan) { return spKmsJalan_(t, "batalkanPacking", { idPacking: pk, alasan: alasan }, null, "Packing " + pk + " dibatalkan."); } });
     return;
   }
   // 3C (butuh gs >= @452): terbit & batal surat jalan. Server menolak yang bukan pemilik/admin, packing yang bukan Ditutup, isi yang berubah
@@ -14037,19 +14063,21 @@ function spKmsKlik_(e) {
     return;
   }
   if (aksi === "batal-terima") {
-    const alasan = window.prompt("Alasan membatalkan penerimaan " + pk + " (minimal 5 huruf). Packing kembali Terbit; isi penerimaan lama tersimpan di riwayat.", "");
-    if (alasan === null) return;
-    if (String(alasan).trim().length < 5) { spKmsPesan_("Alasan batal wajib diisi (minimal 5 huruf).", false); return; }
-    spKmsJalan_(t, "batalkanPenerimaanPacking", { idPacking: pk, alasan: String(alasan).trim() }, null, function (d) {
-      return d.sudahDibatalkan ? "Penerimaan " + pk + " sudah dibatalkan sebelumnya" + (d.karungDibersihkan ? " (sisa kondisi " + d.karungDibersihkan + " karung dibersihkan)" : "") + "."
-        : "Penerimaan dibatalkan; packing kembali Terbit -- catat ulang penerimaannya, atau batalkan surat jalannya."; });
+    spKmsKartuBatal_({ id: "sp-kms-batal-terima", judul: "Batalkan penerimaan", nomor: pk, sebut: dt.packing.idPengiriman || "", tombol: "Batalkan penerimaan", contoh: "mis. salah catat kondisi karung",
+      ket: "Packing kembali Terbit; isi penerimaan lama tersimpan di riwayat.",
+      kirim: function (alasan) {
+        return spKmsJalan_(t, "batalkanPenerimaanPacking", { idPacking: pk, alasan: alasan }, null, function (d) {
+          return d.sudahDibatalkan ? "Penerimaan " + pk + " sudah dibatalkan sebelumnya" + (d.karungDibersihkan ? " (sisa kondisi " + d.karungDibersihkan + " karung dibersihkan)" : "") + "."
+            : "Penerimaan dibatalkan; packing kembali Terbit -- catat ulang penerimaannya, atau batalkan surat jalannya."; });
+      } });
     return;
   }
   if (aksi === "batal-sj") {
-    const alasan = window.prompt("Alasan membatalkan surat jalan " + id + " (minimal 5 huruf). Nomornya tidak dipakai ulang; packing kembali Ditutup.", "");
-    if (alasan === null) return;
-    if (String(alasan).trim().length < 5) { spKmsPesan_("Alasan batal wajib diisi (minimal 5 huruf).", false); return; }
-    spKmsJalan_(t, "batalkanSJ", { idPengiriman: id, alasan: String(alasan).trim() }, null, function (d) {
-      return "Surat jalan " + d.idPengiriman + (d.sudahBatal ? " sudah dibatalkan sebelumnya" : " dibatalkan") + (d.packingKembali ? "; packing kembali Ditutup." : "."); });
+    spKmsKartuBatal_({ id: "sp-kms-batal-sj", judul: "Batalkan surat jalan", nomor: id, sebut: pk, tombol: "Batalkan surat jalan", contoh: "mis. salah tanggal kirim",
+      ket: "Nomornya tidak dipakai ulang; packing kembali Ditutup.",
+      kirim: function (alasan) {
+        return spKmsJalan_(t, "batalkanSJ", { idPengiriman: id, alasan: alasan }, null, function (d) {
+          return "Surat jalan " + d.idPengiriman + (d.sudahBatal ? " sudah dibatalkan sebelumnya" : " dibatalkan") + (d.packingKembali ? "; packing kembali Ditutup." : "."); });
+      } });
   }
 }

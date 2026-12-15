@@ -258,8 +258,7 @@
 .up-slip-tabel td, .up-slip-tabel th { word-break: normal; overflow-wrap: normal; }
 .up-slip-tabel td.up-slip-aksi, .up-slip-tabel td.up-slip-aksi button { white-space: nowrap; }
 
-.up-slip-edit input { width: 96px; padding: 5px 7px; border: 1px solid var(--line, #E5E0D6); border-radius: 7px; font-size: 13px; font-family: inherit; }
-.up-slip-edit input.up-slip-ket { width: 160px; margin-top: 4px; }
+/* (.up-slip-edit input, .up-slip-ket: kotak Ubah slip di baris tabel, dihapus 15 Des 2026 -- Ubah slip draf sekarang kartu melayang rjdKartu_) */
 .up-slip-batal td { color: var(--ink-soft, #5F6B7A); text-decoration: line-through; }
 .up-slip-batal td.up-slip-aksi, .up-slip-batal td.up-slip-st { text-decoration: none; }
 .up-slip-dibayar td.up-slip-st { color: #1D6B3A; font-weight: 700; }
@@ -386,13 +385,7 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 .up-kg-nom-baris { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 13px; }
 .up-kg-nom-isi { flex: 1 1 260px; min-width: 0; }
 .up-kg-nom-jumlah { margin-left: 6px; }
-.up-kg-nom-form label.up-kg-nom-alasan { flex: 1 1 240px; }
-.up-kg-nom-form label.up-kg-nom-alasan input { width: 100%; box-sizing: border-box; }
-.up-kg-nom-form #up-kg-nom-jumlah { width: 130px; }
-/* label ikut dibatasi: tanpa itu label selebar ISI select-nya (nama terpanjang), dan max-width select terhadap label tidak membatasi apa pun
-   -- terukur 325 px di dalam blok 320 px pada layar 390 px */
-.up-kg-nom-form label { max-width: 100%; min-width: 0; }
-.up-kg-nom-form select { max-width: 100%; min-width: 0; }
+/* (.up-kg-nom-form ...: form nominasi sebaris, dihapus 15 Des 2026 -- formnya sekarang kartu melayang rjdKartu_, selebar kartunya) */
 /* (0,2,1): harus menang atas .up-kg-rinci b (0,1,1) yang letaknya DI BAWAH aturan ini -- versi satu kelas kalah urutan dan sisa negatif tampil sewarna */
 .up-kg-rinci .up-kg-nom-lebih b { color: #A33A2B; }
 .up-kg-rinci { font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }

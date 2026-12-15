@@ -2086,3 +2086,50 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
   .rjd-tabkartu { position: static; margin: 0 0 8px; padding: 0; border: 0; background: none; box-shadow: none; }
   .rjd-tabkartu-deret { display: none !important; }
 }
+
+/* ==========================================================================
+   KARTU MELAYANG BERSAMA (rjdKartu_ di simpro-global.js, 15 Des 2026): kotak tanya dan form kecil di Upah, Kalkulator, Produksi, Invoice, dan
+   Pengiriman. Kembaran #ks-kb-ml di simpro-kas.css (v517): ukuran, letak, tombol, dan bilah pesannya sama, supaya kartu di halaman mana pun
+   terasa sama. Di HP menempel di atas layar, jadi papan ketik tidak menutupi tombolnya; di laptop 10vh dari atas. Isinya yang bergulir,
+   tombolnya menempel di bawah. Kotak isiannya memakai .rjd-beli-form (16 px: lantai zoom iOS).
+   ========================================================================== */
+#rjd-ml { box-sizing: border-box; width: min(480px, calc(100vw - 24px)); max-width: none; max-height: calc(var(--tinggi, 100vh) - 24px); margin: 12px auto auto; padding: 0;
+  border: 1px solid var(--line, #E5E0D6); border-radius: 16px; overflow: hidden; background: #fff; color: var(--ink, #17212F); font-family: 'Public Sans', sans-serif;
+  text-align: left; box-shadow: 0 18px 50px rgba(15, 22, 35, .28); }
+#rjd-ml[open] { display: flex; flex-direction: column; }
+#rjd-ml::backdrop { background: rgba(15, 22, 35, .42); }
+.rjd-ml-isi { flex: 0 1 auto; min-height: 0; margin: 0; padding: 16px 16px 0; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 8px 0 78px; }   /* 78 = tombol yang menempel di bawah: kotak yang difokus tidak bersembunyi di baliknya */
+.rjd-ml-judul { margin: 0 40px 12px 0; font-family: 'Archivo', sans-serif; font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--navy, #172134); }
+.rjd-ml-siapa { margin: -6px 0 12px; font-size: 13px; line-height: 1.5; color: var(--ink-soft, #6B7280); overflow-wrap: anywhere; }
+.rjd-ml-siapa b { font-weight: 600; color: var(--ink, #172134); }
+.rjd-ml-ket { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--ink-soft, #6B7280); }
+.rjd-ml-ket b { color: var(--ink, #172134); }
+/* (1,1,0): di bawah 641 px .rjd-beli-form jadi satu kolom; di kartu dua kolom tetap, kotak tanpa .rjd-ml-separuh selebar kartu */
+#rjd-ml .rjd-beli-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 12px; margin: 0 0 12px; }
+#rjd-ml .rjd-beli-field:not(.rjd-ml-separuh) { grid-column: 1 / -1; }
+#rjd-ml .rjd-beli-field :is(input, select) { min-height: 42px; }
+#rjd-ml input[type=date] { min-width: 0; }
+@supports (-webkit-touch-callout: none) {   /* Safari iPhone: kotak tanggal tidak melewati kolomnya (sama dengan v521 di Kas) */
+  #rjd-ml input[type=date] { -webkit-appearance: none; appearance: none; }
+  #rjd-ml input[type=date]::-webkit-date-and-time-value { text-align: left; }
+}
+.rjd-ml-aksi { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: nowrap; gap: 8px 12px; margin: 0 -16px; padding: 10px 16px 16px; background: #fff; }
+.rjd-ml-btn { flex: 1 1 auto; min-height: 44px; margin: 0; padding: 8px 14px; border: 1px solid var(--navy-soft, #2A3754); border-radius: 9px; background: #fff; color: var(--navy, #172134);
+  box-shadow: 0 1px 2px rgba(23, 33, 52, .16); font-family: 'Public Sans', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.2; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.rjd-ml-btn:first-child { flex-grow: 2; }
+.rjd-ml-btn.rjd-ml-btn-utama { border-color: var(--navy, #172134); background: var(--navy, #172134); color: #fff; }
+.rjd-ml-btn.rjd-ml-btn-bahaya { border-color: #8f2c22; color: #8f2c22; }
+.rjd-ml-btn:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) {
+  .rjd-ml-btn:not(:disabled):hover { background: #EEF1F6; border-color: var(--navy, #172134); }
+  .rjd-ml-btn.rjd-ml-btn-utama:not(:disabled):hover { background: var(--navy-soft, #2A3754); border-color: var(--navy-soft, #2A3754); }
+  .rjd-ml-btn.rjd-ml-btn-bahaya:not(:disabled):hover { background: #FBEFEC; border-color: #8f2c22; }
+  .rjd-ml-x:hover { background: var(--cream, #F9F7F2); color: var(--ink, #172134); }
+}
+#rjd-ml-pesan { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--line, #E5E0D6); background: #F2F5FA; font-size: 13px; line-height: 1.5; }
+#rjd-ml-pesan[hidden] { display: none; }
+#rjd-ml-pesan.rjd-ml-galat { background: #FBEFEC; color: #8f2c22; }
+.rjd-ml-x { position: absolute; top: 6px; right: 6px; z-index: 3; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; box-shadow: none;
+  color: var(--ink-soft, #6B7280); font: 400 24px/1 'Public Sans', sans-serif; cursor: pointer; }
+@media (min-width: 761px) { #rjd-ml { margin-top: 10vh; max-height: calc(var(--tinggi, 100vh) - 12vh); } }
+@media print { #rjd-ml { display: none !important; } }
