@@ -102,7 +102,7 @@ function krMulaiIsi_() {
     if(el) el.classList.remove("hidden");
   });
   window.KR_DAFTAR = null;
-  krUmPasang_(); krUmSegarkan_();   // masuk lagi: daftar milik orang sebelumnya tidak dipakai
+  krSusun_(); krUmSegarkan_();   // masuk lagi: daftar milik orang sebelumnya tidak dipakai
   krMuat();
 
   // ============================================================
@@ -183,14 +183,14 @@ var KR_MASUK_PERTAMA = true;
 function krMasuk_() {
   if (typeof rjdMasuk_ !== "function") return;
   var a = document.getElementById("kr-isi"); if (!a) return;
-  // Tabel #kr-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan tabel form yang sedang diisi tidak boleh ikut bergerak.
-  rjdMasuk_(a, { kartu: "#kr-ringkas > .kr-kartu", blok: (KR_MASUK_PERTAMA ? ".kr-tabs, .kr-alat, " : "") + "#kr-tabel .kr-tabelwrap" }); KR_MASUK_PERTAMA = false;
+  // Isi #kr-tabel saja: daftar juga dimuat ulang di latar sesudah menyimpan, dan tabel form yang sedang diisi tidak boleh ikut bergerak.
+  rjdMasuk_(a, { kartu: "#kr-ringkas > .kr-kartu", blok: (KR_MASUK_PERTAMA ? ".rjd-tabkartu, .kr-alat, " : "") + "#kr-tabel > .kx-kel" }); KR_MASUK_PERTAMA = false;
 }
 /* pindah tab: isi tab yang DIBUKA masuk (kartu form, ringkasan, tabel beserta barisnya). Hanya kalau tabnya memang berganti. */
 function krMasukTab_(tab) {
   if (typeof rjdMasuk_ !== "function") return;
   var p = document.getElementById("kr-panel-" + tab); if (!p) return;
-  rjdMasuk_(p, { kartu: "#kr-ringkas > .kr-kartu", blok: ".kr-alat, .kr-tabelwrap, .kr-buat-card", baris: ".kr-tabelwrap > table > tbody > tr:not(.kr-rincian)" });
+  rjdMasuk_(p, { kartu: "#kr-ringkas > .kr-kartu", blok: ".kr-alat, .kx-kel, .kr-buat-card, .kr-buat-ringkas, .kx-bawah", baris: ".kx-daftar > tbody > tr:not(.kr-rincian)" });
 }
 var KR_BARIS_MASUK = false;
 /* 13 Des 2026 -- DAFTAR SESUDAH MENYIMPAN. Aturan dan alasannya sama dengan blok bernama sama di simpro-invoice.js: menyimpan (atau MUNGKIN
@@ -207,30 +207,31 @@ function krDaftarBerubah_(){
   if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   if(!KR_ID_TOKEN) return;   // Keluar ditekan selagi menyimpan: daftarnya dimuat saat masuk lagi
   krMuat();
-  krRender();
+  krRender(); krCariPO();
 }
 function krBelumAdaHtml_(){
   if(!KR_MUAT_GALAT) return '<p class="kr-buat-info">Memuat ulang status kirim...</p>';
-  return '<p style="font-size:12.5px;color:var(--thread)">' + rjdEscapeHtml_(KR_MUAT_GALAT) +
+  return '<p class="kr-buat-galat">' + rjdEscapeHtml_(KR_MUAT_GALAT) +
     (document.querySelector("#kr-ringkas .kr-kartu") ? '<br/>Angka ringkasan di atas belum diperbarui.' : '') + '</p>' +
-    '<button type="button" class="rjd-btn" onclick="krRefresh()">Coba lagi</button>';
+    '<button type="button" class="kx-btn" onclick="krRefresh()">Coba lagi</button>';
 }
 function krMuatGagal_(urut, sebab){
   if(urut !== KR_MUAT_URUT) return;
   krShow("kr-isi");
   KR_MUAT_GALAT = sebab;   // dicatat juga kalau snapshot yang tetap tampil: daftar yang belum ada tidak boleh berkata "memuat" terus
+  krSusun_(); krCariPO();
   if(krGagalDenganSnapshot_()) return;
   document.getElementById("kr-tabel").innerHTML = krBelumAdaHtml_();
 }
 function krMuat(){
   var masuk = true;
-  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false; return; }
+  if(window.KR_DAFTAR && KR_SUDAH_SEGAR){ KR_BARIS_MASUK = masuk; krRender(); krCariPO(); if (masuk) krMasuk_(); masuk = false; return; }
   if(!KR_SUDAH_SEGAR && typeof rjdSnapshotBaca_ === "function"){
     const snap = rjdSnapshotBaca_("pengiriman_daftar", 3 * 24 * 60);
     if(snap && Array.isArray(snap.data)){
       window.KR_DAFTAR = snap.data;
       krShow("kr-isi");
-      KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false;
+      KR_BARIS_MASUK = masuk; krRender(); krCariPO(); if (masuk) krMasuk_(); masuk = false;
       if(typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("kr-tabel", snap.waktu);
       KR_SNAP_WAKTU = snap.waktu;
     }
@@ -252,7 +253,7 @@ function krMuat(){
     KR_SUDAH_SEGAR = true;
     KR_SNAP_WAKTU = null;
     if(typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("pengiriman_daftar", window.KR_DAFTAR);
-    KR_BARIS_MASUK = masuk; krRender(); if (masuk) krMasuk_(); masuk = false;
+    KR_BARIS_MASUK = masuk; krRender(); krCariPO(); if (masuk) krMasuk_(); masuk = false;
     if(typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("kr-tabel");
   })
   .catch(function(){ krMuatGagal_(urut, "Gagal menghubungi server."); });
@@ -283,144 +284,220 @@ function krRefresh(){
   setTimeout(function(){ if(ikon) ikon.classList.remove("spinning"); }, 1200);
 }
 
+/* ============================================================================================================================
+ * TAMPILAN HALAMAN (15 Des 2026, pratinjau disetujui Femri: "Ya, bangun semuanya kecuali nomor 3")
+ * ============================================================================================================================
+ * Awalan kx = bagian tampilan; yang menghitung, memeriksa, dan mengirim tetap kr / krUm. Yang diubah dan kenapa:
+ *   - Ordernya dikelompokkan menurut STATUS PO, bukan satu tabel: dari 121 order "belum selesai kirim" hanya 10 yang masih berjalan, sisanya
+ *     PO yang sudah ditutup atau dibatalkan (sensus 15 Des 2026). Yang dibatalkan tidak dihitung "belum dikirim". Ini pembagian di LAYAR:
+ *     jawaban server tidak berubah.
+ *   - Di HP tabelnya jadi daftar (CSS), jadi tidak ada lagi tabel 840 px yang harus digeser.
+ *   - Pemilih order langsung memperlihatkan order berjalan; rincian order punya tombol "Buat surat jalan".
+ *   - Nomor 3 yang TIDAK dibangun: tombol "Isi semua" per warna. Jumlahnya tetap diketik sendiri.
+ * Markup template Blogger tidak diubah: krSusun_ menata ulang elemennya, id-nya tetap.
+ * NISAN: tabel sembilan kolom .kr-tabel beserta .kr-tabelwrap, .kr-bar, .kr-status, kartu .kr-kartu-angka, dan krSetAngka_ / krBtjKecil_ dihapus.
+ * ============================================================================================================================ */
+const KX_TAMPIL = 30;   // baris per kelompok sebelum "Tampilkan semua"
+/** buka / semua = kelompok yang dibuka / ditampilkan penuh; rinci = order yang rinciannya terbuka (bertahan saat digambar ulang); tampil = order per baris. */
+const KX = { buka: {}, semua: {}, rinci: {}, tampil: [], label: {} };
+const KX_IKON = {
+  cari: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>',
+  saring: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
+  bawah: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  tambah: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+};
+function kxE(t) { return rjdEscapeHtml_(t == null ? "" : String(t)); }
+function kxN(n) { return Number(n || 0).toLocaleString("id-ID"); }
+function kxTgl(iso) { return /^\d{4}-\d{2}-\d{2}/.test(iso || "") ? krUmTgl_(String(iso).slice(0, 10)) : ""; }
+/** "261118/Alana Tunic" -> nomor dan namanya. */
+function kxPisah(id) { id = String(id || ""); const g = id.indexOf("/"); return g === -1 ? { no: id, nama: "" } : { no: id.slice(0, g), nama: id.slice(g + 1).trim() }; }
+
+/* ---------- kelompok & saringan ---------- */
+/** Tidak ada lagi yang ditunggu: barangnya terkirim semua DAN BTJ-nya ikut. BTJ yang belum ikut surat jalan = belum selesai. */
+function kxBeres(p) { return p.statusKirim === "Selesai" && !(p.btj && p.btj.sisa > 0); }
+function kxKelompok(p) {
+  if (kxBeres(p)) return "beres";
+  return dbStatusPOBatal_(p.statusPO) ? "batal" : /^selesai$/i.test(String(p.statusPO || "").trim()) ? "tutup" : "jalan";   // simpro-global.js; sama dengan statusPoDibatalkan_ di server
+}
+const KX_KELOMPOK = [
+  ["jalan", "Masih berjalan", ""],
+  ["tutup", "PO sudah Selesai, kirimannya tercatat kurang", "Produksinya sudah ditutup, tapi jumlah di surat jalan belum sama dengan jumlah order. Bisa memang kurang kirim, bisa surat jalannya belum dicatat."],
+  ["batal", "PO dibatalkan", "Tidak ditunggu lagi, jadi tidak dihitung sebagai belum dikirim."],
+  ["beres", "Sudah terkirim semua", ""]
+];
+const KX_SARING = [["belum", "Belum selesai"], ["telat", "Lewat deadline"], ["Belum kirim", "Belum dikirim sama sekali"], ["Sebagian", "Terkirim sebagian"], ["Selesai", "Sudah terkirim semua"], ["", "Semua order"]];
+function kxCocok(p, f) {
+  if (f === "belum") return !kxBeres(p);
+  if (f === "telat") return !!p.telatHari && kxKelompok(p) === "jalan";   // PO yang sudah ditutup atau dibatalkan tidak mengejar deadline lagi
+  return !f || p.statusKirim === f;
+}
+
+/* ---------- menata markup template (sekali; aman dipanggil berulang) ---------- */
+function krSusun_() {
+  krUmPasang_();
+  const tab = document.querySelector("#kr-isi .kr-tabs");
+  if (tab && !tab.classList.contains("rjd-tabkartu-deret")) {   // kartu tab bersama, sama dengan Kas, Upah, dan Produksi
+    const k = document.createElement("div"); k.className = "rjd-tabkartu"; tab.parentNode.insertBefore(k, tab); k.appendChild(tab); tab.classList.add("rjd-tabkartu-deret");
+  }
+  kxBilah("kr-cari", "kr-status", "kr-sr-tombol", "Cari order, No SO, atau klien", KX_SARING, function (f) {
+    return (Array.isArray(window.KR_DAFTAR) ? window.KR_DAFTAR : []).filter(function (p) { return kxCocok(p, f); }).length;
+  });
+  kxBilah("kr-um-cari", "kr-um-status", "kr-um-sr-tombol", "Cari penerima, barang, atau PO", [["", "Semua"], ["belum", "Belum kembali"], ["batal", "Dibatalkan"]], function (f) {
+    return ((KR_UM.data && KR_UM.data.daftar) || []).filter(function (o) { return krUmCocok_(o, f); }).length;
+  });
+  kxSusunForm_();
+}
+/** Kotak cari + tombol saringan yang membuka kartu pilihan. <select> template tetap sumber keadaannya, hanya tidak ditampilkan. */
+function kxBilah(idCari, idPilih, idTombol, petunjuk, pilihan, hitung) {
+  const inp = document.getElementById(idCari), sel = document.getElementById(idPilih);
+  if (!inp || !sel || document.getElementById(idTombol)) return;
+  const wadah = inp.parentNode, c = document.createElement("div"), b = document.createElement("button"), k = document.createElement("div");
+  wadah.classList.add("kx-alat");
+  c.className = "kx-cari"; c.innerHTML = KX_IKON.cari; wadah.insertBefore(c, inp); c.appendChild(inp);
+  inp.type = "search"; inp.placeholder = petunjuk; inp.setAttribute("aria-label", petunjuk);
+  sel.hidden = true;
+  b.type = "button"; b.id = idTombol; b.className = "kx-sr-tombol"; b.setAttribute("aria-expanded", "false"); c.after(b);
+  k.className = "kx-sr-kartu"; k.hidden = true; k.setAttribute("role", "group"); k.setAttribute("aria-label", "Saring daftar"); b.after(k);
+  const tutup = function () { k.hidden = true; wadah.classList.remove("buka"); b.setAttribute("aria-expanded", "false"); };
+  const label = function () {
+    const p = pilihan.filter(function (x) { return x[0] === sel.value; })[0] || pilihan[0];
+    b.innerHTML = KX_IKON.saring + "<span>" + kxE(p[1]) + "</span>" + KX_IKON.bawah; b.classList.toggle("ada", sel.value !== pilihan[0][0]);
+  };
+  b.addEventListener("click", function () {
+    if (!k.hidden) { tutup(); return; }
+    k.innerHTML = pilihan.map(function (x) { return '<button type="button" data-v="' + kxE(x[0]) + '" aria-pressed="' + (sel.value === x[0]) + '"><span>' + kxE(x[1]) + '</span><b>' + kxN(hitung(x[0])) + '</b></button>'; }).join("");
+    k.hidden = false; wadah.classList.add("buka"); b.setAttribute("aria-expanded", "true");
+  });
+  k.addEventListener("click", function (e) { const t = e.target.closest("[data-v]"); if (!t) return; tutup(); kxSaring(idPilih, t.dataset.v); b.focus({ preventScroll: true }); });
+  wadah.addEventListener("keydown", function (e) { if (e.key === "Escape" && !k.hidden) { tutup(); b.focus({ preventScroll: true }); } });
+  wadah.addEventListener("click", function (e) { if (e.target === wadah) tutup(); });   // klik di luar kartu jatuh ke alasnya: ::before milik wadah
+  KX.label[idPilih] = label; label();
+}
+/** Pindah saringan lewat <select>-nya: pendengar change yang lama (template & krUmPasang_) yang menggambar ulang. */
+function kxSaring(idPilih, v) { const s = document.getElementById(idPilih); s.value = v; s.dispatchEvent(new Event("change")); }
+
+/* ---------- Status Kirim ---------- */
+function kxPilihTelat() {
+  kxSaring("kr-status", document.getElementById("kr-status").value === "telat" ? "belum" : "telat");
+  const b = document.getElementById("kx-telat"); if (b) b.focus({ preventScroll: true });   // ringkasannya digambar ulang: fokusnya dikembalikan
+}
+function kxSatuan(n, sat) { return '<b>' + kxN(n) + '</b> <small>' + sat + '</small>'; }
+/** PO ber-set (12 Des 2026, MCONX A32): dibaca dalam SET, pcs di baris kecilnya. Sisa NEGATIF = terkirim melebihi order: ditulis "lebih", bukan seperti
+ *  sisa biasa. */
+function kxSisa(p) {
+  const n = p.set ? p.set.sisa : p.sisa, sat = p.set ? "set" : "pcs";
+  if (!n && !p.sisa) return '<b class="kx-nol">-</b>';
+  const lebih = n < 0 || (!n && p.sisa < 0);
+  return (lebih ? '<small>lebih </small>' : '') + kxSatuan(Math.abs(n), sat) + (p.set ? '<i>' + kxN(Math.abs(p.sisa)) + ' pcs</i>' : '');
+}
+/** [tulisan, kelas, tanggal]. Merah hanya untuk order yang masih berjalan; yang sudah ditutup cukup tanggalnya. */
+function kxTenggat(p, kel) {
+  const tgl = kxTgl(p.deadlineIso) || String(p.deadline || "");
+  if (!tgl) return ["tanpa deadline", "redup", ""];
+  if (kel !== "jalan") return [tgl, "redup", ""];
+  if (p.telatHari) return ["telat " + p.telatHari + " hari", "telat", tgl];
+  const h = p.deadlineIso ? Math.round((new Date(p.deadlineIso + "T00:00:00+07:00") - new Date(krUmHariIni_() + "T00:00:00+07:00")) / 86400000) : -1;
+  if (h < 0) return [tgl, "redup", ""];   // lewat tapi tidak telat: barangnya sudah terkirim, tinggal BTJ
+  return [h === 0 ? "hari ini" : h === 1 ? "besok" : h + " hari lagi", h <= 7 ? "dekat" : "", tgl];
+}
+function kxBaris(p, kel) {
+  const i = KX.tampil.push(p) - 1, x = kxPisah(p.idPurchaseOrder), t = kxTenggat(p, kel), buka = !!KX.rinci[p.idPurchaseOrder];
+  // .kr-nomor + .kr-nama dibaca kotak Cari (rjdCariBarisTabel_, simpro-global.js) untuk menemukan barisnya; rinciannya digambar sejak awal karena
+  // kotak itu membukanya langsung, tidak lewat krToggleRincian.
+  return '<tr class="kr-baris" onclick="krToggleRincian(' + i + ')">' +
+      '<td class="kx-po">' + (x.nama ? '<b class="kr-nama">' + kxE(x.nama) + '</b><span class="kr-nomor">' + kxE(x.no) + '</span>' : '<b class="kr-nomor">' + kxE(x.no) + '</b>') + '</td>' +
+      '<td class="kx-klien"><span class="kx-hp">' + (x.nama ? kxE(x.no) + ' · ' : '') + '</span>' + kxE(p.namaKlien) + '</td>' +
+      '<td class="kx-maju"><div class="kx-batang"><i style="width:' + (Number(p.persen) || 0) + '%"></i></div><span>' +
+          (p.set ? kxN(p.set.terkirim) + ' dari ' + kxN(p.set.order) + ' set' : kxN(p.terkirim) + ' dari ' + kxN(p.qtyOrder) + ' pcs') + (p.btj && p.btj.terkirim ? ' + ' + kxN(p.btj.terkirim) + ' BTJ' : '') + '</span>' +
+        (p.btj && p.btj.sisa > 0 ? '<span class="kx-tanda">BTJ ' + kxN(p.btj.sisa) + ' pcs belum dikirim</span>' : '') + '</td>' +
+      '<td class="kx-sisa">' + kxSisa(p) + '</td>' +
+      '<td class="kx-dl ' + t[1] + '"><b>' + kxE(t[0]) + '</b>' + (t[2] ? '<span>' + kxE(t[2]) + '</span>' : '') + '</td>' +
+      '<td class="kr-panah"><button type="button" aria-expanded="' + buka + '" aria-controls="kr-rincian-' + i + '" aria-label="Rincian ' + kxE(p.idPurchaseOrder) + '">' + KX_IKON.bawah + '</button></td>' +
+    '</tr><tr class="kr-rincian' + (buka ? '' : ' hidden') + '" id="kr-rincian-' + i + '"><td colspan="6">' + krRincianHtml_(p) + '</td></tr>';
+}
+function kxTabel(daftar, kel, masuk) {
+  const semua = KX.semua[kel] || daftar.length <= KX_TAMPIL + 5;
+  return '<table class="kx-daftar' + (masuk ? ' rjd-baris-masuk' : '') + '"><thead><tr><th>Order</th><th>Klien</th><th>Terkirim</th><th class="kan">Sisa</th><th>Deadline</th><th><span class="kx-sr">Rincian</span></th></tr></thead><tbody>' +
+    (semua ? daftar : daftar.slice(0, KX_TAMPIL)).map(function (p) { return kxBaris(p, kel); }).join("") + '</tbody></table>' +
+    (semua ? '' : '<button type="button" class="kx-lagi" onclick="KX.semua.' + kel + '=true;krRender()">Tampilkan semua (' + daftar.length + ')</button>');
+}
 /**
- * Saring + render. Default filter "Belum selesai" -- halaman ini dibuka untuk
- * mencari yang KURANG, bukan untuk melihat semuanya. Menampilkan seluruh 227
- * order sebagai tampilan awal justru mengubur yang penting.
+ * Saring + render. Saringan awal "Belum selesai" -- halaman ini dibuka untuk mencari yang KURANG, bukan untuk melihat semuanya.
+ * Kelompok selain "Masih berjalan" terlipat; mencari membuka semuanya, supaya hasilnya tidak bersembunyi di kelompok yang terlipat.
  */
 function krRender(){
+  krSusun_();
   const wadah = document.getElementById("kr-tabel");
   if(!wadah) return;
   const barisMasuk = KR_BARIS_MASUK; KR_BARIS_MASUK = false;
-  const semua = window.KR_DAFTAR || [];
-  const cari = (document.getElementById("kr-cari").value || "").trim().toLowerCase();
-  const fStatus = document.getElementById("kr-status").value;
+  if(KX.label["kr-status"]) KX.label["kr-status"]();   // kotak Cari mengisi <select>-nya tanpa peristiwa change
   if(!Array.isArray(window.KR_DAFTAR)){ wadah.innerHTML = krBelumAdaHtml_(); return; }
-
-  const hasil = semua.filter(function(p){
-    if(fStatus === "belum" && p.statusKirim === "Selesai" && !(p.btj && p.btj.sisa > 0)) return false;   // BTJ yang belum ikut surat jalan = belum selesai
-    if(fStatus === "telat" && !p.telatHari) return false;
-    if(fStatus && fStatus !== "belum" && fStatus !== "telat" && p.statusKirim !== fStatus) return false;
-    if(!cari) return true;
-    return [p.idPurchaseOrder, p.noSO, p.namaKlien].join(" ").toLowerCase().indexOf(cari) !== -1;
+  const q = (document.getElementById("kr-cari").value || "").trim().toLowerCase(), f = document.getElementById("kr-status").value;
+  const per = { jalan: [], tutup: [], batal: [], beres: [] }, isi = { jalan: [], tutup: [], batal: [], beres: [] };
+  window.KR_DAFTAR.forEach(function(p){
+    const k = kxKelompok(p); per[k].push(p);
+    if(kxCocok(p, f) && (!q || [p.idPurchaseOrder, p.noSO, p.namaKlien].join(" ").toLowerCase().indexOf(q) !== -1)) isi[k].push(p);
   });
 
-  // Ringkasan di atas tabel -- angka yang paling sering ditanyakan.
-  let totalSisa = 0, jumlahTelat = 0;
-  semua.forEach(function(p){
-    if(p.statusKirim !== "Selesai" && p.sisa > 0) totalSisa += p.sisa;
-    if(p.telatHari) jumlahTelat++;
-  });
-  document.getElementById("kr-ringkas").innerHTML =
-    '<div class="kr-kartu"><div class="kr-kartu-angka">' + hasil.length + '</div><div class="kr-kartu-label">order tampil</div></div>' +
-    '<div class="kr-kartu"><div class="kr-kartu-angka">' + totalSisa.toLocaleString("id-ID") + '</div><div class="kr-kartu-label">pcs belum dikirim</div></div>' +
-    '<div class="kr-kartu' + (jumlahTelat ? ' bahaya' : '') + '"><div class="kr-kartu-angka">' + jumlahTelat + '</div><div class="kr-kartu-label">lewat deadline</div></div>';
+  // Ringkasan: dari SELURUH daftar, tidak ikut saringan dan kotak cari.
+  const pcs = function(a){ return a.reduce(function(s, p){ return s + Math.max(0, p.sisa || 0); }, 0); }, telat = per.jalan.filter(function(p){ return p.telatHari; }).length;
+  const sel = function(n, judul, ket, atribut){   // nol = tidak ada yang dibuka, jadi bukan tombol
+    const t = '<span>' + judul + '</span><b>' + kxN(n) + ' <small>order</small></b><i>' + ket + '</i>';
+    return n || f === "telat" && atribut.indexOf("kx-telat") !== -1 ? '<button type="button" class="kx-sel" ' + atribut + '>' + t + '</button>' : '<div class="kx-sel">' + t + '</div>';
+  };
+  document.getElementById("kr-ringkas").innerHTML = '<div class="kr-kartu">' +
+    '<div class="kx-sel utama"><span>Belum dikirim</span><b>' + kxN(pcs(per.jalan)) + ' <small>pcs</small></b><i>' + per.jalan.length + ' order berjalan</i></div>' +
+    sel(telat, "Lewat deadline", f === "telat" ? "Tampilkan semua lagi" : telat ? "Lihat ordernya" : "Tidak ada", 'id="kx-telat" aria-pressed="' + (f === "telat") + '" onclick="kxPilihTelat()"') +
+    sel(per.tutup.length, "Perlu dicocokkan", "PO sudah Selesai", 'onclick="kxLoncat(\'tutup\')"') + '</div>';
 
-  if(!hasil.length){
-    wadah.innerHTML = '<p style="font-size:12.5px;color:var(--ink-soft)">Tidak ada order yang cocok dengan filter.</p>';
-    return;
-  }
-
+  KX.tampil = [];
+  const ada = KX_KELOMPOK.filter(function(k){ return isi[k[0]].length; });
   wadah.innerHTML =
-    (window.KR_SET_GALAT ? '<p class="kr-set-galat">' + rjdEscapeHtml_(window.KR_SET_GALAT) + ' &#8212; PO ber-set ditampilkan per potong.</p>' : '') +
-    '<div class="kr-tabelwrap' + (barisMasuk ? ' rjd-baris-masuk' : '') + '"><table class="kr-tabel"><thead><tr>' +
-      '<th>PO</th><th>Klien</th><th class="num">Order</th><th class="num">Terkirim</th>' +
-      '<th class="num">Sisa</th><th>Progres</th><th>Deadline</th><th>Status</th><th/>' +
-    '</tr></thead><tbody>' +
-    hasil.map(function(p, i){
-      const nomor = String(p.idPurchaseOrder || "");
-      const garis = nomor.indexOf("/");
-      const no = garis === -1 ? nomor : nomor.slice(0, garis);
-      const nama = garis === -1 ? "" : nomor.slice(garis + 1).trim();
-      const kelasStatus = p.statusKirim === "Selesai" ? "ok"
-        : (p.statusKirim === "Sebagian" ? "sebagian" : "belum");
-      return '<tr class="kr-baris" onclick="krToggleRincian(' + i + ')">' +
-        '<td><b class="kr-nomor">' + rjdEscapeHtml_(no) + '</b>' +
-          (nama ? '<div class="kr-nama">' + rjdEscapeHtml_(nama) + '</div>' : '') + '</td>' +
-        '<td class="kr-klien">' + rjdEscapeHtml_(p.namaKlien) + '</td>' +
-        // 12 Des 2026 (Femri, MCONX A32; butuh gs set-tampil.js): PO yang SELURUH ordernya set (p.set dari server) dibaca dalam SET,
-        // pcs di baris kecilnya. Status, progres & telat tetap dari pcs. Tanpa p.set = sel lama, byte demi byte.
-        '<td class="num">' + (p.set ? krSetAngka_(p.set.order, p.qtyOrder) : (p.qtyOrder || 0)) + '</td>' +
-        '<td class="num">' + (p.set ? krSetAngka_(p.set.terkirim, p.terkirim, p.set.lepas) : (p.terkirim || 0)) + krBtjKecil_(p.btj && p.btj.terkirim) + '</td>' +
-        // Sisa NEGATIF berarti terkirim melebihi qty order -- bisa jadi kelebihan
-        // kirim atau qty PO belum diperbarui. Ditandai supaya tidak lewat begitu saja.
-        '<td class="num ' + (p.sisa > 0 ? 'kurang' : (p.sisa < 0 ? 'lebih' : '')) + '">' +
-          (p.set ? (p.set.sisa === 0 && p.sisa === 0 ? '-' : (p.set.sisa >= 0 ? p.set.sisa : '+' + Math.abs(p.set.sisa)) + '<span class="kr-sat">set</span>' +
-              '<div class="kr-pcs">' + (p.sisa >= 0 ? p.sisa : '+' + Math.abs(p.sisa)) + ' pcs</div>')
-            : (p.sisa === 0 ? '-' : (p.sisa > 0 ? p.sisa : '+' + Math.abs(p.sisa)))) + '</td>' +
-        '<td><div class="kr-bar"><div class="kr-bar-isi ' + kelasStatus + '" style="width:' + p.persen + '%"/></div>' +
-          '<div class="kr-persen">' + p.persen + '%</div></td>' +
-        '<td class="kr-deadline">' + rjdEscapeHtml_(p.deadline || "-") +
-          (p.telatHari ? '<div class="kr-telat">telat ' + p.telatHari + " hari" + '</div>' : '') + '</td>' +
-        '<td><span class="kr-status ' + kelasStatus + '">' + rjdEscapeHtml_(p.statusKirim) + '</span>' +
-          (p.btj && p.btj.sisa > 0 ? '<div class="kr-btj-sisa">BTJ ' + p.btj.sisa + ' pcs belum dikirim</div>' : '') + '</td>' +
-        '<td class="kr-panah">' + ((p.rincian || []).length ? '&#9662;' : '') + '</td>' +   // 3C: SJ batal tetap di rincian
-      '</tr>' +
-      '<tr class="kr-rincian hidden" id="kr-rincian-' + i + '"><td colspan="9">' +
-        krRincianHtml_(p) +
-      '</td></tr>';
-    }).join("") +
-    '</tbody></table></div>';
+    (window.KR_SET_GALAT ? '<p class="kr-set-galat">' + kxE(window.KR_SET_GALAT) + '. PO ber-set ditampilkan per potong.</p>' : '') +
+    (ada.map(function(k){
+      const id = k[0], d = isi[id], lipat = id !== "jalan" && ada.length > 1 && !q, buka = !lipat || !!KX.buka[id];
+      const kepala = '<span class="kx-kel-nama">' + k[1] + '</span><span class="kx-kel-n">' + d.length + ' order' + (id === "tutup" ? ', ' + kxN(pcs(d)) + ' pcs' : '') + '</span>';
+      return '<div class="kx-kel ' + id + (buka ? ' buka' : '') + '" id="kx-kel-' + id + '">' +
+        (lipat ? '<button type="button" class="kx-kel-kepala" aria-expanded="' + buka + '" onclick="kxLipat(\'' + id + '\')">' + kepala + KX_IKON.bawah + '</button>' : '<div class="kx-kel-kepala">' + kepala + '</div>') +
+        (buka ? (k[2] ? '<p class="kx-kel-ket">' + k[2] + '</p>' : '') + kxTabel(d, id, barisMasuk) : '') + '</div>';
+    }).join("") ||
+    '<div class="kx-kosong"><b>Tidak ada order yang cocok</b><span>' + (q ? 'Tidak ada yang memuat "' + kxE(q) + '" di saringan ini.' : 'Coba saringan lain.') + '</span>' +
+      '<button type="button" class="kx-btn" onclick="kxSemuaOrder()">Tampilkan semua order</button></div>');
 }
-
-/** "+ 3 BTJ" di bawah angka barang jadi (15 Des 2026, butuh gs btj.js). 0 / tidak ada = kosong, selnya persis seperti dulu. */
-function krBtjKecil_(n) { return n > 0 ? '<div class="kr-pcs">+ ' + n + ' BTJ</div>' : ''; }
-
-/** Angka dalam SET + pcs-nya di baris kecil (12 Des 2026). lepas = pcs yang terkirim tanpa pasangan. */
-function krSetAngka_(set, pcs, lepas){
-  return (set || 0) + '<span class="kr-sat">set</span><div class="kr-pcs">' + (pcs || 0) + ' pcs' + (lepas ? ' &#183; ' + lepas + ' tanpa pasangan' : '') + '</div>';
+function kxSemuaOrder() { document.getElementById("kr-cari").value = ""; kxSaring("kr-status", ""); }
+function kxLipat(k) { KX.buka[k] = !KX.buka[k]; krRender(); const b = document.querySelector("#kx-kel-" + k + " > button"); if (b) b.focus({ preventScroll: true }); }
+/** Dari ringkasan ke kelompoknya: saringan atau kata cari yang menyembunyikannya dilepas dulu. */
+function kxLoncat(k) {
+  document.getElementById("kr-cari").value = ""; document.getElementById("kr-status").value = "belum"; KX.buka[k] = true; krRender();
+  const el = document.getElementById("kx-kel-" + k); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /** Rincian pengiriman 1 PO, muncul saat barisnya diklik. */
 function krRincianHtml_(p){
-  if(!p.rincian || !p.rincian.length){
-    return '<div class="kr-rincian-kosong">Belum ada pengiriman untuk order ini.</div>';
-  }
-  // Kolom "Surat Jalan" BARU. Selain jadi tempat tombol cetak, ini menutup
-  // kekurangan yang sudah lama ada: nomor surat jalannya sendiri tidak pernah
-  // ditampilkan di halaman staff. Admin melihat "9 Januari 2025 - Nabella -
-  // 1 pcs" tanpa tahu itu SJ nomor berapa, padahal itu nomor yang dipakai klien
-  // waktu menanyakan kiriman lewat WhatsApp.
-  //
-  // Datanya sudah ada sejak awal -- getDaftarPengiriman_ (daftar-pengiriman.js)
-  // selalu mengirim idPengiriman di tiap baris rincian, cuma tidak pernah
-  // dipakai layar. Tidak ada perubahan backend untuk ini.
-  //
-  // Tautan cetak TIDAK perlu stopPropagation: onclick buka-tutup dipasang di
-  // <tr class="kr-baris">, sedangkan tabel ini ada di <tr class="kr-rincian">
-  // yang terpisah, jadi kliknya tidak menyebar ke mana-mana.
+  // Nomor surat jalannya ditampilkan: itu yang dipakai klien waktu menanyakan kiriman lewat WhatsApp. Baris lama bisa tidak punya ID (data warisan
+  // AppSheet): ditulis apa adanya, tanpa tautan cetak yang pasti gagal dibuka.
   // 3C (v423, butuh gs >= @452): SJ BATAL tetap tampil -- bertanda, berketerangan alasan, jumlahnya tidak dihitung terkirim (server) -- dan SJ
   // aktif punya tombol Batalkan (keputusan: hanya pemilik/admin, diperiksa server; di sini cuma dinonaktifkan dengan alasannya).
-  const putus = krBolehPutus_();
-  return '<table class="kr-subtabel"><thead><tr>' +
-      '<th>Surat Jalan</th><th>Tanggal</th><th>Artikel</th><th class="num">Jumlah</th>' +
-      '<th>Jenis</th><th>Metode</th><th>Resi</th><th>Catatan</th><th></th>' +
-    '</tr></thead><tbody>' +
-    p.rincian.map(function(k){
-      const idSj = String(k.idPengiriman || "").trim();
-      return '<tr' + (k.batal ? ' class="kr-sj-batal"' : '') + '>' +
-        '<td>' + (idSj
-          ? '<b class="kr-sj-nomor">' + rjdEscapeHtml_(idSj) + '</b>' + (k.batal ? '<span class="kr-batal-tanda">BATAL</span>' : '') +
-            '<a class="kr-cetak-link" target="_blank" rel="noopener"' +
-            ' href="/p/cetak.html?jenis=suratjalan&amp;id=' + encodeURIComponent(idSj) + '">' +
-            '&#128424; Cetak</a>'
-          // Baris pengiriman lama bisa tidak punya ID (data warisan AppSheet).
-          // Ditulis apa adanya, bukan diberi tautan yang pasti gagal dibuka.
-          : '<span class="kr-buat-kosong">tanpa nomor</span>') + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.tanggal || "-") + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.artikel || "-") + '</td>' +
-        '<td class="num">' + (k.set ? krSetAngka_(k.set.set, k.jumlah, k.set.lepas) : (k.jumlah || 0)) + krBtjKecil_(k.btj) + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.jenis || "-") + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.metode || "-") + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.resi || "-") + '</td>' +
-        '<td>' + rjdEscapeHtml_(k.catatan || "") + (k.batal ? '<div class="kr-batal-ket">Dibatalkan' +
-          (k.waktuDibatalkan ? ' ' + rjdEscapeHtml_(k.waktuDibatalkan) : '') + (k.dibatalkanOleh ? ' oleh ' + rjdEscapeHtml_(k.dibatalkanOleh) : '') +
-          (k.alasanBatal ? ': ' + rjdEscapeHtml_(k.alasanBatal) : '') + '</div>' : '') + '</td>' +
-        '<td class="kr-aksi-sj">' + (idSj && !k.batal ? '<button type="button" class="kr-batal-btn" data-sj="' + rjdEscapeHtml_(idSj) + '" data-sebut="' + rjdEscapeHtml_([k.tanggal, k.artikel].filter(Boolean).join(" \u00b7 ")) + '" onclick="krBatalSJ(this)"' +
-          (putus ? '' : ' disabled title="Hanya pemilik atau admin"') + '>Batalkan</button>' : '') + '</td>' +
-      '</tr>';
-    }).join("") +
-    '</tbody></table>';
+  // Tetap <table>: kotak Cari menggulir ke <tr> surat jalannya. Susunannya diatur CSS.
+  const putus = krBolehPutus_(), rincian = p.rincian || [];
+  const f = function(l, v){ return v ? '<div><dt>' + l + '</dt><dd>' + v + '</dd></div>' : ''; };
+  const jumlah = function(set, n){ return (p.set ? kxN(set) + ' set, ' : '') + kxN(n) + ' pcs'; };
+  const artikel = rincian.map(function(k){ return String(k.artikel || "").trim(); }).filter(function(a, i, s){ return a && s.indexOf(a) === i; });   // disebut per surat jalan hanya kalau berbeda-beda
+  return '<dl class="kx-fakta">' + f("No SO", kxE(p.noSO)) + f("Order", jumlah(p.set && p.set.order, p.qtyOrder)) +
+      f("Terkirim", jumlah(p.set && p.set.terkirim, p.terkirim) + (p.set && p.set.lepas ? ', ' + kxN(p.set.lepas) + ' tanpa pasangan' : '') + (p.btj && p.btj.terkirim ? ' + ' + kxN(p.btj.terkirim) + ' BTJ' : '')) +
+      f("Tahap", kxE(p.tahap)) + f("Deadline", kxE(kxTgl(p.deadlineIso) || p.deadline)) + '</dl>' +
+    (!rincian.length ? '<p class="kx-belum">Belum ada surat jalan untuk order ini.</p>' : '<table class="kr-subtabel"><tbody>' + rincian.map(function(k){
+      const id = String(k.idPengiriman || "").trim();
+      const ket = [artikel.length > 1 ? k.artikel : "", k.jenis && k.jenis !== "Produksi" ? k.jenis : "", k.metode, k.resi ? "resi " + k.resi : "", k.catatan].filter(Boolean).map(kxE).join(" · ");
+      return '<tr' + (k.batal ? ' class="kr-sj-batal"' : '') + '><td class="kx-sj-kiri"><b>' + kxE(kxTgl(k.tanggalIso) || k.tanggal || "-") + '</b>' + (k.batal ? '<em class="kr-batal-tanda">BATAL</em>' : '') +
+          (id ? '<span class="kr-sj-nomor">' + kxE(id) + '</span>' : '<span class="kr-buat-kosong">tanpa nomor</span>') +
+          (ket ? '<span class="kx-sj-ket">' + ket + '</span>' : '') +
+          (k.batal ? '<span class="kx-sj-ket kr-batal-ket">Dibatalkan' + (k.waktuDibatalkan ? ' ' + kxE(k.waktuDibatalkan) : '') + (k.dibatalkanOleh ? ' oleh ' + kxE(k.dibatalkanOleh) : '') + (k.alasanBatal ? ': ' + kxE(k.alasanBatal) : '') + '</span>' : '') + '</td>' +
+        '<td class="num">' + (k.set ? kxSatuan(k.set.set, "set") + '<i>' + kxN(k.jumlah) + ' pcs' + (k.set.lepas ? ', ' + kxN(k.set.lepas) + ' tanpa pasangan' : '') + '</i>' : kxSatuan(k.jumlah, "pcs")) + (k.btj ? '<i>+ ' + kxN(k.btj) + ' BTJ</i>' : '') + '</td>' +
+        '<td class="kx-sj-aksi">' + (id ? '<a class="kx-btn kr-cetak-link" target="_blank" rel="noopener" href="/p/cetak.html?jenis=suratjalan&amp;id=' + encodeURIComponent(id) + '">Cetak</a>' : '') +
+          (id && !k.batal ? '<button type="button" class="kx-btn bahaya kr-batal-btn" data-sj="' + kxE(id) + '" data-sebut="' + kxE([k.tanggal, k.artikel].filter(Boolean).join(" · ")) + '" onclick="krBatalSJ(this)"' + (putus ? '' : ' disabled title="Hanya pemilik atau admin"') + '>Batalkan</button>' : '') + '</td></tr>';
+    }).join("") + '</tbody></table>') +
+    (kxKelompok(p) === "batal" || kxBeres(p) ? '' : '<button type="button" class="kx-btn utama rjd-bagian-gudang rjd-bagian-inline" data-id="' + kxE(p.idPurchaseOrder) + '" onclick="kxBuatDari(this.dataset.id)">Buat surat jalan</button>');
 }
 
 /** 3C: peran dari penanda body[data-peran] (simpro-global.js). Belum ditandai = tombol hidup -- penjaganya tetap di server. */
@@ -461,8 +538,10 @@ function krBatalSJKirim_(tombol, id, alasan){
 }
 
 function krToggleRincian(i){
-  const el = document.getElementById("kr-rincian-" + i);
-  if(el) el.classList.toggle("hidden");
+  const el = document.getElementById("kr-rincian-" + i), p = KX.tampil[i]; if(!el || !p) return;
+  const tutup = el.classList.toggle("hidden");
+  KX.rinci[p.idPurchaseOrder] = !tutup;
+  el.previousElementSibling.querySelector(".kr-panah button").setAttribute("aria-expanded", String(!tutup));
 }
 
 /* ============================================================
@@ -472,13 +551,15 @@ function krToggleRincian(i){
  *
  * BATAS QTY BERTINGKAT (ditentukan backend, lihat buat-pengiriman.gs):
  *   - PO sudah punya catatan QC Finishing -> batas = qty LOLOS QC
- *   - belum -> batas = qty order
+ *   - belum -> batas = hasil potong, lalu qty order
  * Layar menampilkan sumber batasnya terang-terangan supaya admin tahu angka
  * yang dia lihat itu berdasarkan apa.
+ *
+ * 15 Des 2026: panelnya dua keadaan (data-kx): "pilih" = daftar order, "isi" = form order yang dipilih. Yang lain disembunyikan CSS.
  * ============================================================ */
 
 function krSwitchTab(tab) {
-  krUmPasang_();   // kotak Cari bisa meminta tab "umum" sebelum tabnya dipasang
+  krSusun_();   // kotak Cari bisa meminta tab "umum" sebelum tabnya dipasang
   var panelTuju_ = document.getElementById("kr-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".kr-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.tab === tab);
@@ -486,11 +567,14 @@ function krSwitchTab(tab) {
   document.getElementById("kr-panel-daftar").classList.toggle("hidden", tab !== "daftar");
   document.getElementById("kr-panel-buat").classList.toggle("hidden", tab !== "buat");
   if (document.getElementById("kr-panel-umum")) document.getElementById("kr-panel-umum").classList.toggle("hidden", tab !== "umum");
+  if (typeof rjdTabKartuGeser_ === "function") rjdTabKartuGeser_(document.querySelector("#kr-isi .kr-tabs"));
+  if (tab === "buat") krCariPO();
   if (ganti_) krMasukTab_(tab);   // v494
   if (tab === "buat" && !window.KR_DAFTAR_PO) krMuatDaftarPO();
   if (tab === "umum") krUmBuka_();
 }
 
+/** Daftar PO (getDaftarPO): nama artikel untuk pencarian order, dan saran PO di form surat jalan umum. Order-nya sendiri dari KR_DAFTAR. */
 function krMuatDaftarPO() {
   fetch(KR_API_URL, {
     method: "POST",
@@ -499,39 +583,76 @@ function krMuatDaftarPO() {
   .then(function (r) { return r.json(); })
   .then(function (d) {
     if (!d || !d.success) return;
-    // Order yang sudah Selesai tidak perlu surat jalan baru.
-    window.KR_DAFTAR_PO = (d.daftar || []).filter(function (p) {
-      return String(p.status || "").toLowerCase() !== "selesai";
-    });
+    window.KR_DAFTAR_PO = d.daftar || [];
+    krCariPO();
   })
-  .catch(function () { /* pencarian PO gagal -- kotak cari tetap ada */ });
+  .catch(function () { /* tanpa daftar ini order tetap bisa dicari lewat nomor, No SO, dan klien */ });
 }
 
+/** Menata kartu form: pemilih order, jumlah, data pengiriman, dan bilah simpan yang selalu terlihat. Elemen dan id-nya milik template. */
+function kxSusunForm_() {
+  const p = document.getElementById("kr-panel-buat"), el = function (id) { return document.getElementById(id); };
+  if (!p || p.dataset.kx) return;
+  const kartu = p.querySelectorAll(":scope > .kr-buat-card"), cari = el("kr-buat-cari"), met = el("kr-buat-metode"); if (kartu.length !== 2 || !cari || !met) return;
+  const satu = kartu[0], dua = kartu[1], buat = function (kelas) { const d = document.createElement("div"); d.className = kelas; return d; };
+  p.dataset.kx = "pilih";
+
+  satu.classList.add("kx-satu"); satu.querySelector(".kr-buat-judul").textContent = "Pilih order"; satu.querySelector(".kr-buat-info").remove();
+  const dd = el("kr-buat-dropdown"); if (dd) dd.remove();   // diganti daftar yang selalu terlihat
+  const w = buat("kx-cari"); w.innerHTML = KX_IKON.cari; cari.parentNode.insertBefore(w, cari); w.appendChild(cari);
+  cari.type = "search"; cari.placeholder = "Cari nomor PO, klien, atau artikel"; cari.setAttribute("aria-label", cari.placeholder);
+  const pl = buat(""); pl.id = "kx-pilihan"; satu.appendChild(pl);
+  pl.addEventListener("click", function (e) { const t = e.target.closest("[data-id]"); if (t) kxBukaOrder(t.dataset.id); });
+
+  dua.classList.add("kx-dua"); dua.querySelector(".kr-buat-judul").textContent = "Jumlah yang dikirim"; dua.querySelector(".kr-buat-info").remove();
+  const kanan = buat("kx-kanan"), tiga = buat("kr-buat-card"), bawah = buat("kx-bawah"); p.appendChild(kanan); kanan.appendChild(tiga); kanan.appendChild(bawah);
+  tiga.innerHTML = '<h3 class="kr-buat-judul">Data pengiriman</h3>'; tiga.appendChild(dua.querySelector(".kr-buat-grid"));
+  bawah.appendChild(dua.querySelector(".kr-buat-total-kotak")); bawah.querySelector("span").textContent = "Total dikirim"; bawah.appendChild(el("kr-buat-simpan-btn"));
+  p.insertBefore(el("kr-buat-sukses"), satu);   // kabar tersimpan paling atas: terlihat di form maupun di daftar order
+
+  // Cara kirim yang paling sering: satu ketukan. Kotaknya tetap bisa diketik bebas.
+  met.parentNode.classList.add("penuh"); el("kr-buat-catatan").parentNode.classList.add("penuh"); met.placeholder = "Pilih di bawah atau ketik";
+  const cepat = buat("kx-cepat"); cepat.setAttribute("role", "group"); cepat.setAttribute("aria-label", "Metode kirim yang sering dipakai"); met.after(cepat);
+  cepat.innerHTML = ["Diambil", "Diantar", "JNE", "Gojek"].map(function (m) { return '<button type="button" data-m="' + m + '" aria-pressed="false">' + m + '</button>'; }).join("");
+  const tandai = function () { cepat.querySelectorAll("[data-m]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.m === met.value.trim())); }); };
+  cepat.addEventListener("click", function (e) { const t = e.target.closest("[data-m]"); if (!t) return; met.value = met.value.trim() === t.dataset.m ? "" : t.dataset.m; tandai(); });
+  met.addEventListener("input", tandai); tandai();
+  ["kurir", "resi", "catatan"].forEach(function (k) { const i = el("kr-buat-" + k), l = i.parentNode.querySelector("label"); i.placeholder = ""; if (l) l.insertAdjacentHTML("beforeend", " <small>boleh kosong</small>"); });
+}
+
+function kxOpsi(p) {
+  const x = kxPisah(p.idPurchaseOrder), k = kxKelompok(p), t = kxTenggat(p, k);
+  return '<button type="button" class="kx-opsi" data-id="' + kxE(p.idPurchaseOrder) + '"><span class="kx-opsi-a"><b>' + kxE(x.nama || x.no) + '</b><i>' + kxE((x.nama ? x.no + " · " : "") + (p.namaKlien || "")) + '</i></span>' +
+    '<span class="kx-opsi-b"><b>' + (p.set && p.set.sisa > 0 ? 'sisa ' + kxN(p.set.sisa) + ' set' : p.sisa > 0 ? 'sisa ' + kxN(p.sisa) : p.btj && p.btj.sisa > 0 ? 'BTJ ' + kxN(p.btj.sisa) : 'terkirim semua') + '</b><i class="' + (k === "jalan" ? t[1] : "redup") + '">' + (k === "jalan" ? kxE(t[0]) : k === "batal" ? "PO dibatalkan" : k === "tutup" ? "PO sudah Selesai" : "") + '</i></span></button>';
+}
+/** Pemilih order. Tanpa kata cari: order yang masih berjalan. Dengan kata cari: SEMUA order, yang berjalan lebih dulu; yang sudah Selesai atau dibatalkan
+ *  ditandai, bukan disembunyikan -- surat jalan yang tertinggal justru milik PO yang sudah ditutup. */
 function krCariPO() {
-  const q = (document.getElementById("kr-buat-cari").value || "").trim().toLowerCase();
-  const dd = document.getElementById("kr-buat-dropdown");
-  if (!dd) return;
-  if (!q) { dd.classList.add("hidden"); return; }
-
-  const hasil = (window.KR_DAFTAR_PO || []).filter(function (p) {
-    return [p.idPurchaseOrder, p.noSO, p.namaKlien, (p.artikel || []).join(" ")]
-      .join(" ").toLowerCase().indexOf(q) !== -1;
-  }).slice(0, 25);
-
-  dd.classList.remove("hidden");
-  if (!hasil.length) {
-    dd.innerHTML = '<div class="kr-po-kosong">Tidak ada PO yang cocok.</div>';
+  const w = document.getElementById("kx-pilihan"); if (!w) return;
+  if (!Array.isArray(window.KR_DAFTAR)) {
+    w.innerHTML = KR_MUAT_GALAT ? '<p class="kr-buat-galat">' + kxE(KR_MUAT_GALAT) + '</p><button type="button" class="kx-btn" onclick="krRefresh()">Coba lagi</button>' : '<p class="kx-belum">Memuat daftar order...</p>';
     return;
   }
-  dd.innerHTML = hasil.map(function (p) {
-    return '<div class="kr-po-opsi" data-id="' + rjdEscapeHtml_(p.idPurchaseOrder) +
-      '" onclick="krPilihPO(this.dataset.id)">' +
-      '<div class="kr-po-opsi-id">' + rjdEscapeHtml_(p.idPurchaseOrder) + '</div>' +
-      '<div class="kr-po-opsi-sub">' + rjdEscapeHtml_(p.namaKlien) +
-        ' &#183; ' + (p.jumlah || 0) + ' pcs' +
-        (p.deadline ? ' &#183; deadline ' + rjdEscapeHtml_(p.deadline) : '') + '</div>' +
-    '</div>';
-  }).join("");
+  const q = (document.getElementById("kr-buat-cari").value || "").trim().toLowerCase(), urut = { jalan: 0, tutup: 1, beres: 2, batal: 3 }, art = {};
+  (window.KR_DAFTAR_PO || []).forEach(function (p) { art[p.idPurchaseOrder] = (p.artikel || []).join(" "); });
+  const cocok = window.KR_DAFTAR.filter(function (p) {
+    return q ? [p.idPurchaseOrder, p.noSO, p.namaKlien, art[p.idPurchaseOrder]].join(" ").toLowerCase().indexOf(q) !== -1 : kxKelompok(p) === "jalan";
+  });
+  const d = q ? cocok.slice().sort(function (a, b) { return urut[kxKelompok(a)] - urut[kxKelompok(b)]; }).slice(0, 25) : cocok;
+  w.innerHTML = '<p class="kx-pilihan-ket" role="status">' + (!q ? (d.length ? d.length + " order masih berjalan. Order lama dicari lewat kotak di atas." : "Tidak ada order yang masih berjalan. Order lama dicari lewat kotak di atas.")
+      : !d.length ? 'Tidak ada order yang memuat "' + kxE(q) + '".' : d.length < cocok.length ? d.length + " dari " + cocok.length + " order yang cocok. Ketik lebih lengkap untuk mempersempit." : d.length + " order cocok") + '</p>' +
+    (d.length ? '<div class="kx-opsi-daftar">' + d.map(kxOpsi).join("") + '</div>' : '');
+}
+/** Order dipilih dari daftar atau dari rinciannya. Order yang formnya sedang terbuka dimuat ulang TANPA membuang jumlah yang sudah diketik. */
+function kxBukaOrder(id) {
+  if (window.KR_BUAT && krFormMilik_(id)) krSetPOMuatUlang_(); else krPilihPO(id);
+  window.scrollTo({ top: 0 });
+}
+function kxBuatDari(id) { krSwitchTab("buat"); kxBukaOrder(id); }
+/** "Ganti order": kembali ke daftar. Form order yang ditinggalkan belum dibuang sebelum order lain dipilih. */
+function kxGanti() {
+  document.getElementById("kr-panel-buat").dataset.kx = "pilih"; document.getElementById("kr-buat-cari").value = "";
+  document.getElementById("kr-buat-sukses").classList.add("hidden"); krCariPO(); window.scrollTo({ top: 0 });
 }
 
 /* 13 Des 2026 -- FORM INI MILIK ORDER YANG TERAKHIR DIPILIH. Dulu tanpa penjaga: dua order dipilih berurutan, jawaban yang pertama menyusul, dan
@@ -544,6 +665,8 @@ var KR_PO_URUT = 0;       // nomor pilihan yang terakhir; jawaban pilihan sebelu
 var KR_PO_DIPILIH = "";   // order yang terakhir dipilih: form ini miliknya, juga selama dimuat dan kalau gagal dimuat
 var KR_MENYIMPAN = false; // surat jalan sedang disimpan: Simpan mati untuk order mana pun sampai dijawab
 function krFormMilik_(idPO) { return KR_PO_DIPILIH === String(idPO || "").trim(); }   // server memangkas nomornya
+/** Formnya milik order ini DAN sedang terbuka. "Ganti order" selagi menyimpan: jawaban yang menyusul tidak menarik orangnya kembali ke form. */
+function kxFormTerbuka_(idPO) { return krFormMilik_(idPO) && document.getElementById("kr-panel-buat").dataset.kx !== "pilih"; }
 /** Semua isian surat jalan di layar (kotak cari order bukan isian): yang ikut menentukan kunci kirimannya. */
 function krIsianLayar_() {
   return JSON.stringify(Array.prototype.map.call(
@@ -551,8 +674,9 @@ function krIsianLayar_() {
     function (e) { return [e.id, e.type === "checkbox" ? e.checked : e.value]; }));
 }
 function krPilihPO(idPO, izinkanLebih) {
+  krSusun_();
   const urut = ++KR_PO_URUT;
-  document.getElementById("kr-buat-dropdown").classList.add("hidden");
+  document.getElementById("kr-panel-buat").dataset.kx = "isi";
   document.getElementById("kr-buat-cari").value = idPO;
   const wadah = document.getElementById("kr-buat-tabel");
   wadah.innerHTML = '<p class="kr-buat-info">Memuat rincian...</p>';
@@ -564,9 +688,15 @@ function krPilihPO(idPO, izinkanLebih) {
     KR_PO_DIPILIH = String(idPO || "").trim();
     window.KR_ALASAN_PACKING = "";
     window.KR_BUAT = null; window.KR_QTY_SIMPAN = null; window.KR_SETPO_PESAN = null;
-    document.getElementById("kr-buat-ringkas").classList.add("hidden");
+    const r = document.getElementById("kr-buat-ringkas"); r.innerHTML = kxOrderHtml({ idPurchaseOrder: idPO }); r.classList.remove("hidden");   // nomor ordernya dulu, angkanya menyusul
+    document.getElementById("kr-buat-sukses").classList.add("hidden");   // kabar surat jalan order sebelumnya
     krHitungTotalKirim();   // isiannya sudah tidak ada: total 0, Simpan mati
   }
+  // Daftar ordernya sedang tersembunyi, jadi yang gagal dimuat bisa dicoba lagi di sini.
+  const gagal = function (t) {
+    wadah.innerHTML = '<p class="kr-buat-galat">' + rjdEscapeHtml_(t) + '</p><button type="button" class="kx-btn" onclick="krPilihPO(KR_PO_DIPILIH, KR_IZIN_LEBIH)">Coba lagi</button>';
+    krHitungTotalKirim();   // kotak jumlahnya hilang selama gagal: total lama dan Simpan tidak boleh tetap hidup
+  };
 
   fetch(KR_API_URL, {
     method: "POST",
@@ -578,17 +708,13 @@ function krPilihPO(idPO, izinkanLebih) {
   .then(function (r) { return r.json(); })
   .then(function (d) {
     if (urut !== KR_PO_URUT) return;
-    if (!d || !d.success) {
-      wadah.innerHTML = '<p class="kr-buat-galat">' +
-        rjdEscapeHtml_((d && d.error) || "Gagal memuat rincian PO.") + '</p>';
-      return;
-    }
+    if (!d || !d.success) { gagal((d && d.error) || "Gagal memuat rincian PO."); return; }
     window.KR_BUAT = d;
     krRenderFormKirim();
   })
   .catch(function () {
     if (urut !== KR_PO_URUT) return;
-    wadah.innerHTML = '<p class="kr-buat-galat">Gagal menghubungi server.</p>';
+    gagal("Gagal menghubungi server.");
   });
 }
 
@@ -600,9 +726,7 @@ function krPilihPO(idPO, izinkanLebih) {
  * admin: 89 itu sisa dari apa? Dari order, dari hasil potong, atau dari QC?
  * Tanpa itu, selisih yang muncul cuma bisa dilaporkan, tidak bisa ditelusuri.
  *
- * Jadi tiap baris size membawa rantainya sendiri di bawah angkanya:
- *
- *     S    order 103 -> potong 98 -> QC 90    ... sisa 89
+ * Jadi tiap baris size membawa rantainya sendiri: di laptop tiap tahap satu kolom, di HP satu baris kecil di bawah size-nya.
  *
  * Tahap yang belum ada datanya SENGAJA ditulis "belum dicatat", bukan
  * dihilangkan atau ditulis 0. Kosong dan nol itu dua hal yang sangat berbeda
@@ -611,166 +735,108 @@ function krPilihPO(idPO, izinkanLebih) {
  * barangnya bermasalah padahal cuma catatannya yang belum masuk.
  * ============================================================ */
 
+/** Sumber batas kirim -> [kelas, kalimat]. Panel yang sudah dipotong belum tentu sudah dijahit, makanya tingkat "cutting" mengingatkan. */
 var KR_SUMBER_BATAS_TEKS = {
-  qc: 'Batas kirim mengikuti qty yang LOLOS QC Finishing.',
-  cutting: 'Batas kirim mengikuti qty HASIL POTONG &#8212; PO ini belum punya ' +
-    'catatan QC Finishing per size. Panel yang sudah dipotong belum tentu sudah ' +
-    'dijahit, jadi pastikan barangnya memang siap sebelum surat jalan dibuat.',
-  order: 'PO ini belum punya catatan potong maupun QC Finishing &#8212; ' +
-    'batas kirim masih memakai qty order.'
+  qc: ["ok", "Batasnya jumlah yang lolos QC Finishing."],
+  cutting: ["awas", "Belum ada catatan QC, jadi batasnya hasil potong. Pastikan barangnya sudah selesai dijahit."],
+  order: ["awas", "Belum ada catatan potong dan QC, jadi batasnya jumlah order."]
 };
 
-/** Baris rantai kecil di bawah tiap size. Mengembalikan HTML, boleh kosong. */
+/** Baris rantai kecil di bawah tiap size (HP). null = belum ada catatan sama sekali; angka 0 tetap ditampilkan sebagai 0. */
 function krRantaiBaris_(b) {
-  var bagian = ['order <b>' + (b.qtyOrder || 0) + '</b>'];
+  const n = function (v) { return v === null || v === undefined ? '<i>belum dicatat</i>' : '<b>' + v + '</b>'; };
+  return '<div class="kr-rantai">order <b>' + (b.qtyOrder || 0) + '</b> · potong ' + n(b.qtyPotong) + ' · QC ' + n(b.siapKirim) + ' · terkirim <b>' + (b.terkirim || 0) + '</b></div>';
+}
 
-  // null = belum ada catatan sama sekali. Angka 0 tetap ditampilkan sebagai 0.
-  bagian.push(b.qtyPotong === null || b.qtyPotong === undefined
-    ? 'potong <i>belum dicatat</i>'
-    : 'potong <b>' + b.qtyPotong + '</b>');
-
-  bagian.push(b.siapKirim === null || b.siapKirim === undefined
-    ? 'QC <i>belum dicatat</i>'
-    : 'QC <b>' + b.siapKirim + '</b>');
-
-  // Tanda tingkat mana yang sedang membatasi baris ini -- bisa BERBEDA dari
-  // tingkat PO secara keseluruhan kalau ada baris yang kena plafon order.
-  var tanda = b.dibatasiOrder ? ' &#183; <span class="kr-rantai-plafon">dibatasi qty order</span>' : '';
-
-  return '<div class="kr-rantai">' + bagian.join(' &#8594; ') + tanda + '</div>';
+/** Kartu order di atas form. Tanpa d.baris = rinciannya belum tiba: nomor dan kliennya saja. */
+function kxOrderHtml(d) {
+  const x = kxPisah(d.idPurchaseOrder), k = (Array.isArray(window.KR_DAFTAR) ? window.KR_DAFTAR : []).filter(function (p) { return p.idPurchaseOrder === d.idPurchaseOrder; })[0] || {};
+  const b = KR_SUMBER_BATAS_TEKS[d.sumberBatas] || KR_SUMBER_BATAS_TEKS.order, klien = d.namaKlien || k.namaKlien || "";
+  return '<div class="kx-order-atas"><div><b>' + kxE(x.nama || x.no) + '</b><span>' + (x.nama ? kxE(x.no) + ' · ' : '') + '<span class="kr-buat-klien">' + kxE(klien) + '</span></span></div><button type="button" class="kx-btn" onclick="kxGanti()">Ganti order</button></div>' +
+    (!d.baris ? '' : '<div class="kx-tiga-angka"><div><span>Order</span><b>' + kxN(d.totalOrder) + '</b></div><div><span>Terkirim</span><b>' + kxN(d.totalTerkirim) + '</b></div><div class="utama"><span>Bisa dikirim</span><b>' + (d.batasTerbuka ? "bebas" : kxN(d.totalSisa)) + '</b></div></div>' +
+      // Sumber batas ditampilkan terang-terangan: admin perlu tahu angka "bisa dikirim" itu berdasarkan qty lolos QC, hasil potong, atau baru qty order.
+      // v407 (butuh gs >= @435): PO tanpa catatan produksi per size -- izin membuka batasnya sepenuhnya.
+      '<p class="kx-batas ' + b[0] + '">' + (d.batasTerbuka ? "Belum ada catatan potong dan QC, jadi jumlahnya tidak dibatasi." : b[1]) +
+        // PO punya sesi QC Finishing, tapi semuanya baris format lama yang belum mengenal size: server turun ke tingkat berikutnya, dan layar
+        // mengatakannya, supaya "kok batasnya bukan QC padahal QC sudah diisi" tidak jadi teka-teki.
+        (d.adaCatatanQC && !d.qcPerSizeDipakai ? ' Catatan QC-nya ada, tapi tanpa rincian size.' : '') +
+        (d.jumlahDibatasiOrder ? ' ' + d.jumlahDibatasiOrder + ' baris ditahan di jumlah order karena produksinya lebih.' : '') +
+        (d.izinkanLebihDariOrder ? ' <b>Boleh melebihi jumlah order.</b>' : '') + '</p>');
 }
 
 function krRenderFormKirim() {
   const d = window.KR_BUAT;
   if (!d) return;
 
-  document.getElementById("kr-buat-ringkas").innerHTML =
-    '<div class="kr-buat-klien">' + rjdEscapeHtml_(d.namaKlien) + '</div>' +
-    '<div class="kr-buat-angka">' +
-      '<span>order <b>' + d.totalOrder + '</b></span>' +
-      '<span>terkirim <b>' + d.totalTerkirim + '</b></span>' +
-      '<span>sisa <b>' + d.totalSisa + '</b></span>' +
-    '</div>' +
-    // Sumber batas ditampilkan terang-terangan: admin perlu tahu angka "sisa"
-    // itu berdasarkan qty lolos QC, hasil potong, atau baru qty order.
-    // KR_SUMBER_BATAS_TEKS memetakan tingkat rantai -> kalimatnya.
-    '<div class="kr-buat-sumber' + (d.sumberBatas === "qc" ? ' ok' : '') + '">' +
-      (KR_SUMBER_BATAS_TEKS[d.sumberBatas] || KR_SUMBER_BATAS_TEKS.order) +
-      // Kasus khusus yang dulu MEMBLOKIR pembuatan surat jalan tanpa penjelasan:
-      // PO punya sesi QC Finishing, tapi semuanya baris format lama yang belum
-      // mengenal size. Angkanya masuk ke total, tidak ke rincian per size.
-      // Sekarang sistem turun ke tingkat berikutnya -- dan mengatakannya, supaya
-      // "kok batasnya bukan QC padahal QC sudah diisi" tidak jadi teka-teki.
-      (d.adaCatatanQC && !d.qcPerSizeDipakai
-        ? '<br/>PO ini punya catatan QC Finishing, tapi tanpa rincian per size ' +
-          '(format lama), jadi tidak bisa dipakai sebagai batas per baris.'
-        : '') +
-      (d.jumlahDibatasiOrder
-        ? '<br/>' + d.jumlahDibatasiOrder + ' baris dipotong ke qty order &#8212; ' +
-          'hasil produksinya melebihi pesanan (cadangan).'
-        : '') +
-      (d.izinkanLebihDariOrder
-        ? (d.batasTerbuka
-            // v407 (butuh gs >= @435): PO tanpa catatan produksi per size -- izin membuka batasnya sepenuhnya.
-            ? '<br/><b>Plafon qty PO DIBUKA.</b> PO ini tidak punya catatan produksi per size, jadi qty kirim tidak dibatasi. ' +
-              'Kelebihan di atas PO wajib beralasan dan tercatat di surat jalan; klien ditagih sesuai yang dikirim.'
-            : '<br/><b>Plafon qty order DIMATIKAN.</b> Batasnya sekarang qty hasil produksi. ' +
-              'Klien akan ditagih sesuai yang dikirim.')
-        : '') +
-    '</div>' +
-    // NISAN v407 (opsi 1 Femri, 3 Nov 2026): panel ini dulu hanya muncul kalau ada baris yang hasil produksinya MELEBIHI
-    // order ("tombol yang jarang relevan rawan salah klik"). Terukur (sensusBatasKirim): 100 dari 121 PO terbuka tidak punya
-    // catatan produksi per size, jadi panelnya TIDAK PERNAH muncul di sana dan satu-satunya jalan keluar yang dipakai orang
-    // adalah mengubah qty PO (MANSL 288). Sekarang selalu ada; alasan & tanda surat jalan hanya diminta server kalau ada baris
-    // yang BENAR-BENAR melewati qty PO, jadi centang yang tidak dipakai tidak meninggalkan jejak.
-    '<div class="kr-buat-bypass">' +
-      '<label><input type="checkbox" id="kr-buat-izin-lebih"' +
-        (d.izinkanLebihDariOrder ? ' checked' : '') + '/> ' +
-        'Izinkan kirim melebihi qty PO</label>' +
-      '<div class="kr-buat-bypass-ket">Dipakai kalau klien minta kelebihan produksi ikut dikirim. ' +
-        'Tagihan akan mengikuti jumlah yang dikirim, bukan qty PO. ' +
-        (d.sumberBatas === "order"
-          ? 'PO ini belum punya catatan produksi per size, jadi izin membuka batasnya sepenuhnya.'
-          : 'Batasnya tetap qty hasil produksi.') + '</div>' +
-      (d.izinkanLebihDariOrder
-        ? '<input type="text" id="kr-buat-alasan-lebih" class="kr-buat-alasan" ' +
-          'placeholder="Alasan (wajib kalau melebihi PO) &#8212; mis. klien minta kelebihan ikut dikirim" ' +
-          'value="' + rjdEscapeHtml_(window.KR_ALASAN_LEBIH || "") + '"/>'
-        : '') +
-    '</div>' +
-    krPackingPanelHtml_(d);   // D23 (butuh gs >= @487): PO yang sudah dipacking -- kosong untuk PO tanpa packing
-  document.getElementById("kr-buat-ringkas").classList.remove("hidden");
-  const alasanPk = document.getElementById("kr-buat-alasan-packing");
-  if (alasanPk) alasanPk.addEventListener("input", function () { window.KR_ALASAN_PACKING = alasanPk.value; });
-
-  // Mencentang = muat ulang rincian dengan plafon dimatikan, supaya kolom Sisa
-  // langsung menunjukkan batas yang sebenarnya. Kalau cuma mengubah validasi
-  // saat simpan, admin akan mengetik angka yang menurut layar melanggar batas
-  // -- membingungkan, dan mengundang dugaan sistemnya rusak.
-  const cbIzin = document.getElementById("kr-buat-izin-lebih");
-  if (cbIzin) {
-    cbIzin.addEventListener("change", function () {
-      const alasanEl = document.getElementById("kr-buat-alasan-lebih");
-      window.KR_ALASAN_LEBIH = alasanEl ? alasanEl.value : "";
-      krSetPOMuatUlang_(cbIzin.checked);   // dulu krPilihPO langsung: jumlah yang sudah diketik hilang
-    });
-  }
-  const alasanEl2 = document.getElementById("kr-buat-alasan-lebih");
-  if (alasanEl2) {
-    alasanEl2.addEventListener("input", function () { window.KR_ALASAN_LEBIH = alasanEl2.value; });
-  }
+  const ringkas = document.getElementById("kr-buat-ringkas");
+  ringkas.innerHTML = kxOrderHtml(d); ringkas.classList.remove("hidden");
 
   // Dikelompokkan per Warna supaya sejalan dengan cara orang gudang menghitung
   // (per bundel warna), bukan daftar panjang warna-size bercampur.
-  const grup = {};
-  const urut = [];
+  const grup = {}, urut = [];
   d.baris.forEach(function (b, i) {
     const k = [b.brand, b.artikel, b.style, b.warna].join("||");
     if (!grup[k]) { grup[k] = []; urut.push(k); }
     grup[k].push({ b: b, i: i });
   });
 
-  const btj = krBtjKolom_(d);   // null = PO tanpa BTJ yang belum dikirim: tabelnya persis seperti dulu
+  const btj = krBtjKolom_(d);   // null = PO tanpa BTJ yang belum dikirim: kolomnya tidak ada
+  const potong = d.baris.some(function (b) { return b.qtyPotong != null; }), qc = d.baris.some(function (b) { return b.siapKirim != null; });   // tahap tanpa catatan sama sekali: tanpa kolom
+  const adaSet = !!(d.set && d.set.length), panelSet = krSetPOPanelHtml_(d);   // 30 Okt 2026 (set PO): kosong untuk gs < @427. Belum ada set = cukup di bawah
+  const tanpaId = d.baris.filter(function (b) { return !b.idDetailOrder; }).length, kolom = 5 + (potong ? 1 : 0) + (qc ? 1 : 0) + (btj ? 1 : 0);
+  const angka = function (v) { return '<td class="kan kx-lap">' + (v == null ? '<span class="kr-buat-kosong">belum</span>' : kxN(v)) + '</td>'; };
   document.getElementById("kr-buat-tabel").innerHTML =
-    krSetPOPanelHtml_(d) +   // 30 Okt 2026 (set PO): panel set + peringatan; kosong untuk gs < @427
-    '<div class="kr-tabelwrap"><table class="kr-tabel"><thead><tr>' +
-      '<th>Warna / Size</th><th class="num">Order</th><th class="num">Terkirim</th>' +
-      '<th class="num">Sisa</th><th class="num">Kirim sekarang</th>' +
-      (btj ? '<th class="num" title="Barang tidak jadi: ikut dikirim, tidak ditagih">BTJ</th>' : '') +
-    '</tr></thead><tbody>' +
+    krPackingPanelHtml_(d) +   // D23 (butuh gs >= @487): PO yang sudah dipacking -- kosong untuk PO tanpa packing
+    (adaSet ? panelSet : '') +
+    '<table class="kx-isian"><thead><tr><th>Size</th><th class="kan">Order</th>' + (potong ? '<th class="kan">Potong</th>' : '') + (qc ? '<th class="kan">Lolos QC</th>' : '') +
+      '<th class="kan">Terkirim</th><th class="kan">Bisa dikirim</th><th class="kan">Kirim</th>' + (btj ? '<th>Barang tidak jadi</th>' : '') + '</tr></thead>' +
     urut.map(function (k) {
-      const bagian = k.split("||");
-      const rows = grup[k];
-      let head = '<tr class="kr-buat-grup"><td colspan="' + (btj ? 6 : 5) + '">' +
-        '<b>' + rjdEscapeHtml_(bagian[3] || "-") + '</b> &#183; ' +
-        rjdEscapeHtml_([bagian[1], bagian[2]].filter(Boolean).join(" / ")) + krSetPOLencana_(d, rows[0].b) + '</td></tr>';
-      return head + rows.map(function (x) {
-        const b = x.b, i = x.i;
-        // v407: baris BEBAS (izin + PO tanpa catatan produksi) tetap bisa diisi walau sisa terhadap PO-nya 0, tanpa max.
-        const habis = b.sisa <= 0 && !b.bebas;
-        return '<tr' + (habis ? ' class="kr-habis"' : '') + '>' +
-          '<td class="kr-buat-size">' + rjdEscapeHtml_(b.size || "-") +
-            (b.idDetailOrder ? '' : ' <span class="kr-buat-tanda" title="tanpa ID Detail Order, harga di invoice perlu diisi manual">!</span>') +
-            krRantaiBaris_(b) + '</td>' +
-          '<td class="num">' + b.qtyOrder + '</td>' +
-          '<td class="num">' + b.terkirim + '</td>' +
-          '<td class="num">' + b.sisa + '</td>' +
-          '<td class="num">' + (habis ? '<span class="kr-buat-kosong">selesai</span>'
-            : '<input class="kr-kirim-qty" type="number" min="0"' + (b.bebas ? ' data-bebas="1"' : ' max="' + b.sisa + '"') +
-              ' data-i="' + i + '" oninput="krHitungTotalKirim()" placeholder="0"/>') + '</td>' +
-          (btj ? '<td class="num kr-btj-sel">' + krBtjSelHtml_(btj.per[i]) + '</td>' : '') +
-        '</tr>';
-      }).join("");
-    }).join("") +
-    '</tbody></table></div>' +
-    '<p class="kr-buat-lebih-info hidden" id="kr-buat-lebih-info"></p>';   // v407: kelebihan di atas PO, per ketikan
+      const bagian = k.split("||"), rows = grup[k];
+      return '<tbody><tr class="kr-buat-grup"><td colspan="' + kolom + '"><div><span class="kx-warna"><b>' + kxE(bagian[3] || "-") + '</b><i>' + kxE([bagian[1], bagian[2]].filter(Boolean).join(" / ")) + '</i>' + krSetPOLencana_(d, rows[0].b) + '</span>' +
+          '<span class="kx-sub" data-bisa="' + rows.reduce(function (s, x) { return s + Math.max(0, x.b.sisa); }, 0) + '"></span></div></td></tr>' +
+        rows.map(function (x) {
+          const b = x.b;
+          // v407: baris BEBAS (izin + PO tanpa catatan produksi) tetap bisa diisi walau sisa terhadap PO-nya 0, tanpa max.
+          const habis = b.sisa <= 0 && !b.bebas;
+          return '<tr class="kx-b' + (habis ? ' kr-habis' : '') + '"><td class="kr-buat-size"><b>' + kxE(b.size || "-") + '</b>' +
+              (b.idDetailOrder ? '' : ' <span class="kr-buat-tanda" title="tanpa ID Detail Order, harga di invoice perlu diisi manual">!</span>') + krRantaiBaris_(b) + '</td>' +
+            angka(b.qtyOrder || 0) + (potong ? angka(b.qtyPotong) : '') + (qc ? angka(b.siapKirim) : '') + angka(b.terkirim || 0) +
+            '<td class="kan kx-bisa">' + (habis ? '' : '<span class="kx-hp">sisa </span><b>' + (b.bebas ? "bebas" : kxN(b.sisa)) + '</b>') + '</td>' +
+            '<td class="kan kx-kotak">' + (habis ? '<span class="kr-buat-kosong">' + ((b.terkirim || 0) >= (b.qtyOrder || 0) ? "sudah semua" : "belum ada") + '</span>'
+              : '<input class="kr-kirim-qty" type="number" inputmode="numeric" min="0"' + (b.bebas ? ' data-bebas="1"' : ' max="' + b.sisa + '"') +
+                ' data-i="' + x.i + '" oninput="krHitungTotalKirim()" placeholder="0" aria-label="Kirim ' + kxE([b.warna, b.size].filter(Boolean).join(" ")) + '"/>') + '</td>' +
+            (btj ? '<td class="kr-btj-sel">' + krBtjSelHtml_(btj.per[x.i]) + '</td>' : '') + '</tr>';
+        }).join("") + '</tbody>';
+    }).join("") + '</table>' +
+    (tanpaId ? '<p class="kx-catat"><b>!</b> ' + tanpaId + ' baris tanpa ID Detail Order: harganya diisi sendiri saat membuat invoice.</p>' : '') +
+    '<p class="kr-buat-lebih-info hidden" id="kr-buat-lebih-info"></p>' +   // v407: kelebihan di atas PO, per ketikan
+    '<div id="kx-btj-tempat"></div>' +
+    // NISAN v407 (opsi 1 Femri, 3 Nov 2026): izin ini dulu hanya muncul kalau ada baris yang hasil produksinya MELEBIHI
+    // order ("tombol yang jarang relevan rawan salah klik"). Terukur (sensusBatasKirim): 100 dari 121 PO terbuka tidak punya
+    // catatan produksi per size, jadi izinnya TIDAK PERNAH muncul di sana dan satu-satunya jalan keluar yang dipakai orang
+    // adalah mengubah qty PO (MANSL 288). Sekarang selalu ada; alasan & tanda surat jalan hanya diminta server kalau ada baris
+    // yang BENAR-BENAR melewati qty PO, jadi centang yang tidak dipakai tidak meninggalkan jejak.
+    '<div class="kx-izin"><label><input type="checkbox" id="kr-buat-izin-lebih"' + (d.izinkanLebihDariOrder ? ' checked' : '') + '/><span><b>Kirim melebihi jumlah order</b><i>Kalau klien minta kelebihan produksinya ikut. Tagihan mengikuti yang dikirim. ' +
+        (d.sumberBatas === "order" ? "Order ini belum punya catatan produksi, jadi jumlahnya bebas." : "Batasnya tetap hasil produksi.") + '</i></span></label>' +
+      (d.izinkanLebihDariOrder ? '<input type="text" id="kr-buat-alasan-lebih" class="kr-buat-alasan" placeholder="Alasan, wajib kalau melebihi order" aria-label="Alasan melebihi jumlah order" value="' + kxE(window.KR_ALASAN_LEBIH || "") + '"/>' : '') + '</div>' +
+    (adaSet ? '' : panelSet);
 
-  const t = new Date();
+  const alasanPk = document.getElementById("kr-buat-alasan-packing");
+  if (alasanPk) alasanPk.addEventListener("input", function () { window.KR_ALASAN_PACKING = alasanPk.value; });
+
+  // Mencentang = muat ulang rincian dengan plafon dimatikan, supaya kolom "Bisa dikirim"
+  // langsung menunjukkan batas yang sebenarnya. Kalau cuma mengubah validasi
+  // saat simpan, admin akan mengetik angka yang menurut layar melanggar batas
+  // -- membingungkan, dan mengundang dugaan sistemnya rusak.
+  const cbIzin = document.getElementById("kr-buat-izin-lebih"), alasanEl = document.getElementById("kr-buat-alasan-lebih");
+  cbIzin.addEventListener("change", function () {
+    window.KR_ALASAN_LEBIH = alasanEl ? alasanEl.value : "";
+    krSetPOMuatUlang_(cbIzin.checked);   // dulu krPilihPO langsung: jumlah yang sudah diketik hilang
+  });
+  if (alasanEl) alasanEl.addEventListener("input", function () { window.KR_ALASAN_LEBIH = alasanEl.value; });
+
   const inp = document.getElementById("kr-buat-tanggal");
-  if (inp && !inp.value) {
-    inp.value = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") +
-      "-" + String(t.getDate()).padStart(2, "0");
-  }
+  if (inp && !inp.value) inp.value = krUmHariIni_();
   krSetPOPulihkan_(d);   // qty yang diketik sebelum set disimpan + pesan hasil simpan set
   krHitungTotalKirim();
 }
@@ -795,11 +861,10 @@ function krBtjKolom_(d) {
 }
 function krBtjSelHtml_(daftar) {
   return (daftar || []).map(function (c) {
-    return '<div class="kr-btj-isi"><input class="kr-btj-qty" type="number" min="0" max="' + c.sisa + '" data-btj="' + rjdEscapeHtml_(c.idBtj) + '" data-ditagih="' + (c.ditagih ? 1 : 0) +
-      '" oninput="krHitungTotalKirim()" placeholder="0" aria-label="BTJ ' + rjdEscapeHtml_([c.warna, c.size, c.alasan].filter(Boolean).join(" ")) + '"/>' +
-      '<div class="kr-btj-ket">dari ' + c.sisa + (c.asing ? ' ' + rjdEscapeHtml_([c.warna, c.size].filter(Boolean).join(" ")) : '') + '<br/>' + rjdEscapeHtml_(c.alasan || "-") +
-      (c.ditagih ? '<br/><b>tetap ditagih</b>' : '') + '</div></div>';
-  }).join("") || '<span class="kr-buat-kosong">-</span>';
+    return '<div class="kr-btj-isi"><div class="kr-btj-ket"><b>BTJ</b> ' + kxE(c.alasan || "-") + (c.asing ? ' (' + kxE([c.warna, c.size].filter(Boolean).join(" ")) + ')' : '') + '<br/>dari ' + c.sisa + (c.ditagih ? ', <b>tetap ditagih</b>' : ', tidak ditagih') + '</div>' +
+      '<input class="kr-btj-qty" type="number" inputmode="numeric" min="0" max="' + c.sisa + '" data-btj="' + kxE(c.idBtj) + '" data-ditagih="' + (c.ditagih ? 1 : 0) +
+      '" oninput="krHitungTotalKirim()" placeholder="0" aria-label="BTJ ' + kxE([c.warna, c.size, c.alasan].filter(Boolean).join(" ")) + '"/></div>';
+  }).join("");
 }
 /** Yang sedang diketik: { pcs, ditagih, daftar: [{ idBtj, jumlah }], belum: pcs tercatat yang tidak diikutkan, salah: ada kotak merah }. */
 function krBtjKetik_() {
@@ -819,21 +884,17 @@ function krBtjSemua_() {
   document.querySelectorAll(".kr-btj-qty").forEach(function (inp) { inp.value = inp.max; });
   krHitungTotalKirim();
 }
-/** Kotak di atas total: barang jadi, BTJ, dan kurangnya terhadap hasil potong -- angka yang dipakai klien untuk denda. */
+/** Kotak di bawah tabel: barang jadi, BTJ, dan kurangnya terhadap hasil potong -- angka yang dipakai klien untuk denda. */
 function krBtjRingkas_(jadi, k) {
-  const d = window.KR_BUAT, total = document.querySelector(".kr-buat-total-kotak");
-  let el = document.getElementById("kr-btj-ringkas");
-  if (!krBtjSisa_(d).length || !total) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement("div"); el.id = "kr-btj-ringkas"; el.className = "kr-btj-ringkas"; total.parentNode.insertBefore(el, total);
-    el.innerHTML = '<div id="kr-btj-angka"></div><button type="button" class="kr-btj-semua" onclick="krBtjSemua_()">Ikutkan semua BTJ</button>';
-  }
+  const d = window.KR_BUAT, w = document.getElementById("kx-btj-tempat"); if (!w) return;
+  if (!krBtjSisa_(d).length) { w.innerHTML = ""; return; }
   const baris = function (label, n, kelas) { return '<div class="kr-btj-garis' + (kelas ? ' ' + kelas : '') + '"><span>' + label + '</span><b>' + n + '</b></div>'; };
   const potong = d.baris.reduce(function (a, b) { return a + (Number(b.qtyPotong) || 0); }, 0);
   const kurang = potong - (d.totalTerkirim || 0) - (d.btj.total.terkirim || 0) - jadi - k.pcs;
-  document.getElementById("kr-btj-angka").innerHTML = baris("Barang jadi, masuk invoice", jadi) + baris("BTJ, tidak ditagih", k.pcs - k.ditagih) +
-    (k.ditagih ? baris("BTJ, tetap ditagih", k.ditagih) : "") +
-    (potong > 0 ? baris(kurang > 0 ? "Masih kurang dari hasil potong " + potong : "Hasil potong " + potong + " sudah terkirim semua", kurang > 0 ? kurang : "&#10003;", kurang > 0 ? "kurang" : "pas") : "");
+  w.innerHTML = '<div class="kr-btj-ringkas" id="kr-btj-ringkas">' + baris("Barang jadi, masuk invoice", jadi) + baris("Barang tidak jadi, tidak ditagih", k.pcs - k.ditagih) +
+    (k.ditagih ? baris("Barang tidak jadi, tetap ditagih", k.ditagih) : "") +
+    (potong > 0 ? baris(kurang > 0 ? "Masih kurang dari hasil potong " + potong : "Hasil potong " + potong + " sudah terkirim semua", kurang > 0 ? kurang : "&#10003;", kurang > 0 ? "kurang" : "pas") : "") +
+    (k.belum > 0 ? '<button type="button" class="kx-btn kr-btj-semua" onclick="krBtjSemua_()">Ikutkan semua barang tidak jadi</button>' : '') + '</div>';
 }
 
 /* ---- PO YANG SUDAH DIPACKING (SPEC-PACKING D23, 30 Nov 2026; butuh gs >= @487) ----
@@ -895,6 +956,12 @@ function krHitungTotalKirim() {
     // atribut title hanya disentuh untuk PO berpacking -- tombol PO lain tetap tanpa atribut itu (identik v454)
     if (terkunciPacking) btn.title = judulKunci; else if (btn.getAttribute("title") === judulKunci) btn.removeAttribute("title");
   }
+  // subtotal per warna: "bisa 136" sebelum diisi, "108 dari 136" sesudahnya
+  document.querySelectorAll(".kx-isian > tbody").forEach(function (t) {
+    const s = t.querySelector(".kx-sub"), bisa = Number(s.dataset.bisa); let n = 0;
+    t.querySelectorAll(".kr-kirim-qty").forEach(function (i) { n += Number(i.value) || 0; });
+    s.textContent = n ? kxN(n) + (bisa ? " dari " + kxN(bisa) : "") : (bisa ? "bisa " + kxN(bisa) : ""); s.classList.toggle("ada", n > 0);
+  });
   krSetPOCek_();   // 30 Okt 2026 (set PO): peringatan set tidak lengkap, mengikuti tiap ketikan
 }
 
@@ -992,7 +1059,7 @@ function krSimpanPengiriman(tanpaSisaBtj) {
     KR_MENYIMPAN = false;
     btn.textContent = "Simpan Surat Jalan";
     // Order lain bisa sudah dipilih selama menyimpan: kabarnya menyebut ordernya, dan tombol Simpan ikut isian yang ADA di form.
-    const milik = krFormMilik_(d.idPurchaseOrder), untuk = milik ? "" : " untuk " + d.idPurchaseOrder;
+    const milik = kxFormTerbuka_(d.idPurchaseOrder), untuk = milik ? "" : " untuk " + d.idPurchaseOrder;
     if (!h || !h.success) {
       krHitungTotalKirim();
       alert((milik ? "" : "Surat jalan" + untuk + " TIDAK tersimpan.\n\n") + ((h && h.error) || "Gagal menyimpan surat jalan."));
@@ -1013,12 +1080,15 @@ function krSimpanPengiriman(tanpaSisaBtj) {
           encodeURIComponent(h.idPengiriman) + '">Cetak Surat Jalan</a>' +
       '</div>';
     document.getElementById("kr-buat-sukses").classList.remove("hidden");
+    if (milik && !document.getElementById("kr-panel-buat").classList.contains("hidden")) window.scrollTo({ top: 0, behavior: "smooth" });   // kabarnya di atas form, tombol Simpan di bawahnya
     // Daftar & rincian dua-duanya berubah: dimuat ulang. Order lain yang dipilih selama menyimpan tetap di form.
     krDaftarBerubah_();
     if (milik) {
       window.KR_ALASAN_PACKING = "";   // D23: alasan milik surat jalan yang baru tersimpan, bukan yang berikutnya
       window.KR_QTY_SIMPAN = null;     // isian yang dititipkan simpan set (krSetPOMuatUlang_) sudah terkirim: tidak boleh terisi lagi
       krPilihPO(d.idPurchaseOrder);
+    } else if (krFormMilik_(d.idPurchaseOrder)) {
+      KR_PO_DIPILIH = ""; window.KR_BUAT = null; window.KR_QTY_SIMPAN = null;   // formnya ditinggal lewat "Ganti order": jumlah yang sudah terkirim tidak boleh menunggu di sana
     }
     krHitungTotalKirim();
   })
@@ -1026,7 +1096,7 @@ function krSimpanPengiriman(tanpaSisaBtj) {
     KR_MENYIMPAN = false;
     btn.textContent = "Simpan Surat Jalan";
     krHitungTotalKirim();
-    const milik = krFormMilik_(d.idPurchaseOrder), sama = milik && krIsianLayar_() === isianKirim;
+    const milik = kxFormTerbuka_(d.idPurchaseOrder), sama = milik && krIsianLayar_() === isianKirim;
     // @P18-A: sebelum jawaban tiba keadaannya TIDAK DIKETAHUI -- permintaannya bisa sudah tercatat. Kuncinya
     // disimpan, jadi Simpan lagi dengan isian yang SAMA aman. Isian yang sudah lain (diubah, atau formnya dimuat ulang) mendapat
     // kunci baru = surat jalan kedua, jadi itu tidak disuruh. Jawaban yang tiba tapi rusak (bukan JSON) juga belum pasti.
@@ -1096,12 +1166,13 @@ function krSetPOSimpan(){
   rjdSetPOSimpan_({ idPO: d.idPurchaseOrder, apiUrl: KR_API_URL, idToken: KR_ID_TOKEN, sesudah: function (h, teks) {
     if (!krFormMilik_(d.idPurchaseOrder)) return;   // order lain sudah dipilih selama menyimpan: form dan pesannya bukan milik set ini
     window.KR_SETPO_PESAN = teks;
+    if (!kxFormTerbuka_(d.idPurchaseOrder)) return;   // "Ganti order" ditekan selagi menyimpan: susunannya dimuat saat ordernya dibuka lagi
     if (window.KR_BUAT) krSetPOMuatUlang_();
     else krPilihPO(d.idPurchaseOrder, window.KR_IZIN_LEBIH);   // ditinggal lalu dipilih lagi: muatannya bisa lebih tua daripada set ini
   }});
 }
 
-/** Muat ulang form dari server (setId per baris ditempel server), qty yang sudah diketik diingat. izin = centang "Izinkan kirim melebihi qty PO"
+/** Muat ulang form dari server (setId per baris ditempel server), qty yang sudah diketik diingat. izin = centang "Kirim melebihi jumlah order"
  *  yang baru; tanpa itu, yang sedang berlaku. 13 Des 2026: dipakai centang itu juga. Batas tiap baris mengikuti jawaban server, jadi jumlah yang
  *  sekarang melewatinya tetap tampil dan ditandai merah; hanya baris yang jadi "selesai" yang tidak punya kotak lagi. jalan217. */
 function krSetPOMuatUlang_(izin){
@@ -1208,7 +1279,7 @@ function krSetPOCek_(){
  * Formnya kartu melayang di tengah (<dialog id="kr-um">, bentuk #rjd-ml). Ditutup lewat silang atau Esc = isiannya ditahan dan tombolnya berkata
  * "Lanjutkan"; "Tidak jadi" mengosongkannya. Daftarnya selalu dimuat ulang dari server sesudah menulis.
  * ============================================================ */
-let KR_UM = { data: null, galat: "", urut: 0, semua: false, masuk: true, jalan: false }, KR_UM_KIRIM = false;
+let KR_UM = { data: null, galat: "", urut: 0, semua: false, masuk: true, jalan: false, buka: {} }, KR_UM_KIRIM = false;
 const KR_UM_TAMPIL = 30;
 const KR_UM_BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 function krUmHariIni_() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }   // WIB, sama dengan server
@@ -1226,25 +1297,29 @@ function krUmPasang_() {
   b.addEventListener("click", function () { krSwitchTab("umum"); });
   tab.appendChild(b);
   p.id = "kr-panel-umum"; p.className = "hidden";
-  p.innerHTML = '<div class="kr-um-kepala"><p class="kr-buat-info">Untuk mengirim kain, potongan, aksesoris, atau sampel ke konveksi lain, sablon, atau supplier. ' +
-      'Hanya kertas pengantar: tidak masuk invoice dan tidak mengurangi stok.</p>' +
-    '<button type="button" class="kr-um-baru rjd-bagian-gudang rjd-bagian-inline" id="kr-um-baru" aria-haspopup="dialog">Buat surat jalan umum</button></div>' +
-    '<div class="kr-um-kabar hidden" id="kr-um-kabar" role="status"></div>' +
-    '<div class="kr-alat"><input id="kr-um-cari" type="text" autocomplete="off" placeholder="Cari nomor, penerima, barang, atau PO..." aria-label="Cari surat jalan umum"/>' +
-      '<select id="kr-um-status" aria-label="Saring surat jalan umum"><option value="">Semua</option><option value="belum">Belum kembali</option><option value="batal">Dibatalkan</option></select></div>' +
-    '<div id="kr-um-daftar"></div>';
+  p.innerHTML = '<div class="kr-alat"><input id="kr-um-cari" type="text" autocomplete="off"/>' +
+      '<select id="kr-um-status" aria-label="Saring surat jalan umum"><option value="">Semua</option><option value="belum">Belum kembali</option><option value="batal">Dibatalkan</option></select>' +
+      '<button type="button" class="kr-um-baru rjd-bagian-gudang rjd-bagian-inline" id="kr-um-baru" aria-haspopup="dialog"></button></div>' +
+    '<p class="kr-buat-info">Pengantar kain, potongan, aksesoris, atau sampel. Tidak masuk invoice dan tidak mengurangi stok.</p>' +
+    '<div class="kr-um-kabar hidden" id="kr-um-kabar" role="status"></div><div id="kr-um-daftar"></div>';
   daftar.parentNode.insertBefore(p, daftar.nextSibling);
   document.getElementById("kr-um-baru").addEventListener("click", krUmForm_);
   document.getElementById("kr-um-cari").addEventListener("input", krUmRender_);
   document.getElementById("kr-um-status").addEventListener("change", krUmRender_);
   document.getElementById("kr-um-daftar").addEventListener("click", function (e) {
-    const t = e.target.closest ? e.target.closest("[data-um]") : null; if (!t) return;
+    const b = e.target.closest(".kr-um-buka"), t = e.target.closest("[data-um]");
+    if (b) {
+      const id = b.parentNode.dataset.sju, buka = KR_UM.buka[id] = !KR_UM.buka[id];
+      b.setAttribute("aria-expanded", String(buka)); b.parentNode.classList.toggle("buka", buka);
+    }
+    if (!t) return;
     if (t.dataset.um === "lagi") krUmMuat_();
     else if (t.dataset.um === "semua") { KR_UM.semua = true; krUmRender_(); }
     else if (t.dataset.um === "kembali") krUmKembali_(t.dataset.id);
     else if (t.dataset.um === "urung") krUmUrung_(t.dataset.id);
     else if (t.dataset.um === "batal") krUmBatal_(t.dataset.id);
   });
+  krUmLabel_();
 }
 /** Tab dibuka: data dimuat sekali; Refresh dan sesudah menulis memuat ulang. */
 function krUmBuka_() { if (!KR_UM.data && !KR_UM.jalan) krUmMuat_(); if (!window.KR_DAFTAR_PO) krMuatDaftarPO(); }
@@ -1263,44 +1338,53 @@ function krUmMuat_() {
   }, function () { gagal("Tidak sampai ke server, sambungan terputus."); })
     .then(function () { if (urut === KR_UM.urut && KR_UM.data) krUmRender_(); });   // cacat menggambar tidak menyamar jadi "tidak sampai ke server"
 }
+/** Cocok dengan saringan tab umum: "belum" = harus kembali dan belum dicatat kembali. */
+function krUmCocok_(o, st) { return st === "belum" ? !o.batal && !!o.harusKembali && !o.tanggalKembali : st === "batal" ? !!o.batal : true; }
+/** [kelas, tulisan pendek] untuk barisnya; tanggal rencananya ada di rincian. */
 function krUmStatus_(o) {
   if (o.batal) return ["batal", "Dibatalkan"];
   if (!o.harusKembali) return null;
-  if (o.tanggalKembali) return ["ok", "Kembali " + krUmTgl_(o.tanggalKembali)];
-  if (o.rencanaKembali && o.rencanaKembali < krUmHariIni_()) return ["telat", "Lewat, rencana " + krUmTgl_(o.rencanaKembali)];
-  return ["belum", "Belum kembali" + (o.rencanaKembali ? ", rencana " + krUmTgl_(o.rencanaKembali) : "")];
+  if (o.tanggalKembali) return ["ok", "Kembali " + krUmTgl_(o.tanggalKembali).replace(/ \d{4}$/, "")];
+  if (o.rencanaKembali && o.rencanaKembali < krUmHariIni_()) return ["telat", "Telat kembali"];
+  return ["belum", "Belum kembali"];
 }
+/** Satu surat jalan = satu baris yang bisa dibuka; barang, keterangan, dan tombolnya di dalam. */
 function krUmKartuHtml_(o) {
-  const e = rjdEscapeHtml_, s = krUmStatus_(o), id = e(o.idSuratJalan);
+  const s = krUmStatus_(o), id = kxE(o.idSuratJalan), buka = !!KR_UM.buka[o.idSuratJalan], satu = o.items[0] || {};
   const tombol = function (um, t, bahaya) {
-    return '<button type="button" class="kr-um-btn' + (bahaya ? ' bahaya' : '') + ' rjd-bagian-gudang rjd-bagian-inline" data-um="' + um + '" data-id="' + id + '">' + t + '</button>';
+    return '<button type="button" class="kx-btn' + (bahaya ? ' bahaya' : '') + ' rjd-bagian-gudang rjd-bagian-inline" data-um="' + um + '" data-id="' + id + '">' + t + '</button>';
   };
-  const ket = [o.keperluan === "Lainnya" ? o.keterangan : o.keperluan, o.idPurchaseOrder ? "PO " + o.idPurchaseOrder : "", o.oleh ? "dibuat " + o.oleh : ""].filter(Boolean).join(" · ");
-  return '<article class="kr-um-item' + (o.batal ? ' batal' : '') + '" data-sju="' + id + '"><div class="kr-um-atas"><span class="kr-um-no">' + id + '</span><span class="kr-um-tgl">' + e(krUmTgl_(o.tanggal)) + '</span>' +
-      (s ? '<span class="kr-um-tanda ' + s[0] + '">' + e(s[1]) + '</span>' : '') + '</div>' +
-    '<div class="kr-um-ke">' + e(o.penerima) + '</div><div class="kr-um-ket">' + e(ket) + '</div>' +
-    '<ul class="kr-um-isi">' + o.items.map(function (x) {
-      return '<li><span>' + e(x.nama) + (x.keterangan ? ' <i>' + e(x.keterangan) + '</i>' : '') + '</span><b>' + krUmQ_(x.jumlah) + ' ' + e(x.satuan) + '</b></li>';
-    }).join("") + '</ul>' +
-    (o.batal ? '<div class="kr-um-ket">Dibatalkan' + (o.dibatalkanOleh ? ' oleh ' + e(o.dibatalkanOleh) : '') + ': ' + e(o.alasanBatal) + '</div>' : '') +
-    (o.catatanKembali ? '<div class="kr-um-ket">Catatan kembali: ' + e(o.catatanKembali) + '</div>' : '') +
-    '<div class="kr-um-aksi"><a class="kr-um-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(o.idSuratJalan) + '">Cetak</a>' +
+  const f = function (l, v) { return v ? '<div><dt>' + l + '</dt><dd>' + kxE(v) + '</dd></div>' : ''; };
+  return '<article class="kr-um-item' + (o.batal ? ' batal' : '') + (buka ? ' buka' : '') + '" data-sju="' + id + '">' +
+    '<button type="button" class="kr-um-buka" aria-expanded="' + buka + '"><span class="kx-um-a"><b>' + kxE(o.penerima) + '</b><i>' + kxE(satu.nama) + ' ' + krUmQ_(satu.jumlah) + ' ' + kxE(satu.satuan) + (o.items.length > 1 ? ', dan ' + (o.items.length - 1) + ' barang lain' : '') + '</i></span>' +
+      '<span class="kx-um-b"><b>' + kxE(krUmTgl_(o.tanggal).replace(/ \d{4}$/, "")) + '</b>' + (s ? '<i class="' + s[0] + '">' + kxE(s[1]) + '</i>' : '') + '</span>' + KX_IKON.bawah + '</button>' +
+    '<div class="kx-um-rinci"><ul class="kr-um-isi">' + o.items.map(function (x) {
+      return '<li><span>' + kxE(x.nama) + (x.keterangan ? ' <i>' + kxE(x.keterangan) + '</i>' : '') + '</span><b>' + krUmQ_(x.jumlah) + ' ' + kxE(x.satuan) + '</b></li>';
+    }).join("") + '</ul><dl class="kx-fakta">' + f("Nomor", o.idSuratJalan) + f("Tanggal kirim", krUmTgl_(o.tanggal)) + f("Keperluan", o.keperluan === "Lainnya" ? o.keterangan : o.keperluan) + f("Untuk PO", o.idPurchaseOrder) +
+      f("Rencana kembali", o.harusKembali ? krUmTgl_(o.rencanaKembali) : "") + f("Kembali", krUmTgl_(o.tanggalKembali)) + f("Kurir", o.kurir) + f("Dibuat", o.oleh) + f("Catatan", o.catatan) + f("Catatan kembali", o.catatanKembali) +
+      (o.batal ? f("Dibatalkan", [o.dibatalkanOleh, o.alasanBatal].filter(Boolean).join(": ")) : "") + '</dl>' +
+    '<div class="kx-um-aksi"><a class="kx-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(o.idSuratJalan) + '">Cetak</a>' +
       (o.batal ? '' : (o.harusKembali && !o.tanggalKembali ? tombol("kembali", "Catat kembali") : '') + (o.tanggalKembali ? tombol("urung", "Urungkan kembali") : tombol("batal", "Batalkan", true))) +
-    '</div></article>';
+    '</div></div></article>';
 }
 function krUmRender_() {
   const el = document.getElementById("kr-um-daftar"); if (!el) return;
-  if (KR_UM.galat) { el.innerHTML = '<div class="kr-buat-galat">' + rjdEscapeHtml_(KR_UM.galat) + '</div><button type="button" class="kr-um-btn kr-um-lagi" data-um="lagi">Coba lagi</button>'; return; }
+  if (KX.label["kr-um-status"]) KX.label["kr-um-status"]();
+  el.classList.remove("kx-kartu");
+  if (KR_UM.galat) { el.innerHTML = '<div class="kr-buat-galat">' + rjdEscapeHtml_(KR_UM.galat) + '</div><button type="button" class="kx-btn" data-um="lagi">Coba lagi</button>'; return; }
   if (!KR_UM.data) { el.innerHTML = '<p class="kr-buat-info">Memuat surat jalan umum...</p>'; return; }
   const q = document.getElementById("kr-um-cari").value.trim().toLowerCase(), st = document.getElementById("kr-um-status").value, semua = KR_UM.data.daftar || [];
   const cocok = semua.filter(function (o) {
-    if (st === "belum" && (o.batal || !o.harusKembali || o.tanggalKembali)) return false;
-    if (st === "batal" && !o.batal) return false;
-    return !q || [o.idSuratJalan, o.penerima, o.keperluan, o.keterangan, o.idPurchaseOrder, o.catatan].concat(o.items.map(function (x) { return x.nama + " " + x.keterangan; })).join(" ").toLowerCase().indexOf(q) !== -1;
+    return krUmCocok_(o, st) && (!q || [o.idSuratJalan, o.penerima, o.keperluan, o.keterangan, o.idPurchaseOrder, o.catatan].concat(o.items.map(function (x) { return x.nama + " " + x.keterangan; })).join(" ").toLowerCase().indexOf(q) !== -1);
   });
-  if (!cocok.length) { el.innerHTML = '<p class="kr-buat-info">' + (semua.length ? "Tidak ada yang cocok dengan pencarian ini." : "Belum ada surat jalan umum.") + '</p>'; return; }
+  if (!cocok.length) {
+    el.innerHTML = '<div class="kx-kosong"><b>' + (semua.length ? "Tidak ada yang cocok" : "Belum ada surat jalan umum") + '</b><span>' +
+      (semua.length ? "Coba kata lain atau ganti saringannya." : "Pakai ini untuk mengantar kain ke konveksi lain, potongan ke sablon, atau sampel ke klien. Yang harus kembali bisa dipantau di sini.") + '</span></div>';
+    return;
+  }
   const tampil = KR_UM.semua ? cocok : cocok.slice(0, KR_UM_TAMPIL);
-  el.innerHTML = tampil.map(krUmKartuHtml_).join("") + (cocok.length > tampil.length ? '<button type="button" class="kr-um-btn" data-um="semua">Tampilkan semua (' + cocok.length + ')</button>' : '');
+  el.classList.add("kx-kartu");
+  el.innerHTML = tampil.map(krUmKartuHtml_).join("") + (cocok.length > tampil.length ? '<button type="button" class="kx-lagi" data-um="semua">Tampilkan semua (' + cocok.length + ')</button>' : '');
   if (KR_UM.masuk && typeof rjdMasuk_ === "function") rjdMasuk_(el, { blok: ".kr-um-item" });
   KR_UM.masuk = false;
 }
@@ -1348,15 +1432,14 @@ function krUmDialogHtml_() {
   const tgl = function (id) { return '<input id="kr-um-' + id + '" type="date"/>'; };
   return '<form class="rjd-ml-isi" novalidate><div class="rjd-ml-judul" id="kr-um-judul" tabindex="-1" autofocus>Surat jalan umum</div><div class="kr-um-grid">' +
       kotak("penerima", "Penerima", teks("penerima", 120, "Nama konveksi, toko, atau orang") + '<div class="kr-um-saran" id="kr-um-saran-penerima" hidden></div>', "penuh") +
-      kotak("alamat", "Alamat (boleh kosong)", teks("alamat", 250), "penuh") +
-      kotak("kontak", "Kontak (boleh kosong)", teks("kontak", 60)) + kotak("tanggal", "Tanggal kirim", tgl("tanggal")) +
-      kotak("keperluan", "Keperluan", '<select id="kr-um-keperluan"></select>', "penuh") +
+      kotak("keperluan", "Keperluan", '<select id="kr-um-keperluan"></select>') + kotak("tanggal", "Tanggal kirim", tgl("tanggal")) +
       kotak("keterangan", "Keterangan keperluan", teks("keterangan", 200, "mis. tukar warna kain"), "penuh") +
-      '<div class="kr-um-f penuh"><span class="kr-um-label">Barang yang dikirim</span><div id="kr-um-barang"></div><button type="button" class="kr-um-btn" id="kr-um-tambah">Tambah barang</button></div>' +
-      '<label class="kr-um-centang penuh"><input id="kr-um-harus" type="checkbox"/><span>Barang ini harus kembali ke RJD</span></label>' +
-      kotak("rencana", "Rencana kembali (boleh kosong)", tgl("rencana"), "penuh") +
-      kotak("po", "Untuk PO (boleh kosong)", teks("po", 80, "Cari PO atau klien") + '<div class="kr-um-saran" id="kr-um-saran-po" hidden></div>') +
-      kotak("kurir", "Kurir (boleh kosong)", teks("kurir", 60)) + kotak("catatan", "Catatan (boleh kosong)", teks("catatan", 300), "penuh") +
+      '<div class="kr-um-f penuh"><span class="kr-um-label">Barang yang dikirim</span><div id="kr-um-barang"></div><button type="button" class="kx-btn" id="kr-um-tambah">Tambah barang</button></div>' +
+      '<div class="penuh kx-kembali"><label class="kr-um-centang"><input id="kr-um-harus" type="checkbox"/><span>Barang ini harus kembali ke RJD</span></label>' + kotak("rencana", "Rencana kembali (boleh kosong)", tgl("rencana")) + '</div>' +
+      // Semua yang boleh kosong di satu lipatan. krUmPeriksa_ tidak pernah menunjuk kotak di dalamnya, jadi pesan galatnya selalu di tempat yang terlihat.
+      '<details class="penuh" id="kr-um-lain"><summary><span><b>Tambahan</b><i>Alamat, kontak, PO, kurir, catatan. Boleh kosong.</i></span>' + KX_IKON.bawah + '</summary><div class="kr-um-grid">' +
+        kotak("alamat", "Alamat", teks("alamat", 250), "penuh") + kotak("kontak", "Kontak", teks("kontak", 60)) + kotak("kurir", "Kurir", teks("kurir", 60)) +
+        kotak("po", "Untuk PO", teks("po", 80, "Cari PO atau klien") + '<div class="kr-um-saran" id="kr-um-saran-po" hidden></div>', "penuh") + kotak("catatan", "Catatan", teks("catatan", 300), "penuh") + '</div></details>' +
     '</div><div class="rjd-ml-aksi"><button type="submit" class="rjd-ml-btn rjd-ml-btn-utama" id="kr-um-simpan">Simpan surat jalan</button>' +
       '<button type="button" class="rjd-ml-btn" id="kr-um-buang">Tidak jadi</button></div></form>' +
     '<div id="kr-um-pesan" role="alert" hidden></div><button type="button" class="rjd-ml-x" id="kr-um-x" aria-label="Tutup, isian tetap disimpan">&#215;</button>';
@@ -1384,7 +1467,7 @@ function krUmDialog_() {
       .map(function (x) { return { nilai: x.nama, sub: [x.alamat, x.kontak].filter(Boolean).join(" · "), isi: { alamat: x.alamat, kontak: x.kontak } }; });
   });
   krUmSaranPasang_("po", function (q) {
-    return !q ? [] : (window.KR_DAFTAR_PO || []).filter(function (p) { return [p.idPurchaseOrder, p.noSO, p.namaKlien, (p.artikel || []).join(" ")].join(" ").toLowerCase().indexOf(q) !== -1; })
+    return !q ? [] : (window.KR_DAFTAR_PO || []).filter(function (p) { return String(p.status || "").toLowerCase() !== "selesai" && [p.idPurchaseOrder, p.noSO, p.namaKlien, (p.artikel || []).join(" ")].join(" ").toLowerCase().indexOf(q) !== -1; })
       .map(function (p) { return { nilai: p.idPurchaseOrder, sub: p.namaKlien || "" }; });
   });
   const v = window.visualViewport, ukur = function () { el.style.setProperty("--tinggi", Math.round(v.height) + "px"); };   // bagian layar yang tidak tertutup papan ketik
@@ -1408,7 +1491,7 @@ function krUmSaranPasang_(id, cari) {
   kotak.addEventListener("click", function (e) {
     const t = e.target.closest ? e.target.closest("[data-i]") : null, o = t && ada[Number(t.dataset.i)]; if (!o) return;
     inp.value = o.nilai; inp.classList.remove("kr-um-salah"); kotak.hidden = true; krUmPesan_("");
-    Object.keys(o.isi || {}).forEach(function (k) { if (o.isi[k] && !krUmEl_(k).value.trim()) krUmEl_(k).value = o.isi[k]; });   // yang sudah diketik orang tidak ditimpa
+    Object.keys(o.isi || {}).forEach(function (k) { if (o.isi[k] && !krUmEl_(k).value.trim()) { krUmEl_(k).value = o.isi[k]; krUmEl_("lain").open = true; } });   // yang sudah diketik orang tidak ditimpa; yang terisi ikut tercetak, jadi lipatannya dibuka
   });
 }
 function krUmPesan_(teks, galat) { const p = krUmEl_("pesan"); if (!p) return; p.textContent = teks || ""; p.hidden = !teks; p.classList.toggle("rjd-ml-galat", !!galat); }
@@ -1418,7 +1501,7 @@ function krUmSuai_() {
 }
 function krUmKosongkan_() {
   ["penerima", "alamat", "kontak", "keterangan", "po", "kurir", "catatan", "rencana"].forEach(function (k) { krUmEl_(k).value = ""; });
-  krUmEl_("tanggal").value = krUmHariIni_(); krUmEl_("harus").checked = false;
+  krUmEl_("tanggal").value = krUmHariIni_(); krUmEl_("harus").checked = false; krUmEl_("lain").open = false;
   krUmEl_("keperluan").innerHTML = '<option value="">Pilih keperluan</option>' + ((KR_UM.data && KR_UM.data.keperluan) || []).map(function (k) { return '<option>' + rjdEscapeHtml_(k) + '</option>'; }).join("");
   krUmEl_("barang").innerHTML = krUmBarisHtml_(); krUmPesan_(""); krUmSuai_();
   document.querySelectorAll("#kr-um .kr-um-salah").forEach(function (x) { x.classList.remove("kr-um-salah"); });
@@ -1437,7 +1520,8 @@ function krUmTerisi_() {
   const d = krUmIsian_();
   return !!(d.penerima || d.alamat || d.kontak || d.keperluan || d.idPurchaseOrder || d.kurir || d.catatan || d.items.some(function (x) { return x.nama || x.jumlah || x.keterangan; }));
 }
-function krUmLabel_() { const b = document.getElementById("kr-um-baru"); if (b) b.textContent = krUmTerisi_() ? "Lanjutkan surat jalan" : "Buat surat jalan umum"; }
+/** Isian yang ditahan membuat tombolnya berkata "Lanjutkan". */
+function krUmLabel_() { const b = document.getElementById("kr-um-baru"); if (b) b.innerHTML = KX_IKON.tambah + "<span>" + (krUmTerisi_() ? "Lanjutkan" : "Buat surat jalan") + "</span>"; }
 function krUmForm_() {
   // pilihan keperluan & satuan datang bersama daftarnya; form yang sudah pernah dibuka tidak membutuhkannya lagi
   if (!KR_UM.data && !document.getElementById("kr-um")) { if (!KR_UM.jalan) krUmMuat_(); krUmKabar_("Daftarnya masih dimuat. Tunggu sebentar, lalu tekan lagi."); return; }
@@ -1485,7 +1569,7 @@ function krUmSimpan_() {
     if (JSON.stringify(krUmIsian_()) === dikirim) { krUmKosongkan_(); if (el.open) el.close(); }   // isian yang diubah selagi menyimpan milik surat jalan berikutnya
     krUmLabel_();
     krUmKabar_('<b>' + rjdEscapeHtml_(h.idSuratJalan) + '</b> ' + (h.sudahTercatat ? 'sudah tersimpan sebelumnya, tidak dibuat dua kali.' : 'tersimpan.') +
-      ' <a class="kr-um-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(h.idSuratJalan) + '">Cetak</a>');
+      ' <a class="kx-btn" target="_blank" href="/p/cetak.html?jenis=sjumum&amp;id=' + encodeURIComponent(h.idSuratJalan) + '">Cetak</a>');
     krUmMuat_();
   }, function () { gagal("Jawaban server tidak sampai, belum pasti tersimpan. Tekan Simpan lagi tanpa mengubah isian: tidak akan jadi dua surat jalan."); });
 }
@@ -1502,11 +1586,6 @@ function krSetupTombolGoogle(){
 
 window.onload = function(){
   krSetupTombolGoogle();
-  document.addEventListener("click", function (e) {
-    const wrap = document.getElementById("kr-buat-field");
-    const dd = document.getElementById("kr-buat-dropdown");
-    if (wrap && dd && !wrap.contains(e.target)) dd.classList.add("hidden");
-  });
   const token = krBacaSesi_();
   if(token){
     KR_ID_TOKEN = token;
