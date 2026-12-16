@@ -251,6 +251,8 @@ body.cu-baru #cr-isi > :is(.cr-pilih, #cr-pesan-muat, #cr-form, #cr-utuh, #cr-la
   .cu-app .cu-tbl table { table-layout: fixed; font-variant-numeric: tabular-nums; }
   .cu-app .cu-tbl th { padding: 8px 8px; white-space: nowrap; }
   .cu-app .cu-tbl td { padding: 7px 8px; white-space: nowrap; }
+  .cu-app .cu-tbl td.cu-mkr { white-space: normal; overflow-wrap: anywhere; }   /* nama marker panjang turun baris; dulu menimpa angka Aktual */
+  .cu-app .cu-tbl td.cu-mkr small { white-space: nowrap; }
   .cu-app .cu-tbl :is(th, td):first-child { padding-left: 16px; }
   .cu-app .cu-tbl :is(th, td):last-child { padding-right: 16px; }
   .cu-app .cu-tbl th.cu-an, .cu-app .cu-tbl td.cu-an { text-align: right; }

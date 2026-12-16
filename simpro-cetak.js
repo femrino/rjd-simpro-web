@@ -1661,8 +1661,8 @@ function ckLcPerRoll_(d, PR){
     '% = selisih &#247; panjang: wajar sampai ' + (a.wajar || 3) + '%, di atas ' + (a.periksa || 7) + '% periksa. Total: panjang = material, aktual = konsumsi (roll + end cut), sisa = sisa potongan. ' +
     'Roll yang digelar beberapa rasio: satu baris per rasio (roll &amp; panjang digabung; sisa, selisih &amp; % di baris penutup), tampil di kelompok rasio ' +
     'tempat roll itu ditutup; di Ringkasan per rasio hasil tiap pemakaian dihitung ke rasionya sendiri. ' +
-    'Sisa per roll = potongan yang tersisa saat roll itu selesai digelar; sebagian besar lalu dipakai lagi oleh End cut.' +
-    (PR.gugur ? ' ' + PR.gugur + ' pemakaian roll tidak dihitung (gelarannya dibatalkan).' : '') + '</p></div>';
+    // "n pemakaian roll tidak dihitung" (PR.gugur) sengaja tidak dicetak lagi, sebabnya di crTeksYatim_ (simpro-cutting.js).
+    'Sisa per roll = potongan yang tersisa saat roll itu selesai digelar; sebagian besar lalu dipakai lagi oleh End cut.</p></div>';
 }
 
 /**

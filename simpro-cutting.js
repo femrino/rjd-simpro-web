@@ -1871,6 +1871,18 @@ function crUsdAsalHtml_(u) {
 /** Keterangan kotak 'Masih di roll': jumlah roll utuh / sedang dipotong / lain (gs >= @445, susunLaporanCuttingRoll_). */
 function crMasihSub_(s) { return [s.rollUtuh ? s.rollUtuh + " utuh" : "", s.rollSedang ? s.rollSedang + " sedang" : "", s.rollLain ? s.rollLain + " lain" : ""].filter(Boolean).join(" · "); }
 
+/**
+ * Potongan AKTIF yang rollnya dibatalkan atau tidak ada ("yatim" di getLaporanCuttingRoll): kainnya hilang dari neraca, jadi disebut.
+ * Yang "gugur" (potongannya sendiri sudah dibatalkan) sengaja TIDAK disebut lagi sejak 17 Des 2026: tiap koreksi meninggalkan satu
+ * baris gugur, jadi order yang dirapikan justru paling penuh tulisan (pernah 17 baris, semuanya sudah punya pengganti). Jejaknya ada di
+ * sheet Log Koreksi Cutting; kalau potongan hilang tanpa pengganti, rollnya sendiri yang menunjukkannya lewat selisih atau statusnya.
+ */
+function crTeksYatim_(L) {
+  const a = (L && L.yatim) || [];
+  return a.length ? a.length + " potongan tidak masuk neraca ini karena rollnya dibatalkan atau tidak ditemukan. Perlu diperiksa: " +
+    a.map(function (x) { return String(x).split(" ")[0]; }).join(", ") + "." : "";
+}
+
 function crRenderLaporan_() {
   const el = crEl_("cr-laporan"); if (!el) return;
   if (crRupaBaru_()) { cuLaporan_(); return; }
@@ -1952,7 +1964,7 @@ function crRenderLaporan_() {
         (tanpa.length ? '<p class="cr-catatan">Tanpa roll (dicatat lewat form gelaran lama, tidak masuk neraca roll): ' + crEsc_(tanpa.join("; ")) + '.</p>' : "") +
         '</div>';
     }).join("") +
-    ((L.gugur && L.gugur.length) || (L.yatim && L.yatim.length) ? '<p class="cr-catatan">Pemakaian yang tidak dihitung: ' + crEsc_((L.gugur || []).concat(L.yatim || []).join("; ")) + '.</p>' : "") +
+    (crTeksYatim_(L) ? '<p class="cr-catatan">' + crEsc_(crTeksYatim_(L)) + '</p>' : "") +
     ((L.satuanTakTerbaca || []).length ? '<p class="cr-catatan">Tidak masuk neraca (satuan / lot tidak terbaca): ' + crEsc_(L.satuanTakTerbaca.join("; ")) + '.</p>' : "");
 }
 
