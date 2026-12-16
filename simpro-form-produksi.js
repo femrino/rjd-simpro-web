@@ -544,7 +544,7 @@ function fpQMaster_() {
   if (FP_QC.master || FP_QC.jalan) return;
   FP_QC.jalan = true; FP_QC.galat = "";
   pdBaca_("getMasterQC", {}).then(function (d) { FP_QC.master = d; }, function (e) { FP_QC.galat = spPesanGalat_(e, "Daftar jenis cacat"); })
-    .then(function () { FP_QC.jalan = false; const m = PD_ML; if (m && (m.j === "periksa" || m.j === "tahan")) pdMlGambar_(false, true); });
+    .then(function () { FP_QC.jalan = false; const m = PD_ML; if (m && (m.j === "periksa" || m.j === "tahan" || (m.j === "setor" && m.ada && !m.sibuk))) pdMlGambar_(false, true); });   // "setor": pertanyaan QC Jahit di kartu setoran
 }
 function fpQJenis_() { const p = FP_QC.master && FP_QC.master.jenisCacatPerTahap; return ((p && p.Finishing) || []).filter(function (j) { return !/^lain(nya)?$/i.test(pdT_(j)); }); }   // "Lainnya" milik kartu ini, dan menanyakan apa
 function fpQBatas_() { const b = Number(FP_QC.master && FP_QC.master.batasToleransiDefect); return b > 0 ? b : 0.1; }

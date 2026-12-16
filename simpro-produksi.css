@@ -270,6 +270,22 @@ body.pd-ada-bilah .sp-keatas { display: none; }
 #pd-ml .pd-ssz input { text-align: center; }
 .pd-ssz input:focus { border-color: var(--pd-navy); outline: 1px solid var(--pd-navy); }
 #pd-ml .pd-ssz.pd-le input { border-color: var(--pd-merah); color: var(--pd-merah); }
+/* QC Jahit di kartu setoran */
+.pd-wrk.pd-wrc { flex-wrap: wrap; gap: 6px 10px; min-height: 42px; box-sizing: border-box; }   /* nama warna yang panjang turun ke bawah judulnya */
+.pd-wrc > b { flex: none; }
+.pd-pw { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-pw button { min-height: 32px; padding: 0 10px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; font-size: 12.5px; font-weight: 600; }
+#pd-ml .pd-pw button[aria-pressed="true"] { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
+.pd-pw i { font-style: normal; white-space: pre; }
+.pd-cj { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border-top: 1px solid var(--pd-tipis); font-size: 14px; line-height: 19px; font-weight: 500; }
+.pd-cj input { flex: none; display: block; width: 64px; height: 40px; margin: 0; padding: 0 4px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-size: 16px; font-weight: 600; }
+#pd-ml .pd-cj input { text-align: center; }
+.pd-cj input:focus { border-color: var(--pd-navy); outline: 1px solid var(--pd-navy); }
+.pd-cln { padding: 10px 12px 12px; border-top: 1px solid var(--pd-tipis); }
+.pd-cln[hidden] { display: none; }
+.pd-cjs ~ .pd-cttn { padding-inline: 12px; }
+.pd-tot .pd-btk { display: block; line-height: 16px; font-weight: 600; color: var(--pd-kuning); }
+.pd-tot .pd-btk:empty { display: none; }
 .pd-ml-kaki.pd-tot { align-items: center; gap: 14px; }
 .pd-tot > div { flex: none; font-size: 12.5px; line-height: 17px; color: var(--pd-lunak); }
 .pd-tot b { font: 800 20px/24px Archivo, sans-serif; color: var(--pd-navy); }
@@ -347,6 +363,9 @@ body.pd-ada-bilah .sp-keatas { display: none; }
   #pd-ml.pd-lb2 { width: min(760px, calc(100vw - 24px)); }
   #pd-ml:has(input:not([type="checkbox"])) { margin-top: 8vh; }
   .pd-wr2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #pd-qc .pd-seg { max-width: 350px; }
+  .pd-cjs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-cj:nth-child(even) { border-left: 1px solid var(--pd-tipis); }
   .pd-tot .pd-btn { flex: none; margin-left: auto; min-width: 190px; }
 }
 

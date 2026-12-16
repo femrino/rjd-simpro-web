@@ -2255,6 +2255,9 @@ const SP_PANDUAN = {
   qcjahit: {
     judul: "Cara mengisi QC Jahit",
     isi: [
+      ["Sekarang ikut kartu Setoran ke finishing",
+       "Waktu mencatat setoran, jawab saja pertanyaan jahitan yang tadi dibetulkan: QC Jahit-nya " +
+       "tercatat sendiri. Form ini hanya untuk yang belum tercatat di sana. Jangan diisi dua kali."],
       ["Catat sebelum setoran ke finishing",
        "Setoran yang bersih dari awal tidak bolak-balik -- ini yang membuat " +
        "target line tercapai tanpa lembur menambal."],
