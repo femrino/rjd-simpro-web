@@ -16,7 +16,8 @@
  *    pelapis tidak menutup kekurangan kain utama. Marker tanpa rencana dihitung dari yang sudah digelar; yang tidak punya keduanya DISEBUT.
  *  - Satu marker satu kiriman (lampirannya besar), tiap marker punya ID Permintaan sendiri sejak kotaknya dibuat. Gagal di tengah: yang sudah
  *    tersimpan keluar dari kartu, sisanya tinggal dan bisa disimpan lagi tanpa tercatat dua kali.
- *  - Membetulkan: hanya lapis, catatan, atau lampiran -> lengkapiMarker (ID tetap). Selain itu -> revisi, yang lama ditandai sudah diganti.
+ *  - Membetulkan: hanya nama, lapis, catatan, atau lampiran -> lengkapiMarker (ID tetap, gelaran tidak tersentuh). Selain itu -> revisi, yang
+ *    lama ditandai sudah diganti. Nama saja: tombol Ganti di rincian marker (mkNamaGanti_, 17 Des 2026).
  *  - Allowance kosong dikirim 0. Server mengisi 0,02 kalau kosong, dan 62 dari 63 marker sejak November memakai 0.
  *  - Lebar di bawah 10 dibaca meter (1,44 = 144 cm), dan itu disebut di samping kotaknya.
  *
@@ -320,7 +321,7 @@ function mkBetulkan_(po, id) {
 /** Yang berat mengubah hitungan kain gelaran -> revisi. Yang ringan diisi di tempat. */
 function mkSidik_(m, s, b, size) {
   const q = {}; size.slice().sort().forEach(function (z) { const n = mkQ_(m, b, z); if (n) q[z] = n; });
-  return { berat: JSON.stringify([q, mkDes_(b.p), mkCm_(s.lebar) || 0, mkDes_(s.alw) || 0, pdT_(s.kain), pdT_(s.panel), pdT_(b.n)]), lapis: mkL_(m, b), catatan: pdT_(b.c) };
+  return { berat: JSON.stringify([q, mkDes_(b.p), mkCm_(s.lebar) || 0, mkDes_(s.alw) || 0, pdT_(s.kain), pdT_(s.panel)]), nama: pdT_(b.n), lapis: mkL_(m, b), catatan: pdT_(b.c) };
 }
 
 /* ---------- mengisi ---------- */
@@ -366,14 +367,16 @@ function mkMuatan_(m, x) {
 }
 function mkSimpan_() {
   const m = mkAktif_(); if (!m) return;
+  if (m.ubah) { const b = mkI_(m).b[0]; if (!pdT_(b.n)) b.n = pdT_(m.ubah.kodeMarker); }   // nama yang dikosongkan = nama lamanya, bukan marker tanpa nama
   const x = mkSalah_(m); if (x) return mkTolak_(m, x);
   const a = mkAntre_(m);
   let aksi = "simpanMarker", isi = null;
   if (m.ubah) {
     const b = a[0].b, kini = mkSidik_(m, a[0].s, b, mkSize_(m, a[0].g)), berkas = b.gb.length + b.plt.length;
     if (kini.berat === m.awal.berat) {
-      if (kini.lapis === m.awal.lapis && kini.catatan === m.awal.catatan && !berkas) return mkTolak_(m, { t: "Belum ada yang diubah." });
+      if (kini.nama === m.awal.nama && kini.lapis === m.awal.lapis && kini.catatan === m.awal.catatan && !berkas) return mkTolak_(m, { t: "Belum ada yang diubah." });
       aksi = "lengkapiMarker"; isi = { idPermintaan: b.kunci, idMarker: m.ubah.idMarker };
+      if (kini.nama !== m.awal.nama) isi.kodeMarker = kini.nama;
       if (kini.lapis !== m.awal.lapis) isi.rencanaLapis = kini.lapis || "";
       if (kini.catatan !== m.awal.catatan) isi.catatan = kini.catatan;
     }
@@ -427,11 +430,12 @@ function mkFoto_(x) { return mkUrl_(x.urlLayout).map(function (u, i) { return { 
 function mkRinciKartu_(m) {
   const x = mkCari_(m.po, m.id), X = mkX_(m.po), g = { judul: x ? pdE_(x.kodeMarker || x.idMarker) : "Marker", siapa: mkSiapa_(m.po), bd: "pd-form", kls: "mk-md2", kakiKls: "fp-kaki" }, balik = m.dari ? pdTombol_("Kembali", "balik", "") : "";
   if (!x) return Object.assign(g, { isi: !X.d || X.jalan ? spMuatHtml_("Memuat marker...") : pdKosong_("Marker ini sudah tidak berlaku", "Sudah dibetulkan atau dibatalkan. Yang terbaru ada di daftar."), kaki: balik || pdTombol_("Tutup", "tutup", "") });
-  const boleh = pdBoleh_("marker") && !x.warisan, foto = mkFoto_(x), plt = mkUrl_(x.urlFileMarker), dipakai = Number(x.dipakaiGelaran) || 0, r = Number(x.rencanaLapis) || 0, gl = Number(x.lapisDigelar) || 0, sz = fpUkuranUrut_(Object.keys(x.susunanSize || {})), n = sz.length;
+  const boleh = pdBoleh_("marker") && !x.warisan, foto = mkFoto_(x), plt = mkUrl_(x.urlFileMarker), dipakai = Number(x.dipakaiGelaran) || 0, r = Number(x.rencanaLapis) || 0, gl = Number(x.lapisDigelar) || 0, sz = fpUkuranUrut_(Object.keys(x.susunanSize || {})), n = sz.length, lm = x.namaSebelum || [];
   const brk = function (judul, isi, kosong, v, gambar) { return '<div class="fp-brs"><span><b>' + judul + '</b>' + (isi || '<small>' + kosong + '</small>') + '</span>' + (boleh && !m.sibuk ? mkPilihBerkas_("Tambah", "r|" + v, gambar, "Tambah " + judul) : "") + '</div>'; };
   return Object.assign(g, { isi: '<div class="fp-sel3"><div>Per lapis<b>' + pdN_(mkPcs_(x.susunanSize)) + ' pcs</b></div><div>Panjang<b>' + mkM_(x.panjangMarker) + ' m</b></div><div>Lebar kain<b>' + (Number(x.lebarKain) ? mkRp_(mkCm_(x.lebarKain)) + ' cm' : '-') + '</b></div></div>' +
       '<div class="mk-pp mk-pp2" style="--k:' + (n <= 6 ? Math.max(n, 1) : 5) + ';--kl:' + Math.max(1, Math.min(n, 10)) + '">' + sz.map(function (s) { return '<div><span>' + pdE_(s) + '</span><b' + (Number(x.susunanSize[s]) ? '' : ' class="mk-nl"') + '>' + pdN_(x.susunanSize[s]) + '</b></div>'; }).join("") + '</div>' +
-      '<div class="fp-wr"><div class="fp-brs"><span><b>' + (r ? "Rencana " + pdN_(r) + " lapis" : gl ? pdN_(gl) + " lapis sudah digelar" : "Lapis belum direncanakan") + '</b><small>' + (r ? (gl ? pdN_(gl) + " lapis sudah digelar, " : "") + pdN_(r * mkPcs_(x.susunanSize)) + " pcs kalau digelar semua" : gl ? pdN_(gl * mkPcs_(x.susunanSize)) + " pcs" : "Diisi lewat Betulkan.") + '</small></span></div>' +
+      '<div class="fp-wr"><div class="fp-brs"><span><b>Nama</b><small>' + pdE_(x.kodeMarker || "belum ada") + (lm.length ? ", dulu " + pdE_(lm[lm.length - 1]) : "") + '</small></span>' + (boleh && !m.sibuk ? '<button aria-label="Ganti nama marker" class="pd-btn pd-kc" data-pd="mkNama" data-v="' + pdE_(x.idMarker + "|" + m.po) + '" id="mk-nm" type="button">Ganti</button>' : "") + '</div>' +
+      '<div class="fp-brs"><span><b>' + (r ? "Rencana " + pdN_(r) + " lapis" : gl ? pdN_(gl) + " lapis sudah digelar" : "Lapis belum direncanakan") + '</b><small>' + (r ? (gl ? pdN_(gl) + " lapis sudah digelar, " : "") + pdN_(r * mkPcs_(x.susunanSize)) + " pcs kalau digelar semua" : gl ? pdN_(gl * mkPcs_(x.susunanSize)) + " pcs" : "Diisi lewat Betulkan.") + '</small></span></div>' +
       '<div class="fp-brs"><span><b>' + pdE_([pdT_(x.jenisKain), pdT_(x.komponen) || "semua panel"].filter(Boolean).join(", ")) + '</b><small>allowance ' + mkRp_(x.allowancePerLapis, 3) + ' m per lapis' + (x.catatan ? ", catatan: " + pdE_(x.catatan) : "") + '</small></span></div></div>' +
       '<div class="fp-wr">' + brk("Gambar layout", foto.length ? '<span class="fp-fts mk-fts">' + foto.map(function (f, i) { const id = rjdDriveFileId_(f.url); return id ? '<button class="fp-ft" data-pd="mkFoto" data-v="' + i + '" type="button"><img alt="' + pdE_(f.nama) + '" loading="lazy" onerror="this.parentNode.classList.add(\'fp-ft-g\')" src="https://drive.google.com/thumbnail?id=' + pdE_(id) + '&amp;sz=w200"><span>' + f.pendek + '</span></button>' : '<a class="fp-ft fp-ft-g"' + rjdHrefAman_(f.url) + ' rel="noopener" target="_blank"><span>' + f.pendek + '</span></a>'; }).join("") + '</span>' : "", "belum ada", "gb", true) +
       brk("File .plt", plt.length ? '<small class="mk-plt">' + plt.map(function (u, i) { return '<a class="fp-tt"' + rjdHrefAman_(u) + ' rel="noopener" target="_blank">File ' + (i + 1) + '</a>'; }).join(" ") + '</small>' : "", "belum ada", "plt", false) + '</div>' +
@@ -455,6 +459,23 @@ function mkBerkasKirim_(m) {
     if (gagal) return pdMlGagal_(m, "Ada berkas yang gagal", gagal + " berkas gagal diunggah ke Drive. Coba tambahkan lagi.");
     if (t.t && PD_ML === m) pdMlPesan_(t.t, true); pdKabar_(t.a.length + " berkas tersimpan.");
   });
+}
+/** Nama saja, di tempat: gelaran menunjuk ID marker. Tanpa ID Permintaan: dikirim dua kali hasilnya sama, jadi sesudah jawaban hilang nama lain pun boleh dicoba. */
+function mkNamaGanti_(v) {
+  const i = v.indexOf("|"), id = v.slice(0, i), po = v.slice(i + 1), x = mkCari_(po, id); if (!x || x.warisan || !pdBoleh_("marker") || PD_ML && PD_ML.sibuk || !pdSesi_()) return;
+  const lama = pdT_(x.kodeMarker), n = Number(x.dipakaiGelaran) || 0;
+  rjdKartu_({ id: "mk-nama", judul: "Ganti nama marker", siapa: "<b>" + pdE_(lama || id) + "</b>", ket: "Pakai nama yang singkat. " + (n ? pdN_(n) + " gelaran yang sudah tercatat tidak berubah, hanya" : "Hanya") + " namanya yang berganti di Cutting dan laporan cetak.",
+    isian: [{ nama: "nama", label: "Nama baru", awal: lama, maks: 80, petunjuk: "mis. Tunik Rasio 1" }], tombol: "Simpan nama", utama: true, diLuar: function (t) { if (t) pdKabarTetap_("Nama marker belum diganti", t); },
+    periksa: function (o) {
+      if (o.nama === lama) return "Namanya masih sama.";
+      return ((mkData_(po) || {}).marker || []).some(function (y) { return y.idMarker !== id && mkNorm_(y.kodeMarker) === mkNorm_(o.nama); }) ? "Nama " + o.nama + " sudah dipakai di order ini. Pakai nama lain." : "";
+    },
+    kirim: function (o) {
+      return pdKirim_("lengkapiMarker", { idMarker: id, kodeMarker: o.nama }).then(function (r) {
+        if (!r.h) { if (r.putus) mkMuat_(po, true); return r.putus ? "Jawaban server tidak sampai, jadi belum pasti tersimpan. Simpan sekali lagi: hasilnya tetap sama." : pdT_(r.teks).replace(/ -- /g, ", "); }
+        mkTersimpan_(po); pdKabar_("Nama markernya sekarang " + o.nama + "."); return true;
+      });
+    } });
 }
 function mkBatal_(v) {
   const i = v.indexOf("|"), id = v.slice(0, i), po = v.slice(i + 1), x = mkCari_(po, id); if (!x || x.warisan || Number(x.dipakaiGelaran) || !pdBoleh_("marker") || PD_ML && PD_ML.sibuk || !pdSesi_()) return;
@@ -583,7 +604,7 @@ if (MK_ADA) (function () {
   PD_KARTU.mkrinci.segar = function (m, apa, po, b) { if (apa === "po" && b === "marker" && po === m.po) { if (m.dari) mkPasang_(m.dari); if (!m.sibuk) pdMlGambar_(false, true); } };
   Object.assign(PD_AKSI, {
     mkBaru: function (v) { const a = belah(v); mkBuka_(a[1], Number(a[0])); },
-    mkRinci: mkRinci_, mkBetul: function (v) { const a = belah(v); mkBetulkan_(a[1], a[0]); }, mkBatal: mkBatal_, mkUlang: mkUlang_, mkUlangBatal: mkUlangBatal_, mkSimpan: mkSimpan_, mkuSimpan: mkUlangSimpan_,
+    mkRinci: mkRinci_, mkBetul: function (v) { const a = belah(v); mkBetulkan_(a[1], a[0]); }, mkBatal: mkBatal_, mkNama: mkNamaGanti_, mkUlang: mkUlang_, mkUlangBatal: mkUlangBatal_, mkSimpan: mkSimpan_, mkuSimpan: mkUlangSimpan_,
     mkLihat: function (k) { MK_S.lihat[k] = !MK_S.lihat[k]; gambarBelakang(); if (PD_ML && PD_ML.j === "marker") pdMlGambar_(); },
     mkLama: function (t) { MK_S.lama[t] = !MK_S.lama[t]; spSwitchTab(t); },
     mkUlangi: function () { const m = PD_ML, po = m ? m.po : pdT_(window.SP_PO_AKTIF); if (!po) return; mkMuat_(po, true); if (m) { m.galat = ""; pdMlGambar_(); } else gambarBelakang(); },
