@@ -82,6 +82,9 @@ const CK_ID = ckGetQueryParam("id");
 // seperti sebelumnya -- tautan cetak lama tidak berubah perilakunya.
 const CK_LINE = ckGetQueryParam("line");
 const CK_BATCH = ckGetQueryParam("batch");   // v186: SPK per serahan (prefix ID Distribusi)
+/* 16 Des 2026: ?semua=idLine~idBatch,idLine~idBatch -> satu SPK per line, berurutan dalam satu halaman, masing-masing mulai di lembar baru.
+   Dipakai "Cetak semua SPK" di kartu Bagi ke Line. Rutenya tetap getSPKCetak, sekali per line. Tanpa parameter ini tidak ada yang berubah. */
+const CK_SPK_BANYAK = (ckGetQueryParam("semua") || "").split(",").map(function(x){ const i = x.indexOf("~"); return i > 0 ? { line: x.slice(0, i), batch: x.slice(i + 1) } : null; }).filter(Boolean).slice(0, 40);
 let CK_ID_TOKEN = null;
 let CK_AUTO_LOGIN = false; // true kalau token dipakai berasal dari sesi tersimpan, bukan login barusan
 
@@ -148,6 +151,7 @@ function ckFetchData(){
   }
   const CK_ACTION_MAP = { sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
+  if(CK_JENIS === "spk" && CK_SPK_BANYAK.length){ ckFetchSPKBanyak_(); return; }
   fetch(CK_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "",
@@ -189,6 +193,36 @@ function ckFetchData(){
     ckShow("ck-isi");
   })
   .catch(function(errJaringan){
+    console.error("Gagal menghubungi server:", errJaringan);
+    ckGagalMuat_("Gagal menghubungi server. Coba beberapa saat lagi.");
+  });
+}
+
+/** "Cetak semua SPK": tiga permintaan berjalan bersamaan. Satu yang gagal = dokumennya tidak ditampilkan, supaya tidak ada line yang SPK-nya tertinggal diam-diam. */
+function ckFetchSPKBanyak_(){
+  const hasil = [], a = CK_SPK_BANYAK; let maju = 0, gagal = "";
+  const satu = function(){
+    const i = maju++;
+    if(gagal || i >= a.length) return Promise.resolve();
+    return fetch(CK_API_URL, { method: "POST", body: JSON.stringify({ idToken: CK_ID_TOKEN, action: "getSPKCetak", id: CK_ID, line: a[i].line, batch: a[i].batch }) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if(!d.success) gagal = gagal || d.error || "Gagal memuat dokumen."; else hasil[i] = d.data; return satu(); });
+  };
+  Promise.all([satu(), satu(), satu()]).then(function(){
+    if(gagal){ ckGagalMuat_(gagal); return; }
+    try{
+      CK_SPK_ITEM_AKTIF = "semua";
+      const html = hasil.map(function(d){ CK_SPK_DATA = d; return ckSPKHtml_(); });   // CK_SPK_DATA dibaca juga oleh kartu item, jadi diganti per dokumen
+      document.getElementById("ck-isi").innerHTML = '<div class="ck-spk-banyak">' + html.map(function(h){ return h.isi; }).join("") + '</div>';
+      document.title = html[0].judul.split(" - ")[0] + " - " + hasil.length + " line -- RJD Apparel";
+    }catch(errRender){
+      console.error("Gagal menggambar dokumen:", errRender);
+      ckGagalMuat_("Data dokumen berhasil diambil, tapi gagal ditampilkan: " + (errRender && errRender.message ? errRender.message : errRender));
+      return;
+    }
+    document.getElementById("ck-print-btn").classList.remove("hidden");
+    ckShow("ck-isi");
+  }, function(errJaringan){
     console.error("Gagal menghubungi server:", errJaringan);
     ckGagalMuat_("Gagal menghubungi server. Coba beberapa saat lagi.");
   });
@@ -2679,8 +2713,14 @@ function ckRenderRekapLine(d){
 }
 
 function ckRenderSPK(){
+  if(!CK_SPK_DATA) return;
+  const h = ckSPKHtml_();
+  document.getElementById("ck-isi").innerHTML = h.pilih + h.isi;
+  document.title = h.judul + " -- RJD Apparel";
+}
+/** Satu dokumen SPK dari CK_SPK_DATA -> { pilih (tombol pemilih item, tidak tercetak), isi, judul } */
+function ckSPKHtml_(){
   const d = CK_SPK_DATA;
-  if(!d) return;
 
   const semuaItem = d.itemGroups || [];
   const pilihSemua = (CK_SPK_ITEM_AKTIF === "semua");
@@ -2719,7 +2759,7 @@ function ckRenderSPK(){
 
   const nomorSPK = d.idPurchaseOrderHasil || d.idOrderRequest;
 
-  const html = pilihHtml +
+  const html =
     '<div class="ck-dok">' +
       (d.isDraft ? '<div class="ck-spk-wm">DRAFT</div>' : '') +
       // @360 (P11): slot tanggal di kepala diisi WAKTU CETAK, bukan tanggal pesanan PO.
@@ -2793,10 +2833,9 @@ function ckRenderSPK(){
       '</div>' +
     '</div>';
 
-  document.getElementById("ck-isi").innerHTML = html;
-  document.title = "SPK " + nomorSPK + (d.line ? " - " + d.line.namaLine : "") +
+  return { pilih: pilihHtml, isi: html, judul: "SPK " + nomorSPK + (d.line ? " - " + d.line.namaLine : "") +
     (d.line && d.line.batch ? " - serahan " + d.line.batch.urutan : "") +
-    (modePerItem ? " - Item " + (idxAktif + 1) : "") + " -- RJD Apparel";
+    (modePerItem ? " - Item " + (idxAktif + 1) : "") };
 }
 
 /**

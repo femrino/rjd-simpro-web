@@ -1,5 +1,5 @@
 {
-  "web": "v543",
+  "web": "v544",
   "catatan": "Dibaca simpro-loader.js dari cabang main (jsDelivr @main, cache-buster per menit). 'web' = tag yang dimuat semua halaman; diubah rilis-web.sh sesudah tag terpush, lalu cache jsDelivr di-purge. 'halaman' = berkas per rute; salinan cadangannya ada di simpro-loader.js (HALAMAN_CADANGAN) -- kalau menambah halaman, ubah keduanya.",
   "halaman": {
     "_global": {
@@ -138,12 +138,14 @@
         "simpro-qc.css",
         "simpro-sop.css",
         "simpro-produksi.css",
-        "simpro-form-produksi.css"
+        "simpro-form-produksi.css",
+        "simpro-bagi-line.css"
       ],
       "js": [
         "simpro-sop.js",
         "simpro-produksi.js",
         "simpro-form-produksi.js",
+        "simpro-bagi-line.js",
         "simpro-spk.js"
       ]
     }

@@ -98,6 +98,7 @@ body:has(nav) { padding-top: 0; }
 }
 
 .ck-dok{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:40px 44px;box-shadow:0 2px 6px rgba(20,33,61,.06),0 4px 16px rgba(20,33,61,.05)}
+.ck-spk-banyak > .ck-dok + .ck-dok{margin-top:24px}   /* "Cetak semua SPK": beberapa dokumen berurutan */
 .ck-dok-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:20px;padding-bottom:20px;border-bottom:2px solid var(--ink);margin-bottom:24px}
 .ck-dok-brand{font-family:'Archivo',sans-serif;font-weight:900;font-size:20px;letter-spacing:-.02em}
 .ck-dok-brand span{color:var(--thread)}
@@ -290,6 +291,7 @@ body:has(nav) { padding-top: 0; }
   body{padding-top:0 !important;background:var(--white) !important}
   #ck-app{margin:0 !important;padding:0 !important;max-width:100% !important}
   .ck-dok{border:none !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important}
+  .ck-spk-banyak > .ck-dok + .ck-dok{margin-top:0;page-break-before:always;break-before:page}   /* satu line satu lembar: SPK-nya dibagikan ke line masing-masing */
   /* Tanpa ini, browser membuang SEMUA warna latar saat cetak -- header kartu item,
      baris total tabel size, & blok catatan jadi putih polos & kehilangan pembeda. */
   .ck-status-kain,.ck-standar,.ck-spk-item-head,.ck-spk-matrix thead th,.ck-spk-matrix .tot,.ck-spk-matrix tfoot th,.ck-spk-matrix tfoot td,.ck-spk-catatan,.ck-spk-wm,.ck-spk-galeri img{
