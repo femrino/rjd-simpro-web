@@ -30,6 +30,23 @@
 .fp-dlm2 > .pd-btn { min-height: 42px; padding: 0 6px; white-space: normal; }
 .fp-dlm3 { padding: 2px 12px 10px; }
 .fp-kos { padding: 9px 12px 11px; border-top: 1px solid var(--pd-tipis); font-size: 13px; line-height: 19px; color: var(--pd-lunak); overflow-wrap: anywhere; }
+
+/* "Klien ini siapa?" di lembar Orderan Masuk: satu baris per pilihan (radio) dan per simpanan (centang). Kotaknya sungguhan, hanya disembunyikan. */
+.fp-cc { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0; padding: 8px 12px; border-top: 1px solid var(--pd-tipis); font-size: 15px; line-height: 20px; cursor: pointer; }
+:is(.fp-sub, .fp-cck) + .fp-cc, .fp-sub + .fp-cck + div > .fp-cc:first-child { border-top: 0; }
+#om-proofing-overlay .fp-cc > input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; }
+.fp-cc > i { flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid #9AA3B5; border-radius: 50%; background: #fff; }
+.fp-cc > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fp-cc b { display: block; font-weight: 600; }
+.fp-cc small { display: block; font-size: 13px; line-height: 18px; color: var(--pd-lunak); }
+.fp-cc > input[type="checkbox"] + i { border-radius: 6px; }
+.fp-cc > input[type="radio"]:checked + i { border: 6px solid var(--pd-navy); }
+.fp-cc:has(> input[type="radio"]:checked) { background: var(--pd-biru); }
+.fp-cc > input[type="checkbox"]:checked + i { border-color: var(--pd-navy); background: var(--pd-navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/13px no-repeat; }
+.fp-cc > input:focus-visible + i { outline: 2px solid var(--pd-navy); outline-offset: 2px; }
+.fp-cck { padding-top: 8px; }
+.fp-ccp { padding-top: 10px; border-top: 1px solid var(--pd-tipis); }
+.fp-cct { padding-top: 12px; border-top: 1px solid var(--pd-garis); }
 .fp-sel3 { display: grid; grid-template-columns: minmax(max-content, 3fr) minmax(0, 4fr) minmax(max-content, 5fr); border: 1px solid var(--pd-garis); border-radius: 12px; overflow: hidden; background: #fff; }
 .fp-sel3 > div { padding: 9px 12px 10px; font-size: 12.5px; line-height: 17px; color: var(--pd-lunak); }
 .fp-sel3 > div + div { border-left: 1px solid var(--pd-garis); }

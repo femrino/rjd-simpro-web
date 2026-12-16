@@ -104,7 +104,7 @@ function fpOmBerubah_(f) { const o = f.ov.__ofr; return o.awal !== undefined && 
 function fpPasangMasuk_(ov, g, idx) {
   if (!FP_ADA) return;
   const baru = g.status === FP_OM_BARU;
-  const f = ov.__fp = { ov: ov, g: g, idx: idx, mode: "lembar", baru: baru, baca: !baru && g.status !== "Pending", sama: true, lain: false, tanya: "", alasan: "", betulkan: false, sibuk: "", di: "", pesan: null, hasil: null, foto: [],
+  const f = ov.__fp = { ov: ov, g: g, idx: idx, mode: "lembar", baru: baru, baca: !baru && g.status !== "Pending", sama: true, lain: false, tanya: "", alasan: "", betulkan: false, sibuk: "", di: "", pesan: null, hasil: null, foto: [], cocok: { d: null, gagal: "", pilih: "", cari: null, wa: true, portal: false },
     klien: { nama: pdT_(g.namaPerusahaanBaru), kontak: pdT_(g.picBaru), tlp: pdT_(g.noWaBaru), email: pdT_(g.emailBaru) } };
   fpOmSusunForm_(ov, g);
   ov.classList.add("fp-ov"); ov.classList.toggle("fp-diam", FP_OM_DIAM); ov.dataset.fp = f.mode;
@@ -121,6 +121,7 @@ function fpPasangMasuk_(ov, g, idx) {
     window.visualViewport.addEventListener("resize", u);
   }
   ov.querySelector(".fp-md").focus({ preventScroll: true });
+  if (baru) fpOmCocokMuat_(f);
 }
 /** Isi kartu lama ditata ulang menjadi bentuk yang dikenal ofrPasang_: isian, satu wadah pengiriman, satu bilah tombol. Simpul isiannya sama, tidak dibuat ulang. */
 function fpOmSusunForm_(ov, g) {
@@ -140,8 +141,11 @@ function fpOmKerangka_(f) {
   s.className = "fp-md"; s.tabIndex = -1; s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true"); s.setAttribute("aria-labelledby", "fp-om-judul");
   s.innerHTML = '<div class="fp-kep" data-fp-b="kepala"></div><div class="fp-bd">' + w("jadi") + w("klien") + w("tiga") + '<div class="fp-km"><div class="fp-wr">' + w("harga") + w("simpan") + '</div>' + w("warna") + w("rinci") + '</div></div><p class="fp-psn" role="alert" hidden></p><div class="fp-kk" data-fp-b="kaki"></div>';
   s.addEventListener("input", function (ev) {   // sebelum ofrPasang_ (di overlay) menghitung ulang tampilannya
-    const t = ev.target, h = t.getAttribute("data-fp-harga"), i = t.getAttribute("data-fp-isi");
-    if (h) { fpRpKetik_(t); fpOmTulisHarga_(f, h, t.value); } else if (i === "alasan") f.alasan = t.value; else if (i) f.klien[i] = t.value;
+    const t = ev.target, h = t.getAttribute("data-fp-harga"), i = t.getAttribute("data-fp-isi"), a = t.getAttribute("data-fp-cocok"), c = f.cocok;
+    // Pilihan dan centang dicatat di sini, bukan di "change": sesudah "input" lembarnya digambar ulang dan centangnya kembali ke keadaan yang tercatat.
+    if (a === "pilih") { c.pilih = t.value; c.wa = true; c.portal = false; }   // izin masuk Portal Klien tidak terbawa ke klien lain yang dipilih sesudahnya
+    else if (a) c[a] = t.checked;
+    else if (h) { fpRpKetik_(t); fpOmTulisHarga_(f, h, t.value); } else if (i === "alasan") f.alasan = t.value; else if (i === "cari") { f.cocok.cari = t.value; fpOmCocokLepas_(f); } else if (i) f.klien[i] = t.value;
     f.pesan = null;
   });
   s.addEventListener("click", function (ev) { if (f.lain && !ev.target.closest(".fp-kn")) { f.lain = false; fpOmGambar_(); } });
@@ -178,6 +182,7 @@ function fpOmGambar_() {
   if (jadi) dbepIsi_(b("jadi"), fpOmHasil_(f));
   else {
     dbepIsi_(b("klien"), f.baru ? fpOmKlien_(f) : "");
+    if (f.baru) fpOmCocokIsi_(f);
     dbepIsi_(b("tiga"), fpOmTiga_(D));
     dbepIsi_(b("harga"), fpOmHarga_(f, D));   // isinya tidak boleh bergantung pada yang sedang diketik: kotaknya akan terganti di tengah ketikan
     dbepIsi_(b("simpan"), f.baca || !fpOmBerubah_(f) ? "" : '<p class="fp-kos">' + (f.baru ? "Harga ini belum tersimpan, dan ikut tersimpan saat order disetujui." : "Harga ini belum tersimpan. " + fpTaut_(f.sibuk && f.di === "harga" ? f.sibuk : "Simpan harga", "fpOmSimpanHarga")) + '</p>');
@@ -191,7 +196,7 @@ function fpOmGambar_() {
   f.ov.querySelector(".fp-bd").inert = !!f.sibuk;
   const p = f.ov.querySelector(".fp-psn"); p.hidden = !f.pesan; p.textContent = f.pesan ? f.pesan.t : ""; p.classList.toggle("fp-galat", !!(f.pesan && f.pesan.galat));
   dbepIsi_(b("kaki"), fpOmKaki_(f, D));
-  f.ov.querySelectorAll(".fp-md [data-fp-isi]").forEach(function (t) { const n = t.getAttribute("data-fp-isi"), v = n === "alasan" ? f.alasan : f.klien[n]; if (t.value !== v) t.value = v; });   // kotaknya bisa baru dibuat ulang
+  f.ov.querySelectorAll(".fp-md [data-fp-isi]").forEach(function (t) { const n = t.getAttribute("data-fp-isi"), v = n === "alasan" ? f.alasan : n === "cari" ? f.cocok.cari : f.klien[n]; if (t.value !== v) t.value = v; });   // kotaknya bisa baru dibuat ulang
   if (fokus && !fokus.isConnected) f.ov.querySelector(".fp-md").focus({ preventScroll: true });   // tombol yang barusan ditekan ikut terganti: papan ketik tetap di lembar ini
 }
 function fpOmSiapa_(f) { return pdT_(f.g.namaKlien) || f.klien.nama || "(tanpa nama)"; }
@@ -205,12 +210,61 @@ function fpOmTiga_(D) {
   const iso = document.getElementById("om-proofing-target").value;
   return '<div class="fp-sel3"><div>Jumlah<b class="pd-num">' + pdN_(D.pcs) + '</b></div><div>Target kirim<b>' + (iso ? pdTgl_(iso).replace(/ \d{4}$/, "") : '<em>belum diisi</em>') + '</b></div><div>Nilai order<b class="pd-num">' + (D.nilai ? fpRpSingkat_(D.nilai) : '<em>menunggu harga</em>') + '</b></div></div>';
 }
+/* Pengajuan "klien baru" bisa saja klien lama yang emailnya belum terdaftar, jadi staf menjawab "Klien ini siapa?" sebelum menerimanya (17 Des 2026,
+   keputusan Femri: opsi B). Yang mirip dicari di server (getKlienCocok), tidak ada yang terpilih di awal. Daftar, simpanan, dan tombolnya di wadah
+   sendiri-sendiri: kotak cari yang sedang diketik tidak ikut terganti. Pilihannya radio dan centang sungguhan, keadaannya dipasang sesudah HTML-nya. */
 function fpOmKlien_(f) {
-  const k = f.klien, isian = function (n, label, jenis) { return '<label class="pd-fl"><span>' + label + '</span><input autocomplete="off" data-fp-isi="' + n + '" id="fp-om-k-' + n + '" maxlength="120" type="' + jenis + '"></label>'; };
-  const sibuk = f.sibuk && f.di === "klien";
-  return fpBlok_("Klien baru", '<span class="pd-kun">cocokkan dulu</span>', (f.betulkan ? '<div class="fp-dlm">' + isian("nama", "Nama klien", "text") + isian("kontak", "Nama kontak", "text") + isian("tlp", "WhatsApp", "tel") + isian("email", "Email", "email") + '</div>'
-    : '<dl class="fp-dd">' + fpDd_("Nama", pdE_(k.nama) || '<span class="pd-kun">belum diisi</span>') + fpDd_("Kontak", pdE_(k.kontak)) + fpDd_("WhatsApp", pdE_(k.tlp)) + fpDd_("Email", pdE_(k.email)) + '</dl><div class="fp-dlm3">' + fpTaut_("Betulkan", "fpOmBetulkan", "", "data klien") + '</div>') +
-    '<div class="fp-dlm2">' + fpBtn_(sibuk ? f.sibuk : "Terima sebagai klien", "fpOmTerima", "", "pd-ut", f.sibuk) + fpBtn_("Tolak pengajuan", "fpOmTanya", "tolak", "", f.sibuk) + '</div>', "fp-pen");
+  const k = f.klien, c = f.cocok, google = fpOmGoogle_(f), w = function (n) { return '<div data-fp-b="' + n + '"></div>'; };
+  const isian = function (n, label, jenis) { return '<label class="pd-fl"><span>' + label + '</span><input autocomplete="off" data-fp-isi="' + n + '" id="fp-om-k-' + n + '" maxlength="120" type="' + jenis + '"></label>'; };
+  return fpBlok_("Klien ini siapa?", '<span class="pd-kun">' + (google ? "mengaku pernah order" : "cocokkan dulu") + '</span>', (f.betulkan ? '<div class="fp-dlm">' + isian("nama", "Nama klien", "text") + isian("kontak", "Nama kontak", "text") + isian("tlp", "WhatsApp", "tel") + (google ? "" : isian("email", "Email", "email")) + '</div>'
+    : '<dl class="fp-dd">' + fpDd_("Nama", pdE_(k.nama) || '<span class="pd-kun">belum diisi</span>') + fpDd_("Kontak", pdE_(k.kontak)) + fpDd_("WhatsApp", pdE_(k.tlp)) + fpDd_("Email", k.email ? fpSurel_(k.email) + (google ? ' <small>masuk dengan Google</small>' : "") : "") + '</dl><div class="fp-dlm3">' + fpTaut_("Betulkan", "fpOmBetulkan", "", "data klien") + '</div>') +
+    (c.cari === null ? "" : '<p class="fp-sub">Cari klien</p><div class="fp-dlm fp-cck"><label class="pd-fl"><input aria-label="Cari klien" autocomplete="off" data-fp-isi="cari" id="fp-om-cari" maxlength="80" placeholder="Nama klien" type="search"></label></div>') +
+    '<div aria-label="Klien ini siapa" role="radiogroup">' + w("cocok") + '</div>' + w("cocokSimpan") + w("cocokTombol"), "fp-pen");
+}
+/** Email panjang di layar sempit terputus di titik atau @, bukan di tengah kata. */
+function fpSurel_(t) { return pdE_(t).replace(/[@.]/g, "<wbr>$&"); }
+/** Email yang dibuktikan pengirimnya lewat masuk Google. Tandanya ditulis server, tidak bisa diketik dari form. */
+function fpOmGoogle_(f) { const m = /^\(Google: ([^()\s]+)\)$/.exec(pdT_(f.g.diajukanOleh)); return m ? m[1] : ""; }
+function fpOmCocokAmbil_(f) { return ((f.cocok.d || {}).semua || []).filter(function (x) { return x.id === f.cocok.pilih; })[0] || null; }
+/** Yang sedang tampil: yang mirip, atau hasil pencarian (tanpa ketikan: yang terakhir order). */
+function fpOmCocokDaftar_(f) {
+  const c = f.cocok, d = c.d; if (!d) return { a: [], lagi: 0 };
+  if (c.cari === null) return { a: d.mirip, lagi: 0 };
+  const kata = c.cari.toLowerCase().split(/\s+/).filter(Boolean), cocok = kata.length ? d.semua.filter(function (x) { const t = (x.nama + " " + x.id).toLowerCase(); return kata.every(function (k) { return t.indexOf(k) !== -1; }); })
+    : d.semua.slice().sort(function (x, y) { return x.terakhir === y.terakhir ? 0 : x.terakhir < y.terakhir ? 1 : -1; });
+  const n = kata.length ? 8 : 5; return { a: cocok.slice(0, n), lagi: Math.max(0, cocok.length - n) };
+}
+/** Pilihan yang tersembunyi oleh ketikan dilepas: yang tidak terlihat tidak boleh ikut tercatat. */
+function fpOmCocokLepas_(f) { const c = f.cocok; if (c.pilih && !fpOmCocokDaftar_(f).a.some(function (x) { return x.id === c.pilih; })) { c.pilih = ""; c.portal = false; } }
+function fpOmCocokIsi_(f) {
+  const c = f.cocok, d = c.d, k = f.klien, b = function (n) { return f.ov.querySelector('.fp-md [data-fp-b="' + n + '"]'); }, cari = c.cari !== null, sibuk = f.sibuk && f.di === "klien";
+  const baris = function (jenis, nama, v, judul, ket) { return '<label class="fp-cc"><input data-fp-cocok="' + nama + '"' + (jenis === "radio" ? ' name="fp-om-cocok"' : "") + ' type="' + jenis + '" value="' + pdE_(v) + '"><i></i><span><b>' + judul + '</b>' + (ket ? '<small>' + ket + '</small>' : "") + '</span></label>'; };
+  const order = function (x) { return x.order ? pdN_(x.order) + " order" + (x.terakhir ? ", terakhir " + pdTgl_(x.terakhir) : "") : "belum ada order"; };
+  const daftar = fpOmCocokDaftar_(f), klienBaru = baris("radio", "pilih", "baru", "Memang klien baru", "belum pernah order"), pindah = '<div class="fp-dlm3 fp-ccp">' + (cari ? fpTaut_("Kembali", "fpOmCari", "") : fpTaut_("Cari klien lain", "fpOmCari", "1")) + '</div>';
+  const klien = daftar.a.map(function (x) { return baris("radio", "pilih", x.id, pdE_(x.nama), pdE_(cari ? order(x) : x.alasan.join(", "))); }).join("");
+  let h;
+  if (c.gagal) h = '<p class="fp-kos">Daftar klien gagal dimuat. ' + pdE_(c.gagal) + ' ' + fpTaut_("Coba lagi", "fpOmCocok") + '</p>' + klienBaru;
+  else if (!d) h = '<p class="fp-kos" role="status">Mencari klien yang mirip...</p>';
+  else if (cari) h = (klien || '<p class="fp-kos">Tidak ada klien bernama "' + pdE_(pdT_(c.cari)) + '".</p>') + (daftar.lagi && pdT_(c.cari) ? '<p class="fp-kos">' + pdN_(daftar.lagi) + ' lagi, ketik lebih lengkap.</p>' : "") + pindah;
+  else h = (klien ? '<p class="fp-sub">Mirip dengan klien yang sudah ada</p>' + klien : '<p class="fp-kos">Tidak ada klien yang mirip.' + (fpOmGoogle_(f) ? " Pengirimnya mengaku pernah order, jadi cari dulu namanya." : "") + '</p>') + klienBaru + pindah;
+  dbepIsi_(b("cocok"), h);
+  const x = fpOmCocokAmbil_(f), google = d ? d.emailGoogle : "", milikLain = google && d.emailMilik && x && d.emailMilik !== x.id;
+  const simpan = !x ? "" : (x.waKosong && k.tlp ? baris("checkbox", "wa", "1", "WhatsApp " + pdE_(k.tlp), "di data kliennya masih kosong") : "") +
+    (google && !d.emailMilik && !x.emailPenuh ? baris("checkbox", "portal", "1", "Boleh masuk Portal Klien", fpSurel_(google) + " jadi bisa melihat semua order dan invoice klien ini") : "");
+  const ket = !x ? "" : milikLain ? "Email pengirimnya sudah dipakai klien lain, jadi tidak bisa diberi izin masuk Portal Klien di sini." : google && !d.emailMilik && x.emailPenuh ? "Ketiga tempat email klien ini sudah terisi. Aturnya di Profil Klien."
+    : k.email && !google ? "Emailnya tidak ikut disimpan, karena email dipakai untuk masuk Portal Klien. Kalau sudah pasti benar, tambahkan di Profil Klien." : "";
+  dbepIsi_(b("cocokSimpan"), (simpan ? '<p class="fp-sub">Sekalian disimpan ke ' + pdE_(x.nama) + '</p>' + simpan : "") + (ket ? '<p class="fp-kos">' + ket + '</p>' : ""));
+  dbepIsi_(b("cocokTombol"), '<div class="fp-dlm2 fp-cct">' + fpBtn_("Tolak pengajuan", "fpOmTanya", "tolak", "", f.sibuk) + fpBtn_(sibuk ? f.sibuk : c.pilih === "baru" ? "Terima klien baru" : "Catat ke klien ini", "fpOmTerima", "", "pd-ut", f.sibuk || !c.pilih) + '</div>');
+  f.ov.querySelectorAll(".fp-md [data-fp-cocok]").forEach(function (t) { const a = t.getAttribute("data-fp-cocok"), v = a === "pilih" ? t.value === c.pilih : c[a]; if (t.checked !== v) t.checked = v; });
+}
+/** Klien yang mirip diminta begitu lembarnya terbuka. Jawaban untuk lembar yang sudah ditutup dibuang. */
+function fpOmCocokMuat_(f) {
+  f.cocok.gagal = "";
+  return fpOmKirim_({ action: "getKlienCocok", idOrderRequest: f.g.idOrderRequest }).then(function (r) {
+    if (fpOm_() !== f || !f.baru) return;
+    if (r.h && Array.isArray(r.h.semua)) f.cocok.d = { mirip: r.h.mirip || [], semua: r.h.semua, emailGoogle: pdT_(r.h.emailGoogle), emailMilik: pdT_(r.h.emailMilik) }; else f.cocok.gagal = r.teks || "Jawabannya tidak lengkap.";
+    fpOmGambar_();
+  });
 }
 function fpOmHarga_(f, D) {
   const banyak = D.produk.length > 1, warnaBanyak = D.produk.some(function (p) { return p.warna.length > 1; });
@@ -233,7 +287,7 @@ function fpOmWarna_(D) {
 }
 function fpOmRinci_(f, D) {
   const g = f.g, iso = document.getElementById("om-proofing-target").value, t = pdTarget_(iso), kirim = ofrBacaKirim_(f.ov), ms = Date.parse(g.waktuDiajukan), oleh = pdT_(g.diajukanOleh);
-  const tgl = isNaN(ms) ? "" : new Date(ms + 7 * 3600000).toISOString().slice(0, 10), lewat = /^\(klien login/.test(oleh) ? "lewat Portal Klien" : /^\(rencana jadwal/.test(oleh) ? "dari rencana jadwal" : oleh === "(belum login)" ? "lewat Form Order, tanpa masuk akun" : "lewat Form Order";
+  const tgl = isNaN(ms) ? "" : new Date(ms + 7 * 3600000).toISOString().slice(0, 10), lewat = /^\(klien login/.test(oleh) ? "lewat Portal Klien" : /^\(rencana jadwal/.test(oleh) ? "dari rencana jadwal" : oleh === "(belum login)" ? "lewat Form Order, tanpa masuk akun" : /^\(Google: /.test(oleh) ? "lewat Form Order, masuk dengan Google" : "lewat Form Order";
   const angka = function (n) { return Number(n).toLocaleString("id-ID", { maximumFractionDigits: 3 }); }, bagi = function (q) { return Object.keys(q || {}).filter(function (s) { return pdT_(q[s]) !== "" && Number(q[s]) !== 0; }).map(function (s) { return pdE_(s) + " " + pdE_(String(q[s]).replace(".", ",")); }).join(" &#183; "); };
   const baris = function (a) { return a.filter(Boolean).map(function (x) { return '<span class="fp-li">' + x + '</span>'; }).join(""); };
   f.foto = [];
@@ -426,20 +480,31 @@ function fpOmJadi_(id, data) {
 }
 function fpOmTerima_() {
   const f = fpOm_(); if (!f || !f.baru || f.sibuk) return;
-  const id = f.g.idOrderRequest, k = f.klien;
-  if (!pdT_(k.nama)) { fpOmBetulkan_(); f.pesan = { t: "Isi dulu nama kliennya.", galat: true }; fpOmGambar_(); return; }
+  const id = f.g.idOrderRequest, k = f.klien, c = f.cocok, x = fpOmCocokAmbil_(f), salah = function (t) { f.pesan = { t: t, galat: true }; fpOmGambar_(); };
+  if (!x && c.pilih !== "baru") return salah("Pilih dulu klien ini siapa.");
+  if (!x && !pdT_(k.nama)) { fpOmBetulkan_(); return salah("Isi dulu nama kliennya."); }
   if (!pdSesi_()) return;
+  const wa = !!(x && x.waKosong && c.wa && pdT_(k.tlp)), portal = !!(x && c.portal && c.d.emailGoogle && !c.d.emailMilik && !x.emailPenuh);
   fpOmMulai_(f, "klien", "Menyimpan...");
-  const jadi = function (idKlien) {
-    Object.assign(f.g, { status: "Pending", namaKlien: pdT_(k.nama), idKlien: idKlien || f.g.idKlien }); f.baru = false; f.betulkan = false; f.sibuk = ""; f.di = "";
-    const teks = pdT_(k.nama) + " tercatat sebagai klien" + (idKlien ? ", " + idKlien : "") + ".";
-    if (fpOm_() === f) { f.pesan = { t: teks + " Ordernya sudah bisa disetujui." }; ofMuatMasterArtikel_(f.g.idKlien || null, OM_KONF); fpOmGambar_(); } else pdKabar_(teks);
+  const jadi = function (h, ragu) {
+    const nama = x ? pdT_(h.namaKlien) || x.nama : pdT_(k.nama), idKlien = pdT_(h.idKlien);
+    Object.assign(f.g, { status: "Pending", namaKlien: nama, idKlien: idKlien || f.g.idKlien }); if (x) f.g.tipeKlien = "Existing";
+    f.baru = false; f.betulkan = false; f.sibuk = ""; f.di = "";
+    const tahu = !ragu && !h.sudahTercatat, teks = x ? ["Order ini dicatat ke " + nama + "."].concat(!tahu && (wa || portal) ? "Lihat Profil Klien untuk memastikan " + (wa && portal ? "WhatsApp dan emailnya" : wa ? "WhatsApp-nya" : "emailnya") + " ikut tersimpan." : [wa ? h.waTersimpan ? "WhatsApp-nya tersimpan." : "WhatsApp-nya tidak disimpan, karena barusan sudah diisi nomor lain." : "", portal && h.portalDibuka ? c.d.emailGoogle + " sekarang bisa masuk Portal Klien." : ""]).filter(Boolean).join(" ")
+      : nama + " tercatat sebagai klien baru" + (idKlien && idKlien !== nama ? ", " + idKlien : "") + ".";
+    if (fpOm_() === f) { f.pesan = { t: teks + " Ordernya sudah bisa disetujui." }; ofMuatMasterArtikel_(f.g.idKlien || null, OM_KONF); fpOmGambar_(); f.ov.querySelector(".fp-md").focus({ preventScroll: true }); } else pdKabar_(teks);
     omRender_();
   };
-  fpOmKirim_({ action: "verifyKlienBaruRequest", idOrderRequest: id, disetujui: true, dataKlienFinal: { nama: pdT_(k.nama), kontakPerson: pdT_(k.kontak), nomorTelepon: pdT_(k.tlp), email1: pdT_(k.email) } }).then(function (r) {
-    if (r.h) return jadi(pdT_(r.h.idKlien));
+  const isi = { action: "verifyKlienBaruRequest", idOrderRequest: id, disetujui: true, dataKlienFinal: { nama: pdT_(k.nama), kontakPerson: pdT_(k.kontak), nomorTelepon: pdT_(k.tlp), email1: pdT_(k.email) } };
+  if (x) isi.sambung = { idKlien: x.id, simpanWa: wa, izinkanPortal: portal };
+  fpOmKirim_(isi).then(function (r) {
+    if (r.h) return jadi(r.h);
     if (!r.putus) return fpOmGagal_(f, "Klien belum tercatat", r.teks);
-    return fpOmSegar_(id).then(function (s) { if (s.g && s.g.status === "Pending" && s.g.idKlien) jadi(pdT_(s.g.idKlien)); else fpOmGagal_(f, "Klien belum tercatat", "Jawaban server tidak sampai. Coba terima sekali lagi: kliennya tidak akan tercatat dua kali."); });
+    return fpOmSegar_(id).then(function (s) {   // jawabannya hilang di jalan: dilihat dulu, tercatat ke siapa
+      const kini = s.g && s.g.status === "Pending" ? pdT_(s.g.idKlien) : "", disambung = !!s.g && s.g.tipeKlien === "Existing";
+      if (kini && (x ? kini === x.id : !disambung)) return jadi({ idKlien: kini }, true);
+      fpOmGagal_(f, "Klien belum tercatat", kini ? "Pengajuan ini sudah dicatat ke klien " + kini + ", mungkin oleh staf lain. Tutup lembar ini, lalu buka lagi." : s.gagal ? "Jawaban server tidak sampai, jadi belum pasti tercatat. Coba sekali lagi: tidak akan tercatat dua kali." : "Jawaban server tidak sampai. Sudah diperiksa: pengajuan ini belum tercatat. Coba lagi.");
+    });
   });
 }
 function fpOmBetulkan_() {
@@ -462,6 +527,8 @@ function fpOmTutup_() { const f = fpOm_(); if (f && f.sibuk) { omTutupModalProof
 
 Object.assign(FP_AKSI, {
   fpOmTutup: fpOmTutup_, fpOmUbah: fpOmUbah_, fpOmBatalUbah: fpOmBatalUbah_, fpOmSimpanUbah: fpOmSimpanUbah_, fpOmSimpanHarga: fpOmSimpanHarga_, fpOmSetuju: fpOmSetuju_, fpOmTerima: fpOmTerima_, fpOmBetulkan: fpOmBetulkan_,
+  fpOmCocok: function () { const f = fpOm_(); if (!f || f.sibuk || !f.baru) return; fpOmCocokMuat_(f); fpOmGambar_(); },
+  fpOmCari: function (v) { const f = fpOm_(); if (!f || f.sibuk) return; Object.assign(f.cocok, { cari: v ? "" : null, pilih: "", portal: false }); f.pesan = null; fpOmGambar_(); const t = document.getElementById("fp-om-cari"); if (t) t.focus(); },
   fpOmLain: function () { const f = fpOm_(); if (!f || f.sibuk) return; f.lain = !f.lain; fpOmGambar_(); const b = f.ov.querySelector('[data-pd="fpOmLain"]'); if (b) b.focus({ preventScroll: true }); },
   fpOmTanya: function (v) { const f = fpOm_(); if (!f || f.sibuk) return; f.tanya = v; f.lain = false; f.pesan = null; fpOmGambar_(); const t = document.getElementById("fp-om-alasan"); if (t) t.focus(); },
   fpOmSama: function () {

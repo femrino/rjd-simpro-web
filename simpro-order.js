@@ -26,6 +26,19 @@ let OF_ID_TOKEN = null;
 /* Dua pilihan di kartu pemesan (web v537): klien baru mengisi datanya, klien lama masuk dengan Google. Tidak ada yang terpilih di awal,
    supaya klien lama yang langsung mengisi tidak tercatat sebagai klien baru. Pindah pilihan tidak menghapus isian ordernya.
    NISAN: ofKembaliPilih dihapus bersama tombol "Kembali" -- pilihannya sekarang selalu terlihat. */
+/* Klien lama yang emailnya belum terdaftar (17 Des 2026, keputusan Femri: opsi B). Dulu baru ketahuan sesudah seluruh order diisi, dan ordernya tidak
+   bisa dikirim. Sekarang cekStaffFormOrder menjawab terdaftar atau belum begitu ia masuk: yang belum cukup mengisi nama brand dan WhatsApp, ordernya
+   dikirim sebagai pengajuan yang dicocokkan staf ("Klien ini siapa?" di Orderan Masuk). null = belum tahu (belum dijawab, atau gagal bertanya):
+   form jalan seperti biasa, dan server yang memberi tahu saat dikirim. */
+let OF_TERDAFTAR = null;
+function ofBelumTerdaftar_(){ return OF_JALUR === "existing" && !!OF_ID_TOKEN && !OF_IS_STAFF && OF_TERDAFTAR === false; }
+/** Nama brand dan WhatsApp dipakai dua pilihan. Isiannya simpul yang sama, dipindahkan, jadi ketikannya ikut. */
+function ofTempatkanSiapa_(){
+  const el = function(id){ return document.getElementById(id); }, belum = ofBelumTerdaftar_(), wadah = belum ? el("of-belum-daftar").lastElementChild : el("of-pic").closest(".of-r-dua");
+  const f = ["of-nama-perusahaan", "of-wa"].map(function(id){ return el(id).closest("label"); });
+  if(f[0].parentNode !== wadah) wadah.prepend(f[0], f[1]);
+  el("of-belum-daftar").classList.toggle("hidden", !belum);
+}
 function ofPilihJalur(jalur){
   OF_JALUR = jalur;
   ofTampilkanJalur_();
@@ -36,6 +49,7 @@ function ofTampilkanJalur_(){
   el("of-flow-baru").classList.toggle("hidden", OF_JALUR !== "baru");
   document.querySelectorAll("#of-step-pilih [data-jalur]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.jalur === OF_JALUR)); });
   el("of-jalur-awal").classList.toggle("hidden", !!OF_JALUR);
+  ofTempatkanSiapa_();
   if(OF_JALUR === "baru" || (OF_JALUR === "existing" && OF_ID_TOKEN)) ofTampilkanFormUtama();
   else el("of-form-utama").classList.add("hidden");
   ofrSegar_(el("of-app"));
@@ -49,6 +63,12 @@ function ofSiapa_(){
     if(!v("of-wa")) kurang.push({ teks: "Nomor WhatsApp", el: el("of-wa") });
     [["Brand", "of-nama-perusahaan"], ["WhatsApp", "of-wa"], ["Nama", "of-pic"], ["Email", "of-email-baru"]].forEach(function(x){ if(v(x[1])) baris.push([x[0], v(x[1])]); });
   } else {
+    if(ofBelumTerdaftar_()){
+      if(!v("of-nama-perusahaan")) kurang.push({ teks: "Nama perusahaan atau brand", el: el("of-nama-perusahaan") });
+      if(!v("of-wa")) kurang.push({ teks: "Nomor WhatsApp", el: el("of-wa") });
+      if(v("of-nama-perusahaan")) baris.push(["Brand", v("of-nama-perusahaan")]);
+      if(v("of-wa")) baris.push(["WhatsApp", v("of-wa")]);
+    }
     if(OF_ID_TOKEN) baris.push(["Masuk sebagai", el("of-login-email").textContent]);
     if(OF_IS_STAFF){
       const sel = el("of-staff-klien");
@@ -74,7 +94,7 @@ function ofPasangRupa_(){
   // klien lama: masuk dengan Google; staf memilih klien yang diwakili
   kotak.removeAttribute("style"); kotak.innerHTML = '<p class="of-r-ket">Masuk dengan email yang didaftarkan tim RJD Apparel.</p>'; kotak.appendChild(google);
   akun.removeAttribute("style"); akun.innerHTML = 'Masuk sebagai <b id="of-login-email"></b><button type="button" class="of-r-teks" onclick="ofLogoutRingan()">Ganti akun</button>';
-  masuk.appendChild(staf);
+  masuk.append(ofrEl_('<div id="of-belum-daftar" class="hidden"><p class="of-r-ket" role="status">Email ini belum terdaftar di data kami. Isi dua hal ini, ordernya tetap bisa dikirim.</p><div class="of-r-dua"></div></div>'), staf);
   const klien = el("of-staff-klien"), nama = ofrEl_('<p class="of-r-ket">Mode staf: <b id="of-staff-nama"></b></p>'), wakil = ofrEl_('<label class="of-r-medan"></label>');
   wakil.appendChild(klien); staf.innerHTML = ""; staf.append(nama, wakil); ofrLabel_(klien, "Isi order atas nama klien", true);
   // klien baru
@@ -110,7 +130,7 @@ function ofTampilkanFormUtama(){
 }
 
 function ofHandleGoogleLogin(response){
-  OF_ID_TOKEN = response.credential;
+  OF_ID_TOKEN = response.credential; OF_TERDAFTAR = null;
   // Daftar artikel tersimpan butuh token -- saat halaman pertama dimuat token
   // belum ada, jadi dimuat ULANG di sini. Tanpa ini selektor "Isi dari artikel
   // tersimpan" tidak akan pernah muncul di halaman Form Order.
@@ -141,12 +161,15 @@ var OF_IS_STAFF = false;
 var OF_ID_KLIEN_DIPILIH = "";
 function ofCekStaff_(){
   if(!OF_ID_TOKEN) return;
+  const untuk = OF_ID_TOKEN;   // jawaban untuk akun yang sudah diganti tidak berlaku bagi akun yang sekarang
   fetch(OF_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: OF_ID_TOKEN, action: "cekStaffFormOrder" })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
+    if(untuk !== OF_ID_TOKEN) return;
+    if(data && data.staff === false && typeof data.terdaftar === "boolean"){ OF_TERDAFTAR = data.terdaftar; ofTampilkanJalur_(); return; }
     if(!data || !data.staff) return;
     OF_IS_STAFF = true;
     const box = document.getElementById("of-staff-box");
@@ -172,7 +195,7 @@ function ofStaffPilihKlien(){
 }
 
 function ofLogoutRingan(){
-  OF_ID_TOKEN = null;
+  OF_ID_TOKEN = null; OF_TERDAFTAR = null;
   OF_IS_STAFF = false;
   OF_ID_KLIEN_DIPILIH = "";
   var sb = document.getElementById("of-staff-box");
@@ -244,8 +267,9 @@ async function ofSubmitOrder(){
     return;
   }
 
+  const belumTerdaftar = ofBelumTerdaftar_();
   const payload = {
-    tipeKlien: OF_JALUR === "existing" ? "Existing" : "Baru",
+    tipeKlien: OF_JALUR === "existing" && !belumTerdaftar ? "Existing" : "Baru",
     targetTanggalKirim: document.getElementById("of-target-tanggal").value,
     jadwalKirim: ofKumpulkanJadwalKirim_("of-jadwal"),
     kainDariKlien: ofKumpulkanKainKlien_("of-kaink"),
@@ -268,11 +292,12 @@ async function ofSubmitOrder(){
       btn.textContent = "Kirim order";
       return;
     }
-  } else {
+  }
+  if(OF_JALUR !== "existing" || belumTerdaftar){
     payload.namaPerusahaanBaru = document.getElementById("of-nama-perusahaan").value.trim();
-    payload.picBaru = document.getElementById("of-pic").value.trim();
+    payload.picBaru = belumTerdaftar ? "" : document.getElementById("of-pic").value.trim();   // isian pilihan sebelah yang tidak terlihat tidak ikut terkirim
     payload.noWaBaru = document.getElementById("of-wa").value.trim();
-    payload.emailBaru = document.getElementById("of-email-baru").value.trim();
+    payload.emailBaru = belumTerdaftar ? "" : document.getElementById("of-email-baru").value.trim();   // server memakai email akun Google-nya
     if(!payload.namaPerusahaanBaru || !payload.noWaBaru){
       ofTampilkanError("Nama Perusahaan/Brand dan No WhatsApp wajib diisi.");
       btn.disabled = false;
@@ -293,6 +318,8 @@ async function ofSubmitOrder(){
   .then(function(r){ return r.json(); })
   .then(function(data){
     if(!data.success){
+      // Belum sempat ketahuan di awal (pertanyaannya gagal, atau emailnya baru saja dicabut): isiannya dimunculkan sekarang, ordernya tetap utuh.
+      if(data.belumTerdaftar && OF_JALUR === "existing" && !OF_IS_STAFF){ OF_TERDAFTAR = false; ofTampilkanJalur_(); btn.disabled = false; btn.textContent = "Kirim order"; ofrLangkah_(document.getElementById("of-app"), "isi"); ofrPeriksa_(document.getElementById("of-app")); return; }
       ofTampilkanError(data.error || "Gagal mengirim order. Coba lagi.");
       btn.disabled = false;
       btn.textContent = "Kirim order";
@@ -373,8 +400,14 @@ function ofCobaAutoLoginPortal_(){
   document.getElementById("of-login-box").classList.add("hidden");
   document.getElementById("of-login-info").classList.remove("hidden");
   ofTampilkanJalur_();
+  ofCekStaff_();   // sesi portal bisa milik staf, atau email yang belum terdaftar
   return true;
 }
+/** Sesi Google habis saat dikirim: tombol "Login ulang" di lapisan sesi (simpro-global.js) masuk lagi di tempat, halaman tidak dimuat ulang, isian ordernya tetap. */
+window.rjdLoginUlangDiTempat_ = function(){
+  ofrLangkah_(document.getElementById("of-app"), "isi"); ofLogoutRingan();
+  document.getElementById("of-login-box").scrollIntoView({ block: "center" });
+};
 
 window.onload = function(){
   if(typeof google !== "undefined" && google.accounts){

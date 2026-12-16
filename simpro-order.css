@@ -471,3 +471,7 @@ textarea.rjd-autogrow { resize: none; min-height: 88px; overflow-y: hidden; line
 
 .of-add-item-btn{width:100%;padding:14px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--thread);font-weight:700;font-size:13.5px;cursor:pointer;margin-bottom:18px;font-family:inherit}
 .of-add-item-btn:hover{border-color:var(--thread);background:var(--paper-2)}
+
+/* Email yang belum terdaftar (simpro-order.js, ofBelumTerdaftar_): kalimatnya harus terbaca sebelum orang mengisi ordernya. */
+#of-belum-daftar{margin-top:12px}
+#of-belum-daftar > .of-r-ket{margin:0 0 12px;padding:10px 12px;border:1px solid #E4CFA6;border-radius:10px;background:#FDF6E7;color:var(--navy)}
