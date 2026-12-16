@@ -69,6 +69,11 @@ function crParse_(s) {
 function crEl_(id) { return document.getElementById(id); }
 function crHariIni_() { const d = new Date(); const p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
 
+// ---------- rupa baru (16 Des 2026) ----------
+/** Rupa baru "satu kartu per roll" (simpro-cutting-kartu.js) aktif? Tanpa berkas itu, atau kalau orangnya memilih "tampilan lama (tabel)", semua di
+ *  berkas ini berjalan seperti semula. Yang diganti HANYA gambarnya: hitungan, pemeriksaan, pengiriman, dan draf tetap di berkas ini. */
+function crRupaBaru_() { return typeof cuAktif_ === "function" && cuAktif_(); }
+
 // ---------- kerangka ----------
 function crPasangKerangka_() {
   if (crEl_("cr-wrap")) return;
@@ -115,6 +120,7 @@ function crPasangKerangka_() {
   document.addEventListener("visibilitychange", crMarkerSaatKembali_);
   window.addEventListener("focus", crMarkerSaatKembali_);
   window.addEventListener("storage", crDrafDariTabLain_);   // Des 2026: draf yang sama dibuka di dua tab
+  if (typeof cuPasang_ === "function") cuPasang_();   // 16 Des 2026: juga saat tampilan lama dipilih (bilah "Pakai tampilan baru")
 }
 // Isian tabel milik SATU PO + kain . warna: berganti = tabelnya dibuang, jadi ditanya dulu kalau ada yang belum disimpan.
 function crBuangIsian_() { return !crAdaIsian_() || window.confirm("Isian tabel yang BELUM disimpan akan dibuang. Lanjut?"); }
@@ -231,6 +237,7 @@ function crMulai() {
  * Blok = anak langsung ketiga wadah (tidak berkelas bersama). Baris neraca tetap animasi CSS v487 (.cr-grup .cr-tabel tbody tr). */
 function crMasuk_(wadah) {
   if (typeof rjdMasuk_ !== "function") return;
+  if (crRupaBaru_()) wadah = ["cu-app"];
   const blok = [];
   wadah.forEach(function (w) {
     const el = typeof w === "string" ? crEl_(w) : w; if (!el) return;
@@ -260,6 +267,7 @@ function crKirim_(action, muatan) {
     });
 }
 function crPesanMuat_(teks) {
+  if (crRupaBaru_()) cuMuat_(teks);   // kotak lama tetap diisi: crMuatUlangMarker_ membandingkan isinya
   const el = crEl_("cr-pesan-muat"); if (!el) return;
   if (!teks) { el.classList.add("hidden"); el.textContent = ""; return; }
   el.classList.remove("hidden"); el.className = "cr-pesan cr-pesan-galat"; el.textContent = teks;
@@ -280,6 +288,7 @@ function crMuatDaftarPO_() {
       else { simpan = ""; pesanTaut = "PO " + poTaut + " dari tautan tidak ada di daftar PO aktif (Selesai / Dibatalkan tidak ditampilkan). Pilih PO di kotak di atas."; }
     }
     inp.disabled = false; inp.placeholder = "Ketik nomor PO, klien, atau artikel";
+    if (crRupaBaru_()) cuDaftar_();
     crPesanMuat_(pesanTaut);
     if (simpan && CR.daftarPO.some(function (p) { return p.idPurchaseOrder === simpan; })) { inp.value = simpan; crPilihPO_(simpan); }
   }).catch(function (e) {
@@ -296,6 +305,7 @@ function crPilihPO_(po) {
   const kw = crEl_("cr-kw");
   kw.disabled = true; kw.innerHTML = '<option value="">' + (CR.po ? "Memuat..." : "Pilih PO dulu") + '</option>';
   crEl_("cr-form").innerHTML = ""; crEl_("cr-laporan").innerHTML = ""; if (crEl_("cr-utuh")) crEl_("cr-utuh").innerHTML = "";
+  if (crRupaBaru_()) cuPo_();
   if (!CR.po) return;
   crMuatPO_(true);
 }
@@ -338,6 +348,7 @@ function crRenderPilihKw_() {
   kw.disabled = false;
   CR.kwDaftar = daftar;
   if (lama && ada[lama]) kw.value = lama; else if (daftar.length === 1) { kw.value = daftar[0].k; CR.kw = daftar[0].k; } else CR.kw = "";
+  if (!CR.kw && typeof cuWarna_ === "function") { const w = cuWarna_(); if (ada[w]) { kw.value = w; CR.kw = w; } }   // rupa baru: warna yang terakhir dibuka untuk PO ini
 }
 /** Neraca memakai KODE marker (yang dikenal operator, mis. "MK-01"), bukan ID (MRK261101-034); ID jadi cadangan kalau
  *  marker itu tidak ada lagi di daftar PO (dibatalkan/digantikan sesudah digelar). */
@@ -853,6 +864,7 @@ function crResolusi_() {
 
 function crRenderForm_() {
   crRenderUtuh_();   // v472: kartu roll utuh ikut kain . warna, satuan, dan muat ulang yang sama
+  if (crRupaBaru_()) { cuForm_(); return; }
   const el = crEl_("cr-form"); if (!el) return;
   const kw = crKwAktif_();
   if (!kw) { el.innerHTML = CR.po && CR.konteks ? '<p class="cr-info">Pilih kain &#183; warna untuk mulai mencatat.</p>' : ""; return; }
@@ -988,6 +1000,7 @@ function crPerbaruiTabel_() {
   return R;
 }
 function crTampilPesan_(teks, ok) {
+  if (crRupaBaru_()) { cuPesan_(teks, ok); return; }
   const el = crEl_("cr-pesan"); if (!el) return;
   el.className = "cr-pesan " + (ok ? "cr-pesan-ok" : "cr-pesan-galat"); el.textContent = teks;
 }
@@ -1860,6 +1873,7 @@ function crMasihSub_(s) { return [s.rollUtuh ? s.rollUtuh + " utuh" : "", s.roll
 
 function crRenderLaporan_() {
   const el = crEl_("cr-laporan"); if (!el) return;
+  if (crRupaBaru_()) { cuLaporan_(); return; }
   if (el && !el.dataset.koreksiPasang) { el.addEventListener("click", crKoreksiKlik_); el.dataset.koreksiPasang = "1"; }   // 5 Nov 2026: tombol koreksi
   if (!el.dataset.ukurSisaPasang) { el.addEventListener("click", crUkurSisaKlik_); el.addEventListener("input", crUkurSisaKetik_); el.addEventListener("change", crUkurSisaKetik_); el.dataset.ukurSisaPasang = "1"; }   // 5 Nov 2026: ukur sisa akhir
   const L = CR.lap; if (!L) { el.innerHTML = ""; return; }
@@ -2002,6 +2016,7 @@ function crUtuhBarisHtml_(b, i, mati) {
  *  bawaan: pekerjaannya sesekali (biasanya sekali di akhir PO), tabel gelaran tetap yang pertama terlihat. */
 function crRenderUtuh_() {
   const el = crEl_("cr-utuh"); if (!el) return;
+  if (crRupaBaru_() && !cuUtuh_()) { el.innerHTML = ""; return; }   // rupa baru: hanya digambar selagi dipinjam kartu "Daftarkan roll utuh"
   const kw = crKwAktif_();
   if (!kw || !CR.lap) { el.innerHTML = ""; return; }
   if (!el.dataset.pasang) { el.addEventListener("click", crUtuhKlik_); el.addEventListener("input", crUtuhKetik_); el.dataset.pasang = "1"; }
