@@ -147,95 +147,15 @@ nav{
   .lp-detail-tab{padding:12px 10px;font-size:12.5px}
 }
 
-/* Kartu order/invoice/pengiriman + badge + stepper progress + frame panel scroll --
-   dipakai di halaman Tracking (berdiri sendiri) DAN di-embed di tab "Detail Klien"
-   Dashboard, lewat fungsi rendering yang sama (lihat script global). Ditaruh di sini
-   (bukan di style lokal salah satu branch) biar KEDUANYA kebagian tampilan yang sama. */
-.lp-order-card{border:1px solid var(--line);background:var(--white);border-radius:12px;padding:24px;margin-bottom:20px;box-shadow:0 1px 3px rgba(20,33,61,.06),0 2px 10px rgba(20,33,61,.05)}
-.lp-order-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px dashed var(--line)}
-.lp-order-code{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--thread);letter-spacing:.06em}
-.lp-order-produk{font-weight:700;font-size:16px;margin-top:4px}
-.lp-order-badge-wrap{margin-top:8px}
-.lp-order-est{font-size:12px;color:var(--ink-soft);text-align:right}
-.lp-stepper{display:flex;overflow-x:auto;padding-bottom:8px}
-.lp-step{flex:1;min-width:90px;text-align:center;position:relative;padding:0 4px}
-.lp-step-dot{width:22px;height:22px;border-radius:50%;background:var(--paper-2);border:2px solid var(--line);margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--ink-soft)}
-.lp-step-label{font-size:10.5px;color:var(--ink-soft);line-height:1.3}
-.lp-step.done .lp-step-dot{background:var(--ink);border-color:var(--ink);color:var(--white)}
-.lp-step.done .lp-step-label{color:var(--ink)}
-.lp-step.current .lp-step-dot{background:var(--thread);border-color:var(--thread);color:var(--white)}
-.lp-step.current .lp-step-label{color:var(--thread);font-weight:700}
-.lp-step:not(:last-child)::after{content:"";position:absolute;top:11px;left:50%;width:100%;height:2px;background:var(--line);z-index:-1}
-.lp-step.done:not(:last-child)::after{background:var(--ink)}
-/* ---- Stepper: keadaan tambahan (dibaca dari kolom "Progres Tahap") ----
-   "skipped" = tahap Dilewati ATAU Tidak Tercatat. Sengaja SATU tampilan untuk
-   dua keadaan: klien tidak perlu tahu bedanya "artikel ini memang tidak butuh
-   tahap itu" dan "kami lupa mencatat". Yang penting keduanya tidak terlihat
-   seperti sudah selesai. Garis putus-putus dipilih supaya jelas "tidak ada
-   yang terjadi di sini", tanpa terkesan gagal/merah. */
-.lp-step.skipped .lp-step-dot{background:var(--paper-2);border-style:dashed;border-color:var(--line);color:var(--ink-soft);opacity:.65}
-.lp-step.skipped .lp-step-label{color:var(--ink-soft);opacity:.65}
-.lp-step.skipped:not(:last-child)::after{background:transparent;border-top:2px dashed var(--line);height:0}
-/* Persen cuma muncul di tahap yang sedang berjalan -- lihat buildStepperHtml.
-   position:absolute supaya munculnya angka TIDAK menggeser tinggi baris dan
-   bikin kartu-kartu order jadi tidak rata tingginya. */
-.lp-step{padding-bottom:14px}
-.lp-step-pct{position:absolute;left:0;right:0;font-size:10px;font-weight:700;color:var(--thread);margin-top:2px}
-
-/* Matrix Warna x Size per Divisi -- expand di dalam .lp-order-card, di bawah stepper.
-   Sengaja collapsed by default (lp-matrix-section display:none) karena bisa lumayan
-   panjang kalau order-nya banyak warna/size, dan dipakai di list yang isinya banyak
-   order sekaligus. Warna badge REUSE palette .lp-badge-* (hijau=lunas,
-   amber=dp, merah=belum) biar konsisten sama badge status invoice/order di halaman
-   yang sama, bukan palet baru. */
-.lp-matrix-toggle-row{margin-top:14px}
-.lp-matrix-toggle-btn{background:none;border:none;padding:0;font-family:'Public Sans',sans-serif;font-size:12.5px;font-weight:600;color:var(--thread);cursor:pointer;-webkit-appearance:none;appearance:none}
-.lp-matrix-toggle-btn:hover{text-decoration:underline}
-.lp-matrix-section{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
-.lp-matrix-divisi-pills{margin-bottom:14px}
-.lp-matrix-empty{font-size:13px;color:var(--ink-soft)}
-.lp-matrix-wrap{overflow-x:auto}
-.lp-matrix{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:4px}
-.lp-matrix th,.lp-matrix td{border:1px solid var(--line);padding:8px 10px;text-align:center;white-space:nowrap}
-.lp-matrix thead th{background:var(--paper-2);font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.02em;color:var(--ink-soft);font-weight:600}
-/* ---- Sub-header STYLE dalam matriks ----
-   Muncul HANYA kalau order punya lebih dari satu style (lihat
-   tampilkanHeaderStyle di buildWarnaSizeSectionHtml). Satu sel Warna+Size bisa
-   berisi beberapa style dengan progres berbeda; tanpa pemisahan ini, style yang
-   tertinggal tersamarkan oleh style yang sudah tuntas.
-   text-align kiri supaya jelas ini judul kelompok, bukan sel data. */
-.lp-matrix-style-row th{background:var(--ink);color:var(--white);text-align:left;font-weight:700;font-size:11.5px;letter-spacing:.01em;padding:7px 10px}
-.lp-matrix tbody th{background:var(--paper-2);text-align:left;font-size:12px;font-weight:700;color:var(--ink)}
-.lp-matrix-out{font-weight:700;font-family:'IBM Plex Mono',monospace;font-size:12px}
-.lp-matrix-persen{font-size:10px;margin-top:2px;font-weight:600}
-.lp-matrix-cell-good{background:#E3EFE6;color:#2C6B3F}
-.lp-matrix-cell-medium{background:#FCF3E3;color:#8A5D1F}
-.lp-matrix-cell-low{background:#FDECEA;color:#8f2c22}
-.lp-matrix-cell-notarget{background:var(--white);color:var(--ink-soft)}
-.lp-matrix-cell-empty{background:var(--paper);color:var(--line)}
-@media (max-width:760px){
-  .lp-matrix{font-size:11px}
-  .lp-matrix th,.lp-matrix td{padding:6px 8px}
-}
-
+/* NISAN (16 Des 2026): kartu order, stepper, matriks, kartu invoice, dan kartu pengiriman portal (.lp-order-*, .lp-step*, .lp-matrix*, .lp-invoice-*,
+   .lp-shipment-*) dihapus bersama penggambarnya. Penggantinya di simpro-tracking.css, PORTAL PER ORDER. */
 .lp-section-title{font-family:'Archivo',sans-serif;font-weight:800;font-size:18px;margin:40px 0 16px;padding-top:24px;border-top:1px solid var(--line)}
 .lp-section-title.first{margin-top:0;padding-top:0;border-top:none}
 
-/* NISAN: kontainer gulir .lp-panel-frame / .lp-panel-scroll (tinggi 820/620px, gradasi krem atas-bawah) DIHAPUS, keputusan Femri 13 Des 2026:
-   daftar Produksi, Pengiriman, dan Tagihan di portal klien mengalir di halaman seperti tab Orderan. Kelasnya masih ada di markup template
-   (pengait animasi kartu di simpro-tracking.css), tapi tidak lagi membatasi tinggi maupun menggambar kotak. */
-
 @media (max-width:900px){
   .lp-section-title{margin:24px 0 12px;padding-top:16px;font-size:16px}
-  .lp-order-card{padding:16px}
-  .lp-invoice-card,.lp-shipment-card{padding:14px 16px}
 }
 
-.lp-invoice-card{border:1px solid var(--line);background:var(--white);border-radius:12px;padding:18px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 1px 3px rgba(20,33,61,.05),0 2px 8px rgba(20,33,61,.04)}
-.lp-invoice-code{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft)}
-.lp-invoice-order{font-size:13px;color:var(--ink-soft);margin-top:2px}
-.lp-invoice-amount{font-weight:700;font-size:16px;text-align:right}
-.lp-invoice-outstanding{font-size:12px;margin-top:2px;text-align:right}
 .lp-cetak-link{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:600;color:var(--thread)}
 .lp-cetak-link:hover{text-decoration:underline}
 
@@ -244,16 +164,6 @@ nav{
 .lp-badge-belum{background:#FDECEA;color:#8f2c22}
 .lp-badge-dp{background:#FCF3E3;color:#8A5D1F}
 .lp-badge-batal{background:var(--paper-2);color:var(--ink-soft)}
-
-.lp-shipment-card{border:1px solid var(--line);background:var(--white);border-radius:12px;padding:16px 20px;margin-bottom:12px;box-shadow:0 1px 3px rgba(20,33,61,.05),0 2px 8px rgba(20,33,61,.04)}
-.lp-shipment-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:6px}
-.lp-shipment-code{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--thread)}
-.lp-shipment-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 9px;border-radius:20px;background:var(--paper-2);color:var(--ink-soft)}
-.lp-shipment-meta{font-size:13px;color:var(--ink-soft)}
-.lp-shipment-meta b{color:var(--ink)}
-.lp-shipment-terima{margin-top:2px}
-.lp-shipment-terima.lp-terima-ok{color:#2C6B3F}
-.lp-shipment-terima.lp-terima-ok b{color:#2C6B3F}
 
 .nav-links{margin-right:200px}
 /* Anti "APPA REL": item flex secara bawaan BOLEH menyusut (flex-shrink:1), dan

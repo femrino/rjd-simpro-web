@@ -100,28 +100,6 @@ function dbMasukHalaman_(){
   });
   if (blok.length) rjdMasuk_(blok, { akar: "blok" });
 }
-// Wiring buat sub-tab & toggle di dalam tab "Detail Klien" (Produksi/Status
-// Pengiriman/Tagihan) -- fungsi-fungsinya SENDIRI dari script global (shared
-// sama Portal Klien), di sini cuma nyambungin ke elemen yang ada di markup Dashboard.
-setupToggleGroup("lp-shipment-toggles", function(filterVal){
-  renderShipments(window.LP_SHIPMENTS || [], filterVal);
-});
-setupToggleGroup("lp-order-toggles", function(filterVal){
-  renderOrderList(window.LP_ORDERS || [], filterVal);
-});
-setupToggleGroup("lp-invoice-toggles", function(filterVal){
-  renderInvoices(window.LP_INVOICES || [], filterVal);
-});
-
-setupToggleGroup("lp-orderan-toggles", function(filterVal){
-  renderOrderanList(window.LP_ORDERAN || [], filterVal);
-});
-document.querySelectorAll(".lp-detail-tab").forEach(function(tab){
-  tab.addEventListener("click", function(){
-    switchSectionTab(tab.dataset.section);
-  });
-});
-
 /**
  * Buka detail 1 klien di PORTAL KLIEN (tab baru), bukan di dashboard.
  *

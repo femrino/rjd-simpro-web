@@ -339,100 +339,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 #lp-klien-selector:focus { border-color: var(--terra); outline: none; }
 
-/* Welcome text */
-#lp-results > div:first-of-type {
-  margin-bottom: 4px;
-  font-size: 15px;
-  color: var(--ink-soft);
-}
-#lp-results > div:first-of-type b {
-  color: var(--navy);
-  font-weight: 700;
-}
-
-/* Ajukan Order CTA */
-/* Baris hero: sapaan di kiri, tombol Ajukan Order di kanan sejajar (bukan
-   numpuk di bawah sapaan kayak dulu -- lebih rapi & hemat tinggi). Di layar
-   sempit, membungkus ke bawah otomatis. */
-.lp-hero-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
-.lp-cta-ajukan-order {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 18px;
-  border-radius: 9999px;
-  background: var(--terra);
-  color: var(--cream);
-  font-family: 'Archivo', sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 12px rgba(189,67,53,.25);
-  position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.lp-cta-ajukan-order::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent);
-  transition: left 0.5s ease;
-}
-.lp-cta-ajukan-order:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(189,67,53,.35);
-}
-.lp-cta-ajukan-order:hover::before { left: 100%; }
-
-/* ============ KARTU ORDER REQUEST (tab Orderan) ============
-   Cabang tracking TIDAK mewarisi versi redesign .lp-orderan-* dari cabang lain
-   (tiap <b:if> CSS-isolated). Didefinisikan lengkap di sini biar kartu order
-   pending di Portal Klien tampil serapi kartu produksi/tagihan. */
-.lp-orderan-card {
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 20px 22px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow-sm);
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-}
-.lp-orderan-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--terra-light); }
-.lp-orderan-note { font-size: 12px; margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-weight: 600; }
-.lp-orderan-note-ok { color: #2C6B3F; background: #E3EFE6; }
-.lp-orderan-note-tolak { color: #8f2c22; background: #FDECEA; }
-.lp-orderan-items { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
-.lp-orderan-item {
-  background: var(--cream);
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 12.5px;
-}
-.lp-oi-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.lp-oi-artikel { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 14px; color: var(--navy); letter-spacing: -0.01em; }
-/* ---- struktur ITEM -> Warna (seragam dengan Form Order) ---- */
-.lp-oi-nomor { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: .1em; color: var(--terra); margin-bottom: 3px; }
-.lp-oi-sub { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
-.lp-oi-jml-warna { font-size: 11px; color: var(--ink-soft); background: var(--white); border: 1px solid var(--line); padding: 3px 10px; border-radius: 9999px; white-space: nowrap; }
-/* ---- Kartu Orderan: ringkasan + modal preview ---- */
-.lp-orderan-klik { cursor: pointer; }
-.lp-oi-ringkas { margin-top: 8px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-.lp-oi-qty { font-size: 14px; font-weight: 800; color: var(--ink); }
-.lp-oi-harga { font-size: 12.5px; font-weight: 700; color: var(--thread); }
-.lp-oi-harga-kosong { color: var(--ink-soft); font-style: italic; font-weight: 400; }
-.lp-orderan-hint-klik { font-size: 11px; color: var(--ink-soft); margin-left: 8px; }
+/* ---- pratinjau konfirmasi order (modal) ---- */
 .lp-preview-modal { max-width: 900px; display: flex; flex-direction: column; max-height: calc(100vh - 64px); }
 .lp-preview-body { flex: 1; min-height: 0; background: var(--paper-2); }
 .lp-preview-frame { width: 100%; height: 70vh; border: 0; display: block; background: var(--white); }
@@ -486,20 +393,6 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   #lp-periode-tombol:enabled:not(.aktif):hover { border-color: var(--terra-light); }
   #lp-periode-kartu button:enabled:not([aria-pressed="true"]):hover { background: var(--cream-deep); }
 }
-/* ---- tombol Edit di kartu order pending ---- */
-.lp-orderan-actions { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lp-edit-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 16px; border-radius: 9999px;
-  background: var(--navy); color: var(--cream);
-  border: none; cursor: pointer;
-  font-family: 'Archivo', sans-serif; font-size: 12.5px; font-weight: 700;
-  transition: opacity .18s ease, transform .18s ease;
-}
-.lp-edit-btn:hover { opacity: .9; transform: translateY(-1px); }
-.lp-edit-hint { font-size: 11px; color: var(--ink-soft); font-style: italic; }
-
-
 /* ============ KOMPONEN FORM ORDER di dalam modal Edit ============
    JS-nya sudah global, TAPI CSS tetap harus DIDUPLIKASI ke cabang ini --
    <b:if> mengisolasi CSS, bukan JS (pelajaran lama). Nilai disamakan persis
@@ -748,16 +641,6 @@ body.lp-masuk-lagi { overflow: visible !important; }
 .lp-edit-save:hover { opacity: .92; }
 .lp-edit-save:disabled { opacity: .55; cursor: default; }
 
-/* Sapaan dan waktu pembaruan sebaris sejak tombol Ajukan Order Baru pindah ke tab Orderan (dulu tombol itu di kanan sini). */
-#lp-hero { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding-top: 16px; margin-bottom: 14px; }
-#lp-hero > .lp-hero-row { margin: 0; }
-#lp-last-updated {
-  margin: 0;
-  font-size: 11px;
-  color: #A9A392;
-  font-family: 'IBM Plex Mono', monospace;
-}
-
 /* ============ SECTION TABS ============ */
 .lp-section-tabs {
   /* STICKY, nempel PERSIS di bawah .tk-header (top: 78px -- perkiraan tinggi
@@ -799,10 +682,9 @@ body.lp-masuk-lagi { overflow: visible !important; }
   .lp-tabkartu > .lp-filter-periode { margin-left: 2px; padding: 0 6px 0 8px; }
   #lp-periode-tombol { padding-left: 12px; padding-right: 26px; background-position: right 11px center; }
 }
-/* HP: tombolnya bulat, sebesar tombol Refresh dan menu di atasnya, dan menyebut bulannya begitu ada yang dipilih. Deret tab masih digeser: tab yang
-   belum muat menyelip ke bawah kotak kalender ini (bayangan tepi deret bertemu garis pemisahnya, karena itu deretnya 1px masuk ke bawah garis).
-   Ambangnya 571: di jendela komputer garis gulir halaman memakan 15-17px, dan di bawah lebar itu lima tab (juga tombol order di baris saringan) tidak
-   muat lagi dengan susunan tablet. */
+/* HP: tombolnya bulat, sebesar tombol Refresh dan menu di atasnya, dan menyebut bulannya begitu ada yang dipilih. Di HP yang sangat sempit deret tabnya
+   digeser: tab yang belum muat menyelip ke bawah kotak kalender ini (bayangan tepi deret bertemu garis pemisahnya, karena itu deretnya 1px masuk ke
+   bawah garis). Ambangnya 571 sejak tabnya masih lima (13 Des 2026); Kas, Upah, dan Produksi memakai ambang yang sama. */
 @media (max-width: 571px) {
   .lp-tabkartu > #lp-section-tabs { gap: 3px; margin-right: -1px; border-radius: 13px 0 0 13px; }
   .lp-tabkartu .lp-detail-tab { padding-left: 7px; padding-right: 7px; font-size: 11.5px; }   /* sebagian tab Tagihan tetap terlihat di HP 360px */
@@ -849,102 +731,257 @@ body.lp-masuk-lagi { overflow: visible !important; }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Toggle row */
-.lp-toggle-row {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
+/* ============ PORTAL PER ORDER ============
+   Opsi B dari pratinjau 16 Des 2026 (simpro-tracking.js, PORTAL PER ORDER). Satu pita ganti susunan: 1000px, sama dengan LP_LEBAR di JS-nya.
+   Abu dan merah di sini lebih tua dari --ink-soft dan --terra: tulisannya kecil, dan di atas krem yang lama hanya 4,3 : 1. */
+#lp-results, .lp-prf-form { --lp-lunak: #5A6270; --lp-merah: #A32D20; --lp-hijau: #25653F; --lp-jahit: repeating-linear-gradient(to right, #D3C8B4 0 7px, transparent 7px 12px); }
+#lp-results { font-size: 14px; line-height: 20px; }
+.lp-detail-panel svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.9; }
+:where(#lp-results) section { padding: 0; }   /* simpro-global memberi tiap <section> 88px untuk halaman depan */
+#lp-results .mono { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--lp-lunak); overflow-wrap: anywhere; }
+#lp-results :is(button, a):focus-visible, .lp-prf-form :is(button, a):focus-visible { outline: 2px solid #3B7BBF; outline-offset: 2px; }
+.lp-merah { color: var(--lp-merah); font-weight: 600; }
+.lp-hijau { color: var(--lp-hijau); font-weight: 600; }
+.lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* kepala: nama klien di kiri, waktu pembaruan di kanan */
+#lp-hero { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; margin: 0 2px 10px; }
+#lp-nama-klien { min-width: 0; font: 800 15px/20px 'Archivo', sans-serif; letter-spacing: -.01em; overflow-wrap: anywhere; }
+#lp-last-updated { flex: none; margin: 0; font-size: 13px; color: var(--lp-lunak); }
+
+.lp-kotak { background: var(--white); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.lp-kosong { padding: 22px 18px; color: var(--lp-lunak); }
+.lp-kabar { margin: 0 2px 14px; color: var(--lp-lunak); }
+.lp-kabar.lp-hijau { color: var(--lp-hijau); text-align: center; }
+.lp-catatan { margin-top: 18px; text-align: center; font-size: 13px; color: var(--lp-lunak); }
+.lp-kelompok { display: flex; align-items: baseline; gap: 8px; margin: 18px 4px 8px; font: 800 15px/20px 'Archivo', sans-serif; letter-spacing: -.01em; }
+.lp-kelompok span { font: 400 13px/18px 'Inter', sans-serif; letter-spacing: 0; color: var(--lp-lunak); }
+.lp-nama { font: 800 16px/22px 'Archivo', sans-serif; letter-spacing: -.01em; color: var(--navy); overflow-wrap: anywhere; }
+button.lp-nama { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin: -7px 0; padding: 7px 0; text-align: left; }
+button.lp-nama svg { color: #A39C8D; }
+
+.lp-tb { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid #CFC8B9; border-radius: 10px; background: var(--white); font: 600 13px/18px 'Inter', sans-serif; color: var(--navy); white-space: nowrap; cursor: pointer; }
+.lp-tb svg { color: var(--terra); }
+.lp-tb.utama { background: var(--navy); border-color: var(--navy); color: var(--white); }
+.lp-tb.utama svg { color: var(--white); }
+.lp-tb:disabled { opacity: .55; cursor: default; }
+
+.lp-cip { flex: none; padding: 3px 10px; border-radius: 99px; font-weight: 600; font-size: 13px; line-height: 18px; white-space: nowrap; background: var(--cream-deep); color: var(--lp-lunak); }
+.lp-cip.kuning { background: #FAF0DC; color: #73530F; }
+.lp-cip.biru { background: #E8EAF0; color: var(--navy); }
+.lp-cip.merah { background: #FAEAE7; color: var(--lp-merah); }
+.lp-cip.hijau { background: #E3EEE6; color: var(--lp-hijau); }
+
+/* saringan satu baris; di tab Order tombol Ajukan order duduk di ujungnya */
+.lp-saring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.lp-saring > button { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--white); font-weight: 600; color: var(--lp-lunak); }
+.lp-saring > button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--white); }
+.lp-saring small { margin-left: 3px; font-size: 13px; font-weight: 600; }
+.lp-cta-ajukan-order { display: inline-flex; align-items: center; gap: 7px; height: 38px; margin-left: auto; padding: 0 15px 0 12px; border-radius: 99px; background: var(--terra); color: var(--white); font: 600 13.5px/18px 'Archivo', sans-serif; white-space: nowrap; }
+
+/* yang perlu dikerjakan klien */
+.lp-ingat { margin-bottom: 14px; }
+.lp-ingat button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 8px 12px 8px 14px; text-align: left; color: var(--navy); }
+.lp-ingat button + button { border-top: 1px solid var(--line); }
+.lp-ingat span { flex: 1; }
+.lp-ingat b { font-weight: 600; white-space: nowrap; }
+.lp-ingat svg { color: #A39C8D; }
+.lp-ingat svg:first-child { color: var(--terra); }
+
+/* satu baris order */
+.lp-baris { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 0 10px; width: 100%; padding: 13px 12px 13px 16px; text-align: left; color: var(--navy); }
+.lp-baris + .lp-baris { background: var(--lp-jahit) 16px 0 / calc(100% - 32px) 1.5px no-repeat; }
+.lp-baris > svg { color: #A39C8D; }
+.lp-baris-isi { display: block; min-width: 0; }
+.lp-baris-atas { display: flex; align-items: baseline; gap: 8px; }
+.lp-baris-atas b { flex: 0 1 auto; min-width: 0; font: 800 16px/22px 'Archivo', sans-serif; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.lp-baris-atas i { flex: 1 1 0; min-width: 0; font-style: normal; color: var(--lp-lunak); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-baris-atas span { flex: none; font-weight: 600; }
+.lp-baris-bawah { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 2px; color: var(--lp-lunak); }
+.lp-baris-bawah b { font-weight: 600; color: var(--navy); }
+.lp-baris-bawah b.lp-merah { color: var(--lp-merah); }
+@media (hover: hover) { .lp-baris:hover, .lp-ingat button:hover { background-color: #FCFAF6; } .lp-tb:enabled:hover, a.lp-tb:hover { border-color: var(--navy); } }
+
+/* garis tahap kecil: penuh = selesai, sebagian merah = sedang berjalan, putus-putus = tidak dikerjakan */
+.lp-garis { display: flex; gap: 3px; height: 7px; margin: 8px 0 7px; }
+.lp-garis i { flex: 1; border-radius: 4px; background: #E9E4D9; overflow: hidden; }
+.lp-garis .selesai { background: var(--navy); }
+.lp-garis .lewat { border-radius: 0; background: repeating-linear-gradient(to right, #CFC6B4 0 4px, transparent 4px 7px) center / 100% 2px no-repeat; }
+.lp-garis .jalan { background: #F0CFC9; }
+.lp-garis .jalan::before { content: ""; display: block; width: var(--p); height: 100%; border-radius: 4px; background: var(--terra); }
+.lp-batang { height: 7px; border-radius: 4px; background: #E9E4D9; overflow: hidden; }
+.lp-batang i { display: block; width: var(--p); height: 100%; border-radius: 4px; background: var(--navy); }
+.lp-batang.beres i { background: var(--lp-hijau); }
+
+/* daftar dan rincian: bergantian di HP, berdampingan di laptop */
+.lp-dua > .lp-rinci { display: none; }
+.lp-dua.buka > .lp-daftar { display: none; }
+.lp-dua.buka > .lp-rinci { display: block; }
+.lp-balik { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin: -6px 0 2px -4px; padding: 0 10px 0 4px; border-radius: 10px; font-weight: 600; color: var(--navy); }
+.lp-kepala { padding: 16px; }
+.lp-judul { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.lp-judul > div { min-width: 0; }
+.lp-judul h2 { font: 800 24px/28px 'Archivo', sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.lp-judul p { margin-top: 2px; color: var(--lp-lunak); }
+.lp-kepala > .mono { margin-top: 8px; }
+.lp-fakta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 14px; }
+.lp-fakta dt { font-size: 13px; line-height: 18px; color: var(--lp-lunak); }
+.lp-fakta dd { font-weight: 600; }
+.lp-alasan { margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: #FBF0EE; color: var(--lp-merah); overflow-wrap: anywhere; }
+.lp-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.lp-bagian { padding: 16px; background: var(--lp-jahit) 16px 0 / calc(100% - 32px) 1.5px no-repeat; }
+.lp-bagian > h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; font: 800 15px/20px 'Archivo', sans-serif; }
+.lp-bagian > h3 span { font: 400 13px/18px 'Inter', sans-serif; color: var(--lp-lunak); }
+.lp-bagian > p { color: var(--lp-lunak); }
+
+/* perjalanan order: benang ke bawah di HP, mendatar di laptop */
+.lp-jalan { list-style: none; }
+.lp-jalan li { position: relative; padding: 0 0 9px 28px; color: var(--lp-lunak); }
+.lp-jalan li:last-child { padding-bottom: 0; }
+.lp-jalan li::after { content: ""; position: absolute; left: 8px; top: 18px; bottom: -2px; width: 2px; background: repeating-linear-gradient(to bottom, #D3C8B4 0 4px, transparent 4px 7px); }
+.lp-jalan li:last-child::after { display: none; }
+.lp-jalan li.selesai::after { background: var(--navy); }
+.lp-jalan u { position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid #D8D0C0; border-radius: 50%; background: var(--white); color: var(--white); text-decoration: none; }
+.lp-jalan u svg { display: none; stroke-width: 4; }
+.lp-jalan .selesai u svg { display: block; }
+.lp-jalan .selesai { color: var(--navy); }
+.lp-jalan .selesai u { background: var(--navy); border-color: var(--navy); }
+.lp-jalan .jalan { color: var(--lp-merah); font-weight: 600; }
+.lp-jalan .jalan u { border: 5px solid var(--terra); }
+.lp-jalan .lewat { color: #736D60; }
+.lp-jalan .lewat u { border-style: dashed; }
+
+/* baris kiriman, tagihan, pengajuan */
+.lp-isi { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px 0; }
+.lp-isi + .lp-isi { border-top: 1px solid var(--line); }
+.lp-bagian > .lp-isi:first-of-type { padding-top: 0; }
+.lp-isi:last-child { padding-bottom: 0; }
+.lp-isi p { color: var(--lp-lunak); overflow-wrap: anywhere; }
+.lp-isi p.lp-hijau { color: var(--lp-hijau); }
+.lp-isi p.lp-merah { color: var(--lp-merah); }
+.lp-isi b { font-weight: 600; color: var(--navy); }
+.lp-isi b.lp-nama { font-weight: 800; }
+.lp-isi .lp-kanan { align-self: start; text-align: right; }
+.lp-isi .lp-penuh { grid-column: 1 / -1; margin-top: 6px; }
+.lp-isi .lp-batang { margin-bottom: 4px; }
+.lp-kisi { display: grid; gap: 14px; align-items: start; }
+.lp-kiriman { padding: 14px 16px; }
+.lp-kiriman > header { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.lp-kiriman > header > div:first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.lp-tagihan { padding: 4px 16px 15px; }
+.lp-jumlah { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-bottom: 14px; padding: 14px 16px; }
+.lp-jumlah b { font: 800 24px/30px 'Archivo', sans-serif; letter-spacing: -.02em; color: var(--lp-merah); }
+.lp-jumlah.beres b { color: var(--lp-hijau); }
+
+/* warna x ukuran: sel terisi sebanyak persennya */
+.lp-divisi { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.lp-divisi button { height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; font-weight: 600; font-size: 13px; color: var(--lp-lunak); }
+.lp-divisi button[aria-pressed="true"] { background: var(--cream-deep); border-color: #CFC6B4; color: var(--navy); }
+.lp-wu-wadah { overflow-x: auto; scrollbar-width: none; }
+.lp-wu-wadah::-webkit-scrollbar { display: none; }
+.lp-wu { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; line-height: 17px; }
+.lp-wu th { padding: 2px 4px 2px 0; font-weight: 600; text-align: left; }
+.lp-wu tbody th:not(.lp-wu-style) { position: sticky; left: 0; z-index: 1; min-width: 64px; max-width: 120px; background: var(--white); overflow-wrap: anywhere; }   /* nama warnanya tetap terbaca saat tabelnya digeser di HP */
+.lp-wu thead th { text-align: center; color: var(--lp-lunak); }
+.lp-wu tbody td { min-width: 50px; height: 42px; padding: 0 3px; border-radius: 8px; background: var(--cream); text-align: center; color: var(--lp-lunak); }
+.lp-wu td b { display: block; font-weight: 600; color: var(--navy); }
+.lp-wu .penuh { background: #E3EEE6; }
+.lp-wu .sebagian { background: linear-gradient(to right, #F5DAD5 var(--p), var(--cream) var(--p)); }
+.lp-wu .lp-wu-style { padding-top: 10px; font: 800 13px/18px 'Archivo', sans-serif; }
+
+/* ============ PROFIL ============
+   Dibaca dulu; diubah per bagian di kartu melayang (kartu dan latarnya milik .lp-edit-overlay di atas). Label jahit: kain navy bertenun halus, dijahit
+   di kedua ujungnya seperti label di kerah baju (13 Des 2026). */
+.lp-prf-label {
+  position: relative; width: fit-content; max-width: 100%; margin: 0 auto 14px; padding: 13px 36px 14px; border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .045) 0 1px, transparent 1px 3px), var(--navy);
+  color: var(--cream); font: 800 20px/24px 'Archivo', sans-serif; letter-spacing: -.01em; text-align: center; overflow-wrap: anywhere;
 }
-/* NISAN: baris saringan teratas tiap tab (#lp-order-toggles, #lp-shipment-toggles, #lp-invoice-toggles, #lp-orderan-toggles) dulu ikut melekat
-   (sticky, top 134px, tanpa latar). Sejak daftar mengalir di halaman, tombolnya melayang tepat di atas tulisan kartu yang lewat di bawahnya,
-   jadi sekarang ia bergulir bersama daftarnya. Yang melekat hanya header dan deret tab. */
-.lp-toggle {
-  padding: 6px 16px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  transition: all 0.2s ease;
+.lp-prf-label::before, .lp-prf-label::after {
+  content: ""; position: absolute; top: 5px; bottom: 5px; width: 2px;
+  background: repeating-linear-gradient(to bottom, rgba(249, 247, 242, .75) 0 6px, transparent 6px 10px);
 }
-/* Tombol Ajukan Order Baru di ujung baris saringan tab Orderan. Di HP empat saringan sudah memenuhi baris: tombolnya satu baris di atasnya, seukuran
-   tulisannya, berpasangan dengan jumlah order yang sedang tampil. */
-#lp-orderan-toggles { align-items: center; }
-#lp-orderan-toggles > .lp-cta-ajukan-order { margin-left: auto; }
-#lp-orderan-jumlah { display: none; }
-@media (max-width: 571px) {
-  #lp-orderan-toggles { row-gap: 10px; }
-  #lp-orderan-toggles > .lp-cta-ajukan-order { order: -1; gap: 5px; padding: 8px 16px; font-size: 12.5px; }
-  #lp-orderan-jumlah { order: -2; display: block; flex: 1 1 calc(100% - 172px); font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 15px; line-height: 1.25; color: var(--navy); }
+.lp-prf-label::before { left: 12px; }
+.lp-prf-label::after { right: 12px; }
+.lp-prf-kartu { padding: 16px; }
+.lp-prf-kartu > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.lp-prf-kartu h3 { font: 800 16px/22px 'Archivo', sans-serif; }
+.lp-prf-kartu dl > div { padding: 9px 0; border-top: 1px solid var(--line); }
+.lp-prf-kartu dt { font-size: 13px; line-height: 18px; color: var(--lp-lunak); }
+.lp-prf-kartu dd, .lp-prf-teks { overflow-wrap: anywhere; white-space: pre-line; }
+.lp-prf-kartu > p { color: var(--lp-lunak); }
+.lp-prf-kartu ul { list-style: none; }
+.lp-prf-kartu li { padding: 6px 0; font-weight: 600; }
+.lp-prf-kartu li a { text-decoration: underline; text-decoration-color: var(--terra-light); text-underline-offset: 3px; }
+
+.lp-prf-form { max-width: 520px; }
+.lp-prf-form.lebar { max-width: min(860px, 96vw); }
+.lp-prf-form .lp-edit-modal-body { display: grid; gap: 14px; }
+.lp-prf-form .lp-edit-modal-foot { align-items: center; }
+.lp-prf-form .lp-edit-modal-foot .lp-tb { height: 44px; padding: 0 18px; font-size: 14px; }
+.lp-prf-form .lp-edit-modal-foot span { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.lp-prf-ket { font-size: 13px; line-height: 19px; color: var(--lp-lunak); }
+.lp-prf-medan { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--navy); }
+.lp-prf-medan input, .lp-prf-medan textarea {
+  width: 100%; min-height: 46px; padding: 11px 13px; font: 400 16px/22px 'Inter', sans-serif; color: var(--navy);   /* di bawah 16px iOS memperbesar halaman saat kotaknya disentuh */
+  background: var(--white); border: 1px solid #CFC5B2; border-radius: 10px;
 }
-@media (max-width: 379px) { #lp-orderan-toggles .lp-toggle { padding-left: 12px; padding-right: 12px; } }   /* empat saringan sebaris di HP 360px */
-.lp-toggle:hover {
-  color: var(--navy);
-  border-color: rgba(23,33,52,.15);
-  transform: translateY(-1px);
+.lp-prf-medan textarea { resize: vertical; }
+.lp-prf-medan input:focus, .lp-prf-medan textarea:focus { outline: none; border-color: var(--terra); box-shadow: 0 0 0 3px rgba(189, 67, 53, .12); }
+.lp-prf-medan input::placeholder, .lp-prf-medan textarea::placeholder { color: #7B808A; }
+.lp-prf-tambah { justify-self: start; min-height: 44px; padding: 0; font: 600 14px/20px 'Inter', sans-serif; color: var(--terra-deep); cursor: pointer; }
+.lp-prf-kosong { display: none; font-size: 14px; color: var(--lp-lunak); }
+.lp-prf-tabel { margin: 0; }
+.lp-prf-tabel:has(#lp-sc-daftar:empty) { display: none; }
+.lp-prf-tabel:has(#lp-sc-daftar:empty) + .lp-prf-kosong { display: block; }
+.lp-prf-tabel .of-matrix th.of-th-warna, .lp-prf-tabel .of-matrix .of-td-sc-nama { position: sticky; left: 0; z-index: 1; background: var(--cream); }
+.lp-prf-tabel .of-matrix input { font-family: 'Inter', sans-serif; font-size: 16px; color: var(--navy); border-color: #CFC5B2; }
+.lp-prf-tabel .of-matrix .of-td-sc-nama input { min-width: 140px; }
+.lp-prf-tabel .of-matrix .of-warna-remove { width: 32px; height: 32px; }
+#lp-standar-daftar:empty { display: none; }
+.lp-standar-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 6px 6px 6px 14px;
+  font-size: 13.5px; font-weight: 600; color: var(--navy); background: var(--white); border: 1px solid var(--line); border-radius: 10px;
 }
-.lp-toggle.active {
-  background: var(--navy);
-  color: var(--cream);
-  border-color: var(--navy);
-  box-shadow: 0 2px 8px rgba(23,33,52,.15);
+.lp-standar-item a { text-decoration: underline; text-decoration-color: var(--terra-light); text-underline-offset: 3px; }
+.lp-standar-hapus { min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--lp-merah); border-radius: 8px; cursor: pointer; }
+.lp-prf-medan input[type="file"] { padding: 8px; border-style: dashed; font-size: 13px; color: var(--lp-lunak); cursor: pointer; }
+.lp-prf-medan input[type="file"]::file-selector-button {
+  margin: 0 12px 0 0; padding: 7px 14px; font: 600 12.5px 'Inter', sans-serif; color: var(--navy);
+  background: var(--cream); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
 }
 
-/* Panel frames */
-/* Tanpa kontainer gulir (nisan di simpro-global.css): daftar mengalir di halaman, sama dengan tab Orderan.
-   Total Outstanding tampil di ATAS daftar tagihan -- di bawahnya ia baru terlihat sesudah seluruh tagihan digulir. */
-#lp-invoice-section { display: flex; flex-direction: column; }
-#lp-invoice-section > .lp-panel-frame { order: 1; }
-.lp-invoice-summary {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 16px;
-  background: var(--white); border: 1px solid var(--line); border-radius: 12px;
-  padding: 14px 20px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
+@media (max-width: 699px) {
+  .lp-saring { gap: 6px; }
+  .lp-saring > button { padding: 0 12px; }
+  .lp-prf-form .lp-edit-modal-head, .lp-prf-form .lp-edit-modal-foot { padding: 16px; }
+  .lp-prf-form .lp-edit-modal-body { padding: 16px; }
 }
-.lp-invoice-summary:empty { display: none; }   /* periode tanpa tagihan: isinya dikosongkan, kelasnya tertinggal */
-.lp-invoice-summary .lbl { font-size: 13px; color: var(--ink-soft); }
-.lp-invoice-summary .val { font-size: 18px; font-weight: 700; }
-.lp-invoice-summary .val.owed { color: var(--terra); }
-@media (max-width: 900px) { .lp-invoice-summary { padding: 12px 16px; } }
-
-/* ============ ANIMATED LIST ITEMS ============ */
-/* These target dynamically created children from JS */
-.lp-panel-scroll > *,
-#lp-orderan-list > * {
-  animation: tkItemIn 0.35s ease-out both;
+@media (max-width: 389px) {
+  .lp-saring { gap: 5px; }
+  .lp-saring > button { padding: 0 9px; font-size: 13px; }
+  .lp-cta-ajukan-order { padding: 0 12px 0 9px; font-size: 13px; }
 }
-.lp-panel-scroll > *:nth-child(1), #lp-orderan-list > *:nth-child(1) { animation-delay: 0.00s; }
-.lp-panel-scroll > *:nth-child(2), #lp-orderan-list > *:nth-child(2) { animation-delay: 0.04s; }
-.lp-panel-scroll > *:nth-child(3), #lp-orderan-list > *:nth-child(3) { animation-delay: 0.08s; }
-.lp-panel-scroll > *:nth-child(4), #lp-orderan-list > *:nth-child(4) { animation-delay: 0.12s; }
-.lp-panel-scroll > *:nth-child(5), #lp-orderan-list > *:nth-child(5) { animation-delay: 0.16s; }
-.lp-panel-scroll > *:nth-child(6), #lp-orderan-list > *:nth-child(6) { animation-delay: 0.20s; }
-.lp-panel-scroll > *:nth-child(7), #lp-orderan-list > *:nth-child(7) { animation-delay: 0.24s; }
-.lp-panel-scroll > *:nth-child(8), #lp-orderan-list > *:nth-child(8) { animation-delay: 0.28s; }
-.lp-panel-scroll > *:nth-child(n+9), #lp-orderan-list > *:nth-child(n+9) { animation-delay: 0.32s; }
-
-@keyframes tkItemIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@media (min-width: 700px) {
+  .lp-kisi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-kisi .lp-kelompok { margin-top: 0; }
+  .lp-fakta { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-
-/* Hover effect on list children */
-.lp-panel-scroll > *:hover,
-#lp-orderan-list > *:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-/* Invoice summary animation */
-#lp-invoice-summary {
-  animation: tkFadeUp 0.4s ease-out 0.2s both;
-}
-
-/* Profil form animation */
-#lp-profil-form {
-  animation: tkFadeUp 0.4s ease-out 0.1s both;
+@media (min-width: 1000px) {
+  .lp-dua { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .lp-dua.buka > .lp-daftar, .lp-dua > .lp-rinci { display: block; }
+  .lp-balik { display: none; }
+  /* di bawah header dan kartu tab (74 + 58px); yang lebih panjang dari layar digulir di tempatnya, garis gulirnya disembunyikan */
+  .lp-rinci { position: sticky; top: 146px; max-height: calc(100vh - 160px); overflow-y: auto; scrollbar-width: none; border-radius: 16px; }
+  .lp-rinci::-webkit-scrollbar { display: none; }
+  .lp-baris[aria-current="true"] { background-color: var(--cream-deep); box-shadow: inset 3px 0 0 var(--terra); }
+  .lp-kepala, .lp-bagian { padding: 18px 22px; }
+  .lp-bagian { background-position: 22px 0; background-size: calc(100% - 44px) 1.5px; }
+  .lp-jalan { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .lp-jalan li { padding: 26px 3px 0; text-align: center; font-size: 13px; line-height: 17px; overflow-wrap: anywhere; }
+  .lp-jalan li > span:not(.lp-sr) { display: block; }
+  .lp-jalan u { left: calc(50% - 9px); z-index: 1; }
+  .lp-jalan li::after { left: 50%; top: 9px; bottom: auto; width: 100%; height: 2px; background: repeating-linear-gradient(to right, #D3C8B4 0 5px, transparent 5px 9px); }
 }
 
 /* ============ FOOTER ============ */
@@ -976,115 +1013,6 @@ body.lp-masuk-lagi { overflow: visible !important; }
   .lp-detail-tab { padding: 8px 12px 10px; font-size: 12px; }
   .lp-detail-tab.active { padding-bottom: 8px; }
   .lp-section-tabs { border-radius: 12px; }
-}
-
-/* ============ PROFIL ============
-   Satu lembar (ditata ulang 13 Des 2026, renderProfil di simpro-global.js): kiri judul bagian dan gunanya, kanan isiannya, dipisah garis jahitan.
-   Jahitannya satu gambar (--lp-jahit) yang dipakai pemisah bagian dan kedua ujung label nama. */
-.lp-prf {
-  --lp-jahit: repeating-linear-gradient(to right, #D3C8B4 0 7px, transparent 7px 12px);
-  background: var(--white); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm);
-}
-.lp-prf-kepala { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 28px; padding: 26px 28px; }
-.lp-prf-kepala p { flex: 1 1 280px; max-width: 62ch; margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
-/* label jahit: kain navy bertenun halus, dijahit di kedua ujungnya seperti label di kerah baju */
-.lp-prf-label {
-  position: relative; max-width: 100%; box-sizing: border-box; padding: 15px 36px 16px; border-radius: 2px;
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .045) 0 1px, transparent 1px 3px), var(--navy);
-  color: var(--cream); font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 22px; line-height: 1.15; letter-spacing: -.01em;
-  text-align: center; overflow-wrap: anywhere;
-}
-.lp-prf-label::before, .lp-prf-label::after {
-  content: ""; position: absolute; top: 5px; bottom: 5px; width: 2px;
-  background: repeating-linear-gradient(to bottom, rgba(249, 247, 242, .75) 0 6px, transparent 6px 10px);
-}
-.lp-prf-label::before { left: 12px; }
-.lp-prf-label::after { right: 12px; }
-
-.lp-prf-bagian {
-  display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px 40px; padding: 28px;
-  background: var(--lp-jahit) 28px 0 / calc(100% - 56px) 1.5px no-repeat;
-}
-.lp-prf-judul h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: var(--navy); }
-.lp-prf-judul p { max-width: 46ch; margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
-.lp-prf-isi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px 20px; max-width: 860px; }
-.lp-prf-isi.lp-prf-satu { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.lp-prf-lebar { grid-column: 1 / -1; }
-.lp-prf-medan { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--navy); }
-.lp-prf-medan input, .lp-prf-medan textarea {
-  width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
-  font-family: 'Inter', sans-serif; font-size: 14.5px; font-weight: 400; line-height: 1.45; color: var(--navy);
-  background: var(--white); border: 1px solid #CFC5B2; border-radius: 10px; transition: border-color .18s ease, box-shadow .18s ease;
-}
-.lp-prf-medan textarea { resize: vertical; }
-.lp-prf-medan input:hover, .lp-prf-medan textarea:hover { border-color: #A99D86; }
-.lp-prf-medan input:focus, .lp-prf-medan textarea:focus { outline: none; border-color: var(--terra); box-shadow: 0 0 0 3px rgba(189, 67, 53, .12); }
-.lp-prf-medan input::placeholder, .lp-prf-medan textarea::placeholder { color: #8A8F98; }
-.lp-prf-tambah {
-  justify-self: start; align-self: end; min-height: 44px; padding: 0;
-  font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 600; color: var(--terra-deep); cursor: pointer;
-}
-.lp-prf-tambah:hover { text-decoration: underline; text-underline-offset: 3px; }
-.lp-prf-kosong { display: none; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
-.lp-prf-tabel { margin: 0; }
-.lp-prf-tabel:has(#lp-sc-daftar:empty) { display: none; }
-.lp-prf-tabel:has(#lp-sc-daftar:empty) + .lp-prf-kosong { display: block; }
-.lp-prf-tabel .of-matrix th.of-th-warna, .lp-prf-tabel .of-matrix .of-td-sc-nama { position: sticky; left: 0; z-index: 1; background: var(--white); }   /* nama barisnya tetap terbaca saat tabelnya digeser di HP */
-.lp-prf-tabel .of-matrix input { font-family: 'Inter', sans-serif; font-size: 13.5px; color: var(--navy); border-color: #CFC5B2; }
-.lp-prf-tabel .of-matrix .of-td-sc-nama input { min-width: 136px; }
-.lp-prf-tabel .of-matrix .of-warna-remove { width: 32px; height: 32px; }
-
-/* dokumen standar produksi */
-.lp-prf-dokumen { display: flex; flex-direction: column; gap: 14px; }
-#lp-standar-daftar:empty { display: none; }
-.lp-standar-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 6px 6px 6px 14px;
-  font-size: 13.5px; font-weight: 600; color: var(--navy); background: var(--cream); border: 1px solid var(--line); border-radius: 10px;
-}
-.lp-standar-item a { text-decoration: underline; text-decoration-color: var(--terra-light); text-underline-offset: 3px; }
-.lp-standar-hapus { min-height: 32px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); border-radius: 8px; cursor: pointer; }
-.lp-standar-hapus:hover { color: #8f2c22; background: #FDECEA; }
-.lp-prf-medan input[type="file"] { padding: 8px; border-style: dashed; font-size: 13px; color: var(--ink-soft); background: var(--cream); cursor: pointer; }
-.lp-prf-medan input[type="file"]::file-selector-button {
-  margin: 0 12px 0 0; padding: 7px 14px; font: 600 12.5px 'Inter', sans-serif; color: var(--navy);
-  background: var(--white); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
-}
-
-/* baris simpan: diam di ujung lembar, melekat di dasar layar selama ada yang belum disimpan atau dikabarkan (lembarnya bisa lebih tinggi dari
-   layar, dan sesudah tersimpan orangnya masih di tempat terakhir ia mengetik) */
-.lp-prf-simpan {
-  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 18px; padding: 18px 28px;
-  background: var(--white); border-top: 1px solid var(--line); border-radius: 0 0 16px 16px;
-}
-.lp-prf-simpan:is(.ubah, .gagal, .beres) { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -8px 24px rgba(15, 22, 35, .07); }
-.lp-prf-simpan > span { font-size: 13px; color: var(--ink-soft); }
-.lp-prf-simpan.ubah > span { font-weight: 600; color: var(--navy); }
-.lp-prf-simpan.gagal > span { font-weight: 600; color: #8f2c22; }
-.lp-prf-simpan.beres > span { font-weight: 600; color: #2C6B3F; }
-.lp-prf-simpan > button {
-  min-height: 44px; padding: 0 26px; border-radius: 9999px; background: var(--navy); color: var(--cream);
-  font-family: 'Archivo', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .18s ease;
-}
-.lp-prf-simpan > button:hover { background: var(--navy-soft); }
-.lp-prf-simpan > button:disabled { opacity: .55; cursor: default; }
-.lp-prf :is(button, a):focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-.lp-kabar { margin: 0; padding: 14px 0; font-size: 14px; color: var(--ink-soft); }
-
-/* dua kolom hanya selama tabel sembilan ukuran muat utuh di kolom kanan (712px) */
-@media (max-width: 1099px) {
-  .lp-prf-bagian { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; background-position: 24px 0; background-size: calc(100% - 48px) 1.5px; }
-  .lp-prf-judul p { max-width: 62ch; }
-  .lp-prf-kepala, .lp-prf-simpan { padding-left: 24px; padding-right: 24px; }
-}
-@media (max-width: 571px) {
-  .lp-prf-kepala { padding: 20px 16px; }
-  .lp-prf-label { flex: 1 1 100%; }
-  .lp-prf-bagian { padding: 22px 16px; background-position: 16px 0; background-size: calc(100% - 32px) 1.5px; }
-  .lp-prf-isi { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .lp-prf-medan input, .lp-prf-medan textarea, .lp-prf-tabel .of-matrix input { font-size: 16px; }   /* di bawah 16px iOS memperbesar halaman saat kotaknya disentuh */
-  .lp-prf-tabel .of-matrix .of-td-sc-nama input { min-width: 150px; }
-  .lp-prf-simpan { justify-content: stretch; padding: 14px 16px; }
-  .lp-prf-simpan > button { flex: 1 0 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
