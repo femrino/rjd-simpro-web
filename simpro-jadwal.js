@@ -127,7 +127,10 @@ function jmMasukHalaman_() {
   return blok.length ? rjdMasuk_(blok, { akar: "blok" }) : 0;
 }
 
+/** 16 Des 2026: rupa baru (simpro-jadwal-papan.js) aktif? Tanpa berkas itu, atau kalau orangnya memilih "tampilan lama", semua di berkas ini berjalan seperti semula. */
+function jmRupaBaru_() { return typeof jdAktif_ === "function" && jdAktif_(); }
 function jmGantiMode(mode) {
+  if (jmRupaBaru_()) { jdGantiTab_(mode); return; }   // kotak Cari dan tautan lama memakai nama mode lama; pilihan mode tampilan lama tidak disentuh
   const modeLama = JM_LIHAT.mode;   // v497
   JM_LIHAT.mode = JM_MODE_SAH.indexOf(mode) !== -1 ? mode : "artikel";   // v278: + harian; v341: + bulan/minggu
   try { localStorage.setItem(JM_MODE_KUNCI, JM_LIHAT.mode); } catch (e) { /* abaikan */ }
@@ -1054,6 +1057,7 @@ function jmMuat() {
         return;
       }
       jmShow("jm-isi");
+      if (jmRupaBaru_() && jdGalatMuat_((e && e.message) || "Gagal menghubungi server. Periksa jaringan lalu muat ulang.")) return;
       document.getElementById("jm-matriks").innerHTML =
         '<div class="jm-kartu"><p class="jm-galat">' + jmEsc_((e && e.message) || "Gagal menghubungi server. Periksa jaringan lalu muat ulang.") + '</p></div>';
     });
@@ -1254,6 +1258,8 @@ function jmUbahFilter() {
 
 function jmRender() {
   if (!JM_DATA) return;
+  if (jmRupaBaru_()) { jmRenderPeringatan_(); jdGambar_(); return; }
+  if (typeof jdBalik_ === "function") jdBalik_();
   jmRenderTombolMode_();   // v231: idempoten -- menggambar sekali, sesudahnya cuma menyetel yang aktif
   jmRenderLaci_();         // v232: idem; juga memperbarui lencana jumlah filter aktif
   jmRenderPeringatan_();
@@ -1282,7 +1288,8 @@ function jmRenderPeringatan_() {
   // v289 (AUDIT FE-10): bar tanpa satu pun hari kerja tidak punya sel untuk digambar
   // dan tidak masuk peringatan server -- header berkas menjanjikan "yang tidak bisa
   // digambar tampil sebagai peringatan", ini menepatinya.
-  const minggu = (JM_DATA.bar || []).filter(function (b) { return !jmAdaHariKerja_(b.mulai, b.selesai); });
+  // 16 Des 2026: di rupa baru Minggu punya kolom sendiri, jadi barnya tergambar dan tidak perlu diperingatkan.
+  const minggu = jmRupaBaru_() ? [] : (JM_DATA.bar || []).filter(function (b) { return !jmAdaHariKerja_(b.mulai, b.selesai); });
   // v265: deviasi tidak lagi di sini (memakan sepertiga layar) -- pil di baris info + panel melayang.
   if (!p.length && !c.length && !batal.length && !minggu.length) { el.classList.add("hidden"); el.innerHTML = ""; return; }
   el.classList.remove("hidden");
@@ -1327,8 +1334,8 @@ function jmRenderPeringatan_() {
       }).join("") + '</ul></div>';
   }
   if (batal.length) {
-    html += '<div class="jm-peringatan-blok jm-catatan-batal"><b>' + batal.length + ' bar milik item batal</b> (tergambar redup dan dicoret). ' +
-      'Tidak dihapus otomatis. <button type="button" class="jm-btn jm-btn-kecil" id="jm-btn-bersih-batal" onclick="jmBersihkanBatal_()">Bersihkan bar batal</button></div>';
+    html += '<div class="jm-peringatan-blok jm-catatan-batal"><b>' + batal.length + (jmRupaBaru_() ? ' jadwal milik order yang dibatalkan</b> masih tersimpan. ' : ' bar milik item batal</b> (tergambar redup dan dicoret). ') +
+      'Tidak dihapus otomatis. <button type="button" class="jm-btn jm-btn-kecil" id="jm-btn-bersih-batal" onclick="jmBersihkanBatal_()">' + (jmRupaBaru_() ? 'Hapus jadwalnya' : 'Bersihkan bar batal') + '</button></div>';
   }
   el.innerHTML = html;
 }
@@ -1845,6 +1852,7 @@ function jmSimpanRencana_() {
         (res.idOrderRequest || "") + " (" + data.items.length + " item: " + styles + ")" +
         (res.sudahAda && !res.semuaSudahAda ? ", " + res.sudahAda + " style sudah ada sebelumnya" : "") +
         ". Item pertama terpilih -- pilih tahap dan tanggalnya, lalu Simpan; item lainnya ada di dropdown.");
+      if (jmRupaBaru_()) jdPesan_(res.semuaSudahAda ? "Rencana ini sudah ada, " + (res.idOrderRequest || "") + "." : "Rencana tersimpan. Jadwalkan lewat daftar order yang belum dijadwalkan.");
       jmMuat();   // data segar dari server: item baru masuk dropdown, lalu terpilih (JM_PILIH_ITEM_NANTI)
     })
     .catch(function (e) {
