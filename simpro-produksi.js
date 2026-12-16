@@ -23,7 +23,8 @@
 
 const PD_TAB = { pdkerja: "Pekerjaan", pdorder: "Order", pdmenu: "Semua menu" };
 
-/** k = kunci; bag = bagian yang mengerjakan; tab = subtab lama pemilik formnya; massal = bisa dicentang banyak; satu = dibuka satu per satu. */
+/** k = kunci; bag = bagian yang mengerjakan; tab = subtab lama pemilik formnya; massal = bisa dicentang banyak; satu = dibuka satu per satu;
+ * jarang = baru disebut kalau memang ada isinya; buka = aksi pembuka kartunya (diisi simpro-form-produksi.js; tanpa berkas itu, subtab lamanya yang dibuka). */
 const PD_KERJA = [
   { k: "proof", bag: "Order", n: "Proofing pengajuan order", tab: "ordermasuk", sumber: "ajuan", satu: "Proofing" },
   { k: "baru", bag: "Order", n: "Cek klien baru", tab: "ordermasuk", sumber: "ajuan", satu: "Cek klien" },
@@ -31,7 +32,9 @@ const PD_KERJA = [
   { k: "tline", bag: "Sewing", n: "Terima potongan di line", tab: "konfpot", sumber: "tline", massal: "Terima sesuai" },
   { k: "tfin", bag: "Finishing", n: "Terima setoran di finishing", tab: "konfset", sumber: "tfin", massal: "Terima sesuai" },
   { k: "periksa", bag: "QC", n: "Periksa hasil jahit", tab: "qc", sumber: "periksa", satu: "Periksa" },
-  { k: "packing", bag: "Packing", n: "Packing yang lolos QC", tab: "kemas", sumber: "packing", satu: "Packing" }
+  { k: "tahan", bag: "QC", n: "Cacat yang masih dibetulkan", tab: "qc", sumber: "periksa", satu: "Catat", jarang: true },
+  { k: "packing", bag: "Packing", n: "Packing yang lolos QC", tab: "kemas", sumber: "packing", satu: "Packing" },
+  { k: "draf", bag: "Packing", n: "Packing yang belum ditutup", tab: "kemas", sumber: "packing", satu: "Lanjutkan", jarang: true }
 ];
 const PD_BAGIAN = ["Order", "Loading", "Sewing", "Finishing", "QC", "Packing"];
 /** Kolom Bagian staf -> bagian di layar ini. Yang tidak tercantum (pola, cutting, ppic) belum punya antrean: mereka melihat semua bagian. */
@@ -169,6 +172,7 @@ function pdBaris_(id, x, pcs, tgl) {
     warna: pdT_(x.warna), size: x.sizeQty || {}, pcs: Number(pcs) || 0, tgl: pdT_(tgl), hari: pdUmur_(tgl), asli: x };
 }
 function pdUnik_(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+function pdIsiDraf_(x) { const n = Number(x.tanpaKarung) || 0; return (x.susulanUntukSJ ? "susulan " + pdT_(x.susulanUntukSJ) + ", " : "") + pdN_(x.plastik) + " plastik, " + (n ? (n < Number(x.plastik) ? pdN_(n) + " " : "") + "belum masuk karung" : "sudah di karung semua"); }
 /** Rute dan bentuknya sama dengan subtab lama masing-masing: siapkan, konfpot, konfset, qc. `packing` = rute baru. */
 const PD_SUMBER = {
   siapkan: { aksi: "getPerluDisiapkan", isi: { opsi: {} }, baris: function (d) { return (d.baris || []).map(function (x) { return pdBaris_(x.idDistribusi, x, x.totalQty, x.tanggalSerah); }); } },
@@ -178,15 +182,21 @@ const PD_SUMBER = {
     return (d.daftar || []).filter(function (x) { return Number(x.tersedia) > 0; }).map(function (x) {
       const b = pdBaris_([x.idPurchaseOrder, x.brand, x.artikel, x.style, x.warna].join("|"), x, x.tersedia, x.tanggalTertua);
       b.line = pdUnik_((x.setoran || []).map(function (s) { return pdLine_(s.idLine); })).join(", ");
-      return b;
-    });
+      b.kerja = "periksa"; return b;
+    }).concat((d.ditahan || []).map(function (x) {   // gs @521; sebelum itu kosong
+      const b = pdBaris_(["tahan", x.idPurchaseOrder, x.brand, x.artikel, x.style, x.warna, x.idLine].join("|"), x, x.terbuka, x.sejak);
+      b.kerja = "tahan"; b.line = pdLine_(x.idLine); return b;
+    }));
   } },
   packing: { aksi: "getSiapPackingSemua", isi: { payload: {} }, baris: function (d) {
     return (d.daftar || []).map(function (x) {
       const w = x.warna || [], a = pdUnik_(w.map(function (y) { return pdT_(y.artikel) || pdT_(y.style); }));
       const b = pdBaris_(x.idPurchaseOrder, { idPurchaseOrder: x.idPurchaseOrder, artikel: a[0] ? a[0] + (a.length > 1 ? " +" + (a.length - 1) : "") : "", warna: pdUnik_(w.map(function (y) { return pdT_(y.warna); })).join(", ") }, x.siap, x.sejak);
-      b.asli = x; return b;
-    });
+      b.kerja = "packing"; b.asli = x; return b;
+    }).concat((d.draf || []).map(function (x) {   // gs @521: packing yang sudah berisi plastik tapi belum ditutup; begitu semuanya masuk plastik, ordernya tidak "siap" lagi dan tanpa baris ini hilang dari daftar
+      const b = pdBaris_("draf|" + x.idPacking, { idPurchaseOrder: x.idPurchaseOrder, warna: pdIsiDraf_(x) }, x.pcs, x.sejak);
+      b.kerja = "draf"; b.asli = x; return b;
+    }));
   }, catatan: function (d) {
     const g = d.gagal || [];
     return g.length ? g.length + " order gagal dihitung: " + g.map(function (x) { return x.idPurchaseOrder; }).join(", ") + "." : "";
@@ -257,7 +267,7 @@ function pdJenis_(v) {
 
 /* ---------- baris yang tampil ---------- */
 
-function pdBarisJ_(j) { const a = pdData_(j.sumber).baris; return j.sumber === "ajuan" ? a.filter(function (x) { return x.kerja === j.k; }) : a; }
+function pdBarisJ_(j) { return pdData_(j.sumber).baris.filter(function (x) { return !x.kerja || x.kerja === j.k; }); }   // satu sumber bisa berisi dua jenis pekerjaan
 function pdTampil_(x) { const r = pdRupa_(x); return pdCocok_(PD_S.cari.pdkerja, [r.nama, r.gaya, x.po, r.klien, x.line, x.warna]); }
 /** Paling lama menunggu di atas, lalu per order dan line supaya bundel satu serahan berdampingan. */
 function pdUrut_(a, b) {
@@ -304,7 +314,7 @@ function pdBarisJenis_(x, L, pilih, statis) {
 function pdCatatanJenis_(x) {
   let h = "";
   if (x.D.galat) h += pdUlangHtml_("Belum bisa diperbarui. Ini data jam " + pdJam_(x.D.jam) + ".", "ulang", x.j.sumber);
-  if (x.D.catatan) h += '<p class="pd-cttn">' + pdE_(x.D.catatan) + '</p>';
+  if (x.D.catatan && !x.j.jarang) h += '<p class="pd-cttn">' + pdE_(x.D.catatan) + '</p>';
   if (!pdBoleh_(x.j.tab)) h += '<p class="pd-cttn">' + pdIkon_("kunci", 14) + ' Hanya bisa dilihat. Diisi bagian ' + x.j.bag + '.</p>';
   return h;
 }
@@ -323,11 +333,12 @@ function pdBarisCek_(x, kotak, satuPO) {
     '<span class="pd-sz pd-num">' + pdSize_(x.size) + '</span>' + pdCatatanBaris_(x) + '</span>' +
     '<span class="pd-pc pd-num">' + pdN_(x.pcs) + ' <small>pcs</small><span>' + pdKapan_(x) + '</span></span></' + (kotak ? "label" : "div") + '>';
 }
+function pdTujuan_(j, x) { return j.buka && PD_AKSI[j.buka] ? [j.buka, x.id] : ["ke", j.tab + "|" + x.po]; }
 /** HP: satu baris yang dibuka formnya (QC Finishing, Packing). */
 function pdBarisBuka_(j, x) {
-  const r = pdRupa_(x);
-  return '<button class="pd-r" data-pd="ke" data-v="' + pdE_(j.tab + "|" + x.po) + '" type="button"><span class="pd-nm">' + pdE_(r.nama) + '<i>' + pdE_(r.gaya) + '</i></span><span class="pd-pc1 pd-num">' + pdN_(x.pcs) +
-    ' <small>pcs</small></span>' + pdIkon_("kanan") + '<span class="pd-kt">' + pdE_(x.po) + ' &#183; ' + pdE_(x.warna) + '</span><span class="pd-s">' + pdKapan_(x) + '</span></button>';
+  const r = pdRupa_(x), t = pdTujuan_(j, x);
+  return '<button class="pd-r" data-pd="' + t[0] + '" data-v="' + pdE_(t[1]) + '" type="button"><span class="pd-nm">' + pdE_(r.nama) + '<i>' + pdE_(r.gaya) + '</i></span><span class="pd-pc1 pd-num">' + pdN_(x.pcs) +
+    ' <small>pcs</small></span>' + pdIkon_("kanan") + '<span class="pd-kt">' + (j.k === "draf" ? [x.warna, x.po] : [x.po, x.warna]).map(pdE_).join(" &#183; ") + '</span><span class="pd-s">' + pdKapan_(x) + '</span></button>';
 }
 /** HP: satu pengajuan, dibuka di tempat. */
 function pdBarisAjuan_(j, x) {
@@ -367,12 +378,12 @@ function pdTabelJenis_(x) {
         '</td><td class="pd-ka">' + pdTombol_("Cetak", "cetak", y.id, "pd-kc") + pdTombol_(j.satu, "proof", y.id, "pd-kc pd-ut") + '</td></tr>';
     });
   } else {
-    kepala = (cek ? th(pdKotakSemua_(j.k, a), "pd-w-cek") : "") + th("Order", "pd-w-ord") + (j.k === "packing" ? "" : th("Line", "pd-w-line")) + th("Warna") + th("Jumlah", "pd-w-jml pd-ka") + th("Sejak", "pd-w-tgl") + (j.satu ? th('<span class="pd-sr">Aksi</span>', "pd-w-aksi") : "");
+    kepala = (cek ? th(pdKotakSemua_(j.k, a), "pd-w-cek") : "") + th("Order", "pd-w-ord") + (j.sumber === "packing" ? "" : th("Line", "pd-w-line")) + th(j.k === "draf" ? "Isi" : "Warna") + th("Jumlah", "pd-w-jml pd-ka") + th("Sejak", "pd-w-tgl") + (j.satu ? th('<span class="pd-sr">Aksi</span>', "pd-w-aksi") : "");
     baris = a.map(function (y) {
-      const r = pdRupa_(y), size = pdSize_(y.size), su = cek && (PD_S.pilih[j.k] || {})[y.id];
+      const r = pdRupa_(y), size = pdSize_(y.size), su = cek && (PD_S.pilih[j.k] || {})[y.id], t = pdTujuan_(j, y);
       return '<tr' + (su ? ' class="pd-su"' : "") + '>' + (cek ? '<td>' + pdKotak_(j.k, y) + '</td>' : "") + '<td><b>' + pdE_(r.nama) + '</b>' + (r.gaya ? ' <span class="pd-lun">' + pdE_(r.gaya) + '</span>' : "") + '<small>' + pdE_([y.po, r.klien].filter(Boolean).join(" · ")) + '</small></td>' +
-        (j.k === "packing" ? "" : '<td>' + pdE_(y.line) + '</td>') + '<td>' + pdE_(y.warna) + (size ? '<small class="pd-num">' + size + '</small>' : "") + (pdT_(y.asli.catatan) ? '<small>Catatan: ' + pdE_(y.asli.catatan) + '</small>' : "") + '</td><td class="pd-ka pd-num"><b>' + pdN_(y.pcs) + '</b></td><td>' + pdKapan_(y) + '</td>' +
-        (j.satu ? '<td class="pd-ka">' + pdTombol_(boleh ? j.satu : "Lihat", "ke", j.tab + "|" + y.po, "pd-kc" + (boleh ? " pd-ut" : "")) + '</td>' : "") + '</tr>';
+        (j.sumber === "packing" ? "" : '<td>' + pdE_(y.line) + '</td>') + '<td>' + pdE_(y.warna) + (size ? '<small class="pd-num">' + size + '</small>' : "") + (pdT_(y.asli.catatan) ? '<small>Catatan: ' + pdE_(y.asli.catatan) + '</small>' : "") + '</td><td class="pd-ka pd-num"><b>' + pdN_(y.pcs) + '</b></td><td>' + pdKapan_(y) + '</td>' +
+        (j.satu ? '<td class="pd-ka">' + pdTombol_(boleh ? j.satu : "Lihat", t[0], t[1], "pd-kc" + (boleh ? " pd-ut" : "")) + '</td>' : "") + '</tr>';
     });
   }
   return pdCatatanJenis_(x) + '<table class="pd-tabel"><thead><tr>' + kepala + '</tr></thead><tbody>' + baris.join("") + '</tbody></table>' + pdLagi_(x, true) + (cek ? '<div class="pd-bilah" data-pd-bilah="' + j.k + '">' + pdBilah_(j) + '</div>' : "");
@@ -388,7 +399,7 @@ function pdBilah_(j) {
 function pdGambarKerja_() {
   const el = pdPanelEl_("pdkerja"); if (!el || !PD_S.siap) return;
   const L = pdLebar_(), q = pdT_(PD_S.cari.pdkerja), semua = pdInfoJenis_(), beres = semua.every(function (x) { return x.st === "siap"; });
-  const tampil = semua.filter(function (x) { return x.st !== "siap" || x.a.length; }), n = tampil.reduce(function (t, x) { return t + x.a.length; }, 0);
+  const tampil = semua.filter(function (x) { return x.a.length || (x.st !== "siap" && !x.j.jarang); }), n = tampil.reduce(function (t, x) { return t + x.a.length; }, 0);
   if (!tampil.length) {
     const b = pdBagianPilih_(), lain = b ? pdTombol_("Lihat semua bagian", "pilihBagian", "") : "";
     pdTulis_(el, '<div class="pd-kartu">' + (q ? pdKosong_("Tidak ada yang cocok", "Coba nomor PO, nama artikel, atau nama line.", pdTombol_("Hapus pencarian", "hapusCari", "pdkerja") + lain)
@@ -620,17 +631,19 @@ function pdJalan_(po) {
     }).join("") + (setor > 0 || num(t.kembali) > 0 ? '<button class="pd-taut" data-pd="tercatat" data-v="' + pdE_(po) + '" type="button">Setoran yang tercatat' + pdIkon_("kanan", 16) + '</button>' : ""))));
 
   const belum = num(t.belumQC), lolos = num(K.d ? k.qtySiapKirim : t.lolos), periksa = num(t.diperiksa), finBeres = jahitBeres && menunggu <= 0 && belum <= 0 && periksa > 0;
-  const cacat = [num(t.afkir) ? "afkir " + pdN_(t.afkir) : "", num(t.ditahan) ? "ditahan " + pdN_(t.ditahan) : ""].filter(Boolean).join(", ");
+  const tahan = num(t.ditahan) > 0 && pdJ_("tahan").buka ? pdKb_(pdN_(t.ditahan) + " pcs masih dibetulkan", "", pdKbTombol_("Catat", "ke", ke("qc"), "qc")) : "";
+  const cacat = [num(t.afkir) ? "afkir " + pdN_(t.afkir) : "", num(t.ditahan) && !tahan ? "ditahan " + pdN_(t.ditahan) : ""].filter(Boolean).join(", ");
   h.push(pdTungguLangkah_("Finishing dan QC", R, po, "rantai") || (setor <= 0 && periksa <= 0 ? pdLangkah_("be", "Finishing dan QC", "belum mulai")
     : pdLangkah_(finBeres ? "su" : "ja", "Finishing dan QC", '<b>' + pdN_(lolos) + '</b> pcs lolos',
       (menunggu > 0 ? pdKb_(pdN_(menunggu) + " pcs menunggu diterima", "dari " + line.filter(function (x) { return num(x.setorMenunggu) > 0; }).map(function (x) { return pdE_(x.namaLine || x.idLine); }).join(", "), pdKbTombol_("Terima", "terimaPO", po, "konfset")) : "") +
       (belum > 0 ? pdKb_(pdN_(belum) + " pcs belum diperiksa", cacat, pdKbTombol_("Periksa", "ke", ke("qc"), "qc"))
-        : belum < 0 ? pdKb_('<span class="pd-kun">' + pdN_(-belum) + ' pcs diperiksa tanpa setoran yang tercatat</span>', cacat) : cacat ? pdKb_(cacat.charAt(0).toUpperCase() + cacat.slice(1), "") : ""))));
+        : belum < 0 ? pdKb_('<span class="pd-kun">' + pdN_(-belum) + ' pcs diperiksa tanpa setoran yang tercatat</span>', cacat) : cacat ? pdKb_(cacat.charAt(0).toUpperCase() + cacat.slice(1), "") : "") + tahan)));
 
-  const w = (W.d && (W.d.daftar || [])[0]) || {}, siap = num(w.siap), pak = num(w.terpacking), kirim = num(w.terkirim), kirimBeres = finBeres && siap <= 0 && pak <= 0 && kirim > 0;
+  const w = (W.d && (W.d.daftar || [])[0]) || {}, siap = num(w.siap), pak = num(w.terpacking), kirim = num(w.terkirim), draf = (W.d && (W.d.draf || [])[0]) || null, kirimBeres = finBeres && siap <= 0 && pak <= 0 && !draf && kirim > 0;
   h.push(pdTungguLangkah_("Packing", W, po, "packing") || (siap <= 0 && pak <= 0 && kirim <= 0 ? pdLangkah_("be", "Packing", "belum mulai")
-    : pdLangkah_(siap > 0 || !finBeres ? "ja" : "su", "Packing", pak > 0 ? '<b>' + pdN_(pak) + '</b> pcs sudah dipacking' : siap > 0 ? "belum dipacking" : "yang lolos sudah terkirim semua",
+    : pdLangkah_(siap > 0 || draf || !finBeres ? "ja" : "su", "Packing", pak > 0 ? '<b>' + pdN_(pak) + '</b> pcs sudah dipacking' : siap > 0 ? "belum dipacking" : "yang lolos sudah terkirim semua",
       (siap > 0 ? pdKb_(pdN_(siap) + " pcs siap dipacking", w.sejak ? "lolos QC sejak " + pdTgl_(w.sejak) : "", pdKbTombol_("Packing", "ke", ke("kemas"), "kemas")) : "") +
+      (draf ? pdKb_("Packing ke-" + pdN_(draf.kirimanKe) + " belum ditutup", pdE_(pdIsiDraf_(draf)), pdJ_("draf").buka ? pdKbTombol_("Lanjutkan", "fpKmsLanjut", po, "kemas") : pdKbTombol_("Lanjutkan", "ke", ke("kemas"), "kemas")) : "") +
       (num(w.kurang) > 0 ? pdKb_('<span class="pd-kun">' + pdN_(w.kurang) + ' pcs terkirim melebihi yang tercatat lolos QC</span>', "") : "") +
       (num(w.diLuarOrder) > 0 ? pdKb_('<span class="pd-kun">' + pdN_(w.diLuarOrder) + ' pcs lolos QC di luar rincian order</span>', "warna atau size-nya tidak ada di order, jadi tidak bisa dipacking") : ""))));
   h.push(pdTungguLangkah_("Kirim", W, po, "packing") || pdLangkah_(kirim <= 0 ? "be" : kirimBeres ? "su" : "ja", "Kirim", kirim > 0 ? '<b>' + pdN_(kirim) + '</b> dari ' + pdN_(w.order || order) + ' pcs terkirim' : "belum ada surat jalan"));
@@ -692,7 +705,10 @@ function pdGambarMenu_() {
  * ============================================================
  * Kotak tanya dan form pendek memakai rjdKartu_ (simpro-global.js). #pd-ml untuk yang isinya daftar atau angka per size. Semua yang diketik
  * disimpan di PD_ML, jadi kartunya boleh digambar ulang kapan saja tanpa kehilangan isian. Tidak memakai <form>: Enter di kotak angka pindah ke
- * kotak berikutnya, bukan menyimpan. Klik di luar kartu menutup hanya kalau belum ada yang diketik. */
+ * kotak berikutnya, bukan menyimpan. Klik di luar kartu menutup hanya kalau belum ada yang diketik.
+ *
+ * Satu kartu = PD_KARTU[nama](m) -> { judul, siapa, atas (di antara kepala dan isi), isi, kaki, bd, kls, kakiKls, lebar, tanya }, boleh punya
+ * .hitung(m) (dipanggil tiap angka diketik; hanya menulis ulang yang tidak berisi kotak isian) dan .segar(m, apa) (ada data baru tiba). */
 
 const PD_KARTU = {
   kabar: function (m) {
@@ -734,6 +750,7 @@ function pdMlTutup_() { const el = document.getElementById("pd-ml"); PD_ML = nul
 /** Kartu yang isinya bergantung pada data yang baru tiba digambar ulang; form yang sedang diisi hanya kalau memang menunggunya. */
 function pdMlSegar_(apa, v, b) {
   const m = PD_ML; if (!m) return;
+  if (PD_KARTU[m.j].segar) { PD_KARTU[m.j].segar(m, apa, v, b); return; }
   if (apa === "antrean" && (m.j === "terimaPO" || m.j === "bagian") && !m.sibuk) pdMlGambar_(false, true);
   if (apa === "daftarPO" && m.j === "pilih") { const h = document.getElementById("pd-ml-hasil"); if (h) pdTulis_(h, pdPilihHasil_(m)); }
   if (apa === "po" && b === "rantai" && m.j === "setor" && m.po === v && !m.sibuk) { pdSetorPilihOto_(m); pdMlGambar_(false, true); }
@@ -751,17 +768,17 @@ function pdMlGambar_(baru, segar) {
     if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { el.style.setProperty("--pd-tinggi", Math.round(window.visualViewport.height) + "px"); });   // papan ketik HP memendekkan layar
     document.body.appendChild(el);
   }
-  const g = PD_KARTU[m.j](m), cap = [g.judul, g.siapa, g.isi, g.kaki].join("|").replace(/ value="[^"]*"/g, "");
+  const g = PD_KARTU[m.j](m), cap = [g.judul, g.siapa, g.atas, g.isi, g.kaki].join("|").replace(/ value="[^"]*"/g, "");
   if (segar && el.open && el.__cap === cap) return;
   el.__cap = cap;
   const bdLama = baru ? null : el.querySelector(".pd-ml-bd"), y = bdLama ? bdLama.scrollTop : 0, f = document.activeElement, idF = !baru && f && el.contains(f) ? f.id : "";
   const letak = idF && typeof f.selectionStart === "number" ? f.selectionStart : null;
-  el.className = "pd-ml" + (g.lebar ? " pd-lb2" : "");
+  el.className = "pd-ml" + (g.lebar ? " pd-lb2" : "") + (g.kls ? " " + g.kls : "");
   el.innerHTML = '<div class="pd-ml-dlm" tabindex="-1" autofocus><div class="pd-ml-kep"><div><h2 id="pd-ml-judul">' + g.judul + '</h2>' + (g.siapa ? '<p>' + g.siapa + '</p>' : "") + '</div><div class="pd-ml-kn">' +
-    (g.tanya ? '<button aria-label="Cara mengisi" data-pd="cara" data-v="' + g.tanya + '" type="button">' + pdIkon_("tanya", 20) + '</button>' : "") + '<button aria-label="Tutup" data-pd="tutup" type="button">' + pdIkon_("tutup", 20) + '</button></div></div>' +
+    (g.tanya ? '<button aria-label="Cara mengisi" data-pd="cara" data-v="' + g.tanya + '" type="button">' + pdIkon_("tanya", 20) + '</button>' : "") + '<button aria-label="Tutup" data-pd="tutup" type="button">' + pdIkon_("tutup", 20) + '</button></div></div>' + (g.atas || "") +
     '<div class="pd-ml-bd' + (g.bd ? " " + g.bd : "") + '">' + g.isi + '</div><p class="pd-ml-pesan" id="pd-ml-pesan" role="alert" hidden></p>' + (g.kaki ? '<div class="pd-ml-kaki' + (g.kakiKls ? " " + g.kakiKls : "") + '">' + g.kaki + '</div>' : "") + '</div>';
   if (m.pesan) pdMlPesan_(m.pesan.t, m.pesan.galat);
-  if (m.j === "setor") pdSetorHitung_();
+  if (m.j === "setor") pdSetorHitung_(); else if (PD_KARTU[m.j].hitung) PD_KARTU[m.j].hitung(m);
   if (!el.open) el.showModal();
   if (!baru) {
     const bd = el.querySelector(".pd-ml-bd"); if (bd) bd.scrollTop = y;
@@ -1100,6 +1117,7 @@ function pdPanel_(t) {
 /** Dipanggil spSwitchTabInti_ untuk SEMUA tab, sesudah panelnya tampak -> true kalau tab ini milik berkas ini. */
 function pdBuka_(t) {
   const lama = PD_S.terakhir; PD_S.terakhir = t;
+  if (typeof fpBuka_ === "function" && fpBuka_(t, lama)) return true;
   if (!PD_TAB[t]) return false;
   if (!PD_S.siap) { pdTulis_(pdPanelEl_(t), spMuatHtml_("Memuat...")); return true; }   // peran belum tiba: belum tahu bagian siapa yang harus dimuat
   const umur = lama && !PD_TAB[lama] ? PD_SEGAR_LAMA_MS : PD_SEGAR_MS;
@@ -1131,7 +1149,7 @@ function pdSegarkan_() {
   if (!PD_S.siap) return;
   pdTulisTab_(); pdPutar_();
   const t = window.SP_TAB;
-  if (t === "pdkerja") pdGambarKerja_(); else if (t === "pdorder") pdGambarOrder_(); else if (t === "pdmenu") pdGambarMenu_();
+  if (t === "pdkerja") pdGambarKerja_(); else if (t === "pdorder") pdGambarOrder_(); else if (t === "pdmenu") pdGambarMenu_(); else if (typeof fpGambarPanel_ === "function") fpGambarPanel_(t);
   pdMlSegar_("antrean");
 }
 /** Ikon muat ulang berputar selama masih ada yang dimuat di tab ini. */
@@ -1213,7 +1231,7 @@ document.addEventListener("input", function (ev) {
   if (q !== null && m && m.isi) {
     const v = t.value.replace(/\D/g, ""); if (t.value !== v) t.value = v;
     m.isi[q] = v; m.kotor = true; if (m.pesan) pdMlPesan_("");
-    if (m.j === "setor") { pdSetorHitung_(); pdDrafSimpan_(m); } else if (m.nol) { m.nol = false; pdMlGambar_(); }
+    if (m.j === "setor") { pdSetorHitung_(); pdDrafSimpan_(m); } else if (PD_KARTU[m.j].hitung) PD_KARTU[m.j].hitung(m); else if (m.nol) { m.nol = false; pdMlGambar_(); }
     return;
   }
   if (isi && m) { if (isi === "nama") PD_S.nama = t.value; else m[isi] = t.value; m.kotor = true; if (m.pesan) pdMlPesan_(""); }

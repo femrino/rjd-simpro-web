@@ -9,20 +9,22 @@
    Semua kelas berawalan pd-. Isian yang diketik TIDAK PERNAH ditaruh di dalam panel: aturan luas [id^="sp-panel-"] input:not(...) (0,4,1) di
    simpro-spk.css mengalahkan kelas mana pun di sini. Kotak cari ada di bilah atas, form ada di kartu melayang. */
 
-.pd-panel, #pd-alat, #pd-jejak, #pd-ml, #pd-kabar {
+.pd-panel, #pd-alat, #pd-jejak, #pd-ml, #pd-kabar, .fp-md, #fp-foto {
   --pd-navy: #172134; --pd-lunak: #5A6270; --pd-garis: #E5E0D6; --pd-tipis: #EFEAE0; --pd-krim: #F9F7F2; --pd-krim2: #F0EBE0; --pd-bata: #BD4335;
   --pd-merah: #A32D20; --pd-kuning: #7A4B06; --pd-biru: #F2F5FA;
   font: 14px/20px Inter, system-ui, sans-serif; color: var(--pd-navy); letter-spacing: normal; text-align: left;
 }
-:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml) :where(button, input) { font: inherit; color: inherit; letter-spacing: inherit; }
-:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml) :where(button) { cursor: pointer; text-align: left; }
-:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml) :where(div, span, label, td, b) { min-width: 0; }
-:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml) svg { display: block; flex: none; }
-:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml) :focus-visible { outline: 2px solid var(--pd-navy); outline-offset: 2px; }
-:is(.pd-panel, #pd-ml) small { font-size: 12px; font-weight: 400; color: var(--pd-lunak); }
+/* kekuatannya nol: ukuran dan tebal huruf tiap tombol dan isian ditentukan kelasnya. Dulu ikut berkekuatan ID, jadi semuanya 14 px biasa dan kotak cari di HP kurang dari 16 px (iPhone memperbesar layar) */
+:where(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) :where(button, input) { font: inherit; }
+:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) :where(button, input) { color: inherit; letter-spacing: inherit; }
+:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) :where(button) { cursor: pointer; text-align: left; }
+:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) :where(div, span, label, td, b) { min-width: 0; }
+:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) svg { display: block; flex: none; }
+:is(.pd-panel, #pd-alat, #pd-jejak, #pd-ml, .fp-md, #fp-foto) :focus-visible { outline: 2px solid var(--pd-navy); outline-offset: 2px; }
+:is(.pd-panel, #pd-ml, .fp-md, #fp-foto) small { font-size: 12px; font-weight: 400; color: var(--pd-lunak); }
 .pd-num { font-variant-numeric: tabular-nums; }
-:is(.pd-panel, #pd-ml) .pd-mrh { color: var(--pd-merah); font-weight: 600; }
-:is(.pd-panel, #pd-ml) .pd-kun { color: var(--pd-kuning); font-weight: 600; }
+:is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-mrh { color: var(--pd-merah); font-weight: 600; }
+:is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-kun { color: var(--pd-kuning); font-weight: 600; }
 .pd-lun { color: var(--pd-lunak); }
 .pd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -66,9 +68,9 @@ body.pd-mode.sp-siap #pd-segar { display: inline-flex; }
 .pd-kartu + .pd-kartu { margin-top: 12px; }
 .pd-kartu.pd-lg { overflow: visible; }        /* di dalamnya ada bilah yang menempel: overflow:hidden mematikan sticky */
 .pd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-decoration: none; }
-:is(.pd-panel, #pd-ml) .pd-btn { text-align: center; color: var(--pd-navy); }
+:is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-btn { text-align: center; color: var(--pd-navy); }
 .pd-btn.pd-kc { min-height: 32px; padding: 0 11px; font-size: 12.5px; border-color: #B4BBC8; }
-:is(.pd-panel, #pd-ml) .pd-btn.pd-ut { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
+:is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-btn.pd-ut { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
 .pd-btn:disabled { opacity: .55; cursor: default; }
 .pd-ksg { padding: 22px 18px; text-align: center; color: var(--pd-lunak); }
 .pd-ksg b { display: block; margin-bottom: 4px; color: var(--pd-navy); font-weight: 600; }
@@ -283,7 +285,7 @@ body.pd-ada-bilah .sp-keatas { display: none; }
 #pd-kabar:empty { display: none; }
 
 @media (hover: hover) {
-  :is(.pd-panel, #pd-ml) .pd-btn:not(.pd-ut):not(:disabled):hover, #pd-alat .pd-pil:hover, .pd-mn button:hover, .pd-kisi button:not([aria-pressed="true"]):hover, .pd-seg button:not([aria-pressed="true"]):hover { border-color: var(--pd-navy); background: #EEF1F6; }
+  :is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-btn:not(.pd-ut):not(:disabled):hover, #pd-alat .pd-pil:hover, .pd-mn button:hover, .pd-kisi button:not([aria-pressed="true"]):hover, .pd-seg button:not([aria-pressed="true"]):hover { border-color: var(--pd-navy); background: #EEF1F6; }
   button.pd-r:not(.pd-buka):hover, button.pd-j:not(.pd-pilih):hover, .pd-lagi:hover, label.pd-cek:not(.pd-su):hover { background: #F8F6F1; }
   .pd-ml-kn button:hover { background: #F1F3F7; }
 }

@@ -2212,13 +2212,16 @@ const SP_PANDUAN = {
        "Barang yang belum dikonfirmasi tidak akan muncul di daftar."],
       ["Lolos QC yang menentukan stok siap kirim",
        "Berapa pun yang sudah dijahit, yang belum diperiksa tidak akan bisa dikirim."],
-      ["Isi juga yang sempat cacat lalu diperbaiki",
-       "Barang yang sudah beres tetap dihitung lolos. Angka perbaikannya yang " +
+      ["Yang diisi hanya yang cacat",
+       "Jumlah lolos per size dihitung sendiri dari setorannya. Kalau baru sebagian " +
+       "yang diperiksa, pilih Periksa sebagian lalu isi jumlahnya per size."],
+      ["Catat juga yang langsung dibetulkan di tempat",
+       "Pilih Sudah dibetulkan: barangnya tetap dihitung lolos. Angka ini yang " +
        "memberi tahu di mana waktu kerja ulang terbuang."],
-      ["Belum selesai diperbaiki? Isi kolom ditahan",
-       "Jangan dipaksa memilih lolos atau afkir. Nasib akhirnya dicatat nanti " +
-       "lewat tombol di spanduk keranjang -- boleh dicicil."],
-      ["Reject dicatat apa adanya",
+      ["Belum selesai dibetulkan? Pilih Masih dibetulkan",
+       "Jangan dipaksa memilih lolos atau afkir. Barangnya menunggu di daftar " +
+       "pekerjaan, hasil akhirnya dicatat dari sana, boleh dicicil."],
+      ["Afkir dicatat apa adanya",
        "Ini satu-satunya sumber angka mutu. Yang dirapikan di sini membuat masalah " +
        "produksi tidak pernah ketemu akarnya."]
     ]
@@ -2360,7 +2363,8 @@ function spPanduanHtml_(tab) {
 
 /** Kelas tombol yang TETAP HIDUP di mode baca-saja -- semuanya membaca. */
 // v419: sp-kms-baca = Segarkan & pilih packing -- melihat packing lain bukan mengubah apa pun.
-const SP_TOMBOL_BACA = ["sp-tab", "sp-konf-tab", "sp-tautan", "sp-mode-sub", "sp-kms-baca"];
+// 16 Des 2026: pd-r, pd-btn, pd-lagi = daftar di #fp-qc; penjaga menyimpannya ada di kartunya (simpro-form-produksi.js).
+const SP_TOMBOL_BACA = ["sp-tab", "sp-konf-tab", "sp-tautan", "sp-mode-sub", "sp-kms-baca", "pd-r", "pd-btn", "pd-lagi"];
 
 function spPanelBacaSaja_(panel, tab) {
   if (!panel) return;

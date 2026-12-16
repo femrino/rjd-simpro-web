@@ -1124,7 +1124,7 @@ function ofHapusWarna(wId){
   // Jangan biarkan item tanpa warna sama sekali -- minimal 1.
   if(wrap && wrap.querySelectorAll(".of-warna-blok").length === 0){
     const itemCard = wrap.closest(".of-item-card");
-    if(itemCard) ofTambahWarna(itemCard.id);
+    if(itemCard) ofTambahWarna(itemCard.id, null, { harga: itemCard.dataset.harga === "1" });   // form berharga: warna penggantinya juga berharga
   }
 }
 
@@ -2690,8 +2690,8 @@ function omKail_(berhasil) {
 
 function omRender_(konf){
   if (konf) OM_KONF = konf;
-  if (!OM_KONF) return;
-  fetch(OM_KONF.api, {
+  if (!OM_KONF) return Promise.resolve();
+  return fetch(OM_KONF.api, {   // selesai = daftarnya sudah ditulis ulang, atau gagal (OM_DAFTAR tetap yang lama)
     method: "POST",
     body: JSON.stringify({ idToken: OM_KONF.token, action: "getOrderRequests" })
   })
@@ -2933,10 +2933,8 @@ function omBukaModalProofing(idx){
   }
   if (typeof ofSetSaranWarna_ === "function") {
     const warna = [];
-    (g.items || []).forEach(function (it) {
-      (it.warnaList || []).forEach(function (w) {
-        if (w.warna && warna.indexOf(w.warna) === -1) warna.push(w.warna);
-      });
+    (g.items || []).forEach(function (it) {   // g.items rata: satu baris per warna
+      if (it.warna && warna.indexOf(it.warna) === -1) warna.push(it.warna);
     });
     ofSetSaranWarna_(warna);
   }
@@ -2944,6 +2942,8 @@ function omBukaModalProofing(idx){
   ofRenderJadwalKirim_("om-proofing-jadwal", g.jadwalKirim);
   ofRenderKainKlien_("om-proofing-kaink", g.kainDariKlien);
   rjdBindAutoGrowAll(overlay);
+  // Halaman Produksi: kartu ini ditata jadi lembar periksa (simpro-form-produksi.js). Tanpa berkas itu, susunan di atas yang dipakai.
+  if (typeof fpPasangMasuk_ === "function") fpPasangMasuk_(overlay, g, idx);
 }
 
 function omTutupModalProofing(){
@@ -3073,7 +3073,7 @@ function omApprove(idOrderRequest){
    (true = tersimpan, teks = sebab gagal yang tampil di kartu dengan alasannya utuh); kiriman pertama tetap ber-alert seperti dulu. */
 function omApproveKirim_(idOrderRequest, opsi){
   var lewatKartu = !!(opsi && opsi.abaikanKredit);
-  var lapor = function (t) { if (lewatKartu) return t; alert(t); return true; };
+  var lapor = function (t, putus) { if (lewatKartu) return t; if (opsi && opsi.lapor) return opsi.lapor(t, putus); alert(t); return true; };
   var body = { idToken: OM_KONF.token, action: "approveOrderRequest", idOrderRequest: idOrderRequest };
   if (opsi && opsi.abaikanKredit) { body.abaikanKredit = true; body.alasanKredit = opsi.alasanKredit; }
   return fetch(OM_KONF.api, {
@@ -3084,6 +3084,7 @@ function omApproveKirim_(idOrderRequest, opsi){
   .then(function(data){
     if(data.success){
       if (lewatKartu) rjdMlTutup_();
+      if (typeof fpOmJadi_ === "function" && fpOmJadi_(idOrderRequest, data)) { omRender_(); return true; }   // lembar periksa menampilkan hasilnya sendiri
       alert("Order disetujui. PO baru: " + data.idPurchaseOrder + (data.kreditDiabaikan ? "\n\nBATAS KREDIT DIABAIKAN: " + data.kreditDiabaikan : "") + omTeksJanji_(data));
       omTutupModalProofing(); // aksi selesai -> modal ditutup biar nggak nampilin data basi
       omRender_();
@@ -3092,7 +3093,7 @@ function omApproveKirim_(idOrderRequest, opsi){
     if (/^KREDIT DITOLAK:/.test(String(data.error || "")) && !lewatKartu) { omKartuKredit_(idOrderRequest, String(data.error)); return true; }
     return lapor(data.error || "Gagal approve order.");
   })
-  .catch(function(e){ return lapor("Setujui order tidak sampai ke server -- sambungan terputus di tengah jalan. Muat ulang halaman Order Masuk sebelum mencoba lagi: pengajuan yang sudah jadi PO akan terlihat di sana. (" + String(e && e.message || e) + ")"); });
+  .catch(function(e){ return lapor("Setujui order tidak sampai ke server -- sambungan terputus di tengah jalan. Muat ulang halaman Order Masuk sebelum mencoba lagi: pengajuan yang sudah jadi PO akan terlihat di sana. (" + String(e && e.message || e) + ")", true); });
 }
 
 /* KARTU MELAYANG ORDER MASUK (Femri 15 Des 2026: "Ya, kerjakan persetujuan order sekarang"). Menggantikan tiga window.prompt: Tolak order dan
@@ -8342,7 +8343,8 @@ function rjdTabKartuRoda_(deret) {
 /* ============================================================
  * RUPA FORM ORDER (web v537, keputusan Femri 16 Des 2026: "B ditambah langkah Periksa, Portal Klien ikut berubah")
  * ============================================================
- * Dipakai tiga tempat: halaman Form Order (simpro-order.js), modal Ajukan Order Baru, dan modal Edit Order di Portal Klien.
+ * Dipakai empat tempat: halaman Form Order (simpro-order.js), modal Ajukan Order Baru dan Edit Order di Portal Klien, dan "Ubah" di
+ * Orderan Masuk halaman Produksi (simpro-form-produksi.js; satu-satunya yang punya kotak harga).
  * ofTambahItem dan kawan-kawannya tetap MEMBUAT semua isian; di sini isian itu hanya DITATA: satu tab per produk, ukuran per jenis, satu
  * kartu per warna, tambahan dilipat, pengiriman satu kartu, lalu langkah Periksa sebelum tombol kirim. Tidak ada isian yang dibuat,
  * dihapus, atau diganti namanya, jadi ofKumpulkanItemsAsync, ofKumpulkanJadwalKirim_, dan ofKumpulkanKainKlien_ mengirim data yang sama
@@ -8351,8 +8353,9 @@ function rjdTabKartuRoda_(deret) {
  *   o.items, tanggal, jadwal, kaink, catatan, berkas, galat, tombol = id elemen yang sudah ada (tombol = tombol kirimnya sendiri)
  *   o.siapa() -> { kurang: [{ teks, el }], baris: [[label, isi], ...] }   pemesan; boleh tidak ada (portal: sudah masuk)
  *   o.tampil() -> formnya sedang dipakai atau belum; o.pernah() -> boleh menawarkan "pernah dipesan"; o.simpan = true untuk Edit Order; o.berkasLama = HTML berkas tersimpan
- * Yang sengaja TIDAK ikut: modal proofing staf (#om-proofing-items, ada kolom harga) dan form Edit PO (dbepSusun_). Keduanya di luar
- * .of-rupa, jadi gaya dan susunannya tidak tersentuh. Gayanya: "RUPA FORM ORDER" di simpro-global.css.
+ *   o.langsung = true -> tanpa langkah Periksa, tombol kirimnya selalu tampak; o.staf = true -> tulisannya untuk staf, bukan klien;
+ *   o.opsiItem -> opsi ofTambahItem untuk "+ Produk"; o.sesudah(akar) -> dipanggil tiap kali tampilannya dihitung ulang
+ * Yang sengaja TIDAK ikut: form Edit PO (dbepSusun_), di luar .of-rupa. Gayanya: "RUPA FORM ORDER" di simpro-global.css.
  * ============================================================ */
 const OFR_PANAH = DBEP_GARIS_('<path d="M6 9l6 6 6-6"/>', "of-r-panah");
 const OFR_PRESET = { "S-XL": "S–XL", "S-3XL": "S–3XL", "XS-5XL": "Semua", "Anak 0-12": "0 sampai 12", "Anak 5-15+": "5 sampai 15+" };   // nama di layar; kuncinya tetap di data-preset
@@ -8535,6 +8538,7 @@ function ofrSegar_(akar) {
   dbepIsi_(akar.querySelector(".of-r-ringkas"), '<h2>Ringkasan</h2>' + isi.map(function (x) { return ofrPasangan_(x.nama, dbepN_(x.jumlah) + " pcs"); }).join("") + ofrPasangan_("Target kirim", kirim.tanggal || "belum diisi"));
   akar.querySelector(".of-r-bar").hidden = !!o.tampil && !o.tampil();
   if (o.menagih) { const kurang = ofrKurang_(akar); o.menagih = kurang.length > 0; ofrTagih_(akar, kurang); }
+  if (o.sesudah) o.sesudah(akar);
   if (o.amati) o.amati.takeRecords();   // tulisan fungsi ini sendiri bukan perubahan susunan
 }
 function ofrPasangan_(a, b) { return '<div class="of-r-brs"><span>' + rjdEscapeHtml_(a) + '</span><b>' + rjdEscapeHtml_(b) + '</b></div>'; }
@@ -8583,16 +8587,18 @@ function ofrLangkah_(akar, langkah) {
   const ke = p ? 0 : o.gulir || 0; if (badan) badan.scrollTop = ke; else window.scrollTo({ top: ke, behavior: "instant" });
   if (p) q(".of-r-periksa h1").focus({ preventScroll: true });
 }
-function ofrPeriksa_(akar) {
+/** true = semua yang wajib sudah terisi. Kalau belum, daftarnya tampil di dalam form. */
+function ofrLengkap_(akar) {
   const o = akar.__ofr;
   ofrKartu_(akar).forEach(function (k) {   // baris warna yang benar-benar kosong dilepas; yang berisi tanpa nama ditagih di bawah
     const b = [].slice.call(k.querySelectorAll(".of-warna-blok")), kosong = b.filter(function (x) { return !x.dataset.detaillain && !ofrSemua_(x, "input").length; });
     kosong.slice(kosong.length === b.length ? 1 : 0).forEach(function (x) { x.remove(); });
   });
   const kurang = ofrKurang_(akar); o.menagih = kurang.length > 0; ofrTagih_(akar, kurang); ofrSegar_(akar);
-  if (kurang.length) { akar.querySelector(".of-r-kurang").scrollIntoView({ block: "center" }); return false; }
-  ofrTinjau_(akar); ofrLangkah_(akar, "periksa"); return true;
+  if (kurang.length) akar.querySelector(".of-r-kurang").scrollIntoView({ block: "center" });
+  return !kurang.length;
 }
+function ofrPeriksa_(akar) { if (!ofrLengkap_(akar)) return false; ofrTinjau_(akar); ofrLangkah_(akar, "periksa"); return true; }
 /** Ke satu isian, di mana pun ia berada: kembali dari Periksa, tab produknya dibuka, lipatannya dibuka. */
 function ofrTuju_(akar, el, atas) {
   const o = akar.__ofr, k = el.closest(".of-item-card"), l = el.closest("details");
@@ -8602,7 +8608,7 @@ function ofrTuju_(akar, el, atas) {
 }
 function ofrProdukBaru_(akar) {
   const o = akar.__ofr, kosong = ofrKartu_(akar).map(ofrBaca_).filter(function (x) { return !x.terisi; })[0];   // satu produk kosong cukup
-  if (!kosong) ofTambahItem(o.items);
+  if (!kosong) ofTambahItem(o.items, null, o.opsiItem || null);
   o.aktif = kosong ? kosong.kartu : ofrKartu_(akar).pop(); ofrSegar_(akar); ofrTuju_(akar, akar.querySelector(".of-r-produk"), true);
 }
 function ofrHapusProduk_(akar, k) {
@@ -8632,15 +8638,16 @@ function ofrPasang_(akar, o) {
   akar.__ofr = o; o.langkah = akar.dataset.langkah = "isi"; akar.classList.add("of-rupa");
   const produk = ofrEl_('<section class="of-r-kartu of-r-produk"><div class="of-r-tab" role="group" aria-label="Produk di order ini"></div></section>'), kirim = ofrEl_('<section class="of-r-kartu of-r-kirim"><h2>Pengiriman</h2><label class="of-r-medan of-r-tanggal"><span>Target tanggal kirim</span></label><div class="of-r-lipatan"></div></section>');
   items.before(produk); produk.appendChild(items); produk.after(kirim);
-  const lama = id(o.tanggal).closest(".of-form-section"), catatan = ofrEl_('<label class="of-r-medan"><span>Pesan untuk tim kami</span></label>'), berkas = ofrEl_('<label class="of-r-medan"><span>' + (o.berkasLama ? "File tersimpan di atas diganti kalau Anda memilih file baru" : "Mis. size pack, paling besar 8 MB per file") + '</span></label>');
+  const lama = id(o.tanggal).closest(".of-form-section"), catatan = ofrEl_('<label class="of-r-medan"><span>' + (o.staf ? "Catatan klien" : "Pesan untuk tim kami") + '</span></label>'), berkas = ofrEl_('<label class="of-r-medan"><span>' + (o.berkasLama ? "File tersimpan di atas diganti kalau " + (o.staf ? "ada" : "Anda memilih") + " file baru" : "Mis. size pack, paling besar 8 MB per file") + '</span></label>');
   kirim.querySelector(".of-r-tanggal").appendChild(id(o.tanggal)); id(o.catatan).placeholder = "mis. desain menyusul, warna bisa disesuaikan"; catatan.appendChild(id(o.catatan)); berkas.appendChild(id(o.berkas));
-  [["tahap", "Kirim bertahap", [id(o.jadwal), tambah("Tambah tahap")]], ["titip", "Kain dari Anda", [id(o.kaink), tambah("Tambah kain")]], ["pesan", "Catatan order", [catatan]], ["berkas", "File lain", [o.berkasLama ? ofrEl_(o.berkasLama) : null, berkas]]]
+  [["tahap", "Kirim bertahap", [id(o.jadwal), tambah("Tambah tahap")]], ["titip", o.staf ? "Kain dari klien" : "Kain dari Anda", [id(o.kaink), tambah("Tambah kain")]], ["pesan", "Catatan order", [catatan]], ["berkas", "File lain", [o.berkasLama ? ofrEl_(o.berkasLama) : null, berkas]]]
     .forEach(function (l) { kirim.lastElementChild.appendChild(ofrLipat_(l[0], l[1], l[2])); });
   if (lama) lama.remove();   // wadah lama di template halaman order; isiannya sudah pindah
   const bar = akar.querySelector(".of-r-bar"), tombol = id(o.tombol), isi = akar.querySelector(".of-r-isi");
   isi.after(ofrEl_('<div class="of-r-periksa" hidden></div>')); isi.appendChild(ofrEl_('<div class="of-r-kurang" role="alert" hidden></div>'));
   bar.prepend(id(o.galat), ofrEl_('<div class="of-r-ringkas"></div>'), ofrEl_('<div class="of-r-total"></div>'));
-  tombol.before(ofrEl_('<button type="button" class="of-r-biasa of-r-mundur" data-ofr="mundur" hidden>Kembali</button>'), ofrEl_('<button type="button" class="of-r-utama of-r-maju" data-ofr="periksa">Periksa order</button>')); tombol.classList.add("of-r-utama"); tombol.hidden = true;
+  tombol.classList.add("of-r-utama");
+  if (!o.langsung) { tombol.before(ofrEl_('<button type="button" class="of-r-biasa of-r-mundur" data-ofr="mundur" hidden>Kembali</button>'), ofrEl_('<button type="button" class="of-r-utama of-r-maju" data-ofr="periksa">Periksa order</button>')); tombol.hidden = true; }
   akar.addEventListener("click", function (e) { ofrKetuk_(akar, e); });
   ["input", "change"].forEach(function (ev) { akar.addEventListener(ev, function (e) { const t = e.target.closest ? e.target.closest(".of-f-komposisi, .of-f-aksesoris") : null; if (t) delete t.dataset.autofill; ofrSegar_(akar); }); });   // daftar kain/aksesoris yang diubah orang tidak diganti lagi oleh chip
   akar.addEventListener("toggle", function (e) {   // toggle tidak menggelembung, jadi ditangkap di jalan turun

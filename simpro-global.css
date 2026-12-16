@@ -2227,10 +2227,10 @@ body:is([data-peran]:not([data-peran="publik"]), [data-cari-awal]:not([data-pera
 .ox-form #db-editpo-setpo input, .ox-form #db-editpo-stpo-alasan, .ox-form #db-editpo-jasa select { font-size: 16px !important; }
 
 /* ============================================================
-   RUPA FORM ORDER (web v537) -- halaman Form Order, modal Ajukan Order Baru dan Edit Order di Portal Klien
+   RUPA FORM ORDER (web v537) -- halaman Form Order, modal Ajukan Order Baru dan Edit Order di Portal Klien, "Ubah" di Orderan Masuk
    ============================================================
-   Semuanya di bawah .of-rupa (dipasang ofrPasang_, simpro-global.js), jadi modal proofing staf dan form Edit PO yang memakai kelas
-   .of-* yang sama tidak ikut berubah. Gaya lama .of-* di simpro-order.css dan simpro-tracking.css dimuat SESUDAH berkas ini: yang
+   Semuanya di bawah .of-rupa (dipasang ofrPasang_, simpro-global.js), jadi form Edit PO yang memakai kelas .of-* yang sama tidak
+   ikut berubah. Kotak harga, yang hanya ada di Orderan Masuk, diatur di simpro-form-produksi.css. Gaya lama .of-* di simpro-order.css dan simpro-tracking.css dimuat SESUDAH berkas ini: yang
    harus kalah ditulis dengan dua kelas atau lebih. Susunan kartu warna mengikuti lebar WADAHNYA (@container), bukan lebar layar:
    di laptop form-nya berbagi lebar dengan Ringkasan, di portal dengan tepi kartu. Peramban tanpa @container memakai susunan HP. */
 .of-rupa { --or-teks: #5A6270; --or-label: #454E5D; --or-tepi: #CFC8B9; --or-merah: #A32D20; color: var(--navy); font-family: 'Inter', sans-serif; font-size: 15px; line-height: 22px; }
