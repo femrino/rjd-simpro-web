@@ -1,0 +1,142 @@
+/* ============================================================
+   MARKER DAN POTONG ULANG (16 Des 2026)
+   ============================================================
+   Pasangan simpro-marker.js; hanya dimuat di /p/produksi.html, sesudah simpro-form-produksi.css. Yang sudah ada di sana dipakai apa adanya
+   (.fp-wr, .fp-brs, .fp-uk, .fp-sel3, .fp-tot, .pd-fl, .pd-seg, .pd-lk); di sini hanya bagian milik kartu ini. */
+
+/* ---------- daftar marker: rincian order, tab Marker, dan "Sudah ada N marker" di kartunya ---------- */
+
+.mk-brg { padding: 8px 0 4px; border-top: 1px solid var(--pd-tipis); }
+.pd-lk > h3 + .mk-brg { margin-top: 9px; }
+.mk-brgh { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
+.mk-brgh b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+:is(.pd-panel, #pd-ml) .mk-brgh small { display: block; font-size: 13px; line-height: 18px; }
+.mk-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; gap: 0 8px; align-items: baseline; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid var(--pd-tipis); background: none; font-size: 14px; line-height: 21px; }
+.mk-brgh + .mk-r { margin-top: 6px; }
+:is(.pd-panel, #pd-ml) .mk-r { color: var(--pd-navy); }
+.mk-r > b { font-weight: 500; overflow-wrap: anywhere; }
+.mk-r > em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.mk-r > svg { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: #7A8499; }
+:is(.pd-panel, #pd-ml) .mk-r > small { font-size: 13px; line-height: 18px; }
+.mk-r > small + small { text-align: right; }
+.mk-r i { font-style: normal; white-space: nowrap; }
+.mk-sz u { display: inline-block; margin-right: 4px; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:is(.pd-panel, #pd-ml) .mk-lg { display: block; min-height: 34px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--pd-navy); }
+.mk-kk { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0 2px; }
+.pd-panel .fp-tt { color: var(--pd-navy); }
+.mk-kk > .fp-tt { margin: 0; }
+.mk-akh { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+/* ---------- tab Marker dan Gelaran ---------- */
+
+.mk-ganti:not(.mk-lama) > :not(.mk-tb):not(.sp-baca-banner), .mk-tb:empty { display: none !important; }
+.sp-gl-sec.mk-ganti:not(.mk-lama) { padding: 0; border: 0; background: none; box-shadow: none; }
+.mk-lama > .mk-tb { margin-bottom: 12px; }
+#sp-panel-gelar:has(> .mk-ganti:not(.mk-lama)) > .sp-panduan { display: none; }   /* panduannya menerangkan form yang sedang disembunyikan */
+.mk-lht { padding: 0 14px 4px; }
+.mk-lht > .mk-brg:first-child { border-top: 0; }
+.mk-ktb { margin: 0; padding: 0 14px 4px; font-size: 13px; line-height: 19px; color: var(--pd-lunak); }
+.mk-kkt { padding: 8px 14px 12px; }
+.mk-lht + .mk-kkt, .mk-kkt + .mk-kkt { border-top: 1px solid var(--pd-tipis); }
+.mk-kkt > .fp-tt { flex: 0 1 auto; white-space: normal; text-align: left; }
+
+/* ---------- kartu marker ---------- */
+
+.mk-tab .mk-cc > i { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 1px; padding: 0 4px; border-radius: 9px; background: var(--pd-bata); color: #fff; font: 700 11px/1 Inter, sans-serif; }
+#pd-ml .mk-tab > button { overflow-wrap: anywhere; }
+.mk-dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.mk-kn { align-items: end; padding: 12px; }
+.pd-fl .pd-kun:empty { display: none; }
+#pd-ml .mk-dua .pd-fl > input, #pd-ml .pd-form > .pd-fl > input { min-height: 42px; color: var(--pd-navy); }
+
+.mk-sdh { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 42px; padding: 9px 12px; border: 0; background: #fff; text-align: left; }
+#pd-ml .mk-sdh { color: var(--pd-navy); }
+.mk-sdh b { font-weight: 600; }
+.mk-sdh > svg { color: var(--pd-lunak); transition: transform .15s; }
+.mk-sdh[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.fp-wr > .mk-r { box-sizing: border-box; padding: 8px 12px; }
+
+/* jumlah order per size; menempel di atas selagi markernya digulir */
+.mk-pp { display: grid; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); border: 1px solid var(--pd-garis); border-radius: 12px; background: #fff; text-align: center; overflow: hidden; }
+#pd-ml .mk-md1 .mk-pp, #pd-ml.mk-md .mk-pp { position: sticky; top: -14px; z-index: 3; box-shadow: 0 6px 14px rgba(15, 22, 35, .07); }
+.mk-pp > div { padding: 7px 2px 8px; font-size: 13px; line-height: 18px; color: var(--pd-lunak); box-shadow: -1px -1px 0 var(--pd-garis); }
+.mk-pp b { display: block; font: 800 17px/22px Archivo, sans-serif; color: var(--pd-navy); }
+.mk-pp em { display: block; font-style: normal; font-size: 12px; line-height: 16px; }
+.mk-pas { color: #2C6E49; }
+.mk-pp b.mk-nl { color: #767D89; }
+
+.mk-b > .fp-wrh { min-height: 46px; padding: 6px 6px 6px 12px; }
+.mk-b > .fp-wrh > div { flex: 1; }
+.mk-b > .fp-wrh b { margin-right: 8px; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.mk-pl { display: block; font-size: 13px; line-height: 18px; color: var(--pd-lunak); }
+.mk-pl i { font-style: normal; }
+.mk-ttk { display: grid; place-items: center; flex: none; width: 40px; height: 34px; border: 0; border-radius: 8px; background: none; }
+#pd-ml .mk-ttk { color: var(--pd-lunak); }
+#pd-ml .mk-ttk[aria-expanded="true"] { background: #DFE5EF; color: var(--pd-navy); }
+.mk-is { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 9px 12px 12px; }
+.mk-is > .fp-uk { grid-column: 1 / -1; gap: 6px; }
+.mk-ag > span, .mk-ag > label > span { display: block; margin-bottom: 4px; font-size: 13px; line-height: 18px; color: #4B5463; }
+#pd-ml .mk-ag input { display: block; box-sizing: border-box; width: 100%; height: 42px; min-height: 42px; margin: 0; padding: 0 8px; border: 1px solid #9AA3B5; border-radius: 9px; background: #fff; color: var(--pd-navy); font-size: 16px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; box-shadow: none; }
+#pd-ml .mk-ag input::placeholder { font-weight: 400; color: #767D89; }
+#pd-ml .mk-ag input:focus { border-color: var(--pd-navy); outline: 1px solid var(--pd-navy); outline-offset: 0; }
+.mk-ag > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; padding-top: 3px; font-size: 13px; color: var(--pd-lunak); }
+.mk-ag .fp-tt { margin: 0; min-height: 22px; }
+.mk-lb { display: grid; gap: 12px; padding: 12px; border-top: 1px solid var(--pd-tipis); }
+.mk-bk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mk-bk > span { margin-left: auto; }
+#pd-ml .mk-bk .fp-tt { margin: 0; }
+.mk-fl { position: relative; cursor: pointer; }
+.mk-fl > input { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.mk-fl:focus-within { outline: 2px solid var(--pd-navy); outline-offset: 2px; }
+.mk-bks { font-size: 13px; line-height: 19px; color: var(--pd-lunak); overflow-wrap: anywhere; }
+.mk-bks .fp-tt { margin: 0 0 0 6px; min-height: 22px; }
+.mk-ad { margin: 0; padding: 0 12px 10px; font-size: 13px; line-height: 18px; color: var(--pd-lunak); }
+.pd-btn.mk-pjg { width: 100%; min-height: 42px; border-color: #B4BBC8; }
+.mk-kt { margin: -2px 2px 0; font-size: 13px; line-height: 19px; }
+.fp-tot .mk-bsr { display: block; font: 800 20px/24px Archivo, sans-serif; color: var(--pd-navy); }
+
+/* ---------- rincian satu marker, potong ulang ---------- */
+
+.mk-plt { display: flex; flex-wrap: wrap; gap: 0 12px; }
+#pd-ml .mk-plt .fp-tt { margin: 0; }
+.mk-fts { margin-top: 6px; }
+.mk-pil { display: flex; flex-wrap: wrap; gap: 6px; }
+#pd-ml .mk-pil > button { min-height: 38px; padding: 5px 13px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; font-size: 13.5px; line-height: 18px; font-weight: 600; color: var(--pd-navy); text-align: center; overflow-wrap: anywhere; }
+#pd-ml .mk-pil > button[aria-pressed="true"] { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
+
+@media (max-width: 359px) {
+  .mk-is { padding-inline: 8px; }
+  .mk-is > .fp-uk { gap: 4px; }
+  .mk-pp em { font-size: 11px; }
+}
+
+/* ---------- laptop: satu marker satu baris ---------- */
+
+@media (min-width: 1000px) {
+  .mk-akh { flex-direction: row; align-items: center; gap: 14px; }
+  #pd-ml.mk-md { width: min(860px, calc(100vw - 48px)); }
+  #pd-ml.mk-md2 { width: min(540px, calc(100vw - 48px)); }
+  .mk-pp { grid-template-columns: repeat(var(--kl), minmax(0, 1fr)); }
+  .mk-kn { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #pd-ml.mk-md .mk-b { display: grid; grid-template-columns: 214px minmax(0, 1fr); }
+  .mk-md .mk-b > .fp-wrh { border-right: 1px solid var(--pd-garis); }
+  .mk-md .mk-b .mk-pl > i { display: none; }
+  .mk-md .mk-b .mk-pl > span { display: block; }
+  .mk-md .mk-is { grid-template-columns: minmax(0, 1fr) 84px 112px; align-items: start; gap: 12px; padding: 8px 12px 11px; }
+  .mk-md .mk-is > .fp-uk { grid-column: auto; }
+  .mk-md .mk-ag { text-align: center; }
+  .mk-md .mk-ag > div { min-height: 18px; padding-top: 2px; font-size: 12.5px; }
+  .mk-md .mk-ag > div > span + span:not(:empty) { margin-left: auto; }
+  .mk-md .mk-ag .fp-tt { min-height: 18px; font-size: 12.5px; }
+  .mk-md .mk-b > :is(.mk-lb, .mk-ad) { grid-column: 1 / -1; }
+  .mk-md .mk-b > .mk-ad { padding-top: 8px; border-top: 1px solid var(--pd-tipis); }
+  .pd-btn.mk-pjg { align-self: flex-start; width: auto; min-height: 38px; }
+  #pd-ml.mk-md .fp-tot > .pd-btn { flex: 0 1 260px; margin-left: auto; }
+  .mk-brg .mk-r, .mk-md .mk-r { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) auto auto 16px; gap: 0 12px; padding-block: 8px; }
+  :is(.mk-brg, .mk-md) .mk-r > * { grid-row: 1; }
+  :is(.mk-brg, .mk-md) .mk-r > small { grid-column: 2; }
+  :is(.mk-brg, .mk-md) .mk-r > small + small { grid-column: 3; }
+  :is(.mk-brg, .mk-md) .mk-r > em { grid-column: 4; min-width: 56px; }
+  :is(.mk-brg, .mk-md) .mk-r > svg { grid-column: 5; grid-row: 1; }
+}
+@media (hover: hover) { :is(.pd-panel, #pd-ml) .mk-r:hover > b { text-decoration: underline; text-underline-offset: 3px; } #pd-ml .mk-pil > button:not([aria-pressed="true"]):hover { border-color: var(--pd-navy); background: #EEF1F6; } }

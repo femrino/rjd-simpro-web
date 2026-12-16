@@ -571,7 +571,7 @@ function pdKakiOrder_() { return '<button class="pd-lagi" data-pd="ke" data-v="o
 
 /* ---------- satu order ---------- */
 
-/** Empat rute per order, sejalan; masing-masing mengisi langkahnya sendiri begitu tiba. */
+/** Empat rute per order (simpro-marker.js menambah yang kelima: getMarkerPO), sejalan; masing-masing mengisi langkahnya sendiri begitu tiba. */
 const PD_RINCI = {
   rantai: ["getRantaiLinePO", function (po) { return { idPurchaseOrder: po }; }], kuantitas: ["getRantaiKuantitas", function (po) { return { idPurchaseOrder: po }; }],
   tahap: ["getProgresTahapPO", function (po) { return { idPurchaseOrder: po }; }], packing: ["getSiapPackingSemua", function (po) { return { payload: { idPurchaseOrder: po } }; }]
@@ -586,11 +586,11 @@ function pdMuatPO_(po, umurMs, hanya) {
     X.jalan = true; X.galat = "";
     pdBaca_(PD_RINCI[b][0], PD_RINCI[b][1](po)).then(function (d) {
       if (spMuatBasi_("pd_po_" + b + "_" + po, urut)) return false;
-      X.d = d; X.jalan = false; return true;
+      X.d = d; X.jalan = X.basi = false; X.jam = Date.now(); return true;
     }).catch(function (e) {
       if (spMuatBasi_("pd_po_" + b + "_" + po, urut)) return false;
       X.jalan = false; X.galat = spPesanGalat_(e, "Data ini"); O.jam = 0; return true;
-    }).then(function (kini) { if (kini) { if (window.SP_TAB === "pdorder" && PD_S.order === po) pdGambarOrder_(); pdPutar_(); pdMlSegar_("po", po, b); } });
+    }).then(function (kini) { if (kini) { if (window.SP_TAB === "pdorder" && PD_S.order === po) pdGambarOrder_(); else if (typeof mkTabGambar_ === "function") mkTabGambar_(window.SP_TAB); pdPutar_(); pdMlSegar_("po", po, b); } });
   });
   pdPutar_();
 }
@@ -621,12 +621,13 @@ function pdJalan_(po) {
     if (sesudah) return pdLangkah_(ada ? "ja" : "be", judul, ada ? s + " dari " + a.length + " artikel selesai" : "tidak ada catatan");   // sudah dipotong: tidak ditagih lagi
     return pdLangkah_(ada ? "ja" : "be", judul, ada ? s + " dari " + a.length + " artikel selesai" : "belum ada catatan", K.d && (ada || kunci === "pola") ? pdKb_(ada ? "Lanjutkan" : "Belum dicatat", "", pdKbTombol_(tombol, "ke", ke(tab), tab)) : "");
   };
-  const lanjut = potong > 0 || keluar > 0;
-  h.push(tahap("Pola dan marker", "pola", "pola", "Catat pola", lanjut), tahap("Sampel", "sampel", "sampel", "Catat sampel", lanjut));
+  const lanjut = potong > 0 || keluar > 0, pola = tahap("Pola dan marker", "pola", "pola", "Catat pola", lanjut), mk = typeof mkLangkah_ === "function" && !!PD_RINCI.marker;   // simpro-marker.js: daftar marker per barang
+  const polaBeres = !!(T.d && (T.d.artikel || []).length && T.d.artikel.every(function (x) { return x.pola && x.pola.selesai; })), ulang = mk ? mkUlangHtml_(po, potong > 0) : "";
+  h.push(mk ? mkLangkah_(po, lanjut, potong > 0 && potong >= order, polaBeres, pola) : pola, tahap("Sampel", "sampel", "sampel", "Catat sampel", lanjut));
 
   h.push(pdTungguLangkah_("Potong", K, po, "kuantitas") || (potong > 0
-    ? pdLangkah_(potong >= order || (R.d && keluar >= potong) ? "su" : "ja", "Potong", '<b>' + pdN_(potong) + '</b> dari ' + pdN_(order) + ' pcs', potong < order && !(R.d && keluar >= potong) ? pdKb_(pdN_(order - potong) + " pcs belum dipotong", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting")) : "")
-    : pdLangkah_("be", "Potong", keluar > 0 ? "tidak ada catatan potong" : "belum ada catatan potong", keluar > 0 ? "" : pdKb_(pdN_(order) + " pcs dipesan", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting")))));
+    ? pdLangkah_(potong >= order || (R.d && keluar >= potong) ? "su" : "ja", "Potong", '<b>' + pdN_(potong) + '</b> dari ' + pdN_(order) + ' pcs', potong < order && !(R.d && keluar >= potong) ? pdKb_(pdN_(order - potong) + " pcs belum dipotong", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting")) + ulang : ulang)
+    : pdLangkah_("be", "Potong", keluar > 0 ? "tidak ada catatan potong" : "belum ada catatan potong", (keluar > 0 ? "" : pdKb_(pdN_(order) + " pcs dipesan", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting"))) + ulang)));
 
   const sisa = potong - keluar;
   h.push(pdTungguLangkah_("Bagi ke line", R, po, "rantai") || pdTungguLangkah_("Bagi ke line", K, po, "kuantitas") || (potong <= 0 && keluar <= 0 ? pdLangkah_("be", "Bagi ke line", "belum mulai")
@@ -1247,7 +1248,7 @@ function pdBuka_(t) {
 function pdMendarat_(tautan) {
   if (PD_S.siap) return;
   PD_S.siap = true; PD_S.bagian = null;
-  if (tautan) { spRenderFase_(); return; }
+  if (tautan) { spRenderFase_(); if (typeof mkTabGambar_ === "function") mkTabGambar_(window.SP_TAB); return; }   // haknya baru diketahui sekarang
   spSwitchTab(window.SP_TAB || "pdkerja");
 }
 /** Dari kotak Cari (RJD_CARI_TEMPAT "jalan", simpro-global.js) sesudah tab Order dibuka: true = ordernya tampil, false = daftarnya belum siap, teks = sebabnya. */
@@ -1263,6 +1264,7 @@ function pdSegarkan_() {
   pdTulisTab_(); pdPutar_();
   const t = window.SP_TAB;
   if (t === "pdkerja") pdGambarKerja_(); else if (t === "pdorder") pdGambarOrder_(); else if (t === "pdmenu") pdGambarMenu_(); else if (typeof fpGambarPanel_ === "function") fpGambarPanel_(t);
+  if (typeof mkTabGambar_ === "function") mkTabGambar_(t);
   pdMlSegar_("antrean");
 }
 /** Ikon muat ulang berputar selama masih ada yang dimuat di tab ini. */

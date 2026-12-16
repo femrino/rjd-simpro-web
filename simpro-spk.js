@@ -2367,7 +2367,7 @@ function spPanduanHtml_(tab) {
 /** Kelas tombol yang TETAP HIDUP di mode baca-saja -- semuanya membaca. */
 // v419: sp-kms-baca = Segarkan & pilih packing -- melihat packing lain bukan mengubah apa pun.
 // 16 Des 2026: pd-r, pd-btn, pd-lagi = daftar di #fp-qc; penjaga menyimpannya ada di kartunya (simpro-form-produksi.js).
-const SP_TOMBOL_BACA = ["sp-tab", "sp-konf-tab", "sp-tautan", "sp-mode-sub", "sp-kms-baca", "pd-r", "pd-btn", "pd-lagi"];
+const SP_TOMBOL_BACA = ["sp-tab", "sp-konf-tab", "sp-tautan", "sp-mode-sub", "sp-kms-baca", "pd-r", "pd-btn", "pd-lagi", "mk-r", "mk-lg", "mk-t"];
 
 function spPanelBacaSaja_(panel, tab) {
   if (!panel) return;
@@ -12152,7 +12152,7 @@ function qcSubmitInspeksi() {
         // hidup-mati bersama tombol "Buat re-cut" (buku baju); yang ini bertahan
         // sampai gelaran re-cut dengan ID ini tersimpan, urutan mana pun yang
         // dipilih kepala cutting.
-        window.SP_RECUT_QC_GELARAN = { idQC: d.idQC, afkir: afkirPotong,
+        window.SP_RECUT_QC_GELARAN = { idQC: d.idQC, afkir: afkirPotong, po: idPO,
           warna: QC_WARNA_DIPILIH.warna || "" };
         // v184: laporkan nasib koreksinya -- gagal harus KELIHATAN, karena
         // artinya sheet perlu dibetulkan tangan.

@@ -1382,6 +1382,7 @@ function fpPanelEl_(t, isi) {
 }
 /** Dipanggil pdBuka_ untuk semua subtab, sesudah panelnya tampak -> true kalau form lamanya tidak perlu dimuat. */
 function fpBuka_(t, lama) {
+  const mk = typeof mkTabBuka_ === "function" ? mkTabBuka_(t) : undefined; if (mk !== undefined) return mk;   // tab Marker dan Gelaran: simpro-marker.js
   const qc = /^qc/.test(t), isi = document.getElementById(qc ? "qc-isi" : t === "bagi" ? "sp-form" : "sp-kms-isi");
   if (!isi || (!qc && !FP_PANEL[t])) return false;
   const b = fpPanelEl_(qc ? "qc" : t, isi);
