@@ -2433,10 +2433,16 @@ function ofRenderKainKlien_(containerId, daftar){
  *
  * Daftarnya dimuat SEKALI per sesi form (window.RJD_MASTER_ARTIKEL), bukan tiap
  * ITEM ditambah -- kalau tidak, menambah 3 item = 3 kali panggil server.
+ *
+ * `sesi` = { api, token } dari pemanggil yang halamannya tidak dikenal lpIdTokenUniversal_ (form proofing di Produksi). Sejak form itu
+ * pindah ke sana (v340) sampai v538 sesinya terbaca null: daftarnya tidak pernah diminta dan pilihannya tersembunyi tanpa galat.
  */
-function ofMuatMasterArtikel_(idKlien){
-  const token = lpIdTokenUniversal_();
-  const url = lpApiUrlUniversal_();
+function ofMuatMasterArtikel_(idKlien, sesi){
+  const token = sesi ? sesi.token : lpIdTokenUniversal_();
+  const url = sesi ? sesi.api : lpApiUrlUniversal_();
+  // Jawaban untuk klien sebelumnya yang tiba belakangan tidak boleh menimpa daftar klien yang sedang dibuka.
+  const giliran = ofMuatMasterArtikel_.giliran = (ofMuatMasterArtikel_.giliran || 0) + 1;
+  const basi = function(){ return giliran !== ofMuatMasterArtikel_.giliran; };
   // Belum login / cabang tanpa token -> jangan panggil server sama sekali.
   if(!token || !url){ window.RJD_MASTER_ARTIKEL = []; return Promise.resolve([]); }
   const body = { idToken: token, action: "getMasterArtikel" };
@@ -2444,6 +2450,7 @@ function ofMuatMasterArtikel_(idKlien){
   return fetch(url, { method: "POST", body: JSON.stringify(body) })
     .then(function(r){ return r.json(); })
     .then(function(d){
+      if(basi()) return window.RJD_MASTER_ARTIKEL;
       window.RJD_MASTER_ARTIKEL = (d && d.success && d.daftar) ? d.daftar : [];
       window.RJD_MASTER_ARTIKEL_DIMUAT = true;
       // Jejak di konsol -- kalau selektornya kosong, ini yang membedakan
@@ -2458,6 +2465,7 @@ function ofMuatMasterArtikel_(idKlien){
       return window.RJD_MASTER_ARTIKEL;
     })
     .catch(function(err){
+      if(basi()) return window.RJD_MASTER_ARTIKEL;
       window.RJD_MASTER_ARTIKEL = [];
       window.RJD_MASTER_ARTIKEL_DIMUAT = true;
       console.warn("Master Artikel gagal dimuat:", err && err.message ? err.message : err);
@@ -3817,6 +3825,8 @@ function omBukaModalProofing(idx){
     '</div>';
   document.body.appendChild(overlay);
   document.body.style.overflow = "hidden";
+  // Order yang dibuka sebelumnya bisa milik klien lain: daftarnya dikosongkan SEBELUM kartu itemnya dibuat, pilihannya muncul lagi saat jawaban tiba.
+  window.RJD_MASTER_ARTIKEL = []; window.RJD_MASTER_ARTIKEL_DIMUAT = false;
   rjdIsiFormDariOrder_("om-proofing-items", g.items, { harga: true });
 
   // Saran kain & warna untuk baris Estimasi Kain Dari Klien. Diambil dari
@@ -3840,7 +3850,7 @@ function omBukaModalProofing(idx){
     });
     ofSetSaranWarna_(warna);
   }
-  ofMuatMasterArtikel_(g.idKlien || null);
+  ofMuatMasterArtikel_(g.idKlien || null, OM_KONF);   // sesi yang sama dengan Setujui dan Tolak
   ofRenderJadwalKirim_("om-proofing-jadwal", g.jadwalKirim);
   ofRenderKainKlien_("om-proofing-kaink", g.kainDariKlien);
   rjdBindAutoGrowAll(overlay);
@@ -7703,6 +7713,9 @@ var RJD_CARI_TUJUAN = [
   ["hal-kalkulator", "/p/kalkulator-harga.html", "Kalkulator Harga", "harga jual, hpp, penawaran", []],
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
+  ["produksi-kerja", "/p/produksi.html", "Produksi \u203A Pekerjaan", "antrean, menunggu dikerjakan, tugas, belum dikerjakan", [["f", "spSwitchTab", "pdkerja"]]],
+  ["produksi-order", "/p/produksi.html", "Produksi \u203A Order", "perjalanan order, progres PO, sampai mana", [["f", "spSwitchTab", "pdorder"]]],
+  ["produksi-menu", "/p/produksi.html", "Produksi \u203A Semua menu", "semua fase, semua subtab", [["f", "spSwitchTab", "pdmenu"]]],
   ["produksi-sop-tab", "/p/produksi.html", "Produksi \u203A SOP", "panduan kerja, alur, aturan tahap, skenario", [["f", "spSwitchTab", "sop"]]],
   ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Masuk", "order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
   ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Berjalan", "daftar po, po aktif, deadline, pilih po, po", [["f", "spSwitchTab", "orderan"]]],
@@ -8367,6 +8380,7 @@ var RJD_CARI_KATA_SAMBUNG = " di ke dari untuk yang dan no nomor nomer ";
  */
 var RJD_CARI_TEMPAT = {
   po: [
+    ["jalan", "produksi-order", "Produksi", "dari pola sampai kirim", "progres PO, sampai mana", "Perjalanan order"],
     ["lprpo", "produksi-laporan-lprpo", "Produksi", "potong, line, setor, QC, kirim"],
     ["detail", "produksi-orderan-detailorder", "Produksi", "rincian warna & size"],
     ["marker", "produksi-polamarker-marker", "Produksi"],
@@ -8703,6 +8717,7 @@ function rjdCariDataTujuan_(o) {
     "po:orderan": [["t", "rjdCariBukaOrderan_", nomor, nomor]],
     "po:invoice": [["t", "rjdCariBukaInvoice_", nomor, lain, bukti]],
     "po:kirim": [["t", "rjdCariBukaKirim_", nomor, nomor, "", bukti]],
+    "po:jalan": [["t", "pdBukaPO_", id]],
     "po:cutting": [["t", "rjdCariBukaCutting_", id]],
     "po:sjbaru": [["f", "krPilihPO", id]],
     "po:biaya": [["t", "rjdCariBukaBiaya_", id], ["g", "#ks-biaya-rinci"]],

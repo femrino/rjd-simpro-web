@@ -144,7 +144,8 @@ function spMulaiIsi_() {
     // simpro-global.js gagal dimuat. Tanpa ini halaman menunggu selamanya
     // dan tabnya tidak pernah muncul sama sekali.
     document.body.classList.add("sp-siap");
-    spBukaTautan_();   // v474: pendaratan di spTerapkanBagian_ tidak akan terjadi -- tautan tetap dibuka
+    const tautan = spBukaTautan_();   // v474: pendaratan di spTerapkanBagian_ tidak akan terjadi -- tautan tetap dibuka
+    if (typeof pdMendarat_ === "function") pdMendarat_(tautan);
   }
   if (typeof rjdAmbilPeran_ === "function") {
     rjdAmbilPeran_(SP_API_URL, SP_ID_TOKEN)
@@ -154,7 +155,8 @@ function spMulaiIsi_() {
         // dan halaman yang tabnya tidak pernah muncul jauh lebih buruk
         // daripada tab yang sesekali kelebihan.
         document.body.classList.add("sp-siap");
-        spBukaTautan_();   // v474: sama; sekali saja (SP_TAUTAN_DIPAKAI) kalau pendaratan sempat jalan sebelum galatnya
+        const tautan = spBukaTautan_();   // v474: sama; sekali saja (SP_TAUTAN_DIPAKAI) kalau pendaratan sempat jalan sebelum galatnya
+        if (typeof pdMendarat_ === "function") pdMendarat_(tautan);   // sekali saja juga
       });
   }
 }
@@ -877,6 +879,7 @@ function spBukaTautan_() {
 }
 /** PO tautan yang belum terpilih: dipilih begitu ada di daftar; daftar segar selesai tanpa PO itu = diberi tahu, tidak ditebak. */
 function spTautanPO_() {
+  if (typeof pdKabarPO_ === "function") pdKabarPO_();   // 16 Des 2026: daftar PO tiba, diperbarui, atau gagal -- tab Pekerjaan dan Order ikut
   const po = window.SP_TAUTAN_PO; if (!po) return;
   const p = spTautanCari_(po);
   if (p) { window.SP_TAUTAN_PO = ""; spPilihPO(p.idPurchaseOrder); return; }
@@ -1684,6 +1687,9 @@ function spFaseDariTab_(tab) {
 function spRenderFase_() {
   const w = document.getElementById("sp-tabs");
   if (!w) return;
+  // 16 Des 2026 (simpro-produksi.js): bilah 13 fase diganti tiga tab -- Pekerjaan, Order, Semua menu. Deret 13 fase di bawah ini tetap
+  // dipakai kalau berkas itu tidak termuat (daftar cadangan loader), jadi halamannya tidak pernah tanpa bilah.
+  if (typeof pdRenderTab_ === "function") { pdRenderTab_(w); if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(w); return; }
   w.innerHTML = SP_FASE_PETA.map(function (f) {
     if (!spFaseBoleh_(f)) return "";
     // v340: lencana angka. Hanya fase "Orderan", hanya untuk peran yang boleh
@@ -1707,6 +1713,7 @@ function spRenderFase_() {
 function spRenderSub_() {
   const w = document.getElementById("sp-subtabs");
   if (!w) return;
+  if (typeof PD_TAB !== "undefined" && PD_TAB[window.SP_TAB]) { w.innerHTML = ""; w.style.display = "none"; return; }   // tiga tab baru tidak bersubtab
   const f = SP_FASE_PETA.filter(function (x) { return x[0] === window.SP_FASE; })[0];
   if (!f) { w.innerHTML = ""; return; }
   // v339: disaring spTabBoleh_ dulu. Sampai v338 baris ini me-map SEMUA
@@ -1901,7 +1908,8 @@ function spTerapkanBagian_(d) {
       delete window.SP_SUBTAB_TERAKHIR["orderan"];
     }
     // v474: tautan masuk (?po=&tab=marker dari halaman cutting) MENGGANTIKAN pendaratan di Orderan -- lihat kepala TAUTAN MASUK.
-    if (!spBukaTautan_()) spPilihFase_("orderan");
+    const tautan = spBukaTautan_();
+    if (typeof pdMendarat_ === "function") pdMendarat_(tautan); else if (!tautan) spPilihFase_("orderan");
   }
 
   if (semua) { spRenderFase_(); spRenderSub_(); return; }
@@ -2484,6 +2492,7 @@ function spMasukPanel_(kartuBaru) {
   SP_MASUK_PERTAMA = false;
   if (blok.length) rjdMasuk_(blok, SP_MASUK_PETA);
   if (typeof MutationObserver !== "function") return;
+  if (typeof PD_TAB !== "undefined" && PD_TAB[window.SP_TAB]) return;   // tujuh daftarnya tiba satu-satu: animasi per kedatangan = berkedip tujuh kali
   const tiba = new WeakSet(), jaga = {};
   jaga.obs = new MutationObserver(function (ms) {
     if (SP_MASUK_JAGA !== jaga) return;
@@ -2569,6 +2578,7 @@ function spSwitchTabInti_(tab) {
   if (SP_BELI_TAB[tab]) spPanelBeli_();       // v380: panel beli, sama
   if (SP_LAPORAN_TAB[tab]) spPanelLaporan_(); // v410: panel laporan, sama
   if (tab === "kemas") spPanelKemas_();        // v419: panel packing, sama
+  if (typeof pdPanel_ === "function") pdPanel_(tab);   // 16 Des 2026: panel Pekerjaan, Order, Semua menu -- dibuat JS, tanpa tempel template
   if (tab === "btj") spPanelBtj_();            // 15 Des 2026: panel BTJ, sama
   const SP_PANEL_ALIAS = SP_ALIAS_PANEL;
   const idPanelTujuan = "sp-panel-" + (SP_PANEL_ALIAS[tab] || tab);
@@ -2601,8 +2611,10 @@ function spSwitchTabInti_(tab) {
   // paling telanjang di antara semuanya: isi tab itu justru order yang BELUM
   // punya PO. Kartu pemilih PO di atasnya cuma mengundang salah paham.
   if (kartuPO) kartuPO.classList.toggle("hidden",
-    tab === "riw" || tab === "sop" || tab === "orderan" || tab === "ordermasuk" || !!SP_MASTER_TAB[tab] || !!SP_BELI_TAB[tab] || tab === "lprselisih");
+    tab === "riw" || tab === "sop" || tab === "orderan" || tab === "ordermasuk" || !!SP_MASTER_TAB[tab] || !!SP_BELI_TAB[tab] || tab === "lprselisih" ||
+    (typeof PD_TAB !== "undefined" && !!PD_TAB[tab]));
 
+  if (typeof pdBuka_ === "function" && pdBuka_(tab)) return;
   if (tab === "konfpot") { spMuatKonfMode_("potongan"); return; }
   if (tab === "konfset") { spMuatKonfMode_("setoran"); return; }
   if (tab === "pola" || tab === "sampel") { spMuatTahap(tab); return; }
@@ -3484,6 +3496,7 @@ function spMuatOrderMasuk_(paksa) {
       // termasuk sesudah approve/reject -- itu justru yang dibutuhkan: angka
       // yang tidak turun sesudah antreannya dikerjakan akan berhenti dipercaya.
       spRenderFase_();
+      if (typeof pdKabarAjuan_ === "function") pdKabarAjuan_(berhasil);   // 16 Des 2026: baris Proofing dan Cek klien baru di tab Pekerjaan
     }
   });
 }
@@ -10377,6 +10390,7 @@ function qcSegarkanBilaBasi_() {
 }
 
 function spSesudahTulis_(apa) {
+  if (typeof pdBasi_ === "function") pdBasi_();   // 16 Des 2026: antrean dan rincian order di tiga tab dianggap basi
   const a = String(apa || "");
   window.SP_PO = null;
   window.SP_RANTAI = null;
@@ -12340,7 +12354,7 @@ function qcRenderRingkasan_(d) {
     // form kerja. Sekarang membuka di form kosong berarti pertanyaan pertama
     // orang -- "ada pekerjaan apa" -- justru tidak terjawab di layar pertama.
     if (window.SP_FASE === undefined) window.SP_FASE = "orderan";
-    if (window.SP_TAB === undefined) window.SP_TAB = "orderan";
+    if (window.SP_TAB === undefined) window.SP_TAB = typeof pdBuka_ === "function" ? "pdkerja" : "orderan";
     window.SP_BAGIAN_SEMUA = (window.SP_BAGIAN_SEMUA === undefined)
       ? true : window.SP_BAGIAN_SEMUA;
     spRenderFase_();
