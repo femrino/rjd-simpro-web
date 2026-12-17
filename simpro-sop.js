@@ -118,18 +118,18 @@ const SOP_RANTAI_TAB = [
   ["5", "Bagi ke line", "Cutting \u203a Bagi ke Line", "Admin/PPIC",
    "Pembanding = qty potong, bukan qty order. <b>Satu kali Simpan = satu serahan = satu SPK</b> \u2014 " +
    "cetak \u201cSPK serahan ini\u201d dan ikutkan ke tumpukannya; \u201cSPK gabungan\u201d hanya untuk rekap"],
-  ["6", "Konfirmasi terima", "Sewing \u203a Konfirmasi Potongan", "Kepala line",
+  ["6", "Konfirmasi terima", "Sewing \u203a Terima Potongan", "Kepala line",
    "<b>Hitung dulu, baru centang.</b> Yang cocok dicentang lalu \u201cTerima sesuai\u201d sekali untuk semua; " +
    "yang tidak cocok \u2192 <b>Ada Selisih</b> di kartunya, hari itu juga. Jangan mencentang yang belum dihitung"],
   ["7", "QC Jahit", "Sewing \u203a QC Jahit", "Kepala line",
    "Self-check sebelum setor. Cacat jahitan saja \u2014 panel rusak bukan di sini (lihat skenario panel cacat)"],
   ["8", "Setoran", "Sewing \u203a Setoran ke Finishing", "Kepala line",
    "<b>Jadi Baju</b> = hasil jahit; <b>Dikembalikan</b> = potongan keluar dari line"],
-  ["9", "Konfirmasi setoran", "Finishing \u203a Konfirmasi Setoran", "Finishing",
+  ["9", "Konfirmasi setoran", "Finishing \u203a Terima Setoran", "Finishing",
    "Selisih dicatat lewat mekanisme selisih, bukan didiamkan"],
   ["10", "QC Finishing", "Finishing \u203a QC Finishing", "Bagian QC (khusus)",
    "<b>Gerbang</b>: Qty Lolos per size = dasar stok siap kirim \u2192 surat jalan \u2192 tagihan"],
-  ["11", "Kirim & tagih", "Stok Siap Kirim \u2192 Pengiriman \u2192 Invoice", "Admin/Finance",
+  ["11", "Kirim & tagih", "Siap Kirim \u2192 Pengiriman \u2192 Invoice", "Admin/Finance",
    "Hanya yang lolos QC Finishing yang bisa dikirim"]
 ];
 const SOP_PAGAR_QC = "Pagar akses QC: Potong = cutting/qc \u00b7 Jahit = sewing/qc \u00b7 Finishing = <b>qc saja</b>. " +
@@ -295,7 +295,7 @@ const SOP_FASE = [
   },
   {
     id: "loading", nama: "Loading", warna: "#C2410C",
-    tab: "Bagi ke Line \u00b7 Potongan Keluar \u00b7 Siapkan Potongan \u00b7 SPK & Rekap",
+    tab: "Bagi ke Line \u00b7 Potongan Keluar \u00b7 Siapkan Potongan \u00b7 SPK dan Rekap Line",
     siapa: "Kepala produksi/PPIC (membagi) \u00b7 Tim loading (menyiapkan)",
     inti: "MENGELOLA pool. Dua pintu keluar: ke line untuk dijahit, atau ke klien " +
       "untuk tidak kembali.",
@@ -324,7 +324,7 @@ const SOP_FASE = [
   },
   {
     id: "sewing", nama: "Sewing", warna: "#17212F",
-    tab: "Konfirmasi Potongan \u00b7 Setoran ke Finishing",
+    tab: "Terima Potongan \u00b7 Setoran ke Finishing",
     siapa: "Kepala line",
     inti: "Menerima potongan, menjahit, menyetorkan hasilnya ke finishing.",
     aturan: [
@@ -350,7 +350,7 @@ const SOP_FASE = [
   },
   {
     id: "finishing", nama: "Finishing", warna: "#17212F",
-    tab: "Konfirmasi Setoran \u00b7 QC \u00b7 Ringkasan QC",
+    tab: "Terima Setoran \u00b7 QC \u00b7 Ringkasan QC",
     siapa: "Tim finishing & QC",
     inti: "Menerima setoran dari sewing, memeriksa mutu, meloloskan yang layak kirim.",
     aturan: [
@@ -368,7 +368,7 @@ const SOP_FASE = [
   },
   {
     id: "packing", nama: "Packing & Kirim", warna: "#2C6B3F",
-    tab: "Stok Siap Kirim \u00b7 Terkirim",
+    tab: "Siap Kirim \u00b7 Terkirim",
     siapa: "Gudang & admin",
     inti: "Mengirim baju jadi ke klien dan menerbitkan surat jalan.",
     aturan: [

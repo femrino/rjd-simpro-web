@@ -1605,12 +1605,12 @@ const SP_FASE_PETA = [
   // Dua pintu pool berdampingan itu yang penting: orang yang hendak membagi
   // 990 pcs melihat "Potongan Keluar" persis di sebelahnya, jadi pertanyaan
   // "apa ada yang sudah keluar?" muncul sebelum ia membagi, bukan sesudah.
-  ["loading",    "Loading",       [["bagi", "Bagi ke Line"], ["keluar", "Potongan Keluar"], ["siapkan", "Siapkan Potongan"], ["spkrekap", "SPK & Rekap"]]],
-  ["sewing",     "Sewing",        [["konfpot", "Konfirmasi Potongan"], ["qcjahit", "QC Jahit"], ["setor", "Setoran ke Finishing"]]],
-  ["finishing",  "Finishing",     [["konfset", "Konfirmasi Setoran"], ["qc", "QC Finishing"], ["btj", "BTJ"], ["qcring", "Ringkasan QC"]]],
+  ["loading",    "Loading",       [["bagi", "Bagi ke Line"], ["keluar", "Potongan Keluar"], ["siapkan", "Siapkan Potongan"], ["spkrekap", "SPK dan Rekap Line"]]],
+  ["sewing",     "Sewing",        [["konfpot", "Terima Potongan"], ["qcjahit", "QC Jahit"], ["setor", "Setoran ke Finishing"]]],
+  ["finishing",  "Finishing",     [["konfset", "Terima Setoran"], ["qc", "QC Finishing"], ["btj", "BTJ"], ["qcring", "Ringkasan QC"]]],
   // v419 (SPEC-PACKING 1C, butuh gs >= @447): Packing di antara stok dan surat jalan -- urutan kerja lantainya:
   // lihat yang siap, kemas ke plastik & karung, baru kirim.
-  ["packing",    "Packing & Kirim", [["stok", "Stok Siap Kirim"], ["kemas", "Packing"], ["terkirim", "Terkirim"]]],
+  ["packing",    "Packing & Kirim", [["stok", "Siap Kirim"], ["kemas", "Packing"], ["terkirim", "Terkirim"]]],
   // v410 (butuh gs >= @437, keputusan Femri 3 Nov 2026): ujung rantai -- laporan produksi per PO (sama dengan dokumen cetak) dan
   // daftar PO yang rantainya belum seimbang. Sesudah Packing karena ia merangkum semua fase sebelumnya; baca saja.
   ["laporan",    "Laporan",       [["lprpo", "Laporan per PO"], ["lprselisih", "Daftar Selisih"]]],
@@ -1621,7 +1621,7 @@ const SP_FASE_PETA = [
   // dibuat JS (spPanelMaster_) -- template Blogger tidak disentuh.
   ["master",     "Master",        [["mwarna", "Warna"], ["msize", "Size"], ["mkain", "Kain"]]],
   // ROADMAP-ERP Tahap 2C (v380): permintaan beli (siapa pun) & terima barang (bagian gudang). Nol rupiah (getPembelianLantai).
-  ["beli",       "Beli",          [["pbeli", "Permintaan Beli"], ["terima", "Terima Barang"], ["gudang", "Stok & Opname"], ["mrp", "Kebutuhan Bahan"]]]   // v381: Tahap 3C (tab `stok` = Stok Siap Kirim, sudah ada); v387: Tahap 7B MRP
+  ["beli",       "Beli",          [["pbeli", "Permintaan Beli"], ["terima", "Terima Barang"], ["gudang", "Stok dan Opname"], ["mrp", "Kebutuhan Bahan"]]]   // v381: Tahap 3C (tab `stok` = Stok Siap Kirim, sudah ada); v387: Tahap 7B MRP
 ];
 
 /** Boleh-tidaknya satu tab untuk pemakai -- dari peta bagian, BUKAN dari DOM. */
@@ -1728,7 +1728,7 @@ function spRenderSub_() {
     return '<button class="sp-tab' + (s[0] === window.SP_TAB ? ' active' : '') +
       (kunci ? ' sp-tab-baca' : '') +
       '" data-tab="' + s[0] + '" onclick="spSwitchTab(\'' + s[0] + '\')" type="button">' +
-      s[1] + kunci + '</button>';
+      rjdEscapeHtml_(spNamaSub_(s)) + kunci + '</button>';
   }).join("");
   // fase dengan SATU subtab: barisnya cuma mengulang nama fase -- sembunyikan
   w.style.display = f[2].filter(function (s) { return spTabBoleh_(s[0]); }).length > 1 ? "" : "none";
@@ -2180,7 +2180,7 @@ const SP_PANDUAN = {
     isi: [
       ["Ini pengajuan, BUKAN PO",
        "Order di layar ini belum punya nomor PO dan belum boleh dikerjakan. " +
-       "Setujui dulu -- PO-nya dibuat otomatis, dan barulah ia muncul di Orderan Berjalan."],
+       "Setujui dulu -- PO-nya dibuat otomatis, dan barulah ia muncul di daftar order."],
       ["Klien baru: verifikasi dulu, setujui kemudian",
        "Pengajuan dari klien baru perlu Client ID sebelum bisa jadi PO. Lengkapi nama resmi, " +
        "kontak, telepon, dan email di kotak biru -- barulah tombol Setujui berarti."],
@@ -2190,7 +2190,7 @@ const SP_PANDUAN = {
     ]
   },
   orderan: {
-    judul: "Cara membaca Orderan Berjalan",
+    judul: "Cara membaca daftar order",
     isi: [
       ["Kartu PO di atas adalah kunci semua tab",
        "Pilih PO di sini dulu -- form Gelaran sampai QC mengikuti PO yang aktif."],
@@ -3334,12 +3334,22 @@ function spOrderanCari_() {
 
 /**
  * v158: filter status menggantikan sakelar "tampilkan Selesai".
- * "berjalan" | "selesai" | "batal" | "semua"
+ * "berjalan" | "tutup" (selesai dan batal) | "selesai" | "batal" | "semua"
  */
 function spOrderanFilter_(nilai) {
   window.SP_ORD_STATUS = nilai || "berjalan";
   spRenderOrderan_();
 }
+
+/**
+ * 17 Des 2026: dengan tiga tab baru (simpro-produksi.js) order berjalan sudah punya tab sendiri, jadi daftar ini bernama "Order selesai dan batal" dan
+ * selama orang belum memilih saringan isinya yang dua itu. Tanpa berkas itu (bilah 13 fase cadangan) nama dan isinya tetap order berjalan.
+ */
+function spOrdTutup_() { return typeof pdGambarMenu_ === "function"; }
+function spOrdStatus_() { return window.SP_ORD_STATUS || (spOrdTutup_() ? "tutup" : "berjalan"); }
+/** Nama subtab s = [kode, nama] dari SP_FASE_PETA, untuk deret subtab, jejak, dan Semua menu. */
+function spNamaSub_(s) { return s[0] === "orderan" && spOrdTutup_() ? SP_ORD_JUDUL.tutup : s[1]; }
+const SP_ORD_JUDUL = { berjalan: "Orderan Berjalan", tutup: "Order selesai dan batal", selesai: "Order selesai", batal: "Order dibatalkan", semua: "Semua order" };
 
 /** v158: "baru" (tanggal pesanan terbaru) | "deadline" (terdekat). */
 function spOrderanUrut_(nilai) {
@@ -3554,7 +3564,7 @@ function spRenderOrderan_() {
 
   const q = String((document.getElementById("sp-ord-cari") || {}).value || "")
     .trim().toLowerCase();
-  const status = window.SP_ORD_STATUS || "berjalan";
+  const status = spOrdStatus_();
   const urut = window.SP_ORD_URUT || "baru";
 
   const baris = spOrderanBaris_();
@@ -3572,24 +3582,23 @@ function spRenderOrderan_() {
 
   panel.innerHTML =
     '<div class="sp-card">' +
-      '<h3 class="sp-judul">Orderan Berjalan</h3>' +
-      '<p class="sp-info">Semua order yang belum Selesai, deadline terdekat di atas. ' +
-        'Klik satu baris untuk langsung mengerjakannya \u2014 PO-nya terpilih dan ' +
-        'halaman pindah ke tahap kerjamu.</p>' +
+      '<h3 class="sp-judul">' + (SP_ORD_JUDUL[status] || SP_ORD_JUDUL.semua) + '</h3>' +
+      '<p class="sp-info">' + (status === "berjalan" ? 'Semua order yang belum Selesai. Klik satu baris untuk langsung mengerjakannya \u2014 PO-nya terpilih dan ' +
+        'halaman pindah ke tahap kerjamu.' : 'Klik satu baris untuk membuka rinciannya.') + '</p>' +
 
-      '<div class="sp-siap-ringkas">' +
+      (status === "tutup" ? "" : '<div class="sp-siap-ringkas">' +
         '<div class="sp-siap-kotak"><span>Order berjalan</span><b>' + aktif.length + '</b></div>' +
         '<div class="sp-siap-kotak"><span>Total pcs</span><b>' + totalPcs.toLocaleString("id-ID") + '</b></div>' +
         '<div class="sp-siap-kotak"><span>Deadline &#8804; 7 hari</span><b>' + mendesak +
           (lewat ? ' <small style="font-size:11px;color:#8F2C22">+' + lewat + ' lewat</small>' : '') +
           '</b></div>' +
-      '</div>' +
+      '</div>') +
 
       '<div class="sp-ord-alat">' +
         '<input id="sp-ord-cari" oninput="spOrderanCari_()" placeholder="Cari PO, No SO, klien, atau artikel..." ' +
           'type="text" value="' + rjdEscapeHtml_(q) + '"/>' +
         '<select onchange="spOrderanFilter_(this.value)" title="Status order">' +
-          [["berjalan", "Berjalan"], ["selesai", "Selesai"], ["batal", "Dibatalkan"], ["semua", "Semua"]]
+          [["berjalan", "Berjalan"], ["tutup", "Selesai dan batal"], ["selesai", "Selesai"], ["batal", "Dibatalkan"], ["semua", "Semua"]]
             .map(function (o) {
               return '<option value="' + o[0] + '"' +
                 (status === o[0] ? ' selected="selected"' : '') + '>' + o[1] + '</option>';
@@ -3622,7 +3631,7 @@ function spOrderanBaris_() {
   const selesai = window.SP_DAFTAR_PO_SELESAI || [];
   const q = String((document.getElementById("sp-ord-cari") || {}).value || "")
     .trim().toLowerCase();
-  const status = window.SP_ORD_STATUS || "berjalan";
+  const status = spOrdStatus_();
   const urut = window.SP_ORD_URUT || "baru";
   const batal = window.SP_DAFTAR_PO_BATAL || [];
 
@@ -3636,6 +3645,7 @@ function spOrderanBaris_() {
   let sumber;
   if (status === "selesai") sumber = tandai_(selesai, "spSelesai");
   else if (status === "batal") sumber = tandai_(batal, "spBatal");
+  else if (status === "tutup") sumber = tandai_(selesai, "spSelesai").concat(tandai_(batal, "spBatal"));
   else if (status === "semua") {
     sumber = aktif.concat(tandai_(selesai, "spSelesai")).concat(tandai_(batal, "spBatal"));
   } else sumber = aktif;
@@ -3797,7 +3807,7 @@ function spMuatDetailOrder_() {
   if (!idPO) {
     panel.innerHTML = '<div class="sp-card"><h3 class="sp-judul">Detail Order</h3>' +
       '<p class="sp-info">Pilih Purchase Order dulu &#8212; atau klik salah satu order ' +
-      'di subtab <b>Orderan Berjalan</b>.</p></div>';
+      'di tab <b>Order</b>.</p></div>';
     return;
   }
   if (window.SP_DETAIL_PO === idPO && window.SP_DETAIL) { spRenderDetailOrder_(); return; }
@@ -5606,7 +5616,7 @@ function spRenderFormSetoran() {
       ((po.totalMenungguKonfirmasi || 0) > 0
         ? '<div class="sp-ringkas-item" style="color:#8F5A16"><span>&#9888; Menunggu konfirmasi (belum bisa disetor)</span><b>' +
           po.totalMenungguKonfirmasi + ' pcs</b></div>' +
-          '<p class="sp-info" style="margin:6px 0 0">Konfirmasi dulu di <b>Sewing &#8250; Konfirmasi Potongan</b> &#8212; angka di atas hanya menghitung serah-terima yang sudah divalidasi kepala line.</p>'
+          '<p class="sp-info" style="margin:6px 0 0">Konfirmasi dulu di <b>Sewing &#8250; Terima Potongan</b> &#8212; angka di atas hanya menghitung serah-terima yang sudah divalidasi kepala line.</p>'
         : '') +
     '</div>';
   document.getElementById("sp-setor-ringkas").classList.remove("hidden");
@@ -11086,7 +11096,7 @@ function qcTampilTersedia_() {
   }
   if (t.menunggu > 0) {
     teks += '<br/><span style="color:#8F5A16">&#9888; ' + t.menunggu +
-      ' pcs setoran menunggu konfirmasi &#8212; konfirmasi di <b>Finishing &#8250; Konfirmasi Setoran</b> dulu.</span>';
+      ' pcs setoran menunggu konfirmasi &#8212; konfirmasi di <b>Finishing &#8250; Terima Setoran</b> dulu.</span>';
   }
   hint.innerHTML = teks;
 }
@@ -12036,7 +12046,7 @@ function qcSubmitInspeksi() {
     if (t && qd > t.tersedia) {
       alert("Qty diperiksa (" + qd + ") melebihi yang tersedia untuk QC (" + t.tersedia +
         " pcs)." + (t.menunggu > 0
-          ? " Ada " + t.menunggu + " pcs setoran menunggu konfirmasi -- konfirmasi dulu di Finishing > Konfirmasi Setoran."
+          ? " Ada " + t.menunggu + " pcs setoran menunggu konfirmasi -- konfirmasi dulu di Finishing > Terima Setoran."
           : " Pastikan setoran jadi-baju warna ini sudah dicatat & dikonfirmasi."));
       return;
     }
