@@ -1,12 +1,16 @@
 /**
- * simpro-master.js -- halaman /p/master.html: Data Master, yaitu staf, line, dan klien (17 Des 2026, opsi A pilihan Femri).
- * Butuh gs >= @530 (data-master.js: getDataMaster, simpanDataMaster, statusDataMaster).
+ * simpro-master.js -- halaman /p/master.html: Data Master, yaitu staf, line, klien, tarif subkon, harga aksesoris, harga kain, dan termin (17 Des 2026, opsi A pilihan Femri).
+ * Butuh gs >= @532 (data-master.js dan data-master-harga.js: getDataMaster, simpanDataMaster, statusDataMaster).
  *
- * Owner: semuanya. Admin: line dan klien, tanpa email kepala line dan tanpa mengubah pembayaran klien. Finance: pembayaran klien.
+ * Owner: semuanya. Admin: line dan klien, tanpa email kepala line dan tanpa mengubah pembayaran klien. Finance: pembayaran klien, harga, dan tarif. Termin dilihat ketiganya,
+ * diubah owner.
  * Haknya dijawab server (S.data.hak) dan ditegakkan di sana; yang bukan haknya tidak dikirim sama sekali. Di sini tombolnya saja yang tidak digambar.
  *
  * Server menjawab setiap tulisan dengan isi sheet terkini, jadi sesudah menyimpan yang tergambar bukan tebakan layar. Yang dikirim hanya medan yang diubah,
  * supaya dua orang yang mengubah bagian berbeda dari klien yang sama tidak saling menimpa. Kunci kiriman terikat isian (rjdKunciIsian_).
+ *
+ * HARGA DAN TARIF: namanya tidak diketik, datang dari pemakaiannya (resep, marker, setoran subkon), karena beda satu huruf berarti harganya tidak terpakai. Yang berubah ditanya
+ * dulu: harga baru (yang lama tetap berlaku sebelum tanggal mulainya) atau salah ketik. x.tanda dikirim balik supaya harga yang baru diganti orang lain tidak tertimpa.
  *
  * Kerangkanya disusun berkas ini seperti simpro-mesin.js, karena template tidak punya cabang untuk rute ini. GAYANYA MENUMPANG simpro-mesin.css (kelas mn-,
  * id mn-app, mn-lapis, mn-pesan) ditambah simpro-master.css (kelas dm-): mengubah simpro-mesin.css berarti mengubah halaman ini juga. Semua nama JS di sini berawalan dm.
@@ -126,8 +130,14 @@ const ik = (n, u = 18, w = 2) => `<svg aria-hidden="true" width="${u}" height="$
 const MACAM = {
   staf: { judul: "Staf", satuan: "staf", ket: "Siapa boleh masuk dan bagiannya", tambah: "Tambah staf" },
   line: { judul: "Line", satuan: "line", ket: "Tempat jahit RJD dan subkon", tambah: "Tambah line" },
-  klien: { judul: "Klien", satuan: "klien", ket: "Kontak, termin, dan batas piutang", tambah: "Tambah klien" }
+  klien: { judul: "Klien", satuan: "klien", ket: "Kontak, termin, dan batas piutang", tambah: "Tambah klien" },
+  subkon: { judul: "Tarif subkon", satuan: "pekerjaan", ket: "Ongkos jahit per pcs", asal: "Pekerjaannya dari potongan yang dibagi ke line subkon dan setorannya." },
+  aksesoris: { judul: "Harga aksesoris", satuan: "aksesoris", ket: "Per satuan di resep artikel", asal: "Namanya dari resep artikel." },
+  kain: { judul: "Harga kain", satuan: "kain", ket: "Per artikel dan jenis kain", asal: "Namanya dari marker order yang kainnya dibeli RJD." },
+  termin: { judul: "Termin", satuan: "termin", ket: "DP, pelunasan, dan kalimat di proforma", tambah: "Tambah termin" }
 };
+const HARGA = { subkon: "Tarif", aksesoris: "Harga", kain: "Harga" }, DERET = [["Orang dan tempat", ["staf", "line", "klien"]], ["Harga dan syarat", ["subkon", "aksesoris", "kain", "termin"]]];
+const UNTUK = [["Maklon", "Maklon"], ["CMT", "CMT"], ["Semua", "Semua order"]], LUNAS = [["SebelumKirim", "Sebelum barang dikirim", ""], ["SetelahKirim", "Sesudah dikirim", "Pakai tempo, dihitung dari tanggal surat jalan"], ["Manual", "Kesepakatan khusus", "DP-nya diisi saat menerbitkan proforma"]];
 const PERAN = [["full", "Owner", "Semua halaman, termasuk gaji dan laporan pajak"], ["admin", "Admin", "Order, klien, produksi, dan invoice. Tanpa gaji"],
   ["finance", "Finance", "Invoice, kas, gaji, dan laporan pajak"], ["produksi", "Staf produksi", "Halaman produksi saja, sesuai bagiannya"]];
 
@@ -137,55 +147,82 @@ const AWAL = () => ({ data: null, galat: "", macam: "", hp: false, cari: "", mat
 let S = AWAL(), jejak = false, terkunci = false, turun = null, jam = 0;
 
 /* ---------- data ---------- */
-const punya = () => ["staf", "line", "klien"].filter(m => S.data[m]), hak = () => S.data.hak, bolehTambah = m => m === "klien" ? hak().tambahKlien : hak()[m], bolehUbah = m => m === "klien" ? hak().kontak || hak().bayar : hak()[m];
-const namaTermin = k => (S.data.termin.find(t => t[0] === k) || ["", k])[1], namaPeran = x => (PERAN.find(p => p[0] === x.peran) || ["", "Role tidak dikenal"])[1], namaLine = id => ((S.data.line || []).find(l => l.id === id) || { nama: id }).nama;
+const punya = () => DERET[0][1].concat(DERET[1][1]).filter(m => S.data[m]), hak = () => S.data.hak, bolehTambah = m => m === "klien" ? hak().tambahKlien : !HARGA[m] && hak()[m], bolehUbah = m => m === "klien" ? hak().kontak || hak().bayar : HARGA[m] ? hak().harga : hak()[m];
+const namaTermin = k => (S.data.pilihTermin.find(t => t[0] === k) || ["", ((S.data.termin || []).find(t => t.id === k) || { nama: k }).nama])[1], namaPeran = x => (PERAN.find(p => p[0] === x.peran) || ["", "Role tidak dikenal"])[1], namaLine = id => ((S.data.line || []).find(l => l.id === id) || { nama: id }).nama;
 const rapi = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), ribu = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."), koma = n => String(n).replace(".", ",");
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"], tg = v => { const c = /^(\d{4})-(\d\d)-(\d\d)/.exec(v); return c ? `${+c[3]} ${BULAN[c[2] - 1]}${c[1] === S.data.hariIni.slice(0, 4) ? "" : " " + c[1].slice(2)}` : v; };
-const teksCari = { staf: x => [x.nama, x.email, namaPeran(x), x.bagian.join(" "), x.line.map(namaLine).join(" ")], line: x => [x.nama, x.lokasi, x.kepala, x.jenis === "RJD" ? "milik rjd" : "subkon"], klien: x => [x.nama, x.id, x.kontak, x.telepon, x.email.join(" "), x.alamat, namaTermin(x.termin)] };
+/* ---------- harga, tarif, termin: menyebut ---------- */
+const uang = n => { const s = String(Math.round(n * 100) / 100).split("."); return ribu(s[0]) + (s[1] ? "," + s[1] : ""); }, uangAngka = s => /^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(s.trim()) ? +s.trim().replace(/\./g, "").replace(",", ".") : NaN;
+const per = (m, u) => m === "subkon" ? "pcs" : m === "kain" ? (u === "yard" ? "yard" : "meter") : u || "pcs", sebutHarga = (m, h, u) => `Rp ${uang(h)} per ${per(m, u)}`, belum = m => HARGA[m] ? S.data[m].filter(x => x.perlu) : [], sebutBelum = m => `belum ada ${HARGA[m].toLowerCase()}nya`;
+const satuanBeda = (m, x) => m === "aksesoris" && !!x.harga && !!x.pakai && !x.pakai.sat.includes(x.satuan);   // biaya per pcs mengalikan langsung, jadi harga per cone untuk resep per meter salah hitung
+const dipakai = (m, x) => { const p = x.pakai; return !p ? "" : m === "subkon" ? (p.n ? ribu(p.n) + " pcs disetor" : ribu(p.d) + " pcs dikirim") : m === "aksesoris" ? p.n + " artikel" : p.n ? p.n + " order" : "Kain dari klien"; };
+const lunas = x => x.persen === 100 ? "Lunas di muka" : x.pemicu === "SebelumKirim" ? "Sebelum barang dikirim" : x.pemicu === "SetelahKirim" ? x.tempo + " hari sesudah dikirim" : "Kesepakatan khusus";
+/** Kalimat di proforma, menurut angkanya. Kata-katanya sama dengan termin bawaan (TERMIN_BAWAAN di gs master-termin.js). Belum lengkap = kosong. */
+const kalimat = f => {
+  const dp = +f.persen, h = +f.tempoDP, t = +f.tempo; if (f.pemicu === "Manual") return "Syarat pembayaran mengikuti kesepakatan tertulis antara RJD Apparel dan klien untuk order ini."; if (!dp || !h || !f.pemicu || f.pemicu === "SetelahKirim" && !t) return "";
+  return (f.untuk === "CMT" ? "Order CMT (kain disediakan klien). " : "") + (dp === 100 ? `Pembayaran penuh dilakukan di muka, paling lambat ${h} hari kerja sejak proforma diterbitkan. Produksi dimulai setelah pembayaran diterima.`
+    : `DP ${dp}% dibayar paling lambat ${h} hari kerja sejak proforma diterbitkan. Sisa pelunasan dibayar ${f.pemicu === "SebelumKirim" ? "sebelum barang dikirim" : `paling lambat ${t} hari sejak tanggal surat jalan`}.`);
+};
+const teksCari = { subkon: x => x.bagian, aksesoris: x => [x.nama, x.pemasok], kain: x => [x.nama, x.pemasok], termin: x => [x.id, x.nama, x.untuk, x.teks, x.klien.join(" ")], staf: x => [x.nama, x.email, namaPeran(x), x.bagian.join(" "), x.line.map(namaLine).join(" ")], line: x => [x.nama, x.lokasi, x.kepala, x.jenis === "RJD" ? "milik rjd" : "subkon"], klien: x => [x.nama, x.id, x.kontak, x.telepon, x.email.join(" "), x.alamat, namaTermin(x.termin)] };
 function dmTerimaData(d) {
-  const b = {}; ["hariIni", "peran", "hak", "hariBawaan", "termin", "bagian", "lokasi", "staf", "line", "klien"].forEach(k => { b[k] = d[k]; }); b.klien = (b.klien || []).slice().sort((x, y) => x.nama.localeCompare(y.nama, "id"));
+  const b = {}; ["hariIni", "peran", "hak", "hariBawaan", "bagian", "lokasi", "staf", "line", "klien"].forEach(k => { b[k] = d[k]; }); b.pilihTermin = d.termin || []; b.termin = d.terminIsi;
+  // yang belum ada harganya: yang paling banyak dipakai dulu, supaya yang paling berpengaruh diisi pertama
+  Object.keys(HARGA).forEach(k => { if (d[k]) b[k] = d[k].slice().sort((x, y) => (y.perlu ? 1 : 0) - (x.perlu ? 1 : 0) || (x.perlu ? y.pakai.n - x.pakai.n || (y.pakai.d || 0) - (x.pakai.d || 0) : 0) || x.nama.localeCompare(y.nama, "id")); }); b.klien = (b.klien || []).slice().sort((x, y) => x.nama.localeCompare(y.nama, "id"));
   S.data = b; S.galat = ""; S.waktu = Date.now(); S.urut++; if (!b[S.macam]) { S.macam = punya()[0]; S.hp = false; }
 }
 
 /* ---------- daftar ---------- */
 const bagianTeks = x => x.peran === "produksi" ? x.bagian.join(", ") || "Semua bagian" : "";
+const tanpaHarga = x => x.perlu ? '<span class="mn-lun">Belum diisi</span>' : "", kolomHarga = (m, x) => x.harga ? e(sebutHarga(m, x.harga, x.satuan)) + (satuanBeda(m, x) ? `<small class="mn-kun">Di resep per ${e(x.pakai.sat[0])}</small>` : "") : tanpaHarga(x);
 /* laptop: tabel berkolom; HP: baris dua tingkat (baris) */
 const KOLOM = {
   staf: [["Nama", 26, x => e(x.nama)], ["Email", 32, x => e(x.email)], ["Bagian", 24, x => e(bagianTeks(x)) || '<span class="mn-lun">Semua</span>'], ["Line", 18, x => e(x.line.map(namaLine).join(", "))]],
   line: [["Nama", 26, x => e(x.nama)], ["Lokasi", 20, x => e(x.lokasi)], ["Kepala line", 24, x => e(x.kepala) || '<span class="mn-lun">Belum diisi</span>'], ["Operator", 13, x => e(x.operator), 1], ["Pcs per hari", 17, x => x.kapasitas ? ribu(x.kapasitas) : '<span class="mn-kun">Belum diisi</span>', 1]],
-  klien: [["Nama", 28, x => e(x.nama)], ["Kontak", 17, x => e(x.kontak)], ["Telepon", 18, x => e(x.telepon)], ["Termin", 37, x => (x.termin ? e(namaTermin(x.termin)) : '<span class="mn-kun">Belum diisi</span>') + (x.email.length ? "" : '<small class="mn-kun">Belum ada email untuk portal</small>')]]
+  klien: [["Nama", 28, x => e(x.nama)], ["Kontak", 17, x => e(x.kontak)], ["Telepon", 18, x => e(x.telepon)], ["Termin", 37, x => (x.termin ? e(namaTermin(x.termin)) : '<span class="mn-kun">Belum diisi</span>') + (x.email.length ? "" : '<small class="mn-kun">Belum ada email untuk portal</small>')]],
+  subkon: [["Artikel dan style", 34, x => e(x.nama)], ["Lokasi", 17, x => e(x.bagian[0])], ["Brand", 16, x => e(x.bagian[1])], ["Dipakai", 17, x => e(dipakai("subkon", x)), 1], ["Tarif per pcs", 16, x => x.harga ? "Rp " + uang(x.harga) : tanpaHarga(x), 1]],
+  aksesoris: [["Nama", 31, x => e(x.nama)], ["Pemasok", 25, x => e(x.pemasok)], ["Dipakai", 15, x => e(dipakai("aksesoris", x)), 1], ["Harga", 29, x => kolomHarga("aksesoris", x), 1]],
+  kain: [["Artikel", 24, x => e(x.bagian[0])], ["Jenis kain", 23, x => e(x.bagian[1])], ["Pemasok", 17, x => e(x.pemasok)], ["Dipakai", 14, x => e(dipakai("kain", x)), 1], ["Harga", 22, x => kolomHarga("kain", x), 1]],
+  termin: [["Nama", 38, x => e(x.nama)], ["Kode", 9, x => e(x.id)], ["Pelunasan", 29, x => e(lunas(x))], ["Klien", 11, x => x.klien.length || "", 1], ["Order", 13, x => x.order || "", 1]]
 };
 function baris(x, m, awal) {
   let kanan = "", bawah = "", sisi = "";
   if (m === "staf") { bawah = x.email; kanan = e(bagianTeks(x)); sisi = e(x.line.map(namaLine).join(", ")); }
   if (m === "line") { bawah = x.lokasi + (x.kepala ? ", " + x.kepala : ""); kanan = x.kapasitas ? ribu(x.kapasitas) + " <small>pcs/hari</small>" : '<span class="mn-kun">Kapasitas belum diisi</span>'; sisi = x.operator ? x.operator + " operator" : ""; }
   if (m === "klien") { bawah = x.kontak; kanan = x.termin && !x.email.length ? '<span class="mn-kun">Belum ada email</span>' : ""; sisi = x.termin ? e(namaTermin(x.termin)) : '<span class="mn-kun">Termin belum diisi</span>'; }
+  if (HARGA[m]) {   // di kelompok "belum ada harganya" tidak ditulis lagi di tiap baris
+    const p = e(dipakai(m, x)); bawah = m === "subkon" ? x.bagian.slice(0, 2).filter(Boolean).join(", ") : x.pemasok; kanan = x.harga ? `Rp ${uang(x.harga)} <small>/ ${e(per(m, x.satuan))}</small>` : p; sisi = satuanBeda(m, x) ? `<span class="mn-kun">Di resep per ${e(x.pakai.sat[0])}</span>` : x.harga ? p : "";
+  }
+  if (m === "termin") { bawah = x.id + (x.order ? ", " + x.order + " order" : ""); sisi = x.klien.length ? x.klien.length + " klien" : ""; }
   return `<button type="button" class="mn-r${awal ? " mn-awal" : ""}" ${kanan ? "" : 'data-p="1" '}data-dm="buka" data-v="${e(x.id)}"><span class="mn-n">${e(x.nama)}</span><span class="mn-p dm-p">${kanan}</span>${ik("kanan", 16)}<span class="mn-k">${e(bawah)}</span><span class="mn-s">${sisi}</span></button>`;
 }
 const tr = (x, m) => `<tr data-dm="buka" data-v="${e(x.id)}">${KOLOM[m].map((k, i) => `<td${k[3] ? ' class="dm-ang"' : ""}>${i ? k[2](x) : `<button type="button" class="dm-nm" data-dm="buka" data-v="${e(x.id)}">${k[2](x)}</button>`}</td>`).join("")}</tr>`;
 const tabel = (m, kel) => `<table class="dm-tb"><colgroup>${KOLOM[m].map(k => `<col style="width:${k[1]}%">`).join("")}</colgroup><thead><tr>${KOLOM[m].map(k => `<th${k[3] ? ' class="dm-ang"' : ""}>${k[0]}</th>`).join("")}</tr></thead>${kel.map(k => `<tbody${k[2] ? ' class="dm-mati"' : ""}>${k[0] ? `<tr class="mn-gt"><td colspan="${KOLOM[m].length}"><b>${k[0]}</b> <span class="mn-lun">${k[1].length}</span></td></tr>` : ""}${k[1].map(x => tr(x, m)).join("")}</tbody>`).join("")}</table>`;
-const kelompok = (m, isi) => (m === "staf" ? PERAN.map(p => [p[1], isi.filter(x => x.peran === p[0])]).concat([["Role tidak dikenal, belum bisa masuk", isi.filter(x => !x.peran)]]) : m === "line" ? [["Milik RJD", isi.filter(x => x.jenis === "RJD")], ["Subkon", isi.filter(x => x.jenis !== "RJD")]] : [["", isi]]).filter(k => k[1].length);
+const kelompok = (m, isi) => (m === "staf" ? PERAN.map(p => [p[1], isi.filter(x => x.peran === p[0])]).concat([["Role tidak dikenal, belum bisa masuk", isi.filter(x => !x.peran)]]) : m === "line" ? [["Milik RJD", isi.filter(x => x.jenis === "RJD")], ["Subkon", isi.filter(x => x.jenis !== "RJD")]]
+  : HARGA[m] ? [[sebutBelum(m).replace("b", "B"), isi.filter(x => x.perlu)], [`Sudah ada ${HARGA[m].toLowerCase()}nya`, isi.filter(x => x.harga)], ["Belum perlu diisi", isi.filter(x => !x.harga && !x.perlu)]] : m === "termin" ? [["Order maklon", isi.filter(x => x.untuk === "Maklon")], ["Order CMT", isi.filter(x => x.untuk === "CMT")], ["Semua order", isi.filter(x => x.untuk !== "Maklon" && x.untuk !== "CMT")]] : [["", isi]]).filter(k => k[1].length);
 function isiDaftar() {
   const m = S.macam, M = MACAM[m], q = rapi(S.cari).split(" ").filter(Boolean), cocok = x => { const t = rapi(teksCari[m](x).join(" ")); return q.every(k => t.includes(k)); }, hidup = S.data[m].filter(x => x.aktif && cocok(x)), mati = S.data[m].filter(x => !x.aktif && cocok(x));
   const kel = kelompok(m, hidup); if (lebar() && S.mati && mati.length) kel.push(["Nonaktif", mati, 1]);
   const isi = lebar() ? (kel.length ? tabel(m, kel) : "") : kel.map(k => `<div class="mn-gr">${k[0] ? `<div class="mn-g"><b>${k[0]}</b><span>${k[1].length}</span></div>` : ""}${k[1].map((x, i) => baris(x, m, !i && !k[0])).join("")}</div>`).join("");
-  return (isi || `<div class="mn-ksg"><b>${q.length ? "Tidak ada yang cocok" : "Belum ada " + M.satuan}</b>${q.length ? (mati.length ? "Yang cocok sudah nonaktif." : "Coba kata lain.") : ""}</div>`) +
+  return (isi || `<div class="mn-ksg"><b>${q.length ? "Tidak ada yang cocok" : "Belum ada " + M.satuan}</b>${q.length ? (mati.length ? "Yang cocok sudah nonaktif." : "Coba kata lain.") : ""}</div>`) + (M.asal ? `<p class="dm-asal">${M.asal} Yang baru muncul sendiri. Biaya per PO ikut berubah setelah dihitung ulang malam harinya.</p>` : "") +
     (mati.length ? `<button type="button" class="mn-lagi" data-dm="mati">${S.mati ? "Sembunyikan" : "Lihat"} ${mati.length} yang nonaktif</button>${S.mati && !lebar() ? `<div class="mn-gr dm-mati">${mati.map(x => baris(x, m)).join("")}</div>` : ""}` : "");
 }
 const jumlah = m => S.data[m].filter(x => x.aktif).length;
-const daftar = () => { const m = S.macam, M = MACAM[m]; return `<div class="mn-kartu"><div class="mn-kj dm-kj"><div><h2>${M.judul}</h2><span>${jumlah(m)} ${M.satuan}</span></div>${bolehTambah(m) ? `<button type="button" class="mn-btn mn-ut" data-dm="tambah">${ik("tambah", 15, 2.2)}${M.tambah}</button>` : ""}</div>
+const daftar = () => { const m = S.macam, M = MACAM[m]; return `<div class="mn-kartu"><div class="mn-kj dm-kj"><div><h2>${M.judul}</h2><span>${jumlah(m)} ${M.satuan}${belum(m).length ? `, <span class="mn-kun">${belum(m).length} ${sebutBelum(m)}</span>` : ""}</span></div>${bolehTambah(m) ? `<button type="button" class="mn-btn mn-ut" data-dm="tambah">${ik("tambah", 15, 2.2)}${M.tambah}</button>` : ""}</div>
 <div class="dm-cari"><div class="mn-cari">${ik("cari", 16)}<input type="search" id="dm-cari" placeholder="Cari ${M.satuan}" aria-label="Cari ${M.satuan}" autocomplete="off"></div></div><div id="dm-isi"></div></div>`; };
-const pemilih = () => `<div class="mn-kartu"><div class="mn-g"><b>Data</b></div>${punya().map(m => `<button type="button" class="mn-r dm-m" data-dm="macam" data-v="${m}" aria-pressed="${lebar() && m === S.macam}"><span class="mn-n">${MACAM[m].judul}</span><span class="mn-p">${jumlah(m)}</span>${ik("kanan", 16)}<span class="mn-k">${MACAM[m].ket}</span><span class="mn-s"></span></button>`).join("")}<p class="dm-nanti"><b>Menyusul di sini</b>Tarif subkon, harga aksesoris, harga kain, termin, lalu gaji dan kas.</p></div>`;
+const pemilih = () => `<div class="mn-kartu">${DERET.map(d => [d[0], d[1].filter(m => S.data[m])]).filter(d => d[1].length).map(d => `<div class="mn-g"><b>${d[0]}</b></div>${d[1].map(m => `<button type="button" class="mn-r dm-m" data-dm="macam" data-v="${m}" aria-pressed="${lebar() && m === S.macam}"><span class="mn-n">${MACAM[m].judul}</span><span class="mn-p">${jumlah(m)}</span>${ik("kanan", 16)}<span class="mn-k">${MACAM[m].ket}</span><span class="mn-s">${belum(m).length ? `<span class="mn-kun">${belum(m).length} belum</span>` : ""}</span></button>`).join("")}`).join("")}<p class="dm-nanti"><b>Menyusul di sini</b>Gaji dan kas.</p></div>`;
 
 /* ---------- isian ---------- */
 const fl = (nama, isi, ket) => `<label class="mn-fl"><span>${nama}</span>${isi}${ket ? `<small>${ket}</small>` : ""}</label>`, inp = (k, v, x) => `<input data-i="${k}" value="${e(v)}" autocomplete="off" ${x || ""}>`;
 const pilihan = (k, v, opsi) => `<select data-i="${k}">${opsi.map(o => `<option value="${e(o[0])}"${o[0] === v ? " selected" : ""}>${e(o[1])}</option>`).join("")}</select>`;
 const cip = (k, v, nama, nyala) => `<button type="button" class="dm-cip" data-dm="cip" data-k="${k}" data-v="${e(v)}" aria-pressed="${!!nyala}">${e(nama)}</button>`;
 const baca = a => `<dl class="mn-dl dm-dl">${a.map(p => `<div><dt>${p[0]}</dt><dd>${p[1] ? e(p[1]) : '<span class="mn-lun">Belum diisi</span>'}</dd></div>`).join("")}</dl>`;
-const KOSONG = { staf: { nama: "", email: "", peran: "", bagian: [], line: [] }, line: { nama: "", lokasi: "", jenis: "RJD", kepala: "", operator: "", kapasitas: "", email: "" }, klien: { nama: "", kontak: "", telepon: "", alamat: "", email: [], termin: "", pph: "", dasar: "", batas: "", hari: "" } };
+const KOSONG = { staf: { nama: "", email: "", peran: "", bagian: [], line: [] }, line: { nama: "", lokasi: "", jenis: "RJD", kepala: "", operator: "", kapasitas: "", email: "" }, klien: { nama: "", kontak: "", telepon: "", alamat: "", email: [], termin: "", pph: "", dasar: "", batas: "", hari: "" },
+  subkon: { harga: "", catatan: "" }, aksesoris: { harga: "", satuan: "", susut: "", pemasok: "" }, kain: { harga: "", satuan: "", pemasok: "" }, termin: { nama: "", untuk: "", persen: "", tempoDP: "", pemicu: "", tempo: "", teks: "" } };
 function isian(m, x) {
-  const f = {}, d = x || KOSONG[m]; Object.keys(KOSONG[m]).forEach(k => { const v = d[k]; f[k] = Array.isArray(v) ? v.slice() : k === "pph" ? koma(v) : k === "batas" || k === "kapasitas" ? (v ? ribu(v) : "") : String(v === undefined ? "" : v); });
-  if (m === "staf") f.semua = !!x && x.peran === "produksi" && !x.bagian.length; if (m === "line") f.lokasiBaru = false; if (m === "klien") { f.bukan = []; if (!f.email.length) f.email.push(""); } return f;
+  const f = {}, d = x || KOSONG[m]; Object.keys(KOSONG[m]).forEach(k => { const v = d[k]; f[k] = Array.isArray(v) ? v.slice() : k === "pph" || k === "susut" ? koma(v) : k === "harga" ? (v ? uang(v) : "") : k === "batas" || k === "kapasitas" ? (v ? ribu(v) : "") : String(v === undefined ? "" : v); });
+  if (m === "staf") f.semua = !!x && x.peran === "produksi" && !x.bagian.length; if (m === "line") f.lokasiBaru = false; if (m === "klien") { f.bukan = []; if (!f.email.length) f.email.push(""); }
+  if (HARGA[m]) { f.cara = f.mulai = ""; if (satuanBeda(m, x)) { f.harga = ""; f.satuan = x.pakai.sat[0]; } }   // angka per cone tidak ditaruh di kotak "per meter"
+  if (m === "termin") f.ikut = !x || x.teks === kalimat(f); return f;
 }
 function formStaf(f, K) {
   const saya = !!(K.x && K.x.saya), sewing = f.peran === "produksi" && (f.semua || f.bagian.includes("Sewing")), line = S.data.line.filter(l => l.aktif && l.jenis === "RJD" || f.line.includes(l.id)), asing = f.line.filter(id => !line.some(l => l.id === id));
@@ -207,7 +244,7 @@ function formLine(f) {
 const mirip = K => { const f = K.f; return K.x || !f.nama.trim() ? null : S.data.klien.find(k => !f.bukan.includes(k.id) && (dmNamaMirip_(f.nama, k.nama) || dmNamaMirip_(f.nama, k.id))) || (K.mirip && !f.bukan.includes(K.mirip.id) ? K.mirip : null); };
 const kotakMirip = K => { const s = mirip(K); return s ? `<div class="dm-awas"><p><b>Sudah ada ${e(s.nama)}</b>${s.aktif ? "" : ", yang nonaktif"}${s.kontak ? ", kontaknya " + e(s.kontak) : ""}. Klien yang sama?</p><div><button type="button" class="mn-btn mn-kc" data-dm="buka" data-v="${e(s.id)}">Ya, buka</button><button type="button" class="mn-btn mn-kc" data-dm="bukan" data-v="${e(s.id)}">Bukan, ini klien baru</button></div></div>` : ""; };
 function formKlien(f, K) {
-  const pph = [["", "Tidak dipotong"], ["0,5", "0,5%"], ["2", "2%"]]; if (f.pph && !pph.some(p => p[0] === f.pph)) pph.push([f.pph, f.pph + "%"]); const ter = S.data.termin.slice(); if (f.termin && !ter.some(t => t[0] === f.termin)) ter.push([f.termin, f.termin + ", sudah tidak dipakai"]);
+  const pph = [["", "Tidak dipotong"], ["0,5", "0,5%"], ["2", "2%"]]; if (f.pph && !pph.some(p => p[0] === f.pph)) pph.push([f.pph, f.pph + "%"]); const ter = S.data.pilihTermin.slice(); if (f.termin && !ter.some(t => t[0] === f.termin)) ter.push([f.termin, namaTermin(f.termin) + ", sudah tidak dipakai"]);
   const kontak = hak().kontak ? fl("Nama klien", inp("nama", f.nama)) + `<div id="dm-mirip">${kotakMirip(K)}</div><div class="mn-dua">${fl("Kontak", inp("kontak", f.kontak))}${fl("Telepon", inp("telepon", f.telepon, 'inputmode="tel"'))}</div>` + fl("Alamat", inp("alamat", f.alamat)) +
     `<div><span class="mn-lbl">Email yang bisa masuk Portal Klien</span><div class="dm-email">${f.email.map((x, i) => `<div><input data-i="email.${i}" value="${e(x)}" type="email" inputmode="email" autocomplete="off" aria-label="Email ${i + 1}" placeholder="nama@gmail.com"><button type="button" data-dm="emailhapus" data-v="${i}" aria-label="Hapus email ${i + 1}">${ik("tutup")}</button></div>`).join("")}${f.email.length < 3 ? `<button type="button" class="mn-btn mn-kc" data-dm="emailtambah">${ik("tambah", 15, 2.2)}Tambah email</button>` : ""}</div></div>`
     : baca([["Kontak", f.kontak], ["Telepon", f.telepon], ["Email portal", f.email.filter(Boolean).join(", ")], ["Alamat", f.alamat]]);
@@ -216,14 +253,39 @@ function formKlien(f, K) {
     : baca([["Termin", f.termin && namaTermin(f.termin)], ["PPh dipotong", f.pph ? f.pph + "% dari " + (f.dasar === "subtotal" ? "subtotal" : "total tagihan") : "Tidak dipotong"], ["Batas piutang", f.batas ? "Rp " + f.batas : "Tanpa batas"], ["Tempo paling lama", (f.hari || S.data.hariBawaan) + " hari"]]);
   return `<div class="dm-bg"><h3>Kontak</h3>${hak().kontak ? "" : '<p class="mn-ktr">Diubah oleh owner atau admin.</p>'}${kontak}</div><div class="dm-bg"><h3>Pembayaran</h3>${hak().bayar ? "" : '<p class="mn-ktr">Diubah oleh owner atau finance.</p>'}${bayar}</div>`;
 }
+const tekan = (aksi, v, judul, ket, nyala, mati) => `<button type="button" class="dm-peran" data-dm="${aksi}" data-v="${e(v)}" aria-pressed="${!!nyala}"${mati ? " disabled" : ""}><b>${judul}</b>${ket ? `<small>${ket}</small>` : ""}</button>`;
+/** Harganya sungguh lain dari yang berlaku sekarang. Selagi mengetik yang belum jadi angka: bukan. */
+const hargaLain = K => { const n = uangAngka(K.f.harga); return n > 0 && (n !== K.x.harga || K.f.satuan !== K.awal.satuan); };
+function kotakCara(K) {
+  const x = K.x, m = K.m, f = K.f; if (m === "aksesoris" || !x.harga || !hargaLain(K)) return ""; const H = HARGA[m], dulu = sebutHarga(m, x.harga, x.satuan), hariIni = x.sejak >= S.data.hariIni;
+  return `<span class="mn-lbl">Kenapa berubah?</span><div class="mn-plh">${tekan("cara", "baru", H + " baru", hariIni ? `${H} yang sekarang baru berlaku hari ini` : `Sebelum tanggal mulainya tetap ${dulu}`, f.cara === "baru", hariIni)}${tekan("cara", "salah", "Salah ketik", `Semua yang memakai ${dulu} ikut dibetulkan`, f.cara === "salah")}</div>` +
+    (f.cara === "baru" ? fl("Mulai berlaku", `<input type="date" data-i="mulai" value="${e(f.mulai)}" max="${S.data.hariIni}">`, m === "kain" ? "Dilihat dari tanggal ordernya." : "Dilihat dari tanggal setornya.") : "");
+}
+const hargaLama = (x, m) => !x.lama.length ? "" : `<div class="dm-rw"><b>${HARGA[m]} sebelumnya</b>${x.lama.map(r => `<p><span>${r.s ? e(tg(r.s)) : "Awal"}</span><span>${r.x ? `<s>${e(sebutHarga(m, r.h, r.u))}</s>, tidak dipakai` : e(sebutHarga(m, r.h, r.u))}</span></p>`).join("")}</div>`;
+function formHarga(f, K) {
+  const x = K.x, m = K.m, H = HARGA[m], sat = m === "aksesoris" && x.pakai ? x.pakai.sat : [], ket = !x.harga ? `Berlaku untuk semua ${m === "subkon" ? "setoran" : "order"}, termasuk yang lama.` : m === "aksesoris" ? "Harga terbaru dipakai untuk semua order, termasuk yang lama." : `Yang sekarang berlaku sejak ${x.sejak ? tg(x.sejak) : "awal"}.`;
+  return (satuanBeda(m, x) ? `<div class="dm-awas"><p><b>Harganya ${e(sebutHarga(m, x.harga, x.satuan))}, padahal resepnya per ${e(sat[0])}.</b> Biaya per pcs salah hitung sampai harga per ${e(sat[0])} diisi.</p></div>` : "") +
+    (m === "kain" ? `<div class="mn-plh dm-dua">${[["m", "Per meter"], ["yard", "Per yard"]].map(s => `<button type="button" data-dm="satuan" data-v="${s[0]}" aria-pressed="${f.satuan === s[0]}">${s[1]}</button>`).join("")}</div>` : sat.length > 1 ? `<div><span class="mn-lbl">Satuan di resep</span><div class="dm-cips">${sat.map(s => `<button type="button" class="dm-cip" data-dm="satuan" data-v="${e(s)}" aria-pressed="${f.satuan === s}">${e(s)}</button>`).join("")}</div></div>` : "") +
+    fl(`${H} per ${e(per(m, f.satuan))}, Rp`, inp("harga", f.harga, 'inputmode="decimal"'), e(ket)) + `<div id="dm-cara">${kotakCara(K)}</div>` +
+    (m === "subkon" ? fl("Catatan", inp("catatan", f.catatan)) : m === "kain" ? fl("Pemasok", inp("pemasok", f.pemasok)) : `<div class="mn-dua">${fl("Pemasok", inp("pemasok", f.pemasok))}${fl("Susut, persen", inp("susut", f.susut, 'inputmode="decimal" placeholder="0"'))}</div>`) + hargaLama(x, m);
+}
+function formTermin(f, K) {
+  const x = K.x, angka = [["DP", x && x.persen && `${x.persen}%, paling lambat ${x.tempoDP} hari kerja`], ["Pelunasan", x && lunas(x)]], klien = x && x.klien.length ? baca([["Klien", x.klien.join(", ")]]) : "";
+  if (!hak().termin) return '<p class="mn-ktr">Diubah oleh owner.</p>' + baca([["Untuk", x.untuk === "Semua" ? "Semua order" : "Order " + x.untuk]].concat(angka, [["Kalimat di proforma", x.teks]])) + klien;
+  return fl("Nama termin", inp("nama", f.nama, 'placeholder="misalnya DP 40%, sisanya 30 hari"')) + `<div><span class="mn-lbl">Untuk order</span><div class="mn-plh dm-tiga">${UNTUK.map(u => `<button type="button" data-dm="untuk" data-v="${u[0]}" aria-pressed="${f.untuk === u[0]}">${u[1]}</button>`).join("")}</div></div>` +
+    (x && x.order ? `<div>${baca(angka)}<p class="mn-ktr">Sudah dipakai ${x.order} order, jadi angkanya terkunci. Untuk syarat baru, buat termin baru lalu pilihkan ke kliennya.</p></div>`
+    : `<div><span class="mn-lbl">Pelunasan</span><div class="mn-plh dm-satu">${LUNAS.map(l => tekan("pemicu", l[0], l[1], l[2], f.pemicu === l[0])).join("")}</div></div>` + (f.pemicu === "Manual" ? "" : `<div class="mn-dua">${fl("DP, persen", inp("persen", f.persen, 'inputmode="numeric"'))}${fl("Tenggat DP, hari kerja", inp("tempoDP", f.tempoDP, 'inputmode="numeric"'))}</div>`) +
+      (f.pemicu === "SetelahKirim" ? fl("Tempo pelunasan, hari sesudah dikirim", inp("tempo", f.tempo, 'inputmode="numeric"')) : "")) +
+    fl("Kalimat di proforma", `<textarea data-i="teks" rows="4">${e(f.teks)}</textarea>`, x && x.order ? "" : "Tersusun sendiri dari angkanya, boleh diubah.") + klien;
+}
 const riwayat = x => !x || !x.rw.length ? "" : `<div class="dm-rw"><b>Riwayat</b>${x.rw.map(r => `<p><span>${e(tg(r.w))}</span><span>${e(r.k === "Diubah" || r.k === "Email kepala line" ? r.r : r.k)} oleh ${e(r.o)}${r.k === "Ditambahkan" && r.r ? ". " + e(r.r) : ""}</span></p>`).join("")}</div>`;
 function kartuHtml() {
   const K = S.kartu, m = K.m, M = MACAM[m], x = K.x;
   if (K.tanya) return `<div class="mn-ov" data-dm="luar"><div class="mn-md dm-tanya" role="alertdialog" aria-modal="true" aria-label="${e(K.tanya.judul)}"><header><div><h2>${e(K.tanya.judul)}</h2></div></header><div class="mn-bd"><p>${K.tanya.isi}</p></div><div class="mn-kaki"><button type="button" class="mn-btn mn-ttp" data-dm="bataltanya"${S.sibuk ? " disabled" : ""}>Tidak jadi</button><button type="button" class="mn-btn mn-ut" data-dm="yatanya"${S.sibuk ? " disabled" : ""}>${S.sibuk ? "Menyimpan..." : K.tanya.ya}</button></div></div></div>`;
-  const sub = x ? (m === "klien" ? "ID " + x.id + ", tidak bisa diganti" + (x.aktif ? "" : ". Nonaktif") : x.aktif ? (m === "staf" ? namaPeran(x) : x.lokasi) : "Nonaktif") : { klien: "Setelah disimpan langsung bisa dipilih di order", staf: "Bisa langsung masuk setelah disimpan", line: "Langsung muncul saat membagi potongan" }[m];
+  const lagi = HARGA[m] && x.perlu && berikutnya(m, x.id), sub = HARGA[m] ? [m === "subkon" ? x.bagian.slice(0, 2).filter(Boolean).join(", ") : "", dipakai(m, x) ? (m === "subkon" || !x.pakai.n ? "" : "Dipakai ") + dipakai(m, x) : "Belum dipakai"].filter(Boolean).join(". ") : m === "termin" ? (x ? x.id + (x.aktif ? "" : ". Nonaktif") : "Langsung bisa dipilihkan ke klien") : x ? (m === "klien" ? "ID " + x.id + ", tidak bisa diganti" + (x.aktif ? "" : ". Nonaktif") : x.aktif ? (m === "staf" ? namaPeran(x) : x.lokasi) : "Nonaktif") : { klien: "Setelah disimpan langsung bisa dipilih di order", staf: "Bisa langsung masuk setelah disimpan", line: "Langsung muncul saat membagi potongan" }[m];
   return `<div class="mn-ov" data-dm="luar"><div class="mn-md mn-frm dm-frm" role="dialog" aria-modal="true" aria-label="${e(x ? x.nama : M.tambah)}"><header><div><h2>${e(x ? x.nama : M.tambah)}</h2><p>${e(sub)}</p></div><button type="button" class="mn-ttp" data-dm="tutup" aria-label="Tutup">${ik("tutup", 20, 1.8)}</button></header>
-<div class="mn-bd">${{ staf: formStaf, line: formLine, klien: formKlien }[m](K.f, K)}${riwayat(x)}${x && !x.saya && bolehTambah(m) ? `<button type="button" class="mn-tt dm-mt" data-dm="status"${S.sibuk ? " disabled" : ""}>${x.aktif ? "Nonaktifkan " + M.satuan + " ini" : "Aktifkan lagi"}</button>` : ""}</div>
-${K.psn ? `<p class="mn-psn" role="alert">${e(K.psn)}</p>` : ""}${bolehUbah(m) ? `<div class="mn-kaki"><button type="button" class="mn-btn mn-ut" data-dm="simpan"${S.sibuk ? " disabled" : ""}>${S.sibuk === "simpan" ? "Menyimpan..." : "Simpan"}</button></div>` : ""}</div></div>`;
+<div class="mn-bd">${{ staf: formStaf, line: formLine, klien: formKlien, termin: formTermin, subkon: formHarga, aksesoris: formHarga, kain: formHarga }[m](K.f, K)}${riwayat(x)}${HARGA[m] ? (x.harga ? `<button type="button" class="mn-tt dm-mt" data-dm="batalharga"${S.sibuk ? " disabled" : ""}>Batalkan ${HARGA[m].toLowerCase()} ini</button>` : "") : m === "termin" && x && x.aktif && hak().termin && (x.bawaan || x.klien.length) ? `<p class="mn-ktr">${x.bawaan ? "Dipakai untuk klien yang terminnya belum diisi, jadi tidak bisa dinonaktifkan." : "Bisa dinonaktifkan setelah tidak ada klien yang memakainya."}</p>` : x && !x.saya && bolehTambah(m) ? `<button type="button" class="mn-tt dm-mt" data-dm="status"${S.sibuk ? " disabled" : ""}>${x.aktif ? "Nonaktifkan " + M.satuan + " ini" : "Aktifkan lagi"}</button>` : ""}</div>
+${K.psn ? `<p class="mn-psn" role="alert">${e(K.psn)}</p>` : ""}${bolehUbah(m) ? `<div class="mn-kaki">${[["simpan", "Simpan"]].concat(lagi ? [["simpanlanjut", "Simpan, lalu berikutnya"]] : []).map((b, i, a) => `<button type="button" class="mn-btn${i === a.length - 1 ? " mn-ut" : ""}" data-dm="${b[0]}"${S.sibuk ? " disabled" : ""}>${S.sibuk === "simpan" && !!K.lanjut === (i === 1) ? "Menyimpan..." : b[1]}</button>`).join("")}</div>` : ""}</div></div>`;
 }
 
 /* ---------- menggambar ---------- */
@@ -267,7 +329,16 @@ function dmKirimUbah(rute, tanda, muatan, usai) {
 
 /* ---------- menyimpan ---------- */
 const emailSah = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s), bulat = s => !s || /^(\d+|\d{1,3}(\.\d{3})+)$/.test(s);
+/** Nama berikutnya yang belum ada harganya, urutannya sama dengan di daftar. */
+const berikutnya = (m, id) => { const a = belum(m), i = a.findIndex(x => x.id === id); return a.length > 1 || a.length && i < 0 ? a[(i + 1) % a.length] : null; };
+function periksaHarga(K) {
+  const m = K.m, x = K.x, f = K.f, H = HARGA[m], t = f.harga.trim(); if (!t && (!x.harga || K.awal.harga || f.satuan !== K.awal.satuan)) return H + " belum diisi." + (K.awal.harga ? ` Kalau memang tidak dipakai lagi, tekan Batalkan ${H.toLowerCase()} ini.` : "");
+  if (t && !(uangAngka(t) > 0)) return H + " diisi angka. Ribuan pakai titik, desimal pakai koma, misalnya 1.250 atau 12,5."; if (f.susut && !(/^\d+(,\d+)?$/.test(f.susut.trim()) && parseFloat(f.susut.replace(",", ".")) <= 50)) return "Susut diisi persen, 0 sampai 50.";
+  if (!kotakCara(K)) return ""; if (!f.cara) return `Pilih dulu: ${H.toLowerCase()} baru, atau salah ketik.`; if (f.cara === "salah") return ""; if (!f.mulai) return "Isi dulu tanggal mulai berlakunya."; if (f.mulai > S.data.hariIni) return "Tanggal mulainya paling lambat hari ini.";
+  return x.sejak && f.mulai <= x.sejak ? `${H} yang sekarang berlaku sejak ${tg(x.sejak)}. Tanggal yang baru harus sesudahnya, atau pilih Salah ketik.` : "";
+}
 function dmPeriksa(K) {
+  if (HARGA[K.m]) return periksaHarga(K);
   const m = K.m, f = K.f, lain = S.data[m].filter(x => !K.x || x.id !== K.x.id), nama = f.nama.trim(); if (!nama) return "Nama wajib diisi.";
   const s = lain.find(x => x.nama.toLowerCase().replace(/\s+/g, " ") === nama.toLowerCase().replace(/\s+/g, " ")); if (s && (!K.x || f.nama !== K.awal.nama)) return s.nama + " sudah ada" + (s.aktif ? ". Pakai yang sudah ada, atau bedakan namanya." : ", yang nonaktif. Aktifkan lagi saja, atau bedakan namanya.");
   if (m === "staf") {
@@ -280,19 +351,38 @@ function dmPeriksa(K) {
     if (mirip(K)) return "Jawab dulu: klien yang sama atau bukan?"; const em = f.email.map(x => x.trim().toLowerCase()).filter(Boolean), salah = em.find(x => !emailSah(x)); if (salah) return salah + " belum lengkap sebagai email.";
     const d = lain.find(x => x.email.some(y => em.includes(y))); if (d) return "Email itu sudah dipakai " + d.nama + (d.aktif ? "." : ", yang nonaktif."); if (!bulat(f.batas.trim()) || !bulat(f.hari.trim())) return "Batas piutang dan tempo diisi angka.";
   }
+  if (m === "termin" && !(K.x && K.x.order)) {
+    const antara = (v, maks) => /^\d+$/.test(v.trim()) && +v > 0 && +v <= maks; if (!f.untuk) return "Pilih dulu untuk order apa termin ini."; if (!f.pemicu) return "Pilih dulu kapan pelunasannya.";
+    if (f.pemicu !== "Manual") { if (!antara(f.persen, 100)) return "DP diisi 1 sampai 100 persen."; if (!antara(f.tempoDP, 60)) return "Tenggat DP diisi 1 sampai 60 hari kerja."; if (f.pemicu === "SetelahKirim" && !antara(f.tempo, 180)) return "Tempo pelunasan diisi 1 sampai 180 hari."; }
+  }
+  if (m === "termin" && !f.teks.trim()) return "Kalimat di proforma wajib diisi.";
   return "";
 }
 /** Medan yang benar-benar berubah. Baru = semua yang boleh diisi peran ini. */
 function muatanIsi(K) {
-  const m = K.m, f = K.f, rata = o => { const b = {}; Object.keys(KOSONG[m]).forEach(k => { b[k] = Array.isArray(o[k]) ? o[k].map(v => v.trim()).filter(Boolean) : o[k].trim(); }); if (m === "staf") { if (o.semua || b.peran !== "produksi") b.bagian = []; if (b.peran !== "produksi" || !(o.semua || b.bagian.includes("Sewing"))) b.line = []; } if (m === "klien" && !b.pph) b.dasar = ""; return b; };
+  const m = K.m, f = K.f, rata = o => { const b = {}; Object.keys(KOSONG[m]).forEach(k => { b[k] = Array.isArray(o[k]) ? o[k].map(v => v.trim()).filter(Boolean) : o[k].trim(); }); if (m === "staf") { if (o.semua || b.peran !== "produksi") b.bagian = []; if (b.peran !== "produksi" || !(o.semua || b.bagian.includes("Sewing"))) b.line = []; } if (m === "klien" && !b.pph) b.dasar = ""; if (HARGA[m] && uangAngka(b.harga) > 0) b.harga = uang(uangAngka(b.harga)); return b; };
   const kini = rata(f), dulu = rata(K.awal), boleh = k => m === "line" ? k !== "email" || hak().emailKepala : m === "klien" ? (["termin", "pph", "dasar", "batas", "hari"].includes(k) ? hak().bayar : hak().kontak) : true, isi = {};
   Object.keys(kini).forEach(k => { if (boleh(k) && (K.x ? JSON.stringify(kini[k]) !== JSON.stringify(dulu[k]) : true)) isi[k] = kini[k]; });
   if (m === "staf" && K.x && f.semua !== K.awal.semua && kini.peran === "produksi") isi.bagian = kini.bagian;
   return isi;
 }
 const berubah = K => Object.keys(muatanIsi(K)).length > 0 && (!!K.x || JSON.stringify(K.f) !== JSON.stringify(K.awal));
+function dmSimpanHarga(K, yakin) {
+  const m = K.m, x = K.x, n = uangAngka(K.f.harga), lanjut = K.lanjut && berikutnya(m, x.id), jauh = x.harga && n > 0 && K.f.satuan === x.satuan && Math.max(n / x.harga, x.harga / n) >= 5;
+  if (jauh && !yakin) { K.tanya = { judul: HARGA[m] + "nya benar?", isi: `Dari <b>${e(sebutHarga(m, x.harga, x.satuan))}</b> jadi <b>${e(sebutHarga(m, n, K.f.satuan))}</b>.`, ya: "Ya, benar", lakukan: () => dmSimpanHarga(K, true) }; return; }
+  const p = { data: m, id: x.id, isi: muatanIsi(K), dari: x.tanda }; if (kotakCara(K)) { p.cara = K.f.cara; if (p.cara === "baru") p.mulai = K.f.mulai; }
+  dmKirimUbah("simpanDataMaster", "simpan", p, () => {
+    const sisa = belum(m), z = lanjut && (sisa.find(y => y.id === lanjut.id) || sisa[0]); if (z) { buka(z.id); setTimeout(() => { const i = $('#mn-lapis [data-i="harga"]'); if (i) i.focus(); }, 0); }
+    kabar(x.nama + " tersimpan." + (x.perlu ? (sisa.length ? ` Tinggal ${sisa.length} lagi.` : " Semuanya sudah terisi.") : ""));
+  });
+}
+function batalHarga(yakin) {
+  const K = S.kartu, x = K.x, m = K.m, H = HARGA[m].toLowerCase(); if (S.sibuk) return;
+  if (!yakin) { K.tanya = { judul: `Batalkan ${H} ini?`, isi: `${e(sebutHarga(m, x.harga, x.satuan))} tidak dipakai lagi. ${x.balik ? `Yang berlaku kembali ke <b>${e(sebutHarga(m, x.balik.h, x.balik.u))}</b>.` : `<b>${e(x.nama)}</b> jadi ${sebutBelum(m)}.`}`, ya: "Ya, batalkan", lakukan: () => batalHarga(true) }; return; }
+  dmKirimUbah("statusDataMaster", "status", { data: m, id: x.id, aktif: false, dari: x.tanda }, () => kabar(`${HARGA[m]} ${x.nama} dibatalkan.`));
+}
 function dmSimpan(yakin) {
-  const K = S.kartu, m = K.m, f = K.f; if (S.sibuk) return; if (!berubah(K)) { K.psn = K.x ? "Belum ada yang diubah." : "Nama wajib diisi."; return; } K.psn = dmPeriksa(K); if (K.psn) return;
+  const K = S.kartu, m = K.m, f = K.f; if (S.sibuk) return; if (!berubah(K)) { K.psn = HARGA[m] && !K.x.harga ? HARGA[m] + " belum diisi." : K.x ? "Belum ada yang diubah." : "Nama wajib diisi."; return; } K.psn = dmPeriksa(K); if (K.psn) return; if (HARGA[m]) { dmSimpanHarga(K); return; }
   const jadiOwner = m === "staf" && f.peran === "full" && (!K.x || K.x.peran !== "full"), id = K.x ? K.x.id : "", nama = f.nama.trim();
   if (jadiOwner && !yakin) { K.tanya = { judul: "Jadikan Owner?", isi: `<b>${e(nama)}</b> akan bisa membuka semuanya, termasuk gaji, laporan pajak, dan daftar staf ini.`, ya: "Ya, jadikan Owner", lakukan: () => dmSimpan(true) }; return; }
   const p = { data: m, id, isi: muatanIsi(K) }; if (jadiOwner) p.yakinOwner = true; if (m === "staf" && f.peran === "produksi" && f.semua) p.semuaBagian = true; if (m === "klien" && !id) p.bukan = f.bukan;
@@ -300,7 +390,7 @@ function dmSimpan(yakin) {
 }
 function status(yakin) {
   const K = S.kartu, x = K.x, m = K.m; if (S.sibuk) return;
-  if (x.aktif && !yakin) { K.tanya = { judul: "Nonaktifkan " + x.nama + "?", isi: { staf: "Langsung tidak bisa masuk lagi di semua perangkatnya. Catatan yang pernah dibuatnya tetap ada.", line: "Tidak muncul lagi saat membagi potongan. Potongan dan setoran lamanya tetap ada.", klien: "Tidak muncul lagi saat membuat order baru. Order, invoice, dan piutangnya tetap ada." }[m], ya: "Ya, nonaktifkan", lakukan: () => status(true) }; return; }
+  if (x.aktif && !yakin) { K.tanya = { judul: "Nonaktifkan " + x.nama + "?", isi: { staf: "Langsung tidak bisa masuk lagi di semua perangkatnya. Catatan yang pernah dibuatnya tetap ada.", line: "Tidak muncul lagi saat membagi potongan. Potongan dan setoran lamanya tetap ada.", klien: "Tidak muncul lagi saat membuat order baru. Order, invoice, dan piutangnya tetap ada.", termin: "Tidak bisa dipilihkan lagi ke klien. Order yang sudah memakainya tidak berubah." }[m], ya: "Ya, nonaktifkan", lakukan: () => status(true) }; return; }
   dmKirimUbah("statusDataMaster", "status", { data: m, id: x.id, aktif: !x.aktif }, d => kabar(x.nama + (x.aktif ? " dinonaktifkan" + (d.sesiDicabut ? " dan dikeluarkan dari " + d.sesiDicabut + " perangkat." : ".") : " aktif lagi.")));
 }
 function buka(id) {
@@ -308,12 +398,16 @@ function buka(id) {
   kabar(""); S.kartu = { kunci: m + "|" + id + "|" + Date.now(), m, x, f, awal: JSON.parse(JSON.stringify(f)), psn: "", y: 0 };
 }
 
+/** Kalimat proformanya mengikuti angka hanya selama belum diubah orang. */
+const ikuti = f => { if (f.ikut) f.teks = kalimat(f); };
+
 /* ---------- aksi: data-dm -> yang dikerjakan ---------- */
 const AK = {
   muat: () => { dmMuat(); return false; }, macam: v => { S.macam = v; S.hp = true; S.cari = ""; S.mati = false; if (!lebar()) gulirKe(0); }, kembali: () => { S.hp = false; S.cari = ""; }, mati: () => { S.mati = !S.mati; },
-  buka: v => buka(v), tambah: () => buka(""), simpan: () => dmSimpan(), status: () => status(), bataltanya: () => { delete S.kartu.tanya; }, yatanya: () => { const t = S.kartu.tanya; if (!t.kirim) t.lakukan(); },
+  buka: v => buka(v), tambah: () => buka(""), simpan: () => { S.kartu.lanjut = false; dmSimpan(); }, simpanlanjut: () => { S.kartu.lanjut = true; dmSimpan(); }, status: () => status(), batalharga: () => batalHarga(), bataltanya: () => { delete S.kartu.tanya; }, yatanya: () => { const t = S.kartu.tanya; if (!t.kirim) t.lakukan(); },
   tutup: () => { const K = S.kartu; if (S.sibuk) return false; if (K.tanya) { delete K.tanya; return; } if (bolehUbah(K.m) && berubah(K)) K.tanya = { judul: "Tutup tanpa menyimpan?", isi: "Yang sudah Anda isi akan hilang.", ya: "Ya, tutup", lakukan: () => { S.kartu = null; } }; else S.kartu = null; },
   luar: (v, t, ev) => { if (ev.target !== t || turun !== t) return false; return AK.tutup(); },   // menyeret pilihan teks keluar dari kartu bukan menutup kartunya
+  satuan: v => { S.kartu.f.satuan = v; }, cara: v => { S.kartu.f.cara = v; }, untuk: v => { S.kartu.f.untuk = v; ikuti(S.kartu.f); }, pemicu: v => { S.kartu.f.pemicu = v; ikuti(S.kartu.f); },
   peran: v => { S.kartu.f.peran = v; }, jenis: v => { S.kartu.f.jenis = v; }, bukan: v => { S.kartu.f.bukan.push(v); },
   emailtambah: () => { S.kartu.f.email.push(""); setTimeout(() => { const a = document.querySelectorAll(".dm-email input"); if (a.length) a[a.length - 1].focus(); }, 0); }, emailhapus: v => { const a = S.kartu.f.email; a.splice(+v, 1); if (!a.length) a.push(""); },
   cip: (v, b) => { const f = S.kartu.f, k = b.dataset.k; if (!v) { if (k === "bagian") { f.semua = !f.semua; f.bagian = []; } else f.line = []; return; } if (k === "bagian") f.semua = false; const i = f[k].indexOf(v); if (i < 0) f[k].push(v); else f[k].splice(i, 1); }
@@ -332,15 +426,16 @@ document.addEventListener("input", ev => {
   const t = ev.target; if (!diSini(t)) return; if (t.id === "dm-cari") { S.cari = t.value; dmPasangIsi(dmEl_("dm-isi"), isiDaftar()); return; }   // kotaknya sendiri tidak digambar ulang: papan ketik HP tetap terbuka
   const i = t.dataset.i, K = S.kartu; if (!i || !K || t.tagName === "SELECT") return; const p = i.split("."); if (p.length > 1) K.f[p[0]][+p[1]] = t.value; else K.f[i] = t.value;
   if (K.psn) { K.psn = ""; const z = $("#mn-lapis .mn-psn"); if (z) z.remove(); } if (i === "nama" && K.m === "klien" && !K.x) dmPasangIsi(dmEl_("dm-mirip"), kotakMirip(K));
+  if (i === "harga") dmPasangIsi(dmEl_("dm-cara"), kotakCara(K)); if (i === "teks") K.f.ikut = !t.value.trim(); else if (K.m === "termin") { ikuti(K.f); const z = $('#mn-lapis [data-i="teks"]'); if (z && z.value !== K.f.teks) z.value = K.f.teks; }
 });
 document.addEventListener("change", ev => {
   const t = ev.target, K = S.kartu; if (!diSini(t) || !K || !t.dataset.i) return; const i = t.dataset.i, f = K.f;
-  if (t.tagName !== "SELECT") { if ((i === "batas" || i === "kapasitas") && /^[\d.]+$/.test(t.value.trim())) { f[i] = t.value = ribu(String(+t.value.replace(/\./g, "")) === "0" ? "" : +t.value.replace(/\./g, "")); } return; }
+  if (t.tagName !== "SELECT") { if (i === "harga" && uangAngka(t.value) > 0) f[i] = t.value = uang(uangAngka(t.value)); if ((i === "batas" || i === "kapasitas") && /^[\d.]+$/.test(t.value.trim())) { f[i] = t.value = ribu(String(+t.value.replace(/\./g, "")) === "0" ? "" : +t.value.replace(/\./g, "")); } return; }
   K.psn = ""; if (i === "lokasi") { f.lokasiBaru = t.value === "+"; f.lokasi = f.lokasiBaru ? "" : t.value; } else f[i] = t.value; dmGambar(); if (i === "lokasi" && f.lokasiBaru) { const z = $('#mn-lapis input[data-i="lokasi"]'); if (z) z.focus(); }
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape" && S.kartu && !(window.RJD_CARI && window.RJD_CARI.buka)) { if (AK.tutup() !== false) dmGambar(); return; }
-  if (ev.key !== "Enter" || ev.isComposing || !S.kartu || S.kartu.tanya || ev.target.tagName !== "INPUT" || !diSini(ev.target)) return; const x = $('#mn-lapis [data-dm="simpan"]'); if (x) { ev.preventDefault(); x.click(); }
+  if (ev.key !== "Enter" || ev.isComposing || !S.kartu || S.kartu.tanya || ev.target.tagName !== "INPUT" || !diSini(ev.target)) return; const x = $('#mn-lapis [data-dm="simpanlanjut"]') || $('#mn-lapis [data-dm="simpan"]'); if (x) { ev.preventDefault(); x.click(); }
 });
 addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.kartu) { if (S.sibuk) { dmGambar(); return; } AK.tutup(); dmGambar(); } else if (S.hp && !lebar()) { AK.kembali(); dmGambar(); } else history.back(); });
 let lb = lebar(); addEventListener("resize", () => { if (lebar() !== lb) { lb = lebar(); if (S.data) dmGambar(); } });

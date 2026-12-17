@@ -1195,8 +1195,8 @@ function loOoSubkon_(D) {
   h += loOoTabel_("lo-oo-t-subkon", [["Lokasi"], ["Brand / Artikel / Style"], ["Omset", 1], ["Menit sewing", 1], ["Pcs setara", 1], ["Pcs setoran", 1], ["Pcs dipakai"], ["Tarif / pcs", 1], ["Beban", 1]], baris);
   h += '<div class="lo-oo-catatan">Pcs setara = menit SMV sewing yang dilaporkan &divide; menit sewing per pcs style itu. Pcs setoran = setoran "Jadi Baju" line berlokasi subkon yang Tanggal Setor-nya di jendela periode. ' +
     'Lokasi yang punya setoran di jendela memakai pcs setoran; yang tidak, pcs setara -- kedua angka selalu ditampilkan karena lengkap-tidaknya setoran tidak bisa dinilai mesin. ' +
-    'Tarif dibaca dari sheet SD Tarif Subkon (Lokasi, Brand, Artikel, Style, Tarif per Pcs, Berlaku Sejak); tarif tidak pernah ditebak.' +
-    (S.tarifAda ? "" : ' <b>Sheet SD Tarif Subkon belum ada</b> -- dibuat oleh siapkanOmsetOperasi.') + '</div>';
+    'Tarifnya diisi di <a href="/p/master.html">Data Master</a>, bagian Tarif subkon; tarif tidak pernah ditebak.' +
+    (S.tarifAda ? "" : ' <b>Belum ada satu pun tarif yang diisi.</b>') + '</div>';
   return h;
 }
 

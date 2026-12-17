@@ -282,7 +282,7 @@ function khBangunForm_(){
     '</div>' +
     '<div class="kh-card"><h2>Bahan &amp; jasa luar (Rp per pcs)</h2>' +
       F("Kain","kh-kain","bawaan 0 \u2014 kain dari klien","konsumsi marker &#215; harga kain. Nol untuk CMT &#8212; kain dari klien.") +
-      F("Aksesoris","kh-aks","mis. 3500","benang, kancing, label, hangtag, poly &#8212; PER PCS. Kosongkan untuk otomatis dari resep + SD Master Harga Aksesoris.") +
+      F("Aksesoris","kh-aks","mis. 3500","benang, kancing, label, hangtag, poly &#8212; PER PCS. Kosongkan untuk otomatis dari resep dan Harga aksesoris di Data Master.") +
       F("Jasa luar","kh-jasa","bawaan 0","bordir / sablon / printing / wash pihak ketiga, per pcs.") +
     '</div>' +
     '<div class="kh-card"><h2>Biaya sekali jalan (Rp)</h2>' +
