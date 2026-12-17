@@ -36,7 +36,7 @@
 var RJD_SESI_HALAMAN = {
   "/p/produksi.html": "lantai", "/p/jadwal.html": "lantai", "/p/pengiriman.html": "lantai", "/p/cutting.html": "lantai", "/p/sop.html": "lantai", "/p/mesin.html": "lantai",
   "/p/kas.html": "kantor", "/p/invoice.html": "kantor", "/p/dashboard.html": "kantor", "/p/kalkulator-harga.html": "kantor",
-  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor"
+  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor", "/p/master.html": "kantor"
 };
 // /p/cetak.html: kelas menurut jenis dokumennya -- invoice/proforma/konfirmasi order memanggil aksi keuangan (getInvoiceCetak dst.)
 var RJD_SESI_CETAK_KANTOR = { invoice: 1, proforma: 1, konfirmasiorder: 1 };
@@ -3212,6 +3212,7 @@ var RJD_AREA_HALAMAN = {
   // halamannya dijaga satpam berarea produksi, jadi peran tanpa produksi (finance) tidak ditawari tautan yang pasti menolaknya.
   "/p/cutting.html":       "produksi",
   "/p/mesin.html":         "produksi",   // 17 Des 2026: disisipkan ke menu template dengan cara yang sama
+  "/p/master.html":        "keuangan",   // 17 Des 2026: Data Master; kontak dan pembayaran klien dibuka owner, admin, dan finance
   // v172: Upah Borongan BELUM DIPUBLIKASIKAN ke tim. Sistem tarifnya masih
   // disetel (Master Operator belum dibuat, CT masih terangkat oleh magang),
   // dan halaman upah yang dibuka sebelum angkanya benar akan menimbulkan
@@ -3275,7 +3276,7 @@ var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/mesin.html", "Mesin"]]],
   ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/upah.html", "Upah Borongan"], ["/p/laporan-omset.html", "Laporan SPT"]]],
-  ["Lainnya", [["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
+  ["Lainnya", [["/p/master.html", "Data Master"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 var RJD_MENU_PERAN = { full: "Owner", admin: "Admin", finance: "Finance", produksi: "Staf produksi" };
 var RJD_MENU_IKON = {
@@ -3287,6 +3288,7 @@ var RJD_MENU_IKON = {
   "/p/cutting.html": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20.5 17M8.5 16.3 20.5 7"/>',
   "/p/jadwal.html": '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7M8 14h3M8 17.5h7"/>',
   "/p/pengiriman.html": '<path d="M5 17H2.5V6H14v11H9M14 10h4l3.5 3.5V17h-2M14 17h1.5"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  "/p/master.html": '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>',
   "/p/mesin.html": '<path d="M3 20h18M5 17h14v-6.5h-8V14H8V6.5A1.5 1.5 0 0 1 9.5 5H17a2 2 0 0 1 2 2v10M5 17v3M19 17v3M8 14v3"/><path d="M14 8.2h.01" stroke-width="2.6"/>',
   "/p/invoice.html": '<path d="M5 3v18l2.4-1.5L9.7 21l2.3-1.5L14.3 21l2.3-1.5L19 21V3l-2.4 1.5L14.3 3 12 4.5 9.7 3 7.4 4.5zM9 9.5h6M9 13.5h6"/>',
   "/p/kas.html": '<path d="M19 7V5a1.5 1.5 0 0 0-1.5-1.5H5.5a2 2 0 0 0 0 4H19a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H5.5a2 2 0 0 1-2-2v-13"/><path d="M16.5 14h.01" stroke-width="3"/>',
@@ -3450,6 +3452,7 @@ function rjdDaftarApi_() {
   if (typeof KS_API_URL !== "undefined") u.push(String(KS_API_URL));   // buku kas
   if (typeof UP_API_URL !== "undefined") u.push(String(UP_API_URL));   // upah borongan (v245: dulu tak terdaftar di mana pun)
   if (typeof MN_API_URL !== "undefined") u.push(String(MN_API_URL));   // mesin (17 Des 2026)
+  if (typeof DM_API_URL !== "undefined") u.push(String(DM_API_URL));   // data master (17 Des 2026)
   if (typeof CR_API_URL !== "undefined") u.push(String(CR_API_URL));   // cutting per roll (1 Nov 2026)
   return u;
 }
@@ -3672,6 +3675,8 @@ var RJD_JAGA_HALAMAN = {
   "/p/cutting.html":      "produksi",
   // 17 Des 2026: daftar mesin, nol rupiah. Memindah, menambah, dan mengubah data hanya owner dan admin, ditegakkan server (aturMesin).
   "/p/mesin.html":        "produksi",
+  // 17 Des 2026: Data Master (staf, line, klien). Siapa boleh mengubah apa ditegakkan server per data (dmHak_ di data-master.js); daftar staf hanya owner.
+  "/p/master.html":       "keuangan",
   // v245: SOP Lantai Produksi. Dokumen internal (alur, aturan tahap, skenario)
   // -- nol rupiah, semua staf internal boleh baca, seperti jadwal. Halaman ini
   // sudah memanggil rjdJagaHalaman sejak awal tapi tidak pernah didaftarkan,
@@ -6803,6 +6808,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-jadwal", "/p/jadwal.html", "Jadwal Produksi", "matriks, kalender, rencana, kapasitas line, beban line", []],
   ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", []],
   ["hal-mesin", "/p/mesin.html", "Mesin", "mesin jahit, inventaris mesin, daftar mesin, mesin rusak, lapor rusak, lokasi mesin, pindah mesin, cek fisik, foto mesin, jenis mesin, servis, obras, overdeck, bartack", []],
+  ["hal-master", "/p/master.html", "Data Master", "tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, data acuan", []],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
   ["hal-omset", "/p/laporan-omset.html", "Laporan SPT", "omset, pajak, pph, spt tahunan", []],
