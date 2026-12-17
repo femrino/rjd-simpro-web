@@ -6832,7 +6832,7 @@ var RJD_CARI_TUJUAN = [
   ["produksi-cutting-tab", "/p/produksi.html", "Produksi \u203A Cutting \u203A Hasil Potong", "overcut, catat hasil potong, hasil cutting, potong ulang yang cacat", [["f", "spSwitchTab", "cutting"]]],
   ["produksi-cutting-qcpot", "/p/produksi.html", "Produksi \u203A Cutting \u203A QC Potong", "cacat potong, inspeksi potong", [["f", "spSwitchTab", "qcpot"]]],
   ["produksi-loading-bagi", "/p/produksi.html", "Produksi \u203A Loading \u203A Bagi ke Line", "distribusi, jatah line, pembagian", [["f", "spSwitchTab", "bagi"]]],
-  ["produksi-loading-keluar", "/p/produksi.html", "Produksi \u203A Loading \u203A Potongan Keluar", "keluar ke klien, lepas potongan", [["f", "spSwitchTab", "keluar"]]],
+  ["produksi-loading-keluar", "/p/produksi.html", "Produksi \u203A Loading \u203A Bagi ke Line \u203A Potongan diambil klien", "potongan keluar, keluar ke klien, lepas potongan, klien ambil potongan, dijahit sendiri", [["f", "spSwitchTab", "bagi"], ["t", "pdBukaKlien_", ""]]],
   ["produksi-loading-siapkan", "/p/produksi.html", "Produksi \u203A Loading \u203A Siapkan Potongan", "tandai sudah disiapkan, batch loading", [["f", "spSwitchTab", "siapkan"]]],
   ["produksi-loading-spkrekap", "/p/produksi.html", "Produksi \u203A Loading \u203A SPK dan Rekap Line", "spk & rekap, cetak spk", [["f", "spSwitchTab", "spkrekap"]]],
   ["produksi-sewing-konfpot", "/p/produksi.html", "Produksi \u203A Sewing \u203A Terima Potongan", "konfirmasi potongan, serah terima, selisih", [["f", "spSwitchTab", "konfpot"]]],
@@ -7821,6 +7821,7 @@ function rjdCariDataTujuan_(o) {
     "po:invoice": [["t", "rjdCariBukaInvoice_", nomor, lain, bukti]],
     "po:kirim": [["t", "rjdCariBukaKirim_", nomor, nomor, "", bukti]],
     "po:jalan": [["t", "pdBukaPO_", id]],
+    "po:keluar": [["t", "pdBukaKlien_", id]],
     "po:cutting": [["t", "rjdCariBukaCutting_", id]],
     "po:sjbaru": [["f", "krPilihPO", id]],
     "po:biaya": [["t", "rjdCariBukaBiaya_", id], ["g", "#ks-biaya-rinci"]],
@@ -7829,7 +7830,7 @@ function rjdCariDataTujuan_(o) {
     "klien:kirim": [["t", "rjdCariBukaKirim_", lain, "", "", bukti]]
   }[kunci];
   var tab = t.langkah.filter(function (l) { return l[0] === "f"; }), langkah = tab.concat(pembuka || []);
-  if (!pembuka && tab.length === 1 && tab[0][1] === "spSwitchTab") langkah = [["f", "spPilihPO", id, tab[0][2]]];   // tab Produksi: order dipilih dan tabnya dibuka sekaligus
+  if ((!pembuka || kunci === "po:keluar") && tab.length === 1 && tab[0][1] === "spSwitchTab") langkah = [["f", "spPilihPO", id, tab[0][2]]].concat(pembuka || []);   // tab Produksi: order dipilih dan tabnya dibuka sekaligus (di belakang kartu "Potongan diambil klien" juga)
   return { id: t.id, path: t.path, label: b[0] ? (o.d === "klien" ? lain || nomor : nomor) + " › " + rjdCariNamaTempat_(b[5] || t.label.split(" › ").pop()) : nomor,
     langkah: langkah, url: url, baru: url.indexOf("/p/cetak.html") === 0, disini: kunci === "po:cutting", titip: { d: o.d, x: b[0], n: id, m: lain, b: bukti } };
 }

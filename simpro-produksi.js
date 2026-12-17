@@ -12,7 +12,7 @@
  * SAMBUNGAN KE simpro-spk.js, semuanya ber-typeof (tanpa berkas ini halamannya kembali ke bilah 13 fase):
  *   spRenderFase_ -> pdRenderTab_ | spRenderSub_ -> PD_TAB | spSwitchTabInti_ -> pdPanel_, pdBuka_ | pendaratan -> pdMendarat_
  *   daftar PO tiba -> pdKabarPO_ | pengajuan order tiba -> pdKabarAjuan_ | form mana pun menyimpan -> pdBasi_ | spMasukPanel_ -> PD_TAB
- * KE simpro-global.js: RJD_CARI_TUJUAN (tiga tab) dan RJD_CARI_TEMPAT "jalan" -> pdBukaPO_.
+ * KE simpro-global.js: RJD_CARI_TUJUAN (tiga tab), RJD_CARI_TEMPAT "jalan" -> pdBukaPO_, dan "Potongan diambil klien" -> pdBukaKlien_.
  *
  * DIMUAT SEBELUM simpro-spk.js: pernyataan tingkat atas di sini tidak boleh membaca apa pun milik berkas itu, dan pdRenderTab_, pdPanel_,
  * pdBuka_ dipanggil sekali dari spInitDuaTingkat_ DI TENGAH evaluasi spk -- sebelum PD_S.siap ketiganya tidak menembak server.
@@ -643,11 +643,12 @@ function pdJalan_(po) {
     ? pdLangkah_(potong >= order || (R.d && keluar >= potong) ? "su" : "ja", "Potong", '<b>' + pdN_(potong) + '</b> dari ' + pdN_(order) + ' pcs', potong < order && !(R.d && keluar >= potong) ? pdKb_(pdN_(order - potong) + " pcs belum dipotong", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting")) + ulang : ulang)
     : pdLangkah_("be", "Potong", keluar > 0 ? "tidak ada catatan potong" : "belum ada catatan potong", (keluar > 0 ? "" : pdKb_(pdN_(order) + " pcs dipesan", "", pdKbTombol_("Catat hasil potong", "ke", ke("cutting"), "cutting"))) + ulang)));
 
-  const sisa = potong - keluar;
-  h.push(pdTungguLangkah_("Bagi ke line", R, po, "rantai") || pdTungguLangkah_("Bagi ke line", K, po, "kuantitas") || (potong <= 0 && keluar <= 0 ? pdLangkah_("be", "Bagi ke line", "belum mulai")
+  // 17 Des 2026: yang diambil klien dikurangkan dan disebut sendiri. Sampai gs @532 server tidak mengirim angkanya, jadi potongan itu terbaca "belum dibagi ke line".
+  const tahuKlien = !!(R.d && R.d.keluarKlien !== undefined), klien = tahuKlien ? num(R.d.keluarKlien) : 0, sisa = potong - keluar - klien, ambil = klien > 0 ? pdKb_(pdN_(klien) + " pcs diambil klien", "tidak lewat line") : "";
+  h.push(pdTungguLangkah_("Bagi ke line", R, po, "rantai") || pdTungguLangkah_("Bagi ke line", K, po, "kuantitas") || (potong <= 0 && keluar <= 0 && klien <= 0 ? pdLangkah_("be", "Bagi ke line", "belum mulai")
     : pdLangkah_(sisa > 0 ? "ja" : "su", "Bagi ke line", '<b>' + pdN_(keluar) + '</b> dari ' + pdN_(potong) + ' pcs',
-      sisa > 0 ? pdKb_(pdN_(sisa) + " pcs belum dibagi ke line", "termasuk yang keluar tanpa lewat line, kalau ada", pdKbTombol_("Bagi", "ke", ke("bagi"), "bagi"))
-        : sisa < 0 ? pdKb_('<span class="pd-kun">' + pdN_(-sisa) + ' pcs lebih banyak dibagi daripada dipotong</span>', "periksa catatan potong atau pembagiannya") : "")));
+      (sisa > 0 ? pdKb_(pdN_(sisa) + " pcs belum dibagi ke line", tahuKlien ? "" : "termasuk yang keluar tanpa lewat line, kalau ada", pdKbTombol_("Bagi", "ke", ke("bagi"), "bagi"))
+        : sisa < 0 ? pdKb_('<span class="pd-kun">' + pdN_(-sisa) + ' pcs lebih banyak ' + (klien > 0 ? "dibagi dan diambil" : "dibagi") + ' daripada dipotong</span>', "periksa catatan potong atau pembagiannya") : "") + ambil)));
 
   const line = ((R.d && R.d.daftar) || []).filter(function (x) { return num(x.keluar) > 0 || num(x.setor) > 0 || num(x.setorMenunggu) > 0; }), menunggu = num(t.setorMenunggu), setor = num(t.setor) + menunggu;
   const jahitBeres = line.length > 0 && line.every(function (x) { return num(x.diLine) <= 0; });
@@ -706,9 +707,11 @@ function pdGambarOrder_() {
  * SP_FASE_PETA lewat spNamaSub_ (simpro-spk.js), satu sumber dengan jejak, deret subtab, dan label kotak Cari (RJD_CARI_TUJUAN).
  *   catat   form, urut kerja. Yang bukan bagian pemakai dilipat di "Bagian lain": boleh dibuka, tidak bisa mengisi.
  *   lihat   laporan dan daftar; tab yang baru lahir di peta dan belum disebut di sini ikut tampil di ujungnya.
- *   jarang  belum pernah ada catatannya sejak ada (pola, sampel, approval, pbeli, terima), hampir tidak pernah (keluar: 2 catatan), atau sudah ikut form
+ *   jarang  belum pernah ada catatannya sejak ada (pola, sampel, approval, pbeli, terima), atau sudah ikut form
  *           lain (qcpot di Hasil Potong, qcjahit di Setoran) -- diukur 17 Des 2026. BTJ juga masih kosong, tapi menunya baru lahir 15 Des 2026.
  *           Akun yang formnya HANYA ada di sini (bagian sampel) mendapatkannya di depan: lihat pdGambarMenu_.
+ *   ikut    sudah jadi tombol di kartu lain, jadi tidak ditampilkan: Potongan Keluar = "Diambil klien" di kartu Bagi ke Line (17 Des 2026; baru 2 catatan
+ *           sejak ada). Kalau kartunya gagal dimuat, menunya muncul lagi di "jarang" dan membuka form lamanya.
  */
 const PD_MENU = {
   catat: [["ordermasuk", "proofing pengajuan dan klien baru"], ["marker", "susunan size dan panjang marker"], ["gelar", "lapis dan kain yang terpakai"], ["cutting", "jumlah jadi dan cacat potong"],
@@ -718,8 +721,11 @@ const PD_MENU = {
     ["stok", "lolos QC, belum dikirim"], ["terkirim", "barang yang sudah dikirim"], ["detailorder", "warna dan size satu order"], ["orderan", "yang tidak ada lagi di tab Order"], ["spkrekap", "cetak SPK, pekerjaan tiap line"],
     ["gudang", "sisa bahan di gudang"], ["mrp", "bahan yang kurang untuk order"], ["sop", "panduan kerja tiap bagian"]],
   data: [["mwarna"], ["msize"], ["mkain"]],
-  jarang: [["pola", "pecah pola dan lamanya"], ["sampel", "pembuatan sampel dan lamanya"], ["approval", "persetujuan sampel oleh klien"], ["keluar", "potongan yang keluar ke klien"], ["qcpot"], ["qcjahit"], ["pbeli"], ["terima"]]
+  jarang: [["pola", "pecah pola dan lamanya"], ["sampel", "pembuatan sampel dan lamanya"], ["approval", "persetujuan sampel oleh klien"], ["qcpot"], ["qcjahit"], ["pbeli"], ["terima"]],
+  ikut: [["keluar", "potongan yang keluar ke klien"]]
 };
+/** Kartu "Potongan diambil klien" (simpro-bagi-line.js) ada atau tidak; tanpa itu yang dipakai form lamanya. */
+function pdKlien_() { return typeof FP_PO === "object" && typeof FP_PO.keluar === "function"; }
 function pdLencana_(tab) {
   return PD_KERJA.filter(function (j) { return j.tab === tab && (j.bag !== "Order" || pdBisaOrder_()) && pdData_(j.sumber).jam; }).reduce(function (n, j) { return n + pdBarisJ_(j).length; }, 0);
 }
@@ -729,7 +735,7 @@ function pdIsiMenu_(g) {
   SP_FASE_PETA.forEach(function (f) { f[2].forEach(function (s) { peta[s[0]] = [spNamaSub_(s), f[1]]; }); });
   Object.keys(PD_MENU).forEach(function (x) { PD_MENU[x].forEach(function (m) { kenal[m[0]] = true; }); });
   const baru = g === "lihat" ? Object.keys(peta).filter(function (t) { return !kenal[t]; }).map(function (t) { return [t, peta[t][1]]; }) : [];
-  return PD_MENU[g].concat(baru).filter(function (m) { return peta[m[0]] && spTabBoleh_(m[0]); })
+  return PD_MENU[g].concat(baru, g === "jarang" && !pdKlien_() ? PD_MENU.ikut : []).filter(function (m) { return peta[m[0]] && spTabBoleh_(m[0]); })
     .map(function (m) { return { t: m[0], n: peta[m[0]][0], k: m[1] || "", b: pdBoleh_(m[0]), j: pdLencana_(m[0]) }; });
 }
 function pdMenuTombol_(x, kls, isi, kunci) {
@@ -1305,6 +1311,14 @@ function pdBukaPO_(id) {
   if (!PD_S.siap || window.SP_TAB !== "pdorder") return false;
   const p = pdPO_(id); if (!p) return window.SP_PO_SEGAR_SELESAI ? "Order " + pdT_(id) + " tidak ada di daftar order." : false;
   PD_AKSI.order(pdT_(p.idPurchaseOrder)); return true;
+}
+/** Dari kotak Cari ("Potongan diambil klien") sesudah tab Bagi ke Line dibuka. Tanpa nomor order: pilih ordernya dulu. Jawabannya sama dengan pdBukaPO_. */
+function pdBukaKlien_(id) {
+  if (!PD_S.siap) return false;
+  if (!id) { if (pdKlien_()) pdMlBuka_({ j: "pilih", tab: "keluar", nama: "Potongan diambil klien", tahap: "Loading", cari: "" }); else spSwitchTab("keluar"); return true; }
+  const p = pdPO_(id); if (!p) return window.SP_PO_SEGAR_SELESAI ? "Order " + pdT_(id) + " tidak ada di daftar order." : false;
+  if (pdKlien_()) FP_PO.keluar(pdT_(p.idPurchaseOrder)); else spPilihPO(pdT_(p.idPurchaseOrder), "keluar");
+  return true;
 }
 /** Daftar PO tiba, diperbarui, atau gagal: nama, klien, dan jumlah order ikut disegarkan. */
 function pdKabarPO_() { setTimeout(function () { if (!PD_S.siap) return; pdSegarkan_(); pdMlSegar_("daftarPO"); }, 0); }   // lepas dari rantai pemanggilnya, sama

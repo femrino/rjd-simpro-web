@@ -295,7 +295,7 @@ const SOP_FASE = [
   },
   {
     id: "loading", nama: "Loading", warna: "#C2410C",
-    tab: "Bagi ke Line \u00b7 Potongan Keluar \u00b7 Siapkan Potongan \u00b7 SPK dan Rekap Line",
+    tab: "Bagi ke Line \u00b7 Siapkan Potongan \u00b7 SPK dan Rekap Line",
     siapa: "Kepala produksi/PPIC (membagi) \u00b7 Tim loading (menyiapkan)",
     inti: "MENGELOLA pool. Dua pintu keluar: ke line untuk dijahit, atau ke klien " +
       "untuk tidak kembali.",
@@ -309,11 +309,11 @@ const SOP_FASE = [
       ["Menandai \u201csudah disiapkan\u201d tidak wajib",
        "Kepala line tetap bisa konfirmasi terima walau penandaan terlewat. Yang " +
        "hilang cuma jejak waktunya, bukan barangnya."],
-      ["Potongan Keluar dicatat SEBELUM barang dibawa",
+      ["Potongan yang diambil klien dicatat SEBELUM dibawa",
        "Kalau terlambat, ada jendela di mana sistem masih menawarkan barang yang " +
        "sudah pergi \u2014 dan itu persis saat orang membaginya ke line."],
       ["Klien minta potongan yang sedang dipegang line?",
-       "Tarik dulu lewat pengembalian setoran, baru catat Potongan Keluar. Sistem " +
+       "Tarik dulu lewat pengembalian setoran, baru catat \u201cDiambil klien\u201d. Sistem " +
        "memang menolak: sisa hanya menghitung yang masih di gudang."]
     ],
     salah: [
@@ -392,10 +392,10 @@ const SOP_SKENARIO = [
     tanya: "Potongannya sudah ada di gudang, atau harus dipotong dulu?",
     baris: [
       ["Sudah ada, order berkurang",
-       "Loading \u203a Potongan Keluar \u203a <b>Set lengkap</b>",
+       "Loading \u203a Bagi ke Line \u203a Diambil klien \u203a <b>Set lengkap</b>",
        "Pool turun, kain tetap. Surat jalan terbit otomatis."],
       ["Sudah ada, panelnya saja, order berkurang",
-       "Loading \u203a Potongan Keluar \u203a <b>Panel saja</b>",
+       "Loading \u203a Bagi ke Line \u203a Diambil klien \u203a <b>Panel saja</b>",
        "Pool turun sebanyak SET yang panelnya diambil \u2014 dihitung dalam pcs baju, " +
        "bukan lembar panel. Set itu tidak bisa jadi baju lagi."],
       ["Harus dipotong dulu",
@@ -404,7 +404,7 @@ const SOP_SKENARIO = [
        "dari baris gelarannya."],
       ["Sudah ada, tapi RJD akan mengganti panelnya",
        "Cutting \u203a Gelaran \u203a mode <b>Panel klien</b> untuk kain penggantinya",
-       "JANGAN catat Potongan Keluar. Netto-nya identik: kain naik, jumlah baju tetap. " +
+       "JANGAN catat \u201cDiambil klien\u201d. Netto-nya identik: kain naik, jumlah baju tetap. " +
        "Kalau dicatat dua-duanya, pool berkurang untuk barang yang akhirnya tetap ada."]
     ]
   },
@@ -528,7 +528,7 @@ const SOP_SKENARIO = [
        "Cek berturut-turut: dibagi \u2192 disetor \u2192 lolos QC \u2192 terkirim",
        "Titik pertama yang angkanya turun adalah tempat selisihnya lahir."],
       ["Ada potongan yang keluar ke klien",
-       "Cek Loading \u203a Potongan Keluar",
+       "Cek \u201cSudah dibagi\u201d di Loading \u203a Bagi ke Line",
        "Qty yang keluar memang mengurangi yang bisa dikirim \u2014 itu bukan selisih, " +
        "itu kesepakatan."]
     ]
@@ -594,7 +594,7 @@ function sopBaganPotonganHtml_() {
       '<text x="322" y="52" text-anchor="middle" font-size="9.5" fill="#5F6B7A">dijahit, kembali jadi baju</text>' +
 
       '<rect x="232" y="97" width="180" height="56" rx="10" fill="#fff" stroke="#8A2A2A" stroke-width="1.5"/>' +
-      '<text x="322" y="119" text-anchor="middle" font-size="12" font-weight="700" fill="#8A2A2A">Potongan Keluar</text>' +
+      '<text x="322" y="119" text-anchor="middle" font-size="12" font-weight="700" fill="#8A2A2A">Diambil klien</text>' +
       '<text x="322" y="137" text-anchor="middle" font-size="9.5" fill="#5F6B7A">ke klien, tidak kembali</text>' +
 
       '<rect x="232" y="182" width="180" height="56" rx="10" fill="#FAF7F2" stroke="#C9C2B4" ' +

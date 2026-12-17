@@ -4,6 +4,19 @@
    Pasangan simpro-bagi-line.js; hanya dimuat di /p/produksi.html, sesudah simpro-form-produksi.css. Yang sudah ada di sana dipakai apa adanya
    (.fp-wr, .fp-brs, .fp-uk, .fp-tks, .fp-sel3, .fp-tot, .pd-seg); di sini hanya bagian milik kartu ini. Semuanya di dalam #pd-ml. */
 
+/* ---------- potongan yang diambil klien (17 Des 2026) ---------- */
+
+.kl-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kl-at > .bl-info { margin: 0; }
+.kl-at > .pd-btn { flex: none; }
+.kl-brg > .bl-brg:first-child { border-top: 0; }
+.kl-brg .bl-brgh > span { flex: none; font-size: 13px; color: var(--pd-lunak); }
+.kl-brg .bl-brgh > span > b { font-weight: 600; color: var(--pd-navy); }
+.kl-ket { margin: 6px 0 0; font-size: 13px; line-height: 19px; }
+.kl-dua { display: grid; gap: 12px; }
+@media (max-width: 480px) { .kl-brs { flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; } .kl-brs > span:first-child { flex: 1 1 calc(100% - 78px); } .kl-brs > .bl-akh { display: contents; } .kl-brs > .bl-akh > .pd-num { font-size: 15px; } }   /* keterangannya panjang: tautannya turun ke baris kedua, jumlahnya tetap sekolom dengan baris lain */
+@media (min-width: 1000px) { .kl-dua { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* ---------- memilih line ---------- */
 
 .bl-info b { color: var(--pd-navy); }

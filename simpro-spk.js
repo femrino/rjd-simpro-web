@@ -1720,7 +1720,9 @@ function spRenderSub_() {
   // subtab fase dan spTabBoleh_ cuma dipakai di baris display di bawah --
   // artinya tombol yang "tidak boleh" tetap dilahirkan. Itu benar selama
   // tidak ada tab yang harus disembunyikan; sekarang ada satu.
-  w.innerHTML = f[2].filter(function (s) { return spTabBoleh_(s[0]); }).map(function (s) {
+  // 17 Des 2026: Potongan Keluar sudah jadi tombol "Diambil klien" di kartu Bagi ke Line, jadi tidak ditawarkan dua kali. Tabnya tetap di peta: hak, jejak,
+  // dan form lamanya masih dipakai kalau kartu itu gagal dimuat.
+  w.innerHTML = f[2].filter(function (s) { return spTabBoleh_(s[0]) && !(s[0] === "keluar" && window.SP_TAB !== "keluar" && typeof pdKlien_ === "function" && pdKlien_()); }).map(function (s) {
     // v156: tab yang tidak boleh diisi tetap DILAHIRKAN, cuma diberi gembok.
     // Penandanya di ikon, bukan warna pudar: tab pudar terbaca "rusak" atau
     // "belum siap", padahal isinya benar-benar bisa dibaca.
@@ -2127,7 +2129,7 @@ const SP_PANDUAN = {
     ]
   },
   keluar: {
-    judul: "Cara mencatat Potongan Keluar",
+    judul: "Cara mencatat potongan yang diambil klien",
     isi: [
       ["Hanya untuk potongan yang SUDAH ADA di gudang",
        "Kalau panelnya harus dipotong dulu, itu bukan di sini — pakai mode " +
