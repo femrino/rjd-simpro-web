@@ -611,7 +611,7 @@ function fpQMaster_() {
   if (FP_QC.master || FP_QC.jalan) return;
   FP_QC.jalan = true; FP_QC.galat = "";
   pdBaca_("getMasterQC", {}).then(function (d) { FP_QC.master = d; }, function (e) { FP_QC.galat = spPesanGalat_(e, "Daftar jenis cacat"); })
-    .then(function () { FP_QC.jalan = false; const m = PD_ML; if (m && (m.j === "periksa" || m.j === "tahan" || (m.j === "setor" && m.ada && !m.sibuk))) pdMlGambar_(false, true); });   // "setor": pertanyaan QC Jahit di kartu setoran
+    .then(function () { FP_QC.jalan = false; const m = PD_ML; if (m && (m.j === "periksa" || m.j === "tahan" || (!m.sibuk && ((m.j === "setor" && m.ada) || (m.j === "potong" && m.jwb))))) pdMlGambar_(false, true); });   // "setor": pertanyaan QC Jahit di kartu setoran; "potong": cacat di kartu hasil potong
 }
 function fpQJenis_() { const p = FP_QC.master && FP_QC.master.jenisCacatPerTahap; return ((p && p.Finishing) || []).filter(function (j) { return !/^lain(nya)?$/i.test(pdT_(j)); }); }   // "Lainnya" milik kartu ini, dan menanyakan apa
 function fpQBatas_() { const b = Number(FP_QC.master && FP_QC.master.batasToleransiDefect); return b > 0 ? b : 0.1; }
@@ -1440,7 +1440,7 @@ document.addEventListener("close", function (ev) {
  * QC Jahit, dan Ringkasan QC di panel yang sama). Packing: daftarnya di atas form lama, yang tetap dipakai untuk koreksi, packing susulan, surat
  * jalan, dan penerimaan. */
 
-const FP_PANEL = { qc: ["fp-qc", "periksa"], kemas: ["fp-kemas", "packing"] };   // subtab -> [id wadah daftarnya, sumber datanya]; simpro-bagi-line.js menambah "bagi"
+const FP_PANEL = { qc: ["fp-qc", "periksa"], kemas: ["fp-kemas", "packing"] };   // subtab -> [id wadah daftarnya, sumber datanya, id form lamanya, tulisan selama memuat, tulisan kalau kosong]; tiga yang terakhir untuk "cutting" (simpro-hasil-potong.js). simpro-bagi-line.js menambah "bagi"
 const FP_PANEL_JENIS = { qc: ["periksa", "tahan"], kemas: ["draf", "packing"], bagi: ["bagi"] };   // subtab -> jenis pekerjaan yang didaftar
 function fpPanelEl_(t, isi) {
   let b = document.getElementById(FP_PANEL[t][0]);
@@ -1450,7 +1450,7 @@ function fpPanelEl_(t, isi) {
 /** Dipanggil pdBuka_ untuk semua subtab, sesudah panelnya tampak -> true kalau form lamanya tidak perlu dimuat. */
 function fpBuka_(t, lama) {
   const mk = typeof mkTabBuka_ === "function" ? mkTabBuka_(t) : undefined; if (mk !== undefined) return mk;   // tab Marker dan Gelaran: simpro-marker.js
-  const qc = /^qc/.test(t), isi = document.getElementById(qc ? "qc-isi" : t === "bagi" ? "sp-form" : "sp-kms-isi");
+  const qc = /^qc/.test(t), isi = document.getElementById(qc ? "qc-isi" : t === "bagi" ? "sp-form" : (FP_PANEL[t] && FP_PANEL[t][2]) || "sp-kms-isi");
   if (!isi || (!qc && !FP_PANEL[t])) return false;
   const b = fpPanelEl_(qc ? "qc" : t, isi);
   if (qc) { b.classList.toggle("hidden", t !== "qc"); isi.classList.toggle("hidden", t === "qc"); if (t !== "qc") return false; }
@@ -1460,11 +1460,11 @@ function fpBuka_(t, lama) {
 function fpGambarPanel_(t) {
   const el = FP_PANEL[t] ? document.getElementById(FP_PANEL[t][0]) : null; if (!el) return;
   const s = FP_PANEL[t][1], D = pdData_(s), L = pdLebar_(), po = pdT_(window.SP_PO_AKTIF), kartu = function (judul, ket, isi) { return '<div class="pd-kartu pd-lg"><div class="pd-kj"><h2>' + judul + '</h2><span>' + ket + '</span></div>' + isi + '</div>'; };
-  if (!PD_S.siap || !D.jam) return void pdTulis_(el, '<div class="pd-kartu">' + (D.galat ? pdUlangHtml_(D.galat, "ulang", s) : spMuatHtml_(t === "qc" ? "Memuat setoran..." : t === "bagi" ? "Memuat potongan yang belum dibagi..." : "Memuat yang siap dipacking...")) + '</div>');
+  if (!PD_S.siap || !D.jam) return void pdTulis_(el, '<div class="pd-kartu">' + (D.galat ? pdUlangHtml_(D.galat, "ulang", s) : spMuatHtml_(FP_PANEL[t][3] || (t === "qc" ? "Memuat setoran..." : t === "bagi" ? "Memuat potongan yang belum dibagi..." : "Memuat yang siap dipacking..."))) + '</div>');
   const isi = function (j, a, ket) { const x = { j: j, D: D, a: a }; return kartu(ket, pdN_(pdJml_(a)) + " pcs", L ? pdTabelJenis_(x) : pdIsiJenis_(x)); };
   pdTulis_(el, FP_PANEL_JENIS[t].map(function (k) {
     const j = pdJ_(k), a = pdBarisJ_(j).sort(pdUrut_), ini = a.filter(function (x) { return x.po === po; }), lain = a.filter(function (x) { return x.po !== po; }), p = k === "periksa";
-    if (t !== "qc") return po ? (ini.length ? isi(j, ini, j.n) : "") : a.length ? isi(j, a, j.n) : k === "packing" ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", "Semua yang lolos QC sudah dipacking.")) : k === "bagi" ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", "Semua potongan yang sudah dicatat sudah dibagi ke line.")) : "";   // order terpilih: form lamanya tepat di bawah, jadi order lain tidak ikut disebut
+    if (t !== "qc") return po ? (ini.length ? isi(j, ini, j.n) : "") : a.length ? isi(j, a, j.n) : k === "packing" ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", "Semua yang lolos QC sudah dipacking.")) : k === "bagi" ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", "Semua potongan yang sudah dicatat sudah dibagi ke line.")) : k === s && FP_PANEL[t][4] ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", FP_PANEL[t][4]) + pdTanpaGelaran_(j)) : "";   // order terpilih: form lamanya tepat di bawah, jadi order lain tidak ikut disebut
     if (!a.length) return p ? kartu(j.n, "", pdKosong_("Tidak ada yang menunggu", "Semua setoran yang sudah diterima finishing sudah diperiksa.")) : "";
     if (!po) return isi(j, a, j.n);
     return (ini.length ? isi(j, ini, p ? "Order yang dipilih" : j.n) : p ? kartu("Order yang dipilih", "", pdKosong_("Tidak ada yang menunggu diperiksa", pdE_(po), pdTombol_("Lihat sebabnya", "fpPeriksaPO", po))) : "") + (lain.length ? isi(j, lain, p ? "Order lain" : j.n + ", order lain") : "");

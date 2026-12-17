@@ -1,0 +1,33 @@
+/* ============================================================
+   CATAT HASIL POTONG (17 Des 2026)
+   ============================================================
+   Pasangan simpro-hasil-potong.js; hanya dimuat di /p/produksi.html, sesudah simpro-form-produksi.css. Yang sudah ada di sana dipakai apa adanya
+   (.fp-wr, .fp-brs, .fp-uk, .fp-chp, .fp-sel3, .fp-tot, .pd-seg, .pd-ssz); di sini hanya bagian milik kartu ini. Semuanya di dalam #pd-ml. */
+
+.hs-atas { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.hs-atas > b { flex: none; font: 800 30px/34px Archivo, sans-serif; color: var(--pd-navy); }
+.hs-atas > div > b { display: block; font-size: 14.5px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.hs-atas + .fp-brs { border-top-color: var(--pd-garis); }
+.hs-uk u { display: inline-block; margin-right: 10px; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pd-ml .hs-uk b { font-size: inherit; line-height: inherit; font-weight: 600; color: var(--pd-navy); }
+.hs-atas .hs-uk { display: block; }
+.hs-ket { margin: -4px 2px 0; font-size: 13px; line-height: 19px; color: var(--pd-lunak); overflow-wrap: anywhere; }
+.hs-ket.pd-kun { color: var(--pd-kuning); }
+#pd-ml :is(.hs-ket, .hs-ktr) .fp-tt { display: inline; min-height: 0; margin: 0; }
+.hs-knp button { min-height: 46px; }
+.hs-ujw { margin-top: 8px; }
+.hs-ak { display: flex; flex: none; gap: 14px; }
+.hs-ktk { margin: -4px 0 0; font-size: 13px; line-height: 19px; color: #4B5463; }
+.hs-brt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; font-size: 13px; line-height: 19px; color: var(--pd-lunak); }
+#pd-ml .fp-sel3.hs-dua { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hs-dw { display: grid; gap: 14px; }
+.hs-bsr { font: 800 20px/24px Archivo, sans-serif; color: var(--pd-navy); }
+.hs-rnc { display: block; line-height: 16px; font-weight: 600; color: var(--pd-kuning); }
+.hs-rnc:empty { display: none; }
+#pd-ml .fp-kaki > .pd-btn:disabled { border-color: #CFD5DF; background: #E8ECF2; color: #626B7A; opacity: 1; }
+
+@media (max-width: 359px) { .hs-ak { gap: 10px; } .hs-atas { gap: 10px; } .hs-atas > b { font-size: 26px; } }
+@media (min-width: 1000px) {
+  #pd-ml.pd-lb2 .hs-dw { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #pd-ml.hs-md.pd-lb2 :is(#hs-tny > .pd-seg) { max-width: 350px; }
+}

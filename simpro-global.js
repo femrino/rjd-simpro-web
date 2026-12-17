@@ -6433,7 +6433,7 @@ const RJD_LP_TAHAP = [
   ["tagih", "Ditagih", "invoice"]
 ];
 /** Temuan -> baris tahap yang diberi tanda di tabel per size. */
-const RJD_LP_TAHAP_TEMUAN = { dibagiLebih: "dibagi", potongTakTercatat: "dibagi", catatanPotongBeda: "hasilPotong", diTangan: "setor", setorLebih: "setor",
+const RJD_LP_TAHAP_TEMUAN = { dibagiLebih: "dibagi", potongTakTercatat: "dibagi", catatanPotongBeda: "hasilPotong", cacatPotong: "hasilPotong", diTangan: "setor", setorLebih: "setor",
   belumQC: "lolos", lolosLebih: "lolos", belumKirim: "kirim", kirimLebih: "kirim", tagihLebih: "tagih",
   packingLebih: "packing", belumTerima: "terima", belumTerimaLama: "terima" };   // 4C
 const RJD_LP_TINDAK = {
@@ -6823,7 +6823,7 @@ var RJD_CARI_TUJUAN = [
   ["produksi-sampel-tab", "/p/produksi.html", "Produksi \u203A Sampel \u203A Sampel", "contoh, sample, durasi sampel", [["f", "spSwitchTab", "sampel"]]],
   ["produksi-sampel-approval", "/p/produksi.html", "Produksi \u203A Sampel \u203A Approval", "persetujuan sampel, acc klien", [["f", "spSwitchTab", "approval"]]],
   ["produksi-cutting-gelar", "/p/produksi.html", "Produksi \u203A Cutting \u203A Gelaran", "gelar kain, lapis, roll kain, re-cut, panel klien, rekap kain", [["f", "spSwitchTab", "gelar"]]],
-  ["produksi-cutting-tab", "/p/produksi.html", "Produksi \u203A Cutting \u203A Hasil Potong", "overcut, catat hasil potong, hasil cutting", [["f", "spSwitchTab", "cutting"]]],
+  ["produksi-cutting-tab", "/p/produksi.html", "Produksi \u203A Cutting \u203A Hasil Potong", "overcut, catat hasil potong, hasil cutting, potong ulang yang cacat", [["f", "spSwitchTab", "cutting"]]],
   ["produksi-cutting-qcpot", "/p/produksi.html", "Produksi \u203A Cutting \u203A QC Potong", "cacat potong, inspeksi potong", [["f", "spSwitchTab", "qcpot"]]],
   ["produksi-loading-bagi", "/p/produksi.html", "Produksi \u203A Loading \u203A Bagi ke Line", "distribusi, jatah line, pembagian", [["f", "spSwitchTab", "bagi"]]],
   ["produksi-loading-keluar", "/p/produksi.html", "Produksi \u203A Loading \u203A Potongan Keluar", "keluar ke klien, lepas potongan", [["f", "spSwitchTab", "keluar"]]],

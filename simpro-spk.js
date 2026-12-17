@@ -872,7 +872,7 @@ function spBukaTautan_() {
   const t = spTautanAwal_(); if (!t) return false;
   window.SP_TAUTAN_DIPAKAI = true;
   const p = t.po ? spTautanCari_(t.po) : null;
-  if (p) { spPilihPO(p.idPurchaseOrder, t.tab); return true; }   // satu kali muat tab, langsung dengan PO-nya
+  if (p) { spPilihPO(p.idPurchaseOrder, t.tab); if (typeof hsTautan_ === "function") hsTautan_(p.idPurchaseOrder); return true; }   // satu kali muat tab, langsung dengan PO-nya; hsTautan_: kartu hasil potongnya sekalian terbuka
   spSwitchTab(t.tab);
   if (t.po) { window.SP_TAUTAN_PO = t.po; spTautanPO_(); }
   return true;
@@ -882,7 +882,7 @@ function spTautanPO_() {
   if (typeof pdKabarPO_ === "function") pdKabarPO_();   // 16 Des 2026: daftar PO tiba, diperbarui, atau gagal -- tab Pekerjaan dan Order ikut
   const po = window.SP_TAUTAN_PO; if (!po) return;
   const p = spTautanCari_(po);
-  if (p) { window.SP_TAUTAN_PO = ""; spPilihPO(p.idPurchaseOrder); return; }
+  if (p) { window.SP_TAUTAN_PO = ""; spPilihPO(p.idPurchaseOrder); if (typeof hsTautan_ === "function") hsTautan_(p.idPurchaseOrder); return; }
   if (!window.SP_PO_SEGAR_SELESAI) return;   // masih memuat / baru snapshot: tunggu data segar
   window.SP_TAUTAN_PO = "";
   // Gagal: SEBAB dari server tetap disebut (pesan ini menimpa kotak tempat sebab itu baru saja ditulis spMuatDaftarPO).
@@ -2029,6 +2029,9 @@ const SP_PANDUAN = {
   cutting: {
     judul: "Cara mencatat Hasil Cutting",
     isi: [
+      ["Lebih cepat lewat kartu Catat hasil potong",
+       "Buka dari daftar di atas atau dari tab Pekerjaan. Jumlahnya sudah terisi dari Cutting per roll, " +
+       "tinggal menyebut yang beda. Form di bawah ini hanya cadangan. Jangan diisi dua kali."],
       ["Isi jumlah yang BENAR-BENAR dipotong",
        "Boleh lebih dari qty order (kain cadangan) -- itu wajar dan tidak diblokir."],
       ["Potong bertahap? Catat tiap kali",
@@ -2232,6 +2235,9 @@ const SP_PANDUAN = {
   qcpot: {
     judul: "Cara mengisi QC Potong",
     isi: [
+      ["Sekarang ikut kartu Catat hasil potong",
+       "Waktu mencatat hasil potong, sebut saja yang cacat: QC Potong-nya tercatat sendiri. " +
+       "Form ini hanya untuk cacat yang ketahuan sesudahnya. Jangan diisi dua kali."],
       ["Catat sebelum potongan dibagi ke line",
        "Cacat yang ketahuan sesudah dibagi jauh lebih mahal: sudah tercampur " +
        "dan sudah jalan."],
