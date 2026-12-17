@@ -229,7 +229,7 @@ function loRenderLaporan(){
         : '<span id="lo-tunai-galat">Buku kas tidak terbaca (' + loEsc(bahan.galat) + ') -- kolom pendapatan tunai kosong, bukan nol.</span>') +
     '</div>' +
     (tTanpaBlok > 0 ? '<div class="lo-catatan" id="lo-tanpa-blok" style="background:#FCF3E3;color:#8A5D1F;margin-top:10px">&#9888; ' + loFormatRupiahPenuh(tTanpaBlok) +
-      ' uang masuk di buku kas ' + tahun + ' memakai kategori yang belum punya kode akun 4xx/8xx -- belum masuk ke kolom mana pun di tabel ini. Lengkapi kolom Kode Akun di SD Kategori Kas.</div>' : '');
+      ' uang masuk di buku kas ' + tahun + ' memakai kategori yang belum punya kode akun 4xx/8xx -- belum masuk ke kolom mana pun di tabel ini. Pilih akun bukunya di <a href="/p/master.html">Data Master</a>, bagian Kategori kas.</div>' : '');
 
   const html =
     '<div class="lo-print-header">' +

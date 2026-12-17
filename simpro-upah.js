@@ -882,7 +882,7 @@ function upGjAkun_() { return (document.getElementById("up-gj-akun") || {}).valu
 function upGjBayar(tanggal, cara) {
   if (!UP_GJ) return;
   const tunai = cara === "tunai", akun = upGjAkun_(), akunTunai = String(((UP_GJ.bayar || {}).akunTunai) || "");
-  if (tunai && !akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas).", true); return; }
+  if (tunai && !akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu rekening kas tunai di Data Master).", true); return; }
   if (!tunai && !akun) { upGjPesan_("Pilih akun kas dulu.", true); return; }
   const kotak = Array.prototype.filter.call(document.querySelectorAll("#up-gajian input.up-gj-konfirmasi"), function (c) { return c.dataset.tanggal === tanggal; })[0];
   const isian = { periode: UP_GJ.periode, tanggal: tanggal, akun: akun };
@@ -919,7 +919,7 @@ function upGjBayarSemua() {
   const by = UP_GJ.bayar || {}, akun = upGjAkun_(), r = upGjRingkasSemua_(by, akun);
   if (!r.kelompok.length) return;
   if (r.adaBank && !akun) { upGjPesan_("Pilih akun kas dulu.", true); return; }
-  if (r.adaTunai && !r.akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas).", true); return; }
+  if (r.adaTunai && !r.akunTunai) { upGjPesan_("Akun kas tunai belum bisa ditentukan (tidak ada, atau lebih dari satu rekening kas tunai di Data Master).", true); return; }
   // tanggal yang sudah punya kas gaji tanpa slip: SEMUA kotak konfirmasinya harus dicentang -- kalau tidak, layar menolak di sini
   const kotak = Array.prototype.slice.call(document.querySelectorAll("#up-gajian input.up-gj-konfirmasi"));
   const belum = kotak.filter(function (c) { return !c.checked; }).map(function (c) { return c.dataset.tanggal; });
@@ -1211,7 +1211,7 @@ function upGjRender_() {
   // ---- 1. Impor
   let awasImpor = "";
   if (!im.padananAda) awasImpor += '<div class="up-waspada" id="up-gj-padanan-awas"><b>Sheet SD Padanan Nama Gaji belum ada</b> -- impor ditolak server. Jalankan <b>siapkanPadananNamaGaji()</b> (berkas gaji-hcm.js) dari editor Apps Script; di sana subkon seperti Ratnawati dikecualikan.</div>';
-  if ((im.padananGalat || []).length) awasImpor += '<div class="up-waspada" id="up-gj-padanan-galat"><b>SD Padanan Nama Gaji bermasalah</b> -- impor ditolak: ' + upEsc_(im.padananGalat.join("; ")) + '</div>';
+  if ((im.padananGalat || []).length) awasImpor += '<div class="up-waspada" id="up-gj-padanan-galat"><b>Ejaan nama di Data Master bermasalah</b> -- impor ditolak: ' + upEsc_(im.padananGalat.join("; ")) + '</div>';
   if ((im.namaGanda || []).length) awasImpor += '<div class="up-waspada up-waspada-lembut" id="up-gj-ganda"><b>' + im.namaGanda.length + ' nama muncul dua kali</b> di periode ini (tidak ditolak -- periksa apakah memang dua orang): ' +
     im.namaGanda.map(function (g) { return upEsc_(g.kunci) + ' (' + upEsc_((g.baris || []).join(" | ")) + ')'; }).join("; ") + '</div>';
   // v450 (butuh gs >= @484): Buku Kasbon menandai potongan HCM yang melebihi sisa kasbon / beda dari usulan. Impor TIDAK ditolak
@@ -1293,7 +1293,7 @@ function upGjRender_() {
   // v454 (gs >= @486): slip TUNAI (Keterangan HCM persis Tunai/Cash) & keterangan yang hanya mirip
   const slipTunai = (by.slip || []).filter(function (o) { return o.status === "siap" && o.cara === "tunai"; });
   const infoTunai = slipTunai.length ? '<div class="up-waspada up-waspada-lembut" id="up-gj-tunai-info"><b>' + slipTunai.length + ' slip TUNAI</b> (Keterangan HCM "Tunai" / "Cash") -- keluar dari kas tunai' + (akunTunai ? ' <b>' + upEsc_(akunTunai) + '</b>' : '') + ', bukan dari bank.' +
-    (akunTunai ? '' : ' <b>Akun kas tunai belum bisa ditentukan</b> (tidak ada, atau lebih dari satu akun berjenis Tunai di SD Akun Kas) -- kelompok tunai belum bisa dibayar.') +
+    (akunTunai ? '' : ' <b>Akun kas tunai belum bisa ditentukan</b> (tidak ada, atau lebih dari satu rekening kas tunai di Data Master) -- kelompok tunai belum bisa dibayar.') +
     upGjDaftarOrangHtml_(slipTunai, "release", "up-gj-tunai-daftar") + '</div>' : '';
   const miripTunai = by.tunaiMirip || [];
   const awasMiripTunai = miripTunai.length ? '<div class="up-waspada" id="up-gj-mirip-tunai"><b>' + miripTunai.length + ' baris HCM berketerangan MIRIP "Tunai" tapi tidak persis</b> -- diperlakukan DITRANSFER (keluar dari bank): ' +
@@ -1478,7 +1478,7 @@ function upKgNomHtml_(D, kunci) {
   }).join("") + '</div>' : '<p class="up-info" id="up-kg-nom-kosong">Belum ada nominasi untuk periode ini.</p>';
   let bawah;
   if (pn) bawah = '<p class="up-info" id="up-kg-nom-beku">Periode ini sudah ditetapkan: nominasinya <b>beku</b> dan sudah ada di dalam angka Tambahan. Mengubahnya = batalkan penetapan dulu.</p>';
-  else if (!(Number(nm.plafon) > 0)) bawah = '<p class="up-info" id="up-kg-nom-mati">Plafon nominasi periode ini Rp 0 -- nominasi tidak bisa dicatat (parameter <span class="up-rek">nominasiPersenMaks</span> di SD Parameter Gaji).</p>';
+  else if (!(Number(nm.plafon) > 0)) bawah = '<p class="up-info" id="up-kg-nom-mati">Plafon nominasi periode ini Rp 0 -- nominasi tidak bisa dicatat (<b>Batas nominasi</b> di <a href="/p/master.html">Data Master</a>, bagian Aturan gaji).</p>';
   else bawah = '<div class="up-slip-bilah" id="up-kg-nom-bilah"><button id="up-kg-nom-buka" class="up-btn up-btn-kecil" type="button" onclick="upKgNomCatat()"' + kunci + '>' +
     (UP_KG_SIBUK ? 'Mengirim...' : 'Catat nominasi') + '</button></div>';   // formnya kartu melayang (upKgNomCatat)
   const basi = UP_KG_BASI ? '<div class="up-waspada" id="up-kg-basi"><b>Nominasi berubah -- angka Tambahan di tabel BELUM memuatnya.</b> Tetapkan dikunci sampai dihitung ulang (bisa sampai satu menit; catat dulu semua nominasinya, baru hitung ulang sekali). ' +
@@ -1559,16 +1559,16 @@ function upKgRender_() {
   // ---- peringatan: galat, hari sepi, libur ramai, catatan
   let awas = "";
   if ((D.galat || []).length) awas += '<div class="up-waspada" id="up-kg-galat"><b>' + D.galat.length + ' galat data</b> -- Tetapkan ditolak sampai ini dibetulkan:<ul>' + D.galat.map(function (g) { return '<li>' + upEsc_(g) + '</li>'; }).join("") + '</ul></div>';
-  if ((D.hariDiragukan || []).length) awas += '<div class="up-waspada" id="up-kg-diragukan"><b>' + D.hariDiragukan.length + ' hari kerja sepi</b> -- nyatakan tiap tanggal di sheet <b>SD Kalender Kerja</b> sebagai <b>Libur</b> (tidak dihitung absen) atau <b>Kerja</b> (yang tidak datang dihitung absen), lalu Muat ulang:<ul>' +
+  if ((D.hariDiragukan || []).length) awas += '<div class="up-waspada" id="up-kg-diragukan"><b>' + D.hariDiragukan.length + ' hari kerja sepi</b> -- nyatakan tiap tanggal di <a href="/p/master.html">Data Master</a>, bagian <b>Kalender kerja</b>, sebagai <b>Libur</b> (tidak dihitung absen) atau <b>Hari kerja</b> (yang tidak datang dihitung absen), lalu Muat ulang:<ul>' +
     D.hariDiragukan.map(function (h) { return '<li data-tanggal="' + upEsc_(h.tanggal) + '"><b>' + upEsc_(h.tanggal) + '</b> <span>' + angka(h.hadir) + ' hadir, biasanya ' + angka(h.median) + '</span></li>'; }).join("") + '</ul></div>';
   if ((D.hariLiburRamai || []).length) awas += '<div class="up-waspada up-waspada-lembut" id="up-kg-libur-ramai"><b>' + D.hariLiburRamai.length + ' hari libur yang ramai</b> (tidak menahan penetapan): ' +
-    D.hariLiburRamai.map(function (h) { return upEsc_(h.tanggal) + ' (' + angka(h.hadir) + ' hadir)'; }).join(", ") + '. Kalau itu hari kerja, nyatakan <b>Kerja</b> di SD Kalender Kerja.</div>';
+    D.hariLiburRamai.map(function (h) { return upEsc_(h.tanggal) + ' (' + angka(h.hadir) + ' hadir)'; }).join(", ") + '. Kalau itu hari kerja, nyatakan <b>Hari kerja</b> di <a href="/p/master.html">Data Master</a>, bagian Kalender kerja.</div>';
   (D.peringatan || []).forEach(function (t) { awas += '<div class="up-waspada up-waspada-lembut up-kg-peringatan">' + upEsc_(t) + '</div>'; });
   const catatan = [];
   if (D.tanpaAbsensi) catatan.push(D.tanpaAbsensi + ' baris tanpa absensi (hanya masa kerja & bonus tim yang bisa dihitung)');
   if ((D.dikecualikan || []).length) catatan.push('dikecualikan (bukan karyawan): ' + D.dikecualikan.map(upEsc_).join(", "));
   if (D.belumDihitung) catatan.push(D.belumDihitung + ' baris HCM periode ini masih kosong');
-  if (D.berketentuan) catatan.push(D.berketentuan + ' baris memakai ketentuan khusus (SD Ketentuan Gaji Karyawan)');
+  if (D.berketentuan) catatan.push(D.berketentuan + ' baris memakai ketentuan khusus (Data Master, bagian Ketentuan per orang)');
   const infoCatatan = catatan.length ? '<p class="up-info" id="up-kg-catatan">' + catatan.join(' &#183; ') + '.</p>' : '';
 
   // ---- ringkas
@@ -1630,10 +1630,9 @@ function upKgRender_() {
 
   // ---- parameter
   const P = D.parameter || {}, S = D.sumberParameter || {};
-  const param = Object.keys(P).length ? '<details class="up-kg-param" id="up-kg-param"><summary>Angka yang dipakai (' + (D.parameterDariSheet ? D.parameterDariSheet + ' dari sheet SD Parameter Gaji' : 'semuanya bawaan') + ')</summary>' +
+  const param = Object.keys(P).length ? '<details class="up-kg-param" id="up-kg-param"><summary>Angka yang dipakai (' + (D.parameterDariSheet ? D.parameterDariSheet + ' diatur di Data Master' : 'semuanya bawaan') + ')</summary>' +
     '<div class="up-kg-param-isi">' + Object.keys(P).map(function (k) { return '<span><span class="up-rek">' + upEsc_(k) + '</span> <b>' + upEsc_(typeof P[k] === "number" ? angka(P[k]) : P[k]) + '</b>' + (S[k] && S[k] !== "bawaan" ? ' <span class="up-sub">' + upEsc_(S[k]) + '</span>' : '') + '</span>'; }).join("") + '</div>' +
-    '<p class="up-info">Mengubah angka: tambah baris ber-Berlaku Sejak di sheet <b>SD Parameter Gaji</b>. Jadwal atau grade satu orang: <b>SD Ketentuan Gaji Karyawan</b>. Hari libur: <b>SD Kalender Kerja</b>. ' +
-    'Ketiga sheet dibuat sekali lewat <b>siapkanKomponenGaji()</b> (berkas komponen-gaji.js) dari editor Apps Script.</p></details>' : '';
+    '<p class="up-info">Angka, hari libur, dan ketentuan satu orang diubah di <a href="/p/master.html">Data Master</a>, kelompok Gaji.</p></details>' : '';
 
   el.innerHTML = '<div class="up-kartu">' + judul + '<div class="up-slip-bilah">' + pilihPeriode + '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-kg-muat-ulang" onclick="upKgMuat(\'' + upGjJs_(D.periode) + '\')"' + kunci + '>Muat ulang</button>' + rentang + '</div>' +
     pesan + status + daftarRentang + awas + ringkas + infoCatatan + upKgNomHtml_(D, kunci) + tombol + tabel + param + '</div>';

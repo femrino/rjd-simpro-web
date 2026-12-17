@@ -2426,7 +2426,7 @@ function ksRenderJurnal_() {
   const belum = (j.belumTerpetakan || []);
   const htmlBelum = belum.length ? '<div class="ks-jt-awas" id="ks-jt-belum"><b>' + belum.length + ' kunci belum terpetakan -- masuk akun 999:</b><ul>' +
     belum.map(function (b) { return '<li><span class="ks-mono">' + ksEsc_(b.kunci) + '</span> -- ' + b.baris + ' baris, Rp ' + ksRp(b.jumlah) + '</li>'; }).join("") +
-    '</ul>Isi kolom <b>Akun Buku</b> di SD Akun Kas / SD Kategori Kas; riwayatnya ikut terbetulkan.</div>' : '';
+    '</ul>Pilih akun bukunya di <a href="/p/master.html">Data Master</a>, kelompok Kas; riwayatnya ikut terbetulkan.</div>' : '';
 
   // --- 2. predikat GL == buku pembantu ---
   const baris = [];
