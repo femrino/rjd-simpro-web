@@ -319,7 +319,24 @@ body.pd-ada-bilah .sp-keatas { display: none; }
 #pd-kabar { position: fixed; z-index: 70; left: 50%; bottom: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 10px; background: var(--pd-navy); color: #fff; font-size: 13px; text-align: center; box-shadow: 0 8px 24px rgba(15, 22, 35, .3); }
 #pd-kabar:empty { display: none; }
 
+/* ---------- tab Order: pilihan Berjalan, Pengajuan, Selesai, Batal (22 Des 2026) ----------
+   Bergaya pilihan Portal Klien, sama dengan .hb-pil di dalam satu order. #sp-panel-pdorder: aturan luas tombol panel di simpro-spk.css. */
+.pd-dpil { display: flex; gap: 6px; padding: 12px 14px 6px; }
+#sp-panel-pdorder .pd-dpil button { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 6px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; }
+#sp-panel-pdorder .pd-dpil button[aria-pressed="true"] { padding-top: 2px; border-bottom: 3px solid var(--pd-bata); background: var(--pd-krim2); }
+.pd-dpil .pd-num { font-weight: 500; color: var(--pd-lunak); }
+.pd-dket { margin: 0; padding: 4px 14px 10px; font-size: 13px; line-height: 19px; color: var(--pd-lunak); }
+.pd-tg { display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 19px; white-space: nowrap; }
+.pd-tg-rv { background: #FCF3E3; color: #8A5D1F; }
+.pd-tg-kb { background: #E6ECF5; color: #1F3A66; }
+.pd-tg-tl { background: #FBEAE5; color: #8F2C22; }
+.pd-tg-ok { background: #E6F2EA; color: #1F5E37; }
+.pd-saran { margin-top: 12px; padding: 8px 11px; border-radius: 9px; background: #E6F2EA; font-size: 13px; line-height: 19px; color: #1F5E37; }
+.pd-saran.pd-saran-rv { background: #FCF3E3; color: #8A5D1F; }
+@media (max-width: 370px) { .pd-dpil { gap: 4px; padding-left: 10px; padding-right: 10px; } #sp-panel-pdorder .pd-dpil button { padding: 0 3px; font-size: 12.5px; } }
+
 @media (hover: hover) {
+  #sp-panel-pdorder .pd-dpil button:not([aria-pressed="true"]):hover { border-color: var(--pd-navy); background: #EEF1F6; }
   :is(.pd-panel, #pd-ml, .fp-md, #fp-foto) .pd-btn:not(.pd-ut):not(:disabled):hover, #pd-alat .pd-pil:hover, .pd-mc:hover, .pd-sisi button:not([aria-pressed="true"]):hover, .pd-kisi button:not([aria-pressed="true"]):hover, .pd-seg button:not([aria-pressed="true"]):hover { border-color: var(--pd-navy); background: #EEF1F6; }
   button.pd-r:not(.pd-buka):hover, button.pd-j:not(.pd-pilih):hover, .pd-lagi:hover, .pd-mi:hover, .pd-lp:hover, label.pd-cek:not(.pd-su):hover { background: #F8F6F1; }
   .pd-ml-kn button:hover { background: #F1F3F7; }

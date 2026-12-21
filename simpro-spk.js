@@ -2539,6 +2539,7 @@ function spMasukPanel_(kartuBaru) {
   }
 }
 function spSwitchTab(tab) {
+  if (typeof pdAlihDaftar_ === "function" && pdAlihDaftar_(tab)) return;   // 22 Des 2026: Orderan Masuk dan Order selesai dan batal jadi pilihan di tab Order
   if (typeof hbAlih_ === "function" && hbAlih_(tab)) return;   // 21 Des 2026: empat tab per order dibuka di tab Order, dari mana pun dipanggil
   const lama_ = window.SP_TAB, paksa_ = SP_MASUK_PAKSA, k_ = document.getElementById("sp-kartu-po"), kSembunyi_ = !!k_ && k_.classList.contains("hidden"); SP_MASUK_PAKSA = false;
   spSwitchTabInti_(tab);

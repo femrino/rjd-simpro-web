@@ -6823,11 +6823,11 @@ var RJD_CARI_TUJUAN = [
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
   ["produksi-kerja", "/p/produksi.html", "Produksi \u203A Pekerjaan", "antrean, menunggu dikerjakan, tugas, belum dikerjakan", [["f", "spSwitchTab", "pdkerja"]]],
-  ["produksi-order", "/p/produksi.html", "Produksi \u203A Order", "perjalanan order, progres PO, sampai mana", [["f", "spSwitchTab", "pdorder"]]],
+  ["produksi-order", "/p/produksi.html", "Produksi \u203A Order", "perjalanan order, progres PO, sampai mana, order berjalan, orderan berjalan, daftar po, pilih po, po", [["f", "spSwitchTab", "pdorder"]]],
   ["produksi-menu", "/p/produksi.html", "Produksi \u203A Semua menu", "semua fase, semua subtab", [["f", "spSwitchTab", "pdmenu"]]],
   ["produksi-sop-tab", "/p/produksi.html", "Produksi \u203A SOP", "panduan kerja, alur, aturan tahap, skenario", [["f", "spSwitchTab", "sop"]]],
-  ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Masuk", "order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
-  ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Orderan \u203A Order selesai dan batal", "order selesai, order batal, order dibatalkan, po selesai, orderan berjalan, daftar po, pilih po, po", [["f", "spSwitchTab", "orderan"]]],
+  ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Order \u203A Pengajuan", "orderan masuk, order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
+  ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Order \u203A Selesai", "order selesai, order batal, order dibatalkan, po selesai, orderan selesai dan batal, arsip order, order lama", [["f", "spSwitchTab", "orderan"]]],
   ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Order \u203A Rincian", "detail order, spk, rincian po, size, warna, artikel, po, foto model, size chart, catatan jahit", [["f", "spSwitchTab", "detailorder"]]],
   ["produksi-polamarker-pola", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Pola", "pecah pola, durasi pola, layout marker", [["f", "spSwitchTab", "pola"]]],
   ["produksi-polamarker-marker", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Marker", "panjang marker, kode marker, susunan size, plt", [["f", "spSwitchTab", "marker"]]],
@@ -6990,7 +6990,7 @@ var RJD_CARI_SIAP = {
  * dibuka dengan KLIK BIASA -- tanpa ini daftar itu hanya berisi yang dibuka lewat kotak Cari, dan judulnya berbohong.
  */
 var RJD_CARI_KINI = {
-  "/p/produksi.html":      function () { return ["spSwitchTab", typeof hbTabKini_ === "function" ? hbTabKini_() : window.SP_TAB]; },   // Rincian, Kiriman, Laporan = tombol di dalam order (simpro-halaman-baca.js)
+  "/p/produksi.html":      function () { return ["spSwitchTab", typeof pdTabKini_ === "function" ? pdTabKini_() : typeof hbTabKini_ === "function" ? hbTabKini_() : window.SP_TAB]; },   // Rincian, Kiriman, Laporan = tombol di dalam order (simpro-halaman-baca.js)
   "/p/kas.html":           function () { return ["ksPilihTab", KS_TAB]; },
   "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
   "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
