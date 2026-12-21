@@ -36,10 +36,10 @@
 var RJD_SESI_HALAMAN = {
   "/p/produksi.html": "lantai", "/p/jadwal.html": "lantai", "/p/pengiriman.html": "lantai", "/p/cutting.html": "lantai", "/p/sop.html": "lantai", "/p/mesin.html": "lantai",
   "/p/kas.html": "kantor", "/p/invoice.html": "kantor", "/p/dashboard.html": "kantor", "/p/kalkulator-harga.html": "kantor",
-  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor", "/p/master.html": "kantor"
+  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor", "/p/master.html": "kantor", "/p/subkon.html": "kantor"
 };
 // /p/cetak.html: kelas menurut jenis dokumennya -- invoice/proforma/konfirmasi order memanggil aksi keuangan (getInvoiceCetak dst.)
-var RJD_SESI_CETAK_KANTOR = { invoice: 1, proforma: 1, konfirmasiorder: 1 };
+var RJD_SESI_CETAK_KANTOR = { invoice: 1, proforma: 1, konfirmasiorder: 1, notasubkon: 1 };   // nota-subkon: halamannya sendiri juga kantor
 var RJD_SESI_EXP_JAUH = 4102444800;   // 1 Jan 2100: bagi pembaca halaman "belum kedaluwarsa"; umur sebenarnya dijaga server
 function rjdSesiKelas_() {
   try {
@@ -3212,6 +3212,7 @@ var RJD_AREA_HALAMAN = {
   // halamannya dijaga satpam berarea produksi, jadi peran tanpa produksi (finance) tidak ditawari tautan yang pasti menolaknya.
   "/p/cutting.html":       "produksi",
   "/p/mesin.html":         "produksi",   // 17 Des 2026: disisipkan ke menu template dengan cara yang sama
+  "/p/subkon.html":   "keuangan",   // 21 Des 2026: nota pembayaran subkon; memuat tarif dan nilai bayar
   "/p/master.html":        "keuangan",   // 17 Des 2026: Data Master; kontak dan pembayaran klien dibuka owner, admin, dan finance
   // v172: Upah Borongan BELUM DIPUBLIKASIKAN ke tim. Sistem tarifnya masih
   // disetel (Master Operator belum dibuat, CT masih terangkat oleh magang),
@@ -3275,7 +3276,7 @@ var RJD_AREA_HALAMAN = {
 var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/mesin.html", "Mesin"]]],
-  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/upah.html", "Upah Borongan"], ["/p/laporan-omset.html", "Laporan SPT"]]],
+  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah Borongan"], ["/p/laporan-omset.html", "Laporan SPT"]]],
   ["Lainnya", [["/p/master.html", "Data Master"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 var RJD_MENU_PERAN = { full: "Owner", admin: "Admin", finance: "Finance", produksi: "Staf produksi" };
@@ -3292,6 +3293,7 @@ var RJD_MENU_IKON = {
   "/p/mesin.html": '<path d="M3 20h18M5 17h14v-6.5h-8V14H8V6.5A1.5 1.5 0 0 1 9.5 5H17a2 2 0 0 1 2 2v10M5 17v3M19 17v3M8 14v3"/><path d="M14 8.2h.01" stroke-width="2.6"/>',
   "/p/invoice.html": '<path d="M5 3v18l2.4-1.5L9.7 21l2.3-1.5L14.3 21l2.3-1.5L19 21V3l-2.4 1.5L14.3 3 12 4.5 9.7 3 7.4 4.5zM9 9.5h6M9 13.5h6"/>',
   "/p/kas.html": '<path d="M19 7V5a1.5 1.5 0 0 0-1.5-1.5H5.5a2 2 0 0 0 0 4H19a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H5.5a2 2 0 0 1-2-2v-13"/><path d="M16.5 14h.01" stroke-width="3"/>',
+  "/p/subkon.html": '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h4"/>',
   "/p/upah.html": '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.7"/><path d="M6 10v4M18 10v4"/>',
   "/p/laporan-omset.html": '<path d="M4 3.5v17h16.5M8.5 16v-4M12.8 16V8M17 16v-6"/>',
   "/p/kalkulator-harga.html": '<rect x="5" y="2.8" width="14" height="18.5" rx="2"/><path d="M8.5 7h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.4"/>',
@@ -3386,7 +3388,7 @@ function rjdRapikanMenu_() {
       var n = Array.prototype.filter.call(k.querySelectorAll("a"), function (a) { return a.style.display !== "none"; }).length;
       k.style.display = n ? "" : "none"; jumlah += n;
     });
-    panel.classList.toggle("rjd-menu-sedikit", jumlah < 10);
+    panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);   // finance 10 halaman sejak Nota Subkon
     rjdMenuAkun_(panel);
   });
 }
@@ -3677,6 +3679,8 @@ var RJD_JAGA_HALAMAN = {
   "/p/mesin.html":        "produksi",
   // 17 Des 2026: Data Master (staf, line, klien). Siapa boleh mengubah apa ditegakkan server per data (dmHak_ di data-master.js); daftar staf hanya owner.
   "/p/master.html":       "keuangan",
+  // 21 Des 2026: nota pembayaran subkon. Siapa boleh membuat, membayar, dan menyetujui ditegakkan server (nsHak_ di nota-subkon.js).
+  "/p/subkon.html":  "keuangan",
   // v245: SOP Lantai Produksi. Dokumen internal (alur, aturan tahap, skenario)
   // -- nol rupiah, semua staf internal boleh baca, seperti jadwal. Halaman ini
   // sudah memanggil rjdJagaHalaman sejak awal tapi tidak pernah didaftarkan,
@@ -6811,6 +6815,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
+  ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
   ["hal-omset", "/p/laporan-omset.html", "Laporan SPT", "omset, pajak, pph, spt tahunan", []],
   ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
   ["hal-upah", "/p/upah.html", "Upah Borongan", "gaji, gajian, slip, penggajian, payroll", []],

@@ -1,0 +1,43 @@
+/* ============================================================
+   SIMPRO -- simpro-nota-subkon.css (21 Des 2026)
+   Tambahan gaya halaman Nota Subkon (simpro-nota-subkon.js), dimuat SESUDAH simpro-mesin.css (mn-) dan simpro-master.css (dm-): kerangka, kartu, isian, dan
+   baris daftarnya dari sana. Di sini hanya kelas nk-; semuanya dikurung .nk-app, jadi tidak menyentuh kepala halaman dan menu.
+   ============================================================ */
+.nk-app .nk-tab { margin: 4px 0 2px; } .nk-app .nk-tab span { margin-left: 3px; font-weight: 500; opacity: .75; }
+.nk-app .mn-kj span b { font: 800 16px/22px Archivo, sans-serif; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+/* ---------- setoran yang dicentang ---------- */
+.nk-app .nk-kr { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 11px 14px; border-top: 1px solid var(--tipis); cursor: pointer; }
+.nk-app .nk-kr input { grid-row: 1 / span 2; align-self: center; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); }
+.nk-app .nk-kr:has(input:checked) { background: var(--biru); } .nk-app .nk-n { font-size: 14.5px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.nk-app .nk-p { text-align: right; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .nk-app .nk-p i { font-style: normal; font-size: 13.5px; }
+.nk-app .nk-k, .nk-app .nk-s { font-size: 13px; line-height: 19px; color: var(--lunak); } .nk-app .nk-s { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nk-app .nk-k em, .nk-app .mn-k em, .nk-app .nk-byr em { display: block; font-style: normal; font-weight: 600; color: var(--kuning); }
+.nk-app .nk-tahan { cursor: default; } .nk-app .nk-tahan input { opacity: .4; } .nk-app .nk-tahan .nk-n, .nk-app .nk-tahan .nk-p { color: #5A6270; }
+.nk-app .nk-awas { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid #E8CF9B; background: #FDF6E7; font-size: 13px; line-height: 19px; color: #6B4205; } .nk-app .nk-awas .mn-btn { flex: none; color: var(--navy); }
+.nk-app .nk-rtn { padding: 9px 14px 11px; border-top: 1px solid var(--tipis); background: #FBFAF6; font-size: 13px; line-height: 19px; color: var(--lunak); }
+.nk-app .nk-ket { font-size: 13px; line-height: 19px; color: var(--lunak); } .nk-app .nk-ket .mn-tt { margin: 0; min-height: 0; } .nk-app .nk-diam { cursor: default; grid-template-columns: minmax(0, 1fr) auto; }
+.nk-app .nk-bilah { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border: 1px solid var(--navy); border-radius: 14px; background: #fff; box-shadow: 0 10px 28px rgba(15, 22, 35, .22); }
+.nk-app .nk-bilah div { flex: 1; display: grid; } .nk-app .nk-bilah b { font: 800 17px/21px Archivo, sans-serif; white-space: nowrap; } .nk-app .nk-bilah span { font-size: 12.5px; line-height: 17px; color: var(--lunak); } .nk-app .nk-bilah .mn-btn { flex: none; min-height: 42px; }
+
+/* ---------- keadaan ---------- */
+.nk-app .nk-cap { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; line-height: 19px; white-space: nowrap; }
+.nk-app .nk-kuning { background: #FBEBCB; color: #6B4205; } .nk-app .nk-biru { background: #E4EAF4; color: #22314D; } .nk-app .nk-hijau { background: #DFF0E6; color: #1D5637; } .nk-app .nk-abu { background: #EFEBE2; color: #4B5463; }
+.nk-app .mn-r .mn-s small { display: block; font-size: 12.5px; line-height: 18px; } .nk-app .mn-r .mn-s { line-height: 21px; }
+.nk-app .nk-cips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; } .nk-app .nk-cips::-webkit-scrollbar { display: none; } .nk-app .nk-cips .dm-cip { flex: none; background: #fff; } .nk-app .nk-cips .dm-cip[aria-pressed=true] { border-color: var(--navy); background: var(--navy); color: #fff; }
+
+/* ---------- kartu ---------- */
+.nk-app .nk-atas { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .nk-app .nk-atas a { color: var(--navy); text-decoration: none; }
+.nk-app .nk-po { border: 1px solid var(--garis); border-radius: 11px; overflow: hidden; } .nk-app .nk-pj { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.nk-app .nk-po .nk-pj { padding: 8px 12px; background: #F6F3EC; font-size: 13.5px; line-height: 19px; font-weight: 600; font-variant-numeric: tabular-nums; } .nk-app .nk-pj b { font-weight: 600; overflow-wrap: anywhere; } .nk-app .nk-po .nk-pj span { flex: none; }
+.nk-app .nk-po p { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--tipis); font-size: 14px; line-height: 19px; font-variant-numeric: tabular-nums; } .nk-app .nk-po small { display: block; font-size: 12.5px; line-height: 17px; } .nk-app .nk-ptg { color: var(--merah); } .nk-app .nk-ptg small { color: inherit; }
+.nk-app .nk-kor { display: grid; gap: 10px; padding: 10px 12px 12px; border: 1px solid #E8CF9B; border-radius: 11px; background: #FDF9F0; font-size: 13.5px; } .nk-app .nk-kiri { justify-self: start; align-self: flex-start; margin: -4px 0; }
+.nk-app .nk-tot { margin: 0; } .nk-app .nk-tot div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; line-height: 20px; } .nk-app .nk-tot dt { color: #4B5463; } .nk-app .nk-tot dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nk-app .nk-tot .nk-akhir { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--navy); font-weight: 700; } .nk-app .nk-tot .nk-akhir dt { color: var(--navy); } .nk-app .nk-tot .nk-akhir dd { font: 800 17px/21px Archivo, sans-serif; }
+.nk-app .nk-info { padding: 9px 12px; border: 1px solid #E8CF9B; border-radius: 10px; background: #FDF6E7; font-size: 13.5px; line-height: 19px; color: #6B4205; }
+.nk-app .dm-rw p.nk-byr { grid-template-columns: 56px minmax(0, 1fr); } .nk-app .nk-byr small { display: block; font-size: 12.5px; line-height: 17px; } .nk-app .nk-byr .mn-tt { min-height: 28px; margin: 0; } .nk-app .nk-oleh { color: var(--lunak); }
+.nk-app .nk-foto { position: relative; width: 100%; min-height: 42px; border-style: dashed; cursor: pointer; } .nk-app .nk-foto input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+@media (min-width: 1000px) {
+  .nk-app .nk-tb td { overflow-wrap: anywhere; } .nk-app .nk-tb .dm-ang { text-align: right; font-variant-numeric: tabular-nums; } .nk-app .nk-klik { cursor: pointer; } .nk-app .nk-tb tr:has(input:checked) td { background: var(--biru); } .nk-app .nk-tahan td { color: var(--lunak); }
+  .nk-app .nk-tb td small { white-space: normal; } .nk-app .nk-cips { margin: 0; padding: 0; } .nk-app .nk-bilah { align-self: flex-end; min-width: 460px; } .nk-app .mn-kartu > .mn-r { padding-left: 18px; padding-right: 16px; } .nk-app .nk-sub .nk-awas, .nk-app .nk-sub .nk-rtn { padding-left: 18px; padding-right: 16px; }
+}

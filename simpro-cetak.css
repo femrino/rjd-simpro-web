@@ -1095,3 +1095,18 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
   .sg-lembar.sg-satu .sg-slip:not(.sg-terpilih) { display: none; }
   .sg-terima { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- NOTA SUBKON (21 Des 2026): setengah A4 mendatar, jadi semuanya lebih rapat daripada dokumen lain ---------- */
+.ck-nsk { position: relative; }
+.ck-nsk .ck-dok-header { flex-direction: row; flex-wrap: nowrap; padding-bottom: 9px; margin-bottom: 9px; }
+.ck-nsk .ck-dok-title { text-align: right; } .ck-nsk .ck-dok-title h1 { font-size: 14.5px; white-space: nowrap; } .ck-nsk .ck-dok-brand { font-size: 17px; } .ck-nsk .ck-dok-brand-info { font-size: 10px; line-height: 1.45; margin-top: 3px; }
+.ck-nsk-atas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-bottom: 9px; font-size: 12px; line-height: 17px; }
+.ck-nsk .ck-sj-gulir { margin-bottom: 0; } .ck-nsk .ck-dok-tabel { margin-bottom: 8px; font-size: 11.5px; } .ck-nsk .ck-dok-tabel th { padding: 5px 7px; font-size: 9.5px; } .ck-nsk .ck-dok-tabel td { padding: 4px 7px; font-variant-numeric: tabular-nums; }
+.ck-nsk .ck-dok-tabel .kode { font-size: 10.5px; } .ck-nsk .ck-dok-tabel .po td { padding-top: 7px; font-weight: 700; } .ck-nsk .ck-dok-tabel .sub td { border-bottom: 1px solid var(--ink); font-weight: 700; } .ck-nsk .ck-dok-tabel .potong td { color: var(--thread); }
+.ck-nsk-bawah { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; font-size: 11px; line-height: 16px; } .ck-nsk-bawah > div:first-child { flex: 1; max-width: 330px; } .ck-nsk-bawah p { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 0; }
+.ck-nsk .ck-dok-ringkasan-box { max-width: 250px; } .ck-nsk .ck-dok-ringkasan-row { padding: 2px 0; font-size: 12px; } .ck-nsk .ck-dok-ringkasan-row.total { margin-top: 2px; padding-top: 5px; font-size: 14px; }
+.ck-nsk .ck-dok-ttd { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 28px; margin-top: 14px; } .ck-nsk .ck-dok-ttd .kolom { font-size: 11px; } .ck-nsk .ck-dok-ttd .garis { height: 38px; margin: 2px 0 4px; }
+.ck-nsk-cap { position: absolute; left: 52%; top: 16px; transform: translateX(-50%) rotate(-4deg); padding: 2px 12px; border: 2.5px solid var(--thread); border-radius: 6px; font: 800 16px/22px 'Archivo', sans-serif; letter-spacing: .06em; color: var(--thread); opacity: .8; white-space: nowrap; }
+.ck-nsk-cap.lunas { border-color: #2C6B3F; color: #2C6B3F; }
+@media (max-width: 600px) { .ck-nsk .ck-dok-header { flex-wrap: wrap; } .ck-nsk-cap { top: auto; bottom: 96px; } .ck-nsk-bawah { flex-direction: column; gap: 10px; } .ck-nsk .ck-dok-ringkasan-box, .ck-nsk-bawah > div:first-child { max-width: none; width: 100%; } }
+@media print { .ck-nsk-cap { top: 10px; bottom: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .ck-nsk-bawah, .ck-nsk .ck-dok-tabel tr { break-inside: avoid; } }

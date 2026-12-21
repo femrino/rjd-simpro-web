@@ -141,7 +141,9 @@ function ckFetchData(){
     // v422 (SPEC-PACKING 2B, butuh gs >= @450): dokumen packing -- ?id= = ID Packing, ?dok= list|labelplastik|labelkarung|slip|terima.
     "packing",
     // slip gaji (butuh gs >= @493): identitasnya ?periode= (+ &gajian= / &slip=), bukan ?id= -- lihat blok SLIP GAJI di akhir berkas.
-    "slipgaji"];
+    "slipgaji",
+    // nota pembayaran subkon (21 Des 2026, butuh gs >= @535): ?id= nomor NSK-... atau ID draf.
+    "notasubkon"];
   // "rekapline" identitasnya di ?line=, BUKAN ?id= -- dokumennya milik LINE,
   // bukan milik satu order. Jadi syarat CK_ID sengaja dilonggarkan khusus dia.
   const punyaIdentitas = CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
@@ -149,7 +151,7 @@ function ckFetchData(){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak" };
+  const CK_ACTION_MAP = { sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   if(CK_JENIS === "spk" && CK_SPK_BANYAK.length){ ckFetchSPKBanyak_(); return; }
   fetch(CK_API_URL, {
@@ -181,6 +183,7 @@ function ckFetchData(){
       else if(CK_JENIS === "laporanproduksi") ckRenderLaporanProduksi(data.data);
       else if(CK_JENIS === "packing") ckRenderPacking(data.data);
       else if(CK_JENIS === "slipgaji") ckRenderSlipGaji(data);   // rute ini menjawab medannya di tingkat atas, bukan di data.data
+      else if(CK_JENIS === "notasubkon") ckRenderNotaSubkon(data.nota);
       else { CK_SPK_DATA = data.data; ckRenderSPK(); }
     }catch(errRender){
       console.error("Gagal menggambar dokumen:", errRender);
@@ -1946,6 +1949,34 @@ function ckRenderSuratJalanUmum(d){
         '<div class="kolom">Diterima oleh,<div class="garis"></div><div class="nama-ttd">' + e(d.penerima) + '</div></div></div>' +
     '</div>';
   document.title = (d.batal ? "BATAL -- " : "") + "Surat Jalan " + d.idSuratJalan + " -- RJD Apparel";
+}
+
+/**
+ * NOTA SUBKON (21 Des 2026) -- kertas pembayaran ongkos jahit ke konveksi luar, setengah A4 mendatar (A5). Angkanya semua dari server, tidak dihitung lagi
+ * di sini. Tidak memuat nomor rekening siapa pun. Kolom Disetujui hanya kalau notanya memang perlu persetujuan.
+ */
+function ckRenderNotaSubkon(n){
+  const e = rjdEscapeHtml_, q = function(x){ return Number(x || 0).toLocaleString("id-ID"); }, t = function(x){ return x ? ckTglIndo_(x) : ""; }, order = function(x){ return e(String(x || "").replace("/", " ")); };
+  const urut = []; n.baris.forEach(function(b){ if(urut.indexOf(b.po) === -1) urut.push(b.po); });
+  const isi = urut.map(function(po){
+    const b = n.baris.filter(function(x){ return x.po === po; }), p = n.potongan.filter(function(x){ return x.po === po; }), jumlah = function(a, k){ return a.reduce(function(s, x){ return s + Number(x[k] || 0); }, 0); };
+    return '<tr class="po"><td colspan="7">' + order(po) + '</td></tr>' +
+      b.map(function(x){ return '<tr><td>' + t(x.tanggal) + '</td><td class="kode">' + e(x.id) + '</td><td>' + e(x.style || x.artikel) + '</td><td>' + e(x.warna) + '</td><td class="num">' + q(x.qty) + '</td><td class="num">' + q(x.tarif) + '</td><td class="num">' + q(x.jumlah) + '</td></tr>'; }).join("") +
+      p.map(function(x){ return '<tr class="potong"><td colspan="6">' + (x.alasan === "Uang muka" ? "Potong DP " + e(x.ref) : "Koreksi: " + e(x.keterangan)) + '</td><td class="num">-' + q(x.jumlah) + '</td></tr>'; }).join("") +
+      '<tr class="sub"><td colspan="4">Subtotal ' + order(po) + '</td><td class="num">' + q(jumlah(b, "qty")) + '</td><td></td><td class="num">' + q(jumlah(b, "jumlah") - jumlah(p, "jumlah")) + '</td></tr>';
+  }).join("");
+  const bayar = n.bayar.filter(function(x){ return x.status !== "Dibatalkan"; }), baris = function(a, b, k){ return '<div class="ck-dok-ringkasan-row' + (k ? " " + k : "") + '"><span>' + a + '</span><span>' + b + '</span></div>'; };
+  const cap = { "Draf": "DRAF", "Menunggu Persetujuan": "BELUM DISETUJUI", "Lunas": "LUNAS", "Batal": "BATAL" }[n.status];
+  const ttd = function(judul, nama){ return '<div class="kolom">' + judul + '<div class="garis"></div><div class="nama-ttd">' + (e(nama) || "&#160;") + '</div></div>'; };
+  document.getElementById("ck-isi").innerHTML = '<div class="ck-dok ck-nsk">' + ckHeaderHtml("NOTA PEMBAYARAN SUBKON", e(n.no || "Belum bernomor"), t(n.tanggal)) + (cap ? '<div class="ck-nsk-cap ' + (n.status === "Lunas" ? "lunas" : "") + '">' + cap + '</div>' : "") +
+    '<div class="ck-nsk-atas"><div>Kepada <b>' + e(n.nama) + '</b>' + [n.kepala, n.lokasi === n.nama ? "" : n.lokasi].filter(Boolean).map(function(x){ return ", " + e(x); }).join("") + '</div><div>Setoran ' + t(n.dari) + (n.sampai !== n.dari ? " sampai " + t(n.sampai) : "") + ', ' + q(n.pcs) + ' pcs</div></div>' +
+    '<div class="ck-sj-gulir ck-gulir-lepas"><table class="ck-dok-tabel"><thead><tr><th>Tgl setor</th><th>ID setoran</th><th>Style</th><th>Warna</th><th class="num">Qty</th><th class="num">Tarif</th><th class="num">Jumlah</th></tr></thead><tbody>' + isi + '</tbody></table></div>' +
+    '<div class="ck-nsk-bawah"><div>' + (bayar.length ? '<b>Pembayaran</b>' + bayar.map(function(x){ return '<p>' + t(x.tanggal) + ', ' + e(x.akun) + ', ' + e(x.id) + '<span>Rp ' + q(x.jumlah) + '</span></p>'; }).join("") : "") + (n.status === "Batal" ? '<p>Dibatalkan: ' + e(n.alasanBatal) + '</p>' : n.catatan ? '<p>' + e(n.catatan) + '</p>' : "") + '</div>' +
+      '<div class="ck-dok-ringkasan-box">' + (n.potong ? baris("Ongkos jahit", "Rp " + q(n.subtotal)) + baris("Potongan", "-Rp " + q(n.potong)) : "") + baris("Total", "Rp " + q(n.total), "total") + (n.dibayar && n.status !== "Lunas" ? baris("Sudah dibayar", "Rp " + q(n.dibayar)) + baris("Sisa", "Rp " + q(n.sisa), "outstanding") : "") + '</div></div>' +
+    '<div class="ck-dok-ttd">' + ttd("Dibuat,", n.dibuat) + (n.perlu ? ttd("Disetujui,", n.disetujui) : "") + ttd("Diterima,", n.kepala || n.nama) + '</div></div>';
+  let st = document.getElementById("ck-nsk-halaman"); if(!st){ st = document.createElement("style"); st.id = "ck-nsk-halaman"; document.head.appendChild(st); }   // @page polos, bukan halaman bernama: alasannya di ckLcfHalaman_
+  st.textContent = "@page { size: A5 landscape; margin: 8mm 9mm; }";
+  document.title = (n.status === "Batal" ? "BATAL " : "") + "Nota " + (n.no || "draf") + " " + n.nama;
 }
 
 /**

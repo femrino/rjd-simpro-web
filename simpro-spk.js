@@ -5228,6 +5228,7 @@ function spRenderTercatat_(jenis) {
       // `pembalikDari` dihitung SERVER (idSetoranDariPembalik_) supaya penandanya hanya punya satu
       // definisi; jangan menyalin regexnya ke sini.
       const pembalik = jenis === "distribusi" && !!k.pembalikDari;
+      const diNota = jenis === "setoran" && !!(k.notaSubkon && k.notaSubkon.status);   // server menolak membatalkan setoran yang sudah masuk nota
       const boleh = (typeof spBolehBatalRiwayat_ === "function")
         ? spBolehBatalRiwayat_(jenis, k) : true;
       const sz = spTercatatSize_(k);
@@ -5265,6 +5266,8 @@ function spRenderTercatat_(jenis) {
         '<td data-label="" class="sp-td-aksi">' +
           (dibatalkan
             ? '<span class="sp-riw-kunci">sudah dibatalkan</span>'
+            : diNota
+              ? spNotaSubkon_(k)
             : pembalik
               ? '<span class="sp-riw-kunci">cermin pengembalian &#8212; batalkan setorannya</span>'
               : terkunci
@@ -5273,10 +5276,22 @@ function spRenderTercatat_(jenis) {
                 ? '<button class="sp-btn-kecil sp-btn-bahaya" type="button" data-jenis="' + spEsc_(jenis) + '" data-i="' + i +
                   '" onclick="spBatalTercatat_(this.dataset.jenis, Number(this.dataset.i))">Batalkan</button>'
                 : '<span class="sp-riw-kunci">bukan bagianmu</span>') +
+          (!dibatalkan && !diNota && jenis === "setoran" ? spNotaSubkon_(k) : "") +
         '</td>' +
       '</tr>';
     }).join("") +
     '</tbody></table></div></div>';
+}
+
+/**
+ * 21 Des 2026 (butuh gs >= @535): setoran line subkon di Setoran Tercatat menunjukkan notanya, atau tombol membuatnya. Server mengirim notaSubkon hanya untuk line subkon
+ * dan hanya ke peran yang boleh melihat rupiah, jadi peran Produksi tidak melihat apa pun. Baris koreksi (-KOR) dan potongan yang dikembalikan tidak punya tombol sendiri.
+ */
+function spNotaSubkon_(k) {
+  const n = k.notaSubkon, id = String(k.idSetoran || ""); if (!n || k.jenisSetoran === "Dikembalikan" || /-KOR\d*$/.test(id) || !n.status && k.status !== "Diterima" && k.status !== "Ada Selisih") return "";
+  if (n.status === "Sudah dibayar") return '<span class="sp-riw-kunci">sudah dibayar sebelum ada nota</span>';
+  const teks = n.status ? (n.no || "Draf nota") + (n.no ? ", " + String(n.status).toLowerCase() : "") : "Buat nota";
+  return '<a class="sp-btn-kecil sp-nota-subkon" href="/p/subkon.html?setoran=' + encodeURIComponent(id) + '">' + spEsc_(teks) + '</a>';
 }
 
 function spBatalTercatat_(jenis, i) {
