@@ -3,7 +3,8 @@
  * ============================================================
  * Pilihan Femri dari empat pratinjau ("Pakai opsi D, lanjut bangun"):
  *   Pekerjaan   semua yang MENUNGGU dikerjakan, lintas order, dikelompokkan per jenis. Staf langsung melihat bagiannya sendiri.
- *   Order       satu order dari pola sampai kirim, dengan tombol di langkah yang sedang berjalan.
+ *   Order       satu order dari pola sampai kirim, dengan tombol di langkah yang sedang berjalan. Sejak 21 Des 2026 juga Rincian, Kiriman, dan Laporannya
+ *               (simpro-halaman-baca.js).
  *   Semua menu  ke-35 subtab lama, dibagi menurut keperluannya: Mencatat dan Melihat. Isinya tidak berubah, yang berubah cara membukanya.
  *
  * TIDAK ADA RUMUS ANGKA DI SINI. Tiap angka datang jadi dari rute yang dipakai subtab lamanya (tabel PD_SUMBER dan pdMuatPO_), dan tiap
@@ -487,10 +488,12 @@ function pdBuang_(s, ids) {
 function pdBasi_() {
   Object.keys(PD_D).forEach(function (s) { PD_D[s].basi = true; });
   Object.keys(PD_O).forEach(function (po) { PD_O[po].jam = 0; });
+  if (typeof hbBasi_ === "function") hbBasi_();
 }
 /** Sesudah menyimpan: antrean itu dan turunannya dibaca ulang, rincian order dianggap basi. */
 function pdSesudah_(sumber) {
   Object.keys(PD_O).forEach(function (po) { PD_O[po].jam = 0; });
+  if (typeof hbBasi_ === "function") hbBasi_();
   const tampak = pdJenis_().map(function (j) { return j.sumber; });
   sumber.forEach(function (s) { if (tampak.indexOf(s) !== -1) pdMuatSumber_(s, true); else pdData_(s).basi = true; });
   if (window.SP_TAB === "pdorder" && PD_S.order) pdMuatPO_(PD_S.order);
@@ -553,8 +556,13 @@ function pdGarisTahap_(p, telat) {
   const i = pdTahapKe_(p.tahap);
   return '<span class="pd-thp"><span>' + PD_TAHAP.map(function (t, k) { return '<i class="' + (k < i ? "pd-su" : k === i ? "pd-ki" + (telat ? " pd-la" : "") : "") + '"></i>'; }).join("") + '</span><span>' + (i === -1 ? "Belum mulai" : PD_TAHAP[i][1]) + '</span></span>';
 }
+/** "selesai" atau "dibatalkan" untuk order yang sudah tidak berjalan, "" untuk yang lain. Tanpa ini order lama terbaca "telat 40 hari". */
+function pdAkhir_(po) {
+  const ada = function (a) { return (a || []).some(function (p) { return pdT_(p.idPurchaseOrder) === pdT_(po); }); };
+  return ada(window.SP_DAFTAR_PO) ? "" : ada(window.SP_DAFTAR_PO_SELESAI) ? "selesai" : ada(window.SP_DAFTAR_PO_BATAL) ? "dibatalkan" : "";
+}
 function pdBarisOrder_(p, aktif, aksi) {
-  const n = pdNamaPO_(p), t = pdTarget_(p.deadlineIso), id = pdT_(p.idPurchaseOrder);
+  const n = pdNamaPO_(p), id = pdT_(p.idPurchaseOrder), akhir = aksi === "order" ? "" : pdAkhir_(id), t = akhir ? { t: akhir, w: "", h: null } : pdTarget_(p.deadlineIso);
   return '<button class="pd-r' + (aktif ? " pd-buka" : "") + '"' + (aktif ? ' aria-current="true"' : "") + ' data-pd="' + aksi + '" data-v="' + pdE_(id) + '" type="button"><span class="pd-nm">' + pdE_(n.nama) + '<i>' + pdE_(n.gaya) + '</i></span><span class="pd-pc1 pd-num">' + pdN_(p.jumlah) +
     ' <small>pcs</small></span>' + pdIkon_("kanan") + '<span class="pd-kt">' + pdE_(id) + ' &#183; ' + pdE_(p.namaKlien) + '</span><span class="pd-s ' + t.w + '">' + t.t + '</span>' + (aksi === "order" ? pdGarisTahap_(p, t.h !== null && t.h < 0) : "") + '</button>';
 }
@@ -592,6 +600,7 @@ const PD_RINCI = {
 };
 function pdBagianPO_(po, b) { const O = PD_O[po] = PD_O[po] || { jam: 0 }; return O[b] || (O[b] = { d: null, jalan: false, galat: "" }); }
 function pdMuatPO_(po, umurMs, hanya) {
+  if (!hanya && typeof hbMuatSisi_ === "function") hbMuatSisi_(po);   // Rincian, Kiriman, atau Laporan yang sedang terbuka; umur datanya sendiri
   const O = PD_O[po] = PD_O[po] || { jam: 0 };
   if (!hanya && O.jam && Date.now() - O.jam < (umurMs || PD_SEGAR_MS)) return;
   if (!hanya) O.jam = Date.now();
@@ -679,11 +688,12 @@ function pdJalan_(po) {
   return h.join("");
 }
 function pdSatuOrder_(po, balik) {
-  const p = pdPO_(po) || { idPurchaseOrder: po }, n = pdNamaPO_(p, po), t = pdTarget_(p.deadlineIso), K = pdBagianPO_(po, "kuantitas");
+  const p = pdPO_(po) || { idPurchaseOrder: po }, n = pdNamaPO_(p, po), t = pdTarget_(p.deadlineIso), K = pdBagianPO_(po, "kuantitas"), akhir = pdAkhir_(po);
+  const hb = typeof hbPindah_ === "function" && hbPindah_("detailorder"), bagian = hb ? hbBagian_(po) : "";   // simpro-halaman-baca.js; tanpa berkas itu, tombol Detail order dan perjalanannya saja
   return (balik ? '<button class="pd-bal" data-pd="order" data-v="" type="button">' + pdIkon_("kiri", 18) + 'Semua order</button>' : "") +
-    '<div class="pd-kartu"><div class="pd-ordr"><div class="pd-ordk"><div><h2>' + pdE_(n.nama) + (n.gaya ? ' <i>' + pdE_(n.gaya) + '</i>' : "") + '</h2><p>' + pdE_(po) + (p.namaKlien ? ' &#183; ' + pdE_(p.namaKlien) : "") + '</p></div>' + pdTombol_("Detail order", "ke", "detailorder|" + po, "pd-kc") +
-    '</div><div class="pd-sel3"><div>Order<b class="pd-num">' + pdN_(p.jumlah || (K.d && K.d.qtyOrder)) + '</b></div><div>Lolos QC<b class="pd-num">' + (K.d ? pdN_(K.d.qtySiapKirim) : K.galat ? "-" : "&#183;&#183;&#183;") + '</b></div><div class="pd-gl">Deadline' +
-    (p.deadlineIso ? ' <span class="pd-sel3t">' + pdTgl_(p.deadlineIso) + '</span>' : "") + '<b>' + (t.h === null ? "belum ada" : t.t) + '</b></div></div></div></div><div class="pd-kartu"><div class="pd-jln">' + pdJalan_(po) + '</div></div>';
+    '<div class="pd-kartu"><div class="pd-ordr"><div class="pd-ordk"><div><h2>' + pdE_(n.nama) + (n.gaya ? ' <i>' + pdE_(n.gaya) + '</i>' : "") + '</h2><p>' + pdE_(po) + (p.namaKlien ? ' &#183; ' + pdE_(p.namaKlien) : "") + '</p></div>' + (hb ? "" : pdTombol_("Detail order", "ke", "detailorder|" + po, "pd-kc")) +
+    '</div><div class="pd-sel3"><div>Order<b class="pd-num">' + pdN_(p.jumlah || (K.d && K.d.qtyOrder)) + '</b></div><div>Lolos QC<b class="pd-num">' + (K.d ? pdN_(K.d.qtySiapKirim) : K.galat ? "-" : "&#183;&#183;&#183;") + '</b></div><div class="pd-gl">' + (akhir ? 'Status<b>' + akhir + '</b>' : 'Deadline' +
+    (p.deadlineIso ? ' <span class="pd-sel3t">' + pdTgl_(p.deadlineIso) + '</span>' : "") + '<b>' + (t.h === null ? "belum ada" : t.t) + '</b>') + '</div></div>' + (hb ? hbPil_() : "") + '</div></div>' + (bagian || '<div class="pd-kartu"><div class="pd-jln">' + pdJalan_(po) + '</div></div>');
 }
 /** Menggambar saja. Yang memuat: membuka tab, memilih order, tombol muat ulang, dan sesudah menyimpan. */
 function pdGambarOrder_() {
@@ -695,7 +705,9 @@ function pdGambarOrder_() {
   }
   const a = pdOrderTampil_(), po = PD_S.order || (a[0] ? pdT_(a[0].idPurchaseOrder) : "");   // laptop: yang paling mendesak terbuka lebih dulu
   if (po && !PD_S.order) { PD_S.order = po; pdMuatTampil_(); }   // satu-satunya muat dari sini, sekali: sesudahnya menggambar tidak pernah memanggil server
+  const kol = el.querySelector(".pd-kol"), cap = po + "|" + (typeof HB_S === "object" ? HB_S.sisi : ""), turun = kol && el.__pdCap === cap ? kol.scrollTop : 0;   // kolom kanan bergulir sendiri: membuka satu baris di bawah tidak melemparnya ke atas
   pdTulis_(el, '<div class="pd-dk pd-dkc"><div class="pd-kartu">' + pdDaftarOrder_(a, po) + '</div><div class="pd-kol">' + (po ? pdSatuOrder_(po) : "") + '</div></div>');
+  el.__pdCap = cap; if (turun) el.querySelector(".pd-kol").scrollTop = turun;
 }
 
 /* ============================================================
@@ -712,6 +724,8 @@ function pdGambarOrder_() {
  *           Akun yang formnya HANYA ada di sini (bagian sampel) mendapatkannya di depan: lihat pdGambarMenu_.
  *   ikut    sudah jadi tombol di kartu lain, jadi tidak ditampilkan: Potongan Keluar = "Diambil klien" di kartu Bagi ke Line (17 Des 2026; baru 2 catatan
  *           sejak ada). Kalau kartunya gagal dimuat, menunya muncul lagi di "jarang" dan membuka form lamanya.
+ * Laporan per PO, Siap Kirim, Terkirim, dan Detail Order (21 Des 2026) sudah jadi bagian satu order di tab Order, jadi disaring pdIsiMenu_ selama
+ * simpro-halaman-baca.js terpasang (hbPindah_).
  */
 const PD_MENU = {
   catat: [["ordermasuk", "proofing pengajuan dan klien baru"], ["marker", "susunan size dan panjang marker"], ["gelar", "lapis dan kain yang terpakai"], ["cutting", "jumlah jadi dan cacat potong"],
@@ -735,7 +749,7 @@ function pdIsiMenu_(g) {
   SP_FASE_PETA.forEach(function (f) { f[2].forEach(function (s) { peta[s[0]] = [spNamaSub_(s), f[1]]; }); });
   Object.keys(PD_MENU).forEach(function (x) { PD_MENU[x].forEach(function (m) { kenal[m[0]] = true; }); });
   const baru = g === "lihat" ? Object.keys(peta).filter(function (t) { return !kenal[t]; }).map(function (t) { return [t, peta[t][1]]; }) : [];
-  return PD_MENU[g].concat(baru, g === "jarang" && !pdKlien_() ? PD_MENU.ikut : []).filter(function (m) { return peta[m[0]] && spTabBoleh_(m[0]); })
+  return PD_MENU[g].concat(baru, g === "jarang" && !pdKlien_() ? PD_MENU.ikut : []).filter(function (m) { return peta[m[0]] && spTabBoleh_(m[0]) && !(typeof hbPindah_ === "function" && hbPindah_(m[0])); })
     .map(function (m) { return { t: m[0], n: peta[m[0]][0], k: m[1] || "", b: pdBoleh_(m[0]), j: pdLencana_(m[0]) }; });
 }
 function pdMenuTombol_(x, kls, isi, kunci) {
@@ -797,7 +811,7 @@ const PD_KARTU = {
     }).join("") };
   },
   pilih: function (m) {
-    return { judul: m.nama + " untuk order yang mana?", bd: "pd-rt", isi: '<div class="pd-cari pd-cari-ml">' + pdIkon_("cari", 16) + '<input id="pd-ml-cari" type="search" aria-label="Cari order" placeholder="Cari order, klien, atau artikel" autocomplete="off" data-pd-isi="cariMl" value="' + pdE_(m.cari) + '"></div><div id="pd-ml-hasil">' + pdPilihHasil_(m) + '</div>' };
+    return { judul: m.judul || m.nama + " untuk order yang mana?", siapa: m.siapa || "", atas: m.atas || "", bd: "pd-rt", isi: '<div class="pd-cari pd-cari-ml">' + pdIkon_("cari", 16) + '<input id="pd-ml-cari" type="search" aria-label="Cari order" placeholder="Cari order, klien, atau artikel" autocomplete="off" data-pd-isi="cariMl" value="' + pdE_(m.cari) + '"></div><div id="pd-ml-hasil">' + pdPilihHasil_(m) + '</div>' };
   },
   cetak: function (m) { return { judul: "Cetak pengajuan", siapa: pdE_(m.nama), isi: '<div class="pd-aksi">' + pdCetakHtml_(m.id) + '</div>' }; },
   cara: function (m) {
@@ -807,8 +821,8 @@ const PD_KARTU = {
   selisih: pdKartuSelisih_, terimaPO: pdKartuTerimaPO_, setor: pdKartuSetor_, tercatat: pdKartuTercatat_
 };
 function pdPilihHasil_(m) {
-  const a = (window.SP_DAFTAR_PO || []).filter(function (p) { return pdCocokPO_(p, m.cari); }).sort(pdUrutPO_), dulu = a.filter(function (p) { return m.tahap && (PD_TAHAP[pdTahapKe_(p.tahap)] || [])[1] === m.tahap; });
-  const baris = function (g) { return g.map(function (p) { return pdBarisOrder_(p, false, "pilihPO"); }).join(""); };
+  const a = (window.SP_DAFTAR_PO || []).concat(m.selesai && pdT_(m.cari) ? window.SP_DAFTAR_PO_SELESAI || [] : []).filter(function (p) { return pdCocokPO_(p, m.cari); }).sort(pdUrutPO_), dulu = a.filter(function (p) { return m.tahap && (PD_TAHAP[pdTahapKe_(p.tahap)] || [])[1] === m.tahap; });
+  const baris = function (g) { return g.map(function (p) { return pdBarisOrder_(p, false, m.aksi || "pilihPO"); }).join(""); };
   if (!a.length) return (window.SP_DAFTAR_PO || []).length ? pdKosong_("Tidak ada yang cocok", "Coba nomor PO, nama artikel, atau klien.") : window.SP_PO_STATUS === "galat" ? pdUlangHtml_(pdT_(window.SP_PO_GALAT) || "Daftar order gagal dimuat.", "ulangPO", "") : spMuatHtml_("Memuat daftar order...");
   const lain = a.filter(function (p) { return dulu.indexOf(p) === -1; });
   return pdGrup_(m.tahap === "Sewing" ? "Sedang dijahit" : "Sedang di " + m.tahap, dulu.length + " order", baris(dulu)) + pdGrup_(dulu.length ? "Order lain" : "Semua order", lain.length + " order", baris(lain));
@@ -1244,6 +1258,7 @@ function pdRenderTab_(w) {
   document.body.classList.toggle("pd-mode", !!PD_TAB[kini]);
   document.body.classList.add("pd-ada");
   pdAlat_(); pdJejak_(); pdTombolSegar_(); pdTandaiBilah_();
+  if (typeof hbTab_ === "function") hbTab_(kini);
 }
 function pdTulisTab_() { document.querySelectorAll("#sp-tabs .sp-tab[data-tab]").forEach(function (b) { const s = b.querySelector(".pd-n"), n = pdAngkaTab_(b.getAttribute("data-tab")); if (s && s.textContent !== n) s.textContent = n; }); }
 
@@ -1286,13 +1301,14 @@ function pdPanel_(t) {
 /** Dipanggil spSwitchTabInti_ untuk SEMUA tab, sesudah panelnya tampak -> true kalau tab ini milik berkas ini. */
 function pdBuka_(t) {
   const lama = PD_S.terakhir; PD_S.terakhir = t;
+  if (typeof hbBuka_ === "function" && hbBuka_(t)) return true;   // Daftar Selisih, Riwayat, Ringkasan QC: simpro-halaman-baca.js
   if (typeof fpBuka_ === "function" && fpBuka_(t, lama)) return true;
   if (!PD_TAB[t]) return false;
   if (!PD_S.siap) { pdTulis_(pdPanelEl_(t), spMuatHtml_("Memuat...")); return true; }   // peran belum tiba: belum tahu bagian siapa yang harus dimuat
   const umur = lama && !PD_TAB[lama] ? PD_SEGAR_LAMA_MS : PD_SEGAR_MS;
   if (t === "pdkerja") { pdMuatKerja_(false, umur); pdGambarKerja_(); }
   else if (t === "pdorder") {
-    if (lama === t && PD_S.order && !pdLebar_()) { PD_S.order = ""; pdAlat_(); }   // HP: tab Order ditekan lagi saat satu order terbuka = kembali ke daftarnya
+    if (lama === t && PD_S.order && !pdLebar_()) { PD_S.order = ""; if (typeof HB_S === "object") HB_S.sisi = "jalan"; pdAlat_(); }   // HP: tab Order ditekan lagi saat satu order terbuka = kembali ke daftarnya
     if (PD_S.order) pdMuatTampil_(umur);
     pdGambarOrder_();
   }
@@ -1302,14 +1318,15 @@ function pdBuka_(t) {
 /** Peran sudah diketahui (atau gagal diketahui). `tautan` = halaman dibuka lewat tautan yang sudah memilih tabnya sendiri. */
 function pdMendarat_(tautan) {
   if (PD_S.siap) return;
-  PD_S.siap = true; PD_S.bagian = null;
-  if (tautan) { spRenderFase_(); if (typeof fpBuka_ === "function" && FP_PANEL[window.SP_TAB]) fpBuka_(window.SP_TAB); if (typeof mkTabGambar_ === "function") mkTabGambar_(window.SP_TAB); return; }   // haknya baru diketahui sekarang
+  PD_S.siap = true; PD_S.bagian = null; PD_S.terakhir = "";   // yang dibuka sebelum ini belum memuat apa pun: di HP order dari tautan tidak boleh terbaca "tab Order ditekan lagi"
+  if (tautan && window.SP_TAB !== "pdorder") { spRenderFase_(); if (typeof fpBuka_ === "function" && FP_PANEL[window.SP_TAB]) fpBuka_(window.SP_TAB); if (typeof mkTabGambar_ === "function") mkTabGambar_(window.SP_TAB); if (typeof hbBuka_ === "function") hbBuka_(window.SP_TAB); return; }   // haknya baru diketahui sekarang
   spSwitchTab(window.SP_TAB || "pdkerja");
 }
 /** Dari kotak Cari (RJD_CARI_TEMPAT "jalan", simpro-global.js) sesudah tab Order dibuka: true = ordernya tampil, false = daftarnya belum siap, teks = sebabnya. */
-function pdBukaPO_(id) {
+function pdBukaPO_(id, bagian) {
   if (!PD_S.siap || window.SP_TAB !== "pdorder") return false;
   const p = pdPO_(id); if (!p) return window.SP_PO_SEGAR_SELESAI ? "Order " + pdT_(id) + " tidak ada di daftar order." : false;
+  if (typeof HB_S === "object") HB_S.sisi = bagian || "jalan";
   PD_AKSI.order(pdT_(p.idPurchaseOrder)); return true;
 }
 /** Dari kotak Cari ("Potongan diambil klien") sesudah tab Bagi ke Line dibuka. Tanpa nomor order: pilih ordernya dulu. Jawabannya sama dengan pdBukaPO_. */
@@ -1328,12 +1345,14 @@ function pdSegarkan_() {
   const t = window.SP_TAB;
   if (t === "pdkerja") pdGambarKerja_(); else if (t === "pdorder") pdGambarOrder_(); else if (t === "pdmenu") pdGambarMenu_(); else if (typeof fpGambarPanel_ === "function") fpGambarPanel_(t);
   if (typeof mkTabGambar_ === "function") mkTabGambar_(t);
+  if (t !== "pdorder" && typeof hbGambar_ === "function") hbGambar_();
   pdMlSegar_("antrean");
 }
 /** Ikon muat ulang berputar selama masih ada yang dimuat di tab ini. */
 function pdPutar_() {
   const b = document.getElementById("pd-segar"); if (!b) return;
-  const O = PD_O[PD_S.order] || {}, jalan = window.SP_TAB === "pdorder" ? Object.keys(PD_RINCI).some(function (x) { return O[x] && O[x].jalan; }) : pdJenis_().some(function (j) { return pdData_(j.sumber).jalan; });
+  const O = PD_O[PD_S.order] || {}, hb = typeof hbJalan_ === "function" ? hbJalan_() : null;
+  const jalan = window.SP_TAB === "pdorder" ? !!hb || Object.keys(PD_RINCI).some(function (x) { return O[x] && O[x].jalan; }) : hb !== null ? hb : pdJenis_().some(function (j) { return pdData_(j.sumber).jalan; });
   b.firstElementChild.classList.toggle("spinning", jalan);   // kelas pemuat bersama (simpro-global.css)
 }
 
@@ -1349,7 +1368,7 @@ const PD_AKSI = {
   ulangPO: function () { spMuatDaftarPO(); },
   ulangRinci: function (v) { const a = v.split("|"), po = a.slice(1).join("|"); pdMuatPO_(po, 0, a[0]); if (PD_ML) pdMlGambar_(); else pdGambarOrder_(); },
   ulangTercatat: function () { const m = PD_ML; pdTercatatMuat_(m); pdMlGambar_(); },
-  segar: function () { if (window.SP_TAB === "pdorder") { if (PD_S.order) { if (PD_O[PD_S.order]) PD_O[PD_S.order].jam = 0; pdMuatPO_(PD_S.order); } } else pdMuatKerja_(true); spMuatDaftarPO(); pdSegarkan_(); },
+  segar: function () { if (typeof hbBasi_ === "function") { hbBasi_(); hbBuka_(window.SP_TAB); } if (window.SP_TAB === "pdorder") { if (PD_S.order) { if (PD_O[PD_S.order]) PD_O[PD_S.order].jam = 0; pdMuatPO_(PD_S.order); } } else if (typeof hbHal_ !== "function" || !hbHal_(window.SP_TAB)) pdMuatKerja_(true); spMuatDaftarPO(); pdSegarkan_(); },
   hapusCari: function (t) { PD_S.cari[t] = ""; const i = document.getElementById("pd-cari"); if (i) i.value = ""; pdSegarkan_(); },
   bagian: function () { pdMlBuka_({ j: "bagian" }); },
   pilihBagian: function (v) {
@@ -1366,7 +1385,7 @@ const PD_AKSI = {
     pdMlBuka_({ j: "pilih", tab: tab, nama: tab === "setor" ? "Setoran" : x[1], tahap: x[2], cari: "" });
   },
   pilihPO: function (po) { const m = PD_ML; if (!m || m.j !== "pilih") return; if (m.tab === "setor") { pdSetor_(po, ""); return; } pdMlTutup_(); spPilihPO(po, m.tab); },
-  order: function (po) { PD_S.order = po; pdAlat_(); if (po) pdMuatPO_(po); pdGambarOrder_(); pdPutar_(); if (!pdLebar_()) window.scrollTo(0, 0); },
+  order: function (po) { PD_S.order = po; if (!po && typeof HB_S === "object") HB_S.sisi = "jalan"; pdAlat_(); if (po) pdMuatPO_(po); pdGambarOrder_(); pdPutar_(); if (!pdLebar_()) window.scrollTo(0, 0); },
   /** "tab|PO": buka subtab lama, dengan order itu terpilih kalau disebut. */
   ke: function (v) { const a = v.split("|"), po = a.slice(1).join("|"); pdMlTutup_(); if (po) spPilihPO(po, a[0]); else spSwitchTab(a[0]); },
   proof: function (id) {

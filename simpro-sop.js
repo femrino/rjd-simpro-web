@@ -106,7 +106,7 @@ const SOP_VERSI = "v203 \u00b7 25 Agustus 2026";
 
 /** Rantai utama: siapa mencatat apa, di tab mana. Urutan = urutan kejadian. */
 const SOP_RANTAI_TAB = [
-  ["1", "Order masuk", "Order \u203a Orderan / Detail Order", "Admin",
+  ["1", "Order masuk", "Orderan \u203a Orderan Masuk, lalu Order \u203a Rincian", "Admin",
    "PO + Rincian SO (warna & size) jadi pembanding seluruh rantai"],
   ["2", "Pola, Marker, Sampel, Approval", "fase Pola & Marker", "Pola/Marker",
    "Approval klien = titik mulai potong"],
@@ -129,7 +129,7 @@ const SOP_RANTAI_TAB = [
    "Selisih dicatat lewat mekanisme selisih, bukan didiamkan"],
   ["10", "QC Finishing", "Finishing \u203a QC Finishing", "Bagian QC (khusus)",
    "<b>Gerbang</b>: Qty Lolos per size = dasar stok siap kirim \u2192 surat jalan \u2192 tagihan"],
-  ["11", "Kirim & tagih", "Siap Kirim \u2192 Pengiriman \u2192 Invoice", "Admin/Finance",
+  ["11", "Kirim & tagih", "Order \u203a Kiriman \u2192 Pengiriman \u2192 Invoice", "Admin/Finance",
    "Hanya yang lolos QC Finishing yang bisa dikirim"]
 ];
 const SOP_PAGAR_QC = "Pagar akses QC: Potong = cutting/qc \u00b7 Jahit = sewing/qc \u00b7 Finishing = <b>qc saja</b>. " +
@@ -368,7 +368,7 @@ const SOP_FASE = [
   },
   {
     id: "packing", nama: "Packing & Kirim", warna: "#2C6B3F",
-    tab: "Siap Kirim \u00b7 Terkirim",
+    tab: "Order \u203a Kiriman",
     siapa: "Gudang & admin",
     inti: "Mengirim baju jadi ke klien dan menerbitkan surat jalan.",
     aturan: [

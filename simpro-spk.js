@@ -54,6 +54,7 @@ if (typeof rjdEditPOPasang === "function") rjdEditPOPasang({
   apiUrl: SP_API_URL, idToken: function () { return SP_ID_TOKEN; },
   sesudahSimpan: function () {
     window.SP_DETAIL = null; window.SP_DETAIL_PO = null;
+    if (typeof hbBasi_ === "function") hbBasi_();   // Rincian, Kiriman, Laporan di tab Order ikut dibaca ulang
     if (typeof spMuatDaftarPO === "function") spMuatDaftarPO();
     if (window.SP_TAB === "detailorder" && typeof spMuatDetailOrder_ === "function") spMuatDetailOrder_();
   }
@@ -841,6 +842,7 @@ function spPilihPO(idPO, tab) {
   window.SP_DETAIL = null;
   window.SP_DETAIL_PO = null;
   SP_MASUK_PAKSA = true;   // v495: PO dipilih = data tab dimuat untuk PO lain -> isi panel masuk
+  if (tab && typeof hbUntukPO_ === "function") hbUntukPO_(idPO, tab);   // 21 Des 2026: Ringkasan QC dan Riwayat dibuka untuk order itu
   spSwitchTab(tab || spTabAktif_());
 }
 
@@ -1722,7 +1724,8 @@ function spRenderSub_() {
   // tidak ada tab yang harus disembunyikan; sekarang ada satu.
   // 17 Des 2026: Potongan Keluar sudah jadi tombol "Diambil klien" di kartu Bagi ke Line, jadi tidak ditawarkan dua kali. Tabnya tetap di peta: hak, jejak,
   // dan form lamanya masih dipakai kalau kartu itu gagal dimuat.
-  w.innerHTML = f[2].filter(function (s) { return spTabBoleh_(s[0]) && !(s[0] === "keluar" && window.SP_TAB !== "keluar" && typeof pdKlien_ === "function" && pdKlien_()); }).map(function (s) {
+  // 21 Des 2026: Detail Order, Siap Kirim, Terkirim, Laporan per PO sudah jadi bagian satu order di tab Order (simpro-halaman-baca.js); tanpa berkas itu tetap di sini.
+  w.innerHTML = f[2].filter(function (s) { return spTabBoleh_(s[0]) && !(typeof hbPindah_ === "function" && hbPindah_(s[0])) && !(s[0] === "keluar" && window.SP_TAB !== "keluar" && typeof pdKlien_ === "function" && pdKlien_()); }).map(function (s) {
     // v156: tab yang tidak boleh diisi tetap DILAHIRKAN, cuma diberi gembok.
     // Penandanya di ikon, bukan warna pudar: tab pudar terbaca "rusak" atau
     // "belum siap", padahal isinya benar-benar bisa dibaca.
@@ -1733,7 +1736,7 @@ function spRenderSub_() {
       rjdEscapeHtml_(spNamaSub_(s)) + kunci + '</button>';
   }).join("");
   // fase dengan SATU subtab: barisnya cuma mengulang nama fase -- sembunyikan
-  w.style.display = f[2].filter(function (s) { return spTabBoleh_(s[0]); }).length > 1 ? "" : "none";
+  w.style.display = f[2].filter(function (s) { return spTabBoleh_(s[0]) && !(typeof hbPindah_ === "function" && hbPindah_(s[0])); }).length > 1 ? "" : "none";
   // Des 2026: subtab berbentuk tab Kas, nama utuh; deret yang tidak muat (HP) digeser, tanpa garis gulir -> roda mouse ikut menggesernya
   if (typeof rjdTabKartuRoda_ === "function") rjdTabKartuRoda_(w);
 }
@@ -2533,6 +2536,7 @@ function spMasukPanel_(kartuBaru) {
   }
 }
 function spSwitchTab(tab) {
+  if (typeof hbAlih_ === "function" && hbAlih_(tab)) return;   // 21 Des 2026: empat tab per order dibuka di tab Order, dari mana pun dipanggil
   const lama_ = window.SP_TAB, paksa_ = SP_MASUK_PAKSA, k_ = document.getElementById("sp-kartu-po"), kSembunyi_ = !!k_ && k_.classList.contains("hidden"); SP_MASUK_PAKSA = false;
   spSwitchTabInti_(tab);
   if (lama_ !== tab || paksa_ || SP_MASUK_PERTAMA) spMasukPanel_(kSembunyi_);   // v495 (PERTAMA: SP_TAB sudah "orderan" sejak spInitDuaTingkat_, jadi pendaratan tidak terbaca berganti)
@@ -4962,6 +4966,7 @@ function spKirimKonfirmasi_(payload) {
  * ============================================================ */
 
 function spSwitchRiwayat(jenis) {
+  if (typeof hbRiwJenis_ === "function" && hbRiwJenis_(jenis)) return;   // 21 Des 2026: saringan di daftar gabungan
   window.SP_RIW_JENIS = jenis;
   document.querySelectorAll(".sp-riw-tab").forEach(function (b) {
     b.classList.toggle("active", b.dataset.jenis === jenis);
@@ -5002,6 +5007,7 @@ function spPasangCariRiwayat_() {
 }
 
 function spMuatRiwayat() {
+  if (typeof hbRiwUlang_ === "function" && hbRiwUlang_()) return;   // 21 Des 2026: ketiga jenis dalam satu daftar (simpro-halaman-baca.js)
   const jenis = window.SP_RIW_JENIS || SP_RIW_JENIS_AWAL;
   const wadah = document.getElementById("sp-riw-daftar");
   if (wadah) wadah.innerHTML = spMuatHtml_("Memuat riwayat...");

@@ -6823,7 +6823,7 @@ var RJD_CARI_TUJUAN = [
   ["produksi-sop-tab", "/p/produksi.html", "Produksi \u203A SOP", "panduan kerja, alur, aturan tahap, skenario", [["f", "spSwitchTab", "sop"]]],
   ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Orderan \u203A Orderan Masuk", "order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
   ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Orderan \u203A Order selesai dan batal", "order selesai, order batal, order dibatalkan, po selesai, orderan berjalan, daftar po, pilih po, po", [["f", "spSwitchTab", "orderan"]]],
-  ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Orderan \u203A Detail Order", "spk, rincian po, size, warna, artikel, po", [["f", "spSwitchTab", "detailorder"]]],
+  ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Order \u203A Rincian", "detail order, spk, rincian po, size, warna, artikel, po, foto model, size chart, catatan jahit", [["f", "spSwitchTab", "detailorder"]]],
   ["produksi-polamarker-pola", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Pola", "pecah pola, durasi pola, layout marker", [["f", "spSwitchTab", "pola"]]],
   ["produksi-polamarker-marker", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Marker", "panjang marker, kode marker, susunan size, plt", [["f", "spSwitchTab", "marker"]]],
   ["produksi-sampel-tab", "/p/produksi.html", "Produksi \u203A Sampel \u203A Sampel", "contoh, sample, durasi sampel", [["f", "spSwitchTab", "sampel"]]],
@@ -6841,11 +6841,10 @@ var RJD_CARI_TUJUAN = [
   ["produksi-finishing-konfset", "/p/produksi.html", "Produksi \u203A Finishing \u203A Terima Setoran", "konfirmasi setoran, serah terima finishing", [["f", "spSwitchTab", "konfset"]]],
   ["produksi-finishing-qc", "/p/produksi.html", "Produksi \u203A Finishing \u203A QC Finishing", "inspeksi, lolos qc, ditahan, cacat, noda, reject, barang cacat", [["f", "spSwitchTab", "qc"]]],
   ["produksi-finishing-btj", "/p/produksi.html", "Produksi \u203A Finishing \u203A BTJ", "barang tidak jadi, barang gagal, afkir dikirim, reject dikirim, tidak ditagih", [["f", "spSwitchTab", "btj"]]],
-  ["produksi-finishing-qcring", "/p/produksi.html", "Produksi \u203A Finishing \u203A Ringkasan QC", "dashboard qc, riwayat qc, operator cacat", [["f", "spSwitchTab", "qcring"]]],
-  ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Siap Kirim", "stok siap kirim, barang jadi", [["f", "spSwitchTab", "stok"]]],
+  ["produksi-finishing-qcring", "/p/produksi.html", "Produksi \u203A Finishing \u203A Ringkasan QC", "dashboard qc, riwayat qc, cacat per line", [["f", "spSwitchTab", "qcring"]]],
+  ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Order \u203A Kiriman", "siap kirim, stok siap kirim, barang jadi, terkirim, sudah dikirim, riwayat kirim", [["f", "spSwitchTab", "stok"]]],
   ["produksi-packing-kemas", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Packing", "kemas, karung, plastik, packing list, koli, karton, dus", [["f", "spSwitchTab", "kemas"]]],
-  ["produksi-packing-terkirim", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Terkirim", "sudah dikirim, riwayat kirim", [["f", "spSwitchTab", "terkirim"]]],
-  ["produksi-laporan-lprpo", "/p/produksi.html", "Produksi \u203A Laporan \u203A Laporan per PO", "laporan produksi, rantai produksi, progres po, progress po, status po", [["f", "spSwitchTab", "lprpo"]]],
+  ["produksi-laporan-lprpo", "/p/produksi.html", "Produksi \u203A Order \u203A Laporan", "laporan per po, laporan produksi, rantai produksi, progres po, progress po, status po", [["f", "spSwitchTab", "lprpo"]]],
   ["produksi-laporan-lprselisih", "/p/produksi.html", "Produksi \u203A Laporan \u203A Daftar Selisih", "po tidak seimbang, selisih rantai", [["f", "spSwitchTab", "lprselisih"]]],
   ["produksi-riw-tab", "/p/produksi.html", "Produksi \u203A Riwayat", "catatan, batalkan catatan, koreksi", [["f", "spSwitchTab", "riw"]]],
   ["produksi-master-mwarna", "/p/produksi.html", "Produksi \u203A Master \u203A Warna", "master warna, kode warna, alias warna", [["f", "spSwitchTab", "mwarna"]]],
@@ -6855,9 +6854,9 @@ var RJD_CARI_TUJUAN = [
   ["produksi-beli-terima", "/p/produksi.html", "Produksi \u203A Beli \u203A Terima Barang", "gr, barang datang, penerimaan", [["f", "spSwitchTab", "terima"]]],
   ["produksi-beli-gudang", "/p/produksi.html", "Produksi \u203A Beli \u203A Stok dan Opname", "stok bahan, saldo gudang, mutasi stok, gudang, persediaan, stok kain, stok aksesoris, accessories", [["f", "spSwitchTab", "gudang"]]],
   ["produksi-beli-mrp", "/p/produksi.html", "Produksi \u203A Beli \u203A Kebutuhan Bahan", "mrp, kurang bahan, saran beli, janji, kurang kain, kebutuhan kain", [["f", "spSwitchTab", "mrp"]]],
-  ["produksi-riw-cutting", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Hasil Cutting", "riwayat hasil cutting, batalkan cutting, koreksi cutting", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "cutting"]]],
-  ["produksi-riw-distribusi", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Loading", "riwayat loading, batalkan distribusi", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "distribusi"]]],
-  ["produksi-riw-setoran", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Setoran Hasil", "riwayat setoran hasil, batalkan setoran", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "setoran"]]],
+  ["produksi-riw-cutting", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Potong", "hasil cutting, riwayat hasil cutting, batalkan cutting, koreksi cutting", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "cutting"]]],
+  ["produksi-riw-distribusi", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Bagi ke line", "loading, riwayat loading, batalkan distribusi", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "distribusi"]]],
+  ["produksi-riw-setoran", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Setoran", "setoran hasil, riwayat setoran hasil, batalkan setoran", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "setoran"]]],
   ["kas-tab-buku", "/p/kas.html", "Buku Kas \u203A Buku kas", "transaksi, saldo, catat kas, uang masuk, uang keluar, kas kecil, kas tunai", [["f", "ksPilihTab", "buku"]]],
   ["kas-tab-kasbon", "/p/kas.html", "Buku Kas \u203A Kasbon", "pinjaman karyawan, potongan kasbon, titipan gaji, utang karyawan, pinjam", [["f", "ksPilihTab", "kasbon"]], {"p": "full|finance"}],
   ["kas-tab-tutup", "/p/kas.html", "Buku Kas \u203A Tutup bulan", "rekonsiliasi, jurnal, laporan keuangan, tutup periode, tutup buku", [["f", "ksPilihTab", "tutup"]], {"p": "full|finance"}],
@@ -6986,7 +6985,7 @@ var RJD_CARI_SIAP = {
  * dibuka dengan KLIK BIASA -- tanpa ini daftar itu hanya berisi yang dibuka lewat kotak Cari, dan judulnya berbohong.
  */
 var RJD_CARI_KINI = {
-  "/p/produksi.html":      function () { return ["spSwitchTab", window.SP_TAB]; },
+  "/p/produksi.html":      function () { return ["spSwitchTab", typeof hbTabKini_ === "function" ? hbTabKini_() : window.SP_TAB]; },   // Rincian, Kiriman, Laporan = tombol di dalam order (simpro-halaman-baca.js)
   "/p/kas.html":           function () { return ["ksPilihTab", KS_TAB]; },
   "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
   "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
@@ -7485,7 +7484,7 @@ var RJD_CARI_TEMPAT = {
   po: [
     ["jalan", "produksi-order", "Produksi", "dari pola sampai kirim", "progres PO, sampai mana", "Perjalanan order"],
     ["lprpo", "produksi-laporan-lprpo", "Produksi", "potong, line, setor, QC, kirim"],
-    ["detail", "produksi-orderan-detailorder", "Produksi", "rincian warna & size"],
+    ["detail", "produksi-orderan-detailorder", "Produksi", "warna, size, kain, catatan jahit"],
     ["marker", "produksi-polamarker-marker", "Produksi"],
     ["cutting", "hal-cutting", "Produksi"],
     ["bagi", "produksi-loading-bagi", "Produksi"],
@@ -7512,7 +7511,6 @@ var RJD_CARI_TEMPAT = {
     ["btj", "produksi-finishing-btj", ""],
     ["qcring", "produksi-finishing-qcring", ""],
     ["stok", "produksi-packing-stok", ""],
-    ["terkirim", "produksi-packing-terkirim", ""],
     ["biaya", "kas-biaya", ""]
   ],
   klien: [
