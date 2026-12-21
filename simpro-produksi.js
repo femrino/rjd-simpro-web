@@ -625,7 +625,7 @@ function pdMuatTampil_(umurMs) { const po = PD_S.order; setTimeout(function () {
 function pdLangkah_(st, judul, ket, isi) {
   return '<div class="pd-lk ' + ({ su: "pd-lsu", ja: "pd-lja", be: "pd-lbe", mu: "pd-lbe" }[st]) + '"><i>' + (st === "su" ? pdIkon_("centang", 14, 3) : "") + '</i><h3>' + judul + '<span>' + ket + '</span></h3>' + (isi || "") + '</div>';
 }
-function pdKb_(n, k, tombol, bawah) { return '<div class="pd-kb"><div><div class="pd-kn">' + n + '</div>' + (k ? '<div class="pd-kk pd-num">' + k + '</div>' : "") + (bawah || "") + '</div>' + (tombol || "") + '</div>'; }
+function pdKb_(n, k, tombol, bawah, kls) { return '<div class="pd-kb' + (kls ? " " + kls : "") + '"><div><div class="pd-kn">' + n + '</div>' + (k ? '<div class="pd-kk pd-num">' + k + '</div>' : "") + (bawah || "") + '</div>' + (tombol || "") + '</div>'; }
 function pdKbTombol_(teks, aksi, v, tab, ut) { return pdBoleh_(tab) ? pdTombol_(teks, aksi, v, "pd-kc" + (ut ? " pd-ut" : "")) : ""; }
 /** Langkah yang datanya belum tiba atau gagal; null = datanya ada. */
 function pdTungguLangkah_(judul, X, po, b) {
@@ -666,9 +666,9 @@ function pdJalan_(po) {
   const pin = typeof PI_ADA !== "undefined" && PI_ADA && R.d && Array.isArray(R.d.pindahan) ? R.d.pindahan : null;   // simpro-pindah-line.js; null = gs lama, atau berkasnya (juga simpro-bagi-line.js) gagal dimuat: tombolnya tidak ada
   h.push(pdTungguLangkah_("Jahit", R, po, "rantai") || (!line.length ? pdLangkah_("be", "Jahit", "belum mulai")
     : pdLangkah_(jahitBeres ? "su" : "ja", "Jahit", '<b>' + pdN_(setor) + '</b> dari ' + pdN_(keluar) + ' pcs disetor', line.map(function (x) {
-      const d = num(x.diLine), nama = pdE_(x.namaLine || x.idLine), btl = num(x.dibetulkan) > 0 ? '<br><span class="pd-kun">' + pdN_(x.dibetulkan) + ' pcs sempat dibetulkan</span>' : "", p = pin ? piBaris_(po, x, pin) : { ket: "", bawah: "", tombol: "" }, setor_ = pdKbTombol_("Catat setoran", "setor", po + "|" + pdT_(x.idLine), "setor");
+      const d = num(x.diLine), nama = pdE_(x.namaLine || x.idLine), btl = num(x.dibetulkan) > 0 ? '<br><span class="pd-kun">' + pdN_(x.dibetulkan) + ' pcs sempat dibetulkan</span>' : "", p = pin ? piBaris_(po, x, pin) : { ket: "", bawah: "", tombol: "" }, setor_ = p.setor !== undefined ? p.setor : pdKbTombol_("Catat setoran", "setor", po + "|" + pdT_(x.idLine), "setor");   // p.setor: HP bagian PPIC, Setor ringkas di sebelah Pindah (piBaris_)
       return d < 0 ? pdKb_(nama, '<span class="pd-mrh">disetor ' + pdN_(-d) + ' pcs lebih banyak daripada yang dibagikan</span>' + btl + p.ket) : d === 0 ? pdKb_(nama, "selesai, " + pdN_(x.keluar) + " pcs" + btl + p.ket)
-        : pdKb_(nama, "sisa " + pdN_(d) + " dari " + pdN_(x.keluar) + " pcs" + btl + p.ket, p.tombol ? '<div class="pi-ak">' + p.tombol + setor_ + '</div>' : setor_, p.bawah);
+        : pdKb_(nama, "sisa " + pdN_(d) + " dari " + pdN_(x.keluar) + " pcs" + btl + p.ket, p.tombol ? '<div class="pi-ak">' + p.tombol + setor_ + '</div>' : setor_, p.bawah, p.kls);
     }).join("") + (pin && pin.length ? '<button class="pd-taut" data-pd="piDaftar" data-v="' + pdE_(po) + '" type="button">Pindahan yang tercatat' + pdIkon_("kanan", 16) + '</button><br>' : "") + (setor > 0 || num(t.kembali) > 0 ? '<button class="pd-taut" data-pd="tercatat" data-v="' + pdE_(po) + '" type="button">Setoran yang tercatat' + pdIkon_("kanan", 16) + '</button>' : ""))));
 
   const belum = num(t.belumQC), lolos = num(K.d ? k.qtySiapKirim : t.lolos), periksa = num(t.diperiksa), finBeres = jahitBeres && menunggu <= 0 && belum <= 0 && periksa > 0;

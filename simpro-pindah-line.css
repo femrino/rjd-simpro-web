@@ -7,8 +7,19 @@
 /* ---------- di langkah Jahit rincian order ---------- */
 
 .pi-ak { display: flex; align-items: center; gap: 8px; }
-.pi-tt { margin-top: 2px; }
-.pd-lk .pi-tt > .fp-tt { min-height: 30px; margin: 0; color: var(--pd-navy); }
+/* HP bagian PPIC (22 Des 2026): nama line dan dua tombol kecil di tingkat pertama, keterangannya selebar baris di tingkat kedua. Tautan "Pindahkan" di bawah
+   nama (.pi-tt) sudah tidak ada: di HP 390 px ia dan tombol Catat setoran yang lebar menjepit keterangannya jadi tiga baris. */
+.pd-kb.pi-kb > div:first-child { display: contents; }
+.pd-kb.pi-kb .pd-kn { grid-column: 1; grid-row: 1; }
+.pd-kb.pi-kb > :last-child { grid-column: 2; grid-row: 1; }
+.pd-kb.pi-kb .pd-kk { grid-column: 1 / -1; grid-row: 2; margin-top: -2px; }
+.pi-kb .pi-ak { gap: 6px; }
+.pd-btn.pi-ik { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; }
+.pd-btn.pi-ik svg { flex: none; }
+@media (max-width: 359px) {   /* HP sempit: Pindah tinggal ikon (namanya tetap di aria-label); Setor tetap berkata supaya keduanya tidak tertukar */
+  .pd-btn.pi-ik[data-pd="piBuka"] { width: 36px; padding: 0; justify-content: center; }
+  .pd-btn.pi-ik[data-pd="piBuka"] > span { display: none; }
+}
 
 /* ---------- line asalnya ---------- */
 
@@ -24,11 +35,41 @@
 /* ---------- keadaan potongannya ---------- */
 
 .pi-kd { display: grid; gap: 8px; }
-#pd-ml .pi-kd :is(.pd-lbl, .pd-cttn, .pd-fl) { margin: 0; }
+#pd-ml .pi-kd :is(.pd-lbl, .pd-cttn, .pd-fl, .pd-galat) { margin: 0; }
+
+/* Sudah sampai proses mana (22 Des 2026): tombol pilihan, daftarnya melayang di bawahnya tanpa garis gulir, ringkasan, dan daftar centang kalau prosesnya lompat. */
+.pi-pp-w { display: grid; gap: 6px; }
+#pd-ml .pi-pp-w > .pd-lbl { margin: 0; }
+.pi-pp-ank { position: relative; }
+.pi-pp { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px 8px 14px; border: 1px solid var(--pd-garis); border-radius: 12px; background: #fff; color: var(--pd-navy); font: 500 15px/20px Inter, sans-serif; text-align: left; cursor: pointer; }
+.pi-pp.pi-pp-on { border-color: var(--pd-navy); box-shadow: 0 0 0 1px var(--pd-navy); }
+.pi-pp > span { min-width: 0; overflow-wrap: anywhere; }
+.pi-pp > svg { flex: none; }
+.pi-pp i, .pi-pp-ls i, .pi-pp-ck i { display: inline-block; min-width: 22px; margin-right: 6px; font: 700 13px/20px Archivo, sans-serif; font-style: normal; color: var(--pd-lunak); }
+.pi-pp > span > i { min-width: 18px; margin-right: 0; }   /* di tombol ada spasi sesudahnya, supaya pembaca layar membaca "7 Jahit", bukan "7Jahit" */
+.pi-pp-kosong { color: var(--pd-lunak); font-weight: 400; }
+.pi-pp-ls { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 6px); max-height: 312px; overflow: auto; scrollbar-width: none; padding: 6px; border: 1px solid var(--pd-garis); border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(17, 26, 43, .18); }
+.pi-pp-ls::-webkit-scrollbar { display: none; }
+.pi-pp-ls > button { display: flex; align-items: baseline; gap: 4px; width: 100%; padding: 9px 8px; border: 0; border-radius: 8px; background: none; color: var(--pd-navy); font: 400 14px/19px Inter, sans-serif; text-align: left; cursor: pointer; }
+.pi-pp-ls > button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pi-pp-ls > button > small { flex: none; font-size: 12px; color: var(--pd-lunak); }
+.pi-pp-ls > button.pi-pp-sdh { background: #F1EFE8; }
+.pi-pp-ls > button[aria-selected="true"] { background: var(--pd-navy); color: #fff; }
+.pi-pp-ls > button[aria-selected="true"] :is(i, small) { color: #D5DAE3; }
+#pd-ml .pi-pp-rk { margin: 0; font-size: 13px; line-height: 19px; color: var(--pd-lunak); }
+.pi-pp-rk b { color: var(--pd-navy); }
+#pd-ml .pi-pp-rk .fp-tt { min-height: 28px; margin: -6px 0; font-size: 13px; }
+.pi-pp-ck { display: grid; border: 1px solid var(--pd-garis); border-radius: 12px; background: #fff; overflow: hidden; }
+.pi-pp-ck > button { display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 6px 12px; border: 0; border-top: 1px solid var(--pd-tipis); background: none; color: var(--pd-navy); font: 400 14px/19px Inter, sans-serif; text-align: left; cursor: pointer; }
+.pi-pp-ck > button:first-child { border-top: 0; }
+.pi-pp-ck > button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.pi-pp-kt { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; margin-right: 8px; border: 1.5px solid #9AA3B2; border-radius: 5px; color: transparent; }
+.pi-pp-ck > button[aria-checked="true"] .pi-pp-kt { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
+#pd-ml .pi-pp-tanpa { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--pd-lunak); }
 
 /* ---------- yang sudah dipindahkan ---------- */
 
 .pi-lk { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
 #pd-ml .pi-lk .fp-tt { min-height: 28px; margin: 0; }
 
-@media (min-width: 1000px) { #pd-ml.bl-lebar .pi-kd > .pd-seg { max-width: 380px; } }
+@media (min-width: 1000px) { #pd-ml.bl-lebar .pi-kd > .pd-seg { max-width: 380px; } #pd-ml .pi-pp-ank, #pd-ml .pi-pp-ck { max-width: 560px; } }

@@ -221,14 +221,14 @@ function blKunciDraf_(m) { return "fp_draf_" + blSimpul_(m).replace("|", "_"); }
 /** Yang sudah diketik bertahan walau HP menutup tabnya sendiri. Kunci kirimnya ikut: simpan yang jawabannya hilang tetap dikenali server. */
 function blDrafSimpan_(m) {
   const isi = {}; Object.keys(m.isi).forEach(function (k) { if (pdT_(m.isi[k]) !== "") isi[k] = m.isi[k]; });
-  try { if (m.ln.length && (Object.keys(isi).length || m.ln.some(function (l) { return l.auto; }))) sessionStorage.setItem(blKunciDraf_(m), JSON.stringify({ t: Date.now(), isi: isi, ln: m.ln, tgl: m.tgl, tl: m.tl, kd: m.kd, sudah: m.sudah, kunci: m.kunci })); else sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat: draf hanya di memori */ }
+  try { if (m.ln.length && (Object.keys(isi).length || m.ln.some(function (l) { return l.auto; }))) sessionStorage.setItem(blKunciDraf_(m), JSON.stringify({ t: Date.now(), isi: isi, ln: m.ln, tgl: m.tgl, tl: m.tl, kd: m.kd, sudah: m.sudah, pp: m.pp, kunci: m.kunci })); else sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat: draf hanya di memori */ }
 }
 function blDrafPulih_(m) {
   let d = null; try { d = JSON.parse(sessionStorage.getItem(blKunciDraf_(m)) || "null"); } catch (e) { /* rusak = tidak ada */ }
   if (!d || !d.isi || !Array.isArray(d.ln) || !d.ln.length || !d.kunci || !d.t || Date.now() - d.t > SP_DRAFT_UMUR_MS) return;
-  m.isi = d.isi; m.ln = d.ln; m.tgl = d.tgl; m.tl = d.tl; m.kd = d.kd || ""; m.sudah = d.sudah || ""; m.kunci = d.kunci; m.pilih = false; m.pulih = m.kotor = true;
+  m.isi = d.isi; m.ln = d.ln; m.tgl = d.tgl; m.tl = d.tl; m.kd = d.kd || ""; m.sudah = d.sudah || ""; m.pp = d.pp && typeof d.pp === "object" ? d.pp : {}; m.kunci = d.kunci; m.pilih = false; m.pulih = m.kotor = true;
 }
-function blBaru_(po) { return { j: "bagi", po: po, d: null, it: [], ln: [], pilih: true, mau: [], tgl: "0", tl: "", kd: "", sudah: "", isi: {}, kunci: rjdKunciKirimBaru_(), jalan: false, galat: "", sibuk: "", gantung: false, kotor: false, pulih: false, sdh: false, jadi: null, urut: 0 }; }
+function blBaru_(po) { return { j: "bagi", po: po, d: null, it: [], ln: [], pilih: true, mau: [], tgl: "0", tl: "", kd: "", sudah: "", pp: {}, isi: {}, kunci: rjdKunciKirimBaru_(), jalan: false, galat: "", sibuk: "", gantung: false, kotor: false, pulih: false, sdh: false, jadi: null, urut: 0 }; }
 function blLineBaru_(m, id, buka) { return { id: id, nama: blNama_(m, id), buka: buka, auto: false, tgl: "", tl: "", tb: false, lain: false, target: "", penerima: "", catatan: "" }; }
 function blBuka_(po) { blBukaKartu_(blBaru_(po)); }
 function blBukaKartu_(baru) {
@@ -519,7 +519,7 @@ if (BL_ADA) (function () {
     blTglL: blUbah_(function (m, v) { const i = v.lastIndexOf("|"), l = blDi_(m, v.slice(0, i)); return l ? tanggal(l, v.slice(i + 1)) : ""; }),
     blTglB: blUbah_(function (m, id) { m.ln.forEach(function (l) { l.tb = l.id === id && !l.tb; }); }, true),
     blLain: blUbah_(function (m, id) { const l = blDi_(m, id); if (l) l.lain = true; return "bl-x1-" + id; }, true),
-    blKosong: blUbah_(function (m) { m.isi = {}; m.ln = []; m.mau = []; m.pilih = true; m.pulih = false; m.tgl = "0"; m.tl = m.kd = m.sudah = ""; m.kunci = rjdKunciKirimBaru_(); blDrafSimpan_(m); m.kotor = false; if (m.gantung) { m.gantung = false; blMuat_(m); } }, true),
+    blKosong: blUbah_(function (m) { m.isi = {}; m.ln = []; m.mau = []; m.pilih = true; m.pulih = false; m.tgl = "0"; m.tl = m.kd = m.sudah = ""; m.pp = {}; m.kunci = rjdKunciKirimBaru_(); blDrafSimpan_(m); m.kotor = false; if (m.gantung) { m.gantung = false; blMuat_(m); } }, true),
     klBuka: klBuka_, klSimpan: klSimpan_, klBatal: klBatal_,
     klJenis: klUbah_(function (m, v) { m.jenis = v; return v === "panel" ? "kl-panel" : ""; }),
     klTgl: klUbah_(function (m, v) { return tanggal(m, v); }),
