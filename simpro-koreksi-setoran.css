@@ -1,0 +1,18 @@
+/* ============================================================
+   KOREKSI SETORAN (22 Des 2026)
+   ============================================================
+   Pasangan simpro-koreksi-setoran.js; hanya dimuat di /p/produksi.html, sesudah simpro-produksi.css. Kisi per warna dan size memakai
+   kelas kartu setoran (.pd-wr, .pd-ssz); di sini hanya bagian yang tidak ada di sana. */
+
+/* pilihan line: kotak yang sama dengan isian di sebelahnya */
+#pd-ml .pd-fl select { display: block; width: 100%; height: 42px; margin: 0; padding: 0 34px 0 12px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; font-size: 16px; color: inherit;
+  -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, #6B7280 50%), linear-gradient(135deg, #6B7280 50%, transparent 50%);
+  background-position: calc(100% - 18px) 18px, calc(100% - 13px) 18px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+#pd-ml .pd-fl select:focus { border-color: var(--pd-navy); outline: 1px solid var(--pd-navy); }
+#pd-ml .pd-fl select:disabled, #pd-ml .pd-fl input:disabled { background-color: #F3F1EC; color: #6B7280; }
+
+/* keterangan per size: tercatat di atas, batasnya kecil di bawah */
+#pd-ml.ksk-ml .pd-ssz > span small { display: block; font-size: 11.5px; line-height: 15px; color: var(--pd-lunak); }
+#pd-ml.ksk-ml .pd-sel3 b.ksk-kc { font-size: 15px; }
+#pd-ml.ksk-ml .ksk-kunci { margin-top: 12px; }
+#pd-ml.ksk-ml #ksk-jalur:empty { display: none; }

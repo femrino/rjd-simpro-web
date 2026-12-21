@@ -1915,6 +1915,7 @@ function spTerapkanBagian_(d) {
     // v474: tautan masuk (?po=&tab=marker dari halaman cutting) MENGGANTIKAN pendaratan di Orderan -- lihat kepala TAUTAN MASUK.
     const tautan = spBukaTautan_();
     if (typeof pdMendarat_ === "function") pdMendarat_(tautan); else if (!tautan) spPilihFase_("orderan");
+    if (typeof kskTautan_ === "function") kskTautan_();   // 22 Des 2026: ?koreksi=<ID setoran> dari halaman Subkon (simpro-koreksi-setoran.js); peran sudah tiba di sini
   }
 
   if (semua) { spRenderFase_(); spRenderSub_(); return; }

@@ -41,3 +41,7 @@
   .nk-app .nk-tb td { overflow-wrap: anywhere; } .nk-app .nk-tb .dm-ang { text-align: right; font-variant-numeric: tabular-nums; } .nk-app .nk-klik { cursor: pointer; } .nk-app .nk-tb tr:has(input:checked) td { background: var(--biru); } .nk-app .nk-tahan td { color: var(--lunak); }
   .nk-app .nk-tb td small { white-space: normal; } .nk-app .nk-cips { margin: 0; padding: 0; } .nk-app .nk-bilah { align-self: flex-end; min-width: 460px; } .nk-app .mn-kartu > .mn-r { padding-left: 18px; padding-right: 16px; } .nk-app .nk-sub .nk-awas, .nk-app .nk-sub .nk-rtn { padding-left: 18px; padding-right: 16px; }
 }
+
+/* 22 Des 2026: tautan Koreksi di Belum ditagih (halaman Produksi, tab baru) */
+/* bukan .nk-kor: nama itu milik kotak koreksi di form nota */ .nk-app .nk-ktaut { min-height: 0; margin: 0; color: #4B5463; }   /* seperti .nk-ket .mn-tt: bidang sentuh 32 px menutupi baris teks di atasnya (jalan260 W3); jaraknya spasi di markup, bukan margin, supaya tidak menjorok saat pindah baris */
+.nk-app td .nk-ktaut { display: flex; width: max-content; margin: 4px 0 0; }
