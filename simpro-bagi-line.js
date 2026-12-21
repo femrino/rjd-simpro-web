@@ -17,6 +17,8 @@
  * belakang layar tidak menggambar ulang kartu yang sedang diisi (pdMlGambar_ membandingkan markupnya).
  * Potongan yang diambil klien dicatat di kartu kedua, "Potongan diambil klien" (kl*_ di bawah), dibuka dari sebelah angka "Siap dibagi".
  * Hak: tab "bagi" = bagian ppic (SP_BAGIAN_TAB, keputusan v149: tim loading menyiapkan, tidak memutuskan); bagian lain hanya melihat.
+ * Kartu "Pindahkan potongan" (simpro-pindah-line.js, m.j = "pindah") memakai isian, draf, dan pengirim yang sama: kolamnya sisa di tangan satu line.
+ * Yang berbeda ditanyakan lewat m.j di tempatnya masing-masing.
  * Semua kelas berawalan bl-; gayanya di simpro-bagi-line.css. PENJAGA: uji/jalan245.py; servernya segmen FV di uji-gs.js. */
 
 const BL_ADA = typeof FP_ADA !== "undefined" && FP_ADA, BL_KOLOM_MAKS = 8;   // lebih dari delapan size: laptop pun memakai kartu per line, bukan tabel
@@ -113,7 +115,7 @@ function blSpk_(m, idLine, idBatch, nama) {
 }
 /** Yang perlu dibaca sebelum mengisi: isian yang dilanjutkan, dan dari mana angka "siap dibagi"-nya. */
 function blCatatan_(m) {
-  const dari = m.it.filter(function (y) { return y.belum; }), order = m.d.sumberDasar !== "cutting", potong = pdBoleh_("cutting") ? " " + fpTaut_("Catat hasil potong", "ke", "cutting|" + m.po) : "";
+  const dari = m.it.filter(function (y) { return y.belum; }), order = m.j !== "pindah" && m.d.sumberDasar !== "cutting", potong = pdBoleh_("cutting") ? " " + fpTaut_("Catat hasil potong", "ke", "cutting|" + m.po) : "";
   return (m.pulih ? '<div class="pd-galat pd-pulih"><span><b>Melanjutkan isian yang tadi.</b> Ini belum tersimpan.</span>' + pdTombol_("Kosongkan", m.j === "klien" ? "klKosong" : "blKosong", "", "pd-kc") + '</div>' : "") +
     (order && blSiap_(m) ? '<p class="pd-cttn pd-kotak bl-ctt"><span><b>Hasil potongnya belum dicatat.</b> Angka di sini masih jumlah order.' + potong + '</span></p>'
       : dari.length ? '<p class="pd-cttn pd-kotak bl-ctt"><span><b>' + pdE_(dari.map(blSebut_).join(", ")) + ' belum dicatat dipotong.</b> Angkanya masih jumlah order.' + potong + '</span></p>' : "");
@@ -127,14 +129,14 @@ function blSudah_(m) {
   return '<div class="fp-wr"><button aria-expanded="' + m.sdh + '" class="bl-sdh" data-pd="blSdh" id="bl-sdh" type="button"><span>' + (a.length ? 'Sudah dibagi <b>' + pdN_(fpJumlah_(lines, function (l) { return l.qty; })) + '</b> pcs ke ' + lines.length + ' line' : "") +
     (keluar ? (a.length ? ', diambil klien <b>' : 'Sudah diambil klien <b>') + pdN_(keluar) + '</b> pcs' : "") + '</span>' + pdIkon_("bawah", 16) + '</button>' +
     (m.sdh ? a.map(function (x) {
-      const nama = pdT_(x.l.namaLine) || pdT_(x.l.idLine), st = x.balik ? "potongan dikembalikan" : x.tunggu ? "belum diterima line" : "sudah diterima line";
+      const nama = pdT_(x.l.namaLine) || pdT_(x.l.idLine), st = x.b.pindahKe ? "dipindahkan ke " + pdE_(x.b.pindahKe) : x.balik ? "potongan dikembalikan" : (x.b.pindahDari ? "pindahan dari " + pdE_(x.b.pindahDari) + ", " : "") + (x.tunggu ? "belum diterima line" : "sudah diterima line");
       return '<div class="fp-brs"><span><b>' + pdE_(nama) + '</b><small>' + pdE_(pdTgl_(x.b.tanggalSerahIso) || "tanpa tanggal") + ', ' + st + '</small></span><span class="bl-akh"><b class="pd-num">' + pdN_(x.b.qty) + '</b>' +
         (x.balik ? "" : blSpk_(m, pdT_(x.l.idLine), x.b.idBatch, nama)) + (x.tunggu && pdBoleh_("bagi") ? fpTaut_("Batalkan", "blBatalkan", x.b.idBatch, nama) : "") + '</span></div>';
     }).join("") + (klien && klien.length ? klBaris_(klien) : keluar ? '<div class="fp-brs"><span><b>Diambil klien</b></span><b class="pd-num">' + pdN_(keluar) + '</b></div>' : "") : "") + '</div>';
 }
 function blPilihLine_(m) {
   const ada = m.ln.map(function (l) { return l.id; }), a = (m.d.daftarLine || []).filter(function (l) { return ada.indexOf(pdT_(l.idLine)) === -1; });
-  return fpBlok_(m.ln.length ? "Tambah line" : "Siapa saja yang dapat bagian?", "", a.length ? '<div class="bl-lns">' + a.map(function (l) {
+  return fpBlok_(m.ln.length ? "Tambah line" : m.j === "pindah" ? "Pindah ke line mana?" : "Siapa saja yang dapat bagian?", "", a.length ? '<div class="bl-lns">' + a.map(function (l) {
     const id = pdT_(l.idLine), p = blPegang_(id);
     return '<button aria-pressed="' + (m.mau.indexOf(id) !== -1) + '" data-pd="blMau" data-v="' + pdE_(id) + '" id="bl-m-' + pdE_(id) + '" type="button"><b>' + pdE_(l.namaLine || id) + '</b>' + (p === null ? "" : '<small>' + (p ? "pegang " + pdN_(p) + " pcs" : "kosong") + '</small>') + '</button>';
   }).join("") + '</div>' : '<p class="pd-lun bl-ksg">Semua line sudah dipilih.</p>');
@@ -154,24 +156,24 @@ function blKartuLine_(m) {
         return y.n ? '<div class="bl-brg' + (y.sz.length === 6 && y.sz.every(function (s) { return y.sisa[s] < 1000; }) ? " bl-6" : "") + '"><div class="bl-brgh"><b>' + blNamaBarang_(y) + '</b>' + (y.sm < 0 ? "" : fpTaut_("Samakan dengan " + pdE_(m.it[y.sm].nama), "blSama", l.id + "|" + i)) + '</div>' +
           fpKisi_(l.id + "|" + y.k, y.sz.map(function (s) { return { s: s }; }), m.isi, blNama_(m, l.id) + ", " + blSebut_(y), function (z) { return blH_("B." + n + "." + i + "." + y.sz.indexOf(z.s)); }) + '</div>' : "";
       }).join("")) +
-      '<div class="bl-atr">' + (l.tgl || l.tb ? blPilTgl_(l.tgl ? l : m, "blTglL", l.id + "|", "Tanggal serah " + blNama_(m, l.id)) : '<span>Diserahkan ' + blTglTeks_(blIso_(m)) + '</span>' + fpTaut_("Beda tanggal", "blTglB", l.id, blNama_(m, l.id))) + '</div>' +
+      (m.j === "pindah" ? "" : '<div class="bl-atr">' + (l.tgl || l.tb ? blPilTgl_(l.tgl ? l : m, "blTglL", l.id + "|", "Tanggal serah " + blNama_(m, l.id)) : '<span>Diserahkan ' + blTglTeks_(blIso_(m)) + '</span>' + fpTaut_("Beda tanggal", "blTglB", l.id, blNama_(m, l.id))) + '</div>') +
       '<div class="bl-atr">' + blLainHtml_(m, l) + '</div><div class="bl-atr bl-hps">' + fpTaut_("Keluarkan line ini", "blKeluar", l.id, blNama_(m, l.id)) + '</div>';
     return '<div class="fp-wr bl-ln' + (l.buka ? l.auto ? " bl-bk" : " bl-bk bl-isi" : "") + '"><button aria-expanded="' + !!l.buka + '" class="bl-lnh" data-pd="blLipat" data-v="' + id + '" id="bl-l-' + id + '" type="button"><b>' + pdE_(blNama_(m, l.id)) + '</b><em>' + blH_("L." + n) + ' pcs</em>' + pdIkon_("bawah", 16) + blH_("R." + n, "bl-rnc") + '</button>' + isi + '</div>';
   }).join("");
 }
 /** Laptop: satu tabel per barang, line ke bawah dan size ke samping. Pengatur tiap line ada di tabel pertama. */
 function blTabel_(m) {
-  const awal = m.it.indexOf(blBisa_(m)[0]);
+  const awal = m.it.indexOf(blBisa_(m)[0]), pindah = m.j === "pindah", asal = pindah ? pdE_(pdT_(m.d.namaLine)) : "";
   return m.it.map(function (y, i) {
     if (!y.n) return "";
     return '<div class="fp-wr"><table class="fp-tks bl-tb"><thead><tr><th><div><span>' + blNamaBarang_(y) + '</span>' + (y.sm < 0 ? "" : fpTaut_("Samakan dengan " + pdE_(m.it[y.sm].nama), "blSamaSemua", i)) + '</div></th>' + y.sz.map(function (s) { return '<th>' + pdE_(s) + '</th>'; }).join("") + '<th>Jumlah</th></tr></thead><tbody>' +
-      '<tr class="bl-sp"><td>Siap dibagi</td>' + y.sz.map(function (s) { return '<td>' + pdN_(y.sisa[s]) + '</td>'; }).join("") + '<td>' + pdN_(y.n) + '</td></tr>' + m.ln.map(function (l, n) {
+      '<tr class="bl-sp"><td>' + (pindah ? "Di " + asal : "Siap dibagi") + '</td>' + y.sz.map(function (s) { return '<td>' + pdN_(y.sisa[s]) + '</td>'; }).join("") + '<td>' + pdN_(y.n) + '</td></tr>' + m.ln.map(function (l, n) {
         const id = pdE_(l.id), nama = blNama_(m, l.id), kn = i !== awal ? "" : '<span class="bl-ken"><button aria-pressed="' + !!l.auto + '" data-pd="blSisa" data-v="' + id + '" id="bl-s-' + id + '" title="Semua sisanya untuk line ini" type="button">Sisanya<span class="pd-sr"> untuk ' + pdE_(nama) + '</span></button>' +
-          '<button aria-expanded="' + !!l.tb + '" data-pd="blTglB" data-v="' + id + '" id="bl-b-' + id + '" type="button"><span class="pd-sr">Tanggal serah ' + pdE_(nama) + ' </span>' + blTglTeks_(blIsoLine_(m, l)) + '</button><button aria-label="Keluarkan ' + pdE_(nama) + '" class="bl-x" data-pd="blKeluar" data-v="' + id + '" type="button">' + pdIkon_("tutup", 14) + '</button></span>';
+          '<button aria-expanded="' + !!l.tb + '" data-pd="blTglB" data-v="' + id + '" id="bl-b-' + id + '" type="button">' + (pindah ? 'Catatan<span class="pd-sr">, target selesai, dan penerima ' + pdE_(nama) + '</span>' : '<span class="pd-sr">Tanggal serah ' + pdE_(nama) + ' </span>' + blTglTeks_(blIsoLine_(m, l))) + '</button><button aria-label="Keluarkan ' + pdE_(nama) + '" class="bl-x" data-pd="blKeluar" data-v="' + id + '" type="button">' + pdIkon_("tutup", 14) + '</button></span>';
         return '<tr><td><div><b>' + pdE_(nama) + '</b>' + kn + '</div></td>' + y.sz.map(function (s, z) {
           const k = l.id + "|" + y.k + "|" + s; return '<td>' + (l.auto ? blH_("A." + n + "." + i + "." + z, "bl-au") : '<input aria-label="' + pdE_(nama + ", " + blSebut_(y) + " size " + s) + '" autocomplete="off" data-pd-qty="' + pdE_(k) + '" enterkeyhint="next" id="fp-k-' + pdE_(l.id + "|" + y.k) + '-' + z + '" inputmode="numeric" maxlength="5" placeholder="0" type="text" value="' + pdE_(m.isi[k]) + '">') + '</td>';
-        }).join("") + '<td><b>' + blH_("I." + n + "." + i) + '</b></td></tr>' + (kn && l.tb ? '<tr class="bl-ttb"><td colspan="' + (y.sz.length + 2) + '"><div class="bl-tglb"><span>Tanggal serah ' + pdE_(nama) + '</span>' + blPilTgl_(l.tgl ? l : m, "blTglL", l.id + "|", "Tanggal serah " + nama) + '</div><div>' + blLainHtml_(m, l) + '</div></td></tr>' : "");
-      }).join("") + '<tr class="bl-ss"><td>Sisa</td>' + y.sz.map(function (s, z) { return '<td>' + blH_("S.." + i + "." + z) + '</td>'; }).join("") + '<td>' + blH_("T.." + i) + '</td></tr></tbody></table></div>';
+        }).join("") + '<td><b>' + blH_("I." + n + "." + i) + '</b></td></tr>' + (kn && l.tb ? '<tr class="bl-ttb"><td colspan="' + (y.sz.length + 2) + '">' + (pindah ? '<div>' + blLainHtml_(m, Object.assign({}, l, { lain: true })) : '<div class="bl-tglb"><span>Tanggal serah ' + pdE_(nama) + '</span>' + blPilTgl_(l.tgl ? l : m, "blTglL", l.id + "|", "Tanggal serah " + nama) + '</div><div>' + blLainHtml_(m, l)) + '</div></td></tr>' : "");
+      }).join("") + '<tr class="bl-ss"><td>' + (pindah ? "Tetap di " + asal : "Sisa") + '</td>' + y.sz.map(function (s, z) { return '<td>' + blH_("S.." + i + "." + z) + '</td>'; }).join("") + '<td>' + blH_("T.." + i) + '</td></tr></tbody></table></div>';
   }).join("");
 }
 function blHabis_(m) {
@@ -213,31 +215,34 @@ function blHitung_(m) {
 
 /* ---------- membuka, memuat, draf ---------- */
 
-function blKunciDraf_(po) { return "fp_draf_bagi_" + po; }
+/** Satu kartu yang sedang diisi: per order, dan untuk pindahan per line asalnya. Dipakai FP_DRAF; kunci drafnya diturunkan dari sini. */
+function blSimpul_(m) { return m.j === "pindah" ? "pindah|" + m.po + "|" + m.asal : "bagi|" + m.po; }
+function blKunciDraf_(m) { return "fp_draf_" + blSimpul_(m).replace("|", "_"); }
 /** Yang sudah diketik bertahan walau HP menutup tabnya sendiri. Kunci kirimnya ikut: simpan yang jawabannya hilang tetap dikenali server. */
 function blDrafSimpan_(m) {
   const isi = {}; Object.keys(m.isi).forEach(function (k) { if (pdT_(m.isi[k]) !== "") isi[k] = m.isi[k]; });
-  try { if (m.ln.length && (Object.keys(isi).length || m.ln.some(function (l) { return l.auto; }))) sessionStorage.setItem(blKunciDraf_(m.po), JSON.stringify({ t: Date.now(), isi: isi, ln: m.ln, tgl: m.tgl, tl: m.tl, kunci: m.kunci })); else sessionStorage.removeItem(blKunciDraf_(m.po)); } catch (e) { /* mode privat: draf hanya di memori */ }
+  try { if (m.ln.length && (Object.keys(isi).length || m.ln.some(function (l) { return l.auto; }))) sessionStorage.setItem(blKunciDraf_(m), JSON.stringify({ t: Date.now(), isi: isi, ln: m.ln, tgl: m.tgl, tl: m.tl, kd: m.kd, sudah: m.sudah, kunci: m.kunci })); else sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat: draf hanya di memori */ }
 }
 function blDrafPulih_(m) {
-  let d = null; try { d = JSON.parse(sessionStorage.getItem(blKunciDraf_(m.po)) || "null"); } catch (e) { /* rusak = tidak ada */ }
+  let d = null; try { d = JSON.parse(sessionStorage.getItem(blKunciDraf_(m)) || "null"); } catch (e) { /* rusak = tidak ada */ }
   if (!d || !d.isi || !Array.isArray(d.ln) || !d.ln.length || !d.kunci || !d.t || Date.now() - d.t > SP_DRAFT_UMUR_MS) return;
-  m.isi = d.isi; m.ln = d.ln; m.tgl = d.tgl; m.tl = d.tl; m.kunci = d.kunci; m.pilih = false; m.pulih = m.kotor = true;
+  m.isi = d.isi; m.ln = d.ln; m.tgl = d.tgl; m.tl = d.tl; m.kd = d.kd || ""; m.sudah = d.sudah || ""; m.kunci = d.kunci; m.pilih = false; m.pulih = m.kotor = true;
 }
-function blBaru_(po) { return { j: "bagi", po: po, d: null, it: [], ln: [], pilih: true, mau: [], tgl: "0", tl: "", isi: {}, kunci: rjdKunciKirimBaru_(), jalan: false, galat: "", sibuk: "", gantung: false, kotor: false, pulih: false, sdh: false, jadi: null, urut: 0 }; }
+function blBaru_(po) { return { j: "bagi", po: po, d: null, it: [], ln: [], pilih: true, mau: [], tgl: "0", tl: "", kd: "", sudah: "", isi: {}, kunci: rjdKunciKirimBaru_(), jalan: false, galat: "", sibuk: "", gantung: false, kotor: false, pulih: false, sdh: false, jadi: null, urut: 0 }; }
 function blLineBaru_(m, id, buka) { return { id: id, nama: blNama_(m, id), buka: buka, auto: false, tgl: "", tl: "", tb: false, lain: false, target: "", penerima: "", catatan: "" }; }
-function blBuka_(po) {
-  const k = "bagi|" + po, l = FP_DRAF[k];
+function blBuka_(po) { blBukaKartu_(blBaru_(po)); }
+function blBukaKartu_(baru) {
+  const k = blSimpul_(baru), l = FP_DRAF[k];
   if (l && !l.jadi && (l.sibuk || l.gantung)) { if (l.gantung) l.pesan = { t: FP_PUTUS_JARING, galat: true }; pdMlBuka_(l); return; }   // jawabannya belum pasti: isian yang sama dikirim lagi dengan kunci yang sama
   let m = l && !l.jadi && l.kotor && l.ln.length ? l : null;
-  if (m) { m.pesan = null; m.mau = []; m.pilih = false; m.pulih = true; } else { m = FP_DRAF[k] = blBaru_(po); blDrafPulih_(m); }
+  if (m) { m.pesan = null; m.mau = []; m.pilih = false; m.pulih = true; } else { m = FP_DRAF[k] = baru; blDrafPulih_(m); }
   pdMlBuka_(m); blMuat_(m); pdMuatSumber_("bagi", false, PD_SEGAR_MS);   // yang kedua untuk "pegang N pcs" di pilihan line; kartunya tidak menunggunya
 }
 function blGambar_(m, id) { if (PD_ML === m) fpGambar_(id); }
 /** Sisa yang segar. Kartu yang sudah tampil tetap bisa diisi selama ini; kalau ada isian yang potongannya keburu dibagi orang lain, itu disebut. */
 function blMuat_(m) {
   const urut = ++m.urut; m.jalan = true; m.galat = "";
-  pdBaca_("getPOUntukDistribusi", { idPurchaseOrder: m.po }).then(function (d) {
+  (m.j === "pindah" ? pdBaca_("getPotonganDiLine", { idPurchaseOrder: m.po, idLine: m.asal }) : pdBaca_("getPOUntukDistribusi", { idPurchaseOrder: m.po })).then(function (d) {
     if (m.urut !== urut || m.jadi) return false;
     m.d = d; m.it = blBarang_(d); return true;
   }, function (e) { if (m.urut !== urut || m.jadi) return false; m.galat = spPesanGalat_(e, "Potongan order ini"); return true; }).then(function (kini) {
@@ -253,12 +258,12 @@ function blTiba_(m) {
   buang.forEach(function (k) { delete m.isi[k]; });
   if (hilang.length) m.ln = m.ln.filter(function (l) { return hilang.indexOf(l) === -1; });
   if (!m.ln.length) m.pilih = true;
-  if (!m.pesan && (n || hilang.length)) m.pesan = { t: hilang.length ? hilang.map(function (l) { return l.nama || l.id; }).join(", ") + " sudah tidak aktif, jadi dikeluarkan dari isian ini." : pdN_(n) + " pcs dari isianmu dikeluarkan: potongannya sudah habis dibagi sejak tadi.", galat: true };
+  if (!m.pesan && (n || hilang.length)) m.pesan = { t: hilang.length ? hilang.map(function (l) { return l.nama || l.id; }).join(", ") + " sudah tidak aktif, jadi dikeluarkan dari isian ini." : pdN_(n) + " pcs dari isianmu dikeluarkan: potongannya sudah " + (m.j === "pindah" ? "disetor atau dipindahkan" : "habis dibagi") + " sejak tadi.", galat: true };
 }
 
 /* ---------- mengisi dan menyimpan ---------- */
 
-function blAktif_() { const m = PD_ML; return m && m.j === "bagi" && m.d && !m.sibuk && !m.jadi ? m : null; }
+function blAktif_() { const m = PD_ML; return m && (m.j === "bagi" || m.j === "pindah") && m.d && !m.sibuk && !m.jadi ? m : null; }
 function blDi_(m, id) { return m.ln.filter(function (l) { return l.id === id; })[0]; }
 /** Satu ketukan yang mengubah kartu. f mengembalikan id kotak yang mendapat kursor. lihat = tidak mengubah isian. */
 function blUbah_(f, lihat) { return function (v) { const m = blAktif_(); if (!m) return; m.pesan = null; if (!lihat) m.kotor = true; fpGambar_(f(m, v)); }; }
@@ -278,7 +283,18 @@ function blSimpan_() {
   if (!pdBoleh_("bagi")) return blTolak_(m, "Pembagian potongan diisi bagian PPIC.");
   const x = m.gantung ? null : blSalah_(m); if (x) { if (x.l) { blBukaLine_(m, x.l); if (/tanggal/.test(x.t)) x.l.tb = true; } return blTolak_(m, x.t, x.id || (x.l ? "bl-l-" + x.l.id : "")); }
   if (!pdSesi_()) return;
-  const sisa = blSiap_(m) - blTotal_(m), line = m.ln.map(function (l) {
+  const sisa = blSiap_(m) - blTotal_(m);
+  blKirim_(m, "simpanDistribusiBanyak", {}, "Pembagian belum tersimpan", function (h) {
+    const total = Number(h.totalQty) || 0, line = h.line || [];
+    return { line: line, total: total, beda: !!h.beda, sisa: h.beda ? 0 : sisa, kabar: pdN_(total) + " pcs dibagi ke " + line.length + " line." };
+  });
+}
+/**
+ * Mengirim isian kartu ini, sekali untuk semua line. isi = medan tambahan payload; jadi(h) = isi halaman selesai, `kabar`-nya disebut kalau kartunya sudah
+ * ditutup sebelum jawabannya tiba. Jawaban yang tidak sampai: isiannya tetap, dan dikirim lagi dengan kunci yang sama.
+ */
+function blKirim_(m, aksi, isi, judulGagal, jadi) {
+  const line = m.ln.map(function (l) {
     return { idLine: l.id, tanggalSerah: blIsoLine_(m, l), targetSelesai: l.target, diterimaOleh: pdT_(l.penerima), catatan: pdT_(l.catatan), baris: blBisa_(m).map(function (y) {
       const q = {}; y.sz.forEach(function (s) { const n = blQty_(m, l, y, s); if (n) q[s] = n; });
       return { brand: y.b.brand, artikel: y.b.artikel, style: y.b.style, warna: y.b.warna, sizeQty: q };
@@ -286,14 +302,13 @@ function blSimpan_() {
   });
   blDrafSimpan_(m); m.urut++; m.jalan = false;   // sisa yang dibaca sebelum ini sudah basi begitu pembagiannya tersimpan
   m.sibuk = "Menyimpan..."; pdMlPesan_(""); pdMlGambar_();
-  pdKirim_("simpanDistribusiBanyak", { idPermintaan: m.kunci, idPurchaseOrder: m.po, line: line }).then(function (r) {
+  pdKirim_(aksi, Object.assign({ idPermintaan: m.kunci, idPurchaseOrder: m.po, line: line }, isi)).then(function (r) {
     m.sibuk = "";
-    if (!r.h) { m.gantung = !!r.putus; pdMlGagal_(m, "Pembagian belum tersimpan", r.putus ? FP_PUTUS_JARING : pdT_(r.teks).replace(/ -- /g, ", ")); if (!r.putus) blMuat_(m); return; }
-    const h = r.h; m.gantung = false; m.pesan = null; m.kotor = false;
-    m.jadi = { line: h.line || [], total: Number(h.totalQty) || 0, beda: !!h.beda, sisa: h.beda ? 0 : sisa };
-    delete FP_DRAF["bagi|" + m.po]; try { sessionStorage.removeItem(blKunciDraf_(m.po)); } catch (e) { /* mode privat */ }
+    if (!r.h) { m.gantung = !!r.putus; pdMlGagal_(m, judulGagal, r.putus ? FP_PUTUS_JARING : pdT_(r.teks).replace(/ -- /g, ", ")); if (!r.putus) blMuat_(m); return; }
+    m.gantung = false; m.pesan = null; m.kotor = false; m.jadi = jadi(r.h);
+    delete FP_DRAF[blSimpul_(m)]; try { sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat */ }
     blTersimpan_(m.po);
-    if (PD_ML === m) pdMlGambar_(true); else pdKabar_(pdN_(m.jadi.total) + " pcs dibagi ke " + m.jadi.line.length + " line.");
+    if (PD_ML === m) pdMlGambar_(true); else pdKabar_(m.jadi.kabar);
   });
 }
 /** Daftar pekerjaan, rincian order, dan form lama kalau sedang tampak: semuanya dibaca ulang. */
@@ -304,14 +319,19 @@ function blTersimpan_(po) {
 function blBatalkan_(idBatch) {
   const m = blAktif_(); let l = null, b = null; if (!m || !pdBoleh_("bagi")) return;
   (m.d.perLine || []).forEach(function (x) { (x.batch || []).forEach(function (y) { if (y.idBatch === idBatch && (x.menunggu || []).indexOf(idBatch) !== -1) { l = x; b = y; } }); });
-  if (!b || !pdSesi_()) return;
-  rjdKartu_({ id: "bl-batal", judul: "Batalkan pembagian", siapa: "<b>" + pdE_(l.namaLine) + "</b> &#183; " + pdN_(b.qty) + " pcs, diserahkan " + pdE_(pdTgl_(b.tanggalSerahIso)), ket: "Semua warna di serahan ini dibatalkan, dan potongannya siap dibagi lagi. Barisnya tidak dihapus, hanya ditandai batal.",
-    isian: [{ nama: "alasan", label: "Alasan pembatalan", maks: 300 }], tombol: "Batalkan pembagian", bahaya: true, diLuar: function (t) { if (t) pdKabarTetap_("Belum dibatalkan", t); },
+  if (b) blTanyaBatal_({ po: m.po, id: idBatch, nama: pdT_(l.namaLine), n: b.qty, iso: b.tanggalSerahIso, dari: pdT_(b.pindahDari) }, function () { if (!m.jadi) blMuat_(m); });
+}
+/** Membatalkan satu serahan atau satu pemindahan (x.dari = nama line asalnya). ulang() dipanggil begitu server menjawab, juga kalau jawabannya tidak sampai. */
+function blTanyaBatal_(x, ulang) {
+  if (!pdSesi_()) return; const apa = x.dari ? "pemindahan" : "pembagian";
+  rjdKartu_({ id: "bl-batal", judul: "Batalkan " + apa, siapa: "<b>" + (x.dari ? pdE_(x.dari) + " ke " : "") + pdE_(x.nama) + "</b> &#183; " + pdN_(x.n) + " pcs, " + (x.dari ? "dipindahkan " : "diserahkan ") + pdE_(pdTgl_(x.iso)),
+    ket: (x.dari ? "Semua warna di pemindahan ini dibatalkan, dan potongannya kembali jadi jatah " + pdE_(x.dari) + "." : "Semua warna di serahan ini dibatalkan, dan potongannya siap dibagi lagi.") + " Barisnya tidak dihapus, hanya ditandai batal.",
+    isian: [{ nama: "alasan", label: "Alasan pembatalan", maks: 300 }], tombol: "Batalkan " + apa, bahaya: true, diLuar: function (t) { if (t) pdKabarTetap_("Belum dibatalkan", t); },
     kirim: function (n) {
-      return pdKirim_("batalkanDistribusiBatch", { idBatch: idBatch, alasan: pdT_(n.alasan) }).then(function (r) {
-        if (!m.jadi) blMuat_(m);
+      return pdKirim_("batalkanDistribusiBatch", { idBatch: x.id, alasan: pdT_(n.alasan) }).then(function (r) {
+        ulang();
         if (!r.h) return r.putus ? "Jawaban server tidak sampai, jadi belum pasti dibatalkan. Daftarnya sedang dimuat ulang: lihat di sana." : r.teks;
-        blTersimpan_(m.po); pdKabar_("Pembagian " + pdN_(b.qty) + " pcs ke " + pdT_(l.namaLine) + " dibatalkan.");
+        blTersimpan_(x.po); pdKabar_((x.dari ? "Pemindahan " : "Pembagian ") + pdN_(x.n) + " pcs ke " + x.nama + " dibatalkan.");
         return true;
       });
     } });
@@ -475,7 +495,7 @@ if (BL_ADA) (function () {
   const tanggal = function (x, v) { x.tgl = v; return v === "x" ? "bl-d-" + (x.id ? x.id + "|" : "") : ""; };
   Object.assign(PD_AKSI, {
     blBuka: blBuka_, blSimpan: blSimpan_, blBatalkan: blBatalkan_, blLagi: blBuka_,
-    blUlang: function () { const m = PD_ML; if (m && (m.j === "bagi" || m.j === "klien") && !m.jalan) { blMuat_(m); pdMlGambar_(); } },
+    blUlang: function () { const m = PD_ML; if (m && (m.j === "bagi" || m.j === "klien" || m.j === "pindah") && !m.jalan) { blMuat_(m); pdMlGambar_(); } },
     blSdh: blUbah_(function (m) { m.sdh = !m.sdh; }, true),
     blMau: blUbah_(function (m, id) { const i = m.mau.indexOf(id); if (i < 0) m.mau.push(id); else m.mau.splice(i, 1); }, true),
     blPilih: blUbah_(function (m) { m.pilih = true; m.mau = []; }, true),
@@ -499,7 +519,7 @@ if (BL_ADA) (function () {
     blTglL: blUbah_(function (m, v) { const i = v.lastIndexOf("|"), l = blDi_(m, v.slice(0, i)); return l ? tanggal(l, v.slice(i + 1)) : ""; }),
     blTglB: blUbah_(function (m, id) { m.ln.forEach(function (l) { l.tb = l.id === id && !l.tb; }); }, true),
     blLain: blUbah_(function (m, id) { const l = blDi_(m, id); if (l) l.lain = true; return "bl-x1-" + id; }, true),
-    blKosong: blUbah_(function (m) { m.isi = {}; m.ln = []; m.mau = []; m.pilih = true; m.pulih = false; m.tgl = "0"; m.tl = ""; m.kunci = rjdKunciKirimBaru_(); blDrafSimpan_(m); m.kotor = false; if (m.gantung) { m.gantung = false; blMuat_(m); } }, true),
+    blKosong: blUbah_(function (m) { m.isi = {}; m.ln = []; m.mau = []; m.pilih = true; m.pulih = false; m.tgl = "0"; m.tl = m.kd = m.sudah = ""; m.kunci = rjdKunciKirimBaru_(); blDrafSimpan_(m); m.kotor = false; if (m.gantung) { m.gantung = false; blMuat_(m); } }, true),
     klBuka: klBuka_, klSimpan: klSimpan_, klBatal: klBatal_,
     klJenis: klUbah_(function (m, v) { m.jenis = v; return v === "panel" ? "kl-panel" : ""; }),
     klTgl: klUbah_(function (m, v) { return tanggal(m, v); }),
@@ -510,7 +530,7 @@ if (BL_ADA) (function () {
   PD_KARTU.klien = klKartu_; PD_KARTU.klien.hitung = klHitung_; PD_KARTU.klien.segar = PD_KARTU.bagi.segar;
   /** Isian selain jumlah: "idLine|medan", "tl" untuk tanggal bersama, atau nama medannya di kartu yang diambil klien. Tidak menggambar ulang: pemilih tanggal di HP menutup kalau kotaknya diganti. */
   document.addEventListener("input", function (ev) {
-    const t = ev.target, v = t && t.getAttribute ? t.getAttribute("data-bl") : null, m = v === null ? null : PD_ML; if (!m || (m.j !== "bagi" && m.j !== "klien")) return;
+    const t = ev.target, v = t && t.getAttribute ? t.getAttribute("data-bl") : null, m = v === null ? null : PD_ML; if (!m || (m.j !== "bagi" && m.j !== "klien" && m.j !== "pindah")) return;
     const i = v.lastIndexOf("|"), x = i < 0 ? m : blDi_(m, v.slice(0, i)); if (!x) return;
     x[v.slice(i + 1)] = t.value; if (x !== m && v.slice(i + 1) === "tl") x.tgl = "x"; m.kotor = true; if (m.pesan) pdMlPesan_(""); if (m.j === "klien") klDrafSimpan_(m); else blDrafSimpan_(m);
   });

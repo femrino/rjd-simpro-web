@@ -190,6 +190,7 @@ body.pd-ada-bilah .sp-keatas { display: none; }
 .pd-lk > .pd-kb:last-child { padding-bottom: 0; }
 .pd-kn { font-size: 14px; font-weight: 500; }
 .pd-kk { font-size: 12.5px; line-height: 18px; color: var(--pd-lunak); }
+.pd-pin b { font-weight: 600; color: var(--pd-navy); }   /* potongan yang datang dari line lain */
 .pd-taut { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; }
 .pd-taut svg { color: #7A8499; }
 .pd-lk .pd-taut { margin: 4px 0 -6px; }

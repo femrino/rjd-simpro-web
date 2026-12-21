@@ -999,13 +999,13 @@ function spRenderDaftarSPK_() {
     // `jenis` sejak @358; di sini ia dipakai untuk tiga hal: label yang jujur, penomoran yang
     // hanya menghitung serahan, dan chip pengembalian TANPA tautan cetak.
     const serahan = batch.filter(function (b) { return b.jenis !== "pengembalian"; });
-    const kembali = batch.filter(function (b) { return b.jenis === "pengembalian"; });
+    const kembali = batch.filter(function (b) { return b.jenis === "pengembalian"; }), pindah = kembali.filter(function (b) { return b.pindahKe; }).length, pulang = kembali.length - pindah;   // 21 Des 2026: yang pindah ke line lain bukan pengembalian
     // Chip muncul kalau ada lebih dari satu serahan ATAU ada pengembalian. Pada satu serahan tanpa
     // pengembalian, SPK gabungan dan SPK serahan isinya identik -- dua tombol, satu dokumen.
     const chip = (serahan.length > 1 || kembali.length)
       ? '<div class="sp-spk-batch">' +
           '<span class="sp-spk-batch-lbl">' + serahan.length + ' serahan' +
-            (kembali.length ? ' &#183; ' + kembali.length + ' pengembalian' : '') + '</span>' +
+            (pulang ? ' &#183; ' + pulang + ' pengembalian' : '') + (pindah ? ' &#183; ' + pindah + ' dipindahkan' : '') + '</span>' +
           batch.map(function (b) {
             const qty = (b.qtyMutlak !== undefined && b.qtyMutlak !== null) ? b.qtyMutlak : Math.abs(b.qty || 0);
             if (b.jenis === "pengembalian") {
@@ -1013,15 +1013,15 @@ function spRenderDaftarSPK_() {
               // ada lalu gagal dengan "<line> tidak punya jatah qty untuk PO ..." -- keterangan
               // palsu tentang keadaan produksi. Angkanya POSITIF dengan kata "kembali", bukan
               // minus tanpa keterangan: tanda minus saja menuntut pembacanya hafal @350.
-              return '<span class="sp-batch-chip sp-batch-chip-kembali" title="Pengembalian potongan ' +
-                'dari line -- bukan serah-terima, jadi tidak ada SPK untuknya."><b>&#8592;</b>' +
+              return '<span class="sp-batch-chip sp-batch-chip-kembali" title="' + (b.pindahKe ? 'Dipindahkan ke line lain; SPK-nya di line penerima.' : 'Pengembalian potongan ' +
+                'dari line -- bukan serah-terima, jadi tidak ada SPK untuknya.') + '"><b>' + (b.pindahKe ? '&#8594;' : '&#8592;') + '</b>' +
                 rjdEscapeHtml_(b.tanggalSerah || "-") +
-                '<span>kembali ' + qty + ' pcs</span></span>';
+                '<span>' + (b.pindahKe ? qty + ' pcs ke ' + rjdEscapeHtml_(b.pindahKe) : 'kembali ' + qty + ' pcs') + '</span></span>';
             }
             const n = serahan.map(function (x) { return x.idBatch; }).indexOf(b.idBatch) + 1;
             return tombol_("sp-batch-chip",
               '<b>' + n + '</b>' + rjdEscapeHtml_(b.tanggalSerah || "-") +
-                '<span>' + qty + ' pcs</span>',
+                '<span>' + qty + ' pcs' + (b.pindahDari ? ' dari ' + rjdEscapeHtml_(b.pindahDari) : '') + '</span>',
               urlGabung + "&batch=" + encodeURIComponent(b.idBatch),
               "SPK " + l.namaLine + " \u00b7 serahan " + n,
               (b.tanggalSerah || "-") + " \u00b7 " + qty + " pcs");
@@ -1106,10 +1106,10 @@ function spRantaiLineHtml_(idLine) {
   // menjawab "kok jatahnya 130, bukankah SPK-nya 220?". `keluarBruto`/`kembaliDist` datang dari
   // LEDGER YANG SAMA dengan `keluar`, jadi ketiganya selalu rekonsiliasi (bruto - kembali = jatah).
   // Kalau gs masih < @359 field-nya tidak ada, dan baris ini cukup tidak muncul.
-  const bruto = Number(l.keluarBruto || 0), kembaliDist = Number(l.kembaliDist || 0);
+  const bruto = Number(l.keluarBruto || 0), kembaliDist = Number(l.kembaliDist || 0), pindah = Number(l.pindahKeluar || 0);
   if (kembaliDist > 0 && bruto > 0) {
     html += '<div class="sp-spk-rantai-asal">pernah diserahkan <b>' + bruto + '</b> pcs' +
-      ' &#183; dikembalikan <b>' + kembaliDist + '</b> pcs' +
+      (kembaliDist !== pindah ? ' &#183; dikembalikan <b>' + (kembaliDist - pindah) + '</b> pcs' : '') + (pindah ? ' &#183; dipindahkan ke line lain <b>' + pindah + '</b> pcs' : '') +
       ' &#183; jatah sekarang <b>' + (bruto - kembaliDist) + '</b> pcs</div>';
   }
   if ((l.warna || []).length > 1 || (l.warna || []).some(function (w) { return w.belumQC !== 0; })) {
@@ -2054,6 +2054,9 @@ const SP_PANDUAN = {
       ["Potongan yang dikembalikan line muncul lagi di sini",
        "Line yang mengembalikan potongan tanpa dijahit membuat sisanya bertambah, " +
        "dan bisa dibagikan ke line lain."],
+      ["Mau dikerjakan line lain? Pindahkan, tidak perlu dikembalikan",
+       "Buka ordernya di tab Order. Di langkah Jahit, tekan Pindahkan pada line " +
+       "yang memegang potongannya."],
       ["Cetak SPK setelah membagi",
        "Itu yang dibawa line sebagai bukti serah terima."]
     ]
@@ -4698,6 +4701,7 @@ function spKonfKartuHtml_(k) {
           return '<span class="sp-konf-size">' + rjdEscapeHtml_(sz) + ' <b>' + k.sizeQty[sz] + '</b></span>';
         }).join("") +
       '</div>' +
+      (k.asalPindah ? '<div class="sp-konf-catatan"><b>Pindahan dari ' + rjdEscapeHtml_(k.asalPindah) + '</b>' + (k.sudahDikerjakan ? ', sudah dijahit ' + rjdEscapeHtml_(k.sudahDikerjakan) : '') + '. Kalau jumlahnya kurang, yang kurang kembali tercatat di sana.</div>' : '') +
       (k.catatan ? '<div class="sp-konf-catatan">' + rjdEscapeHtml_(k.catatan) + '</div>' : '') +
 
       '<div class="sp-konf-aksi">' +
@@ -5126,6 +5130,9 @@ const SP_TERCATAT_PROFIL = {
  * tanpa jejak. Ditangani di satu tempat supaya tiga pemanggilnya tidak perlu
  * tahu bedanya.
  */
+/** Baris pemindahan antar line di daftar tercatat dan Riwayat (gs pindah-line.js): line lawannya. Yang boleh dibatalkan baris line penerimanya; pasangannya ikut batal. */
+const SP_KUNCI_PINDAH = "batalkan dari baris line penerimanya";
+function spPindah_(k) { return k.pindahKe ? ", dipindahkan ke " + rjdEscapeHtml_(k.pindahKe) : k.pindahDari ? ", pindahan dari " + rjdEscapeHtml_(k.pindahDari) : ""; }
 function spTercatatSize_(k) {
   if (k && k.sizeQty && Object.keys(k.sizeQty).length) {
     const sq = k.sizeQty;
@@ -5199,13 +5206,14 @@ function spRenderTercatat_(jenis) {
   const kembaliBaris_ = function (k) { return jenis === "distribusi" && k.status === "Dikembalikan"; };
   const hidup = daftar.filter(function (k) { return k.status !== "Dibatalkan"; });
   const aktif = hidup.filter(function (k) { return !kembaliBaris_(k); }).length;
-  const nKembali = hidup.length - aktif;
+  const nPindah = hidup.filter(function (k) { return kembaliBaris_(k) && k.pindahKe; }).length, nKembali = hidup.length - aktif - nPindah;
   const batal = daftar.length - hidup.length;
 
   wadah.innerHTML = '<div class="sp-card">' +
     '<h3 class="sp-judul">' + p.judul + '</h3>' +
     '<p class="sp-info">' + aktif + ' tercatat' +
       (nKembali ? ' &#183; ' + nKembali + ' pengembalian' : '') +
+      (nPindah ? ' &#183; ' + nPindah + ' dipindahkan' : '') +
       (batal ? ' &#183; ' + batal + ' dibatalkan' : '') +
       '. Salah input? Batalkan lalu catat ulang &#8212; barisnya tidak dihapus, ' +
       'supaya jelas pernah ada kesalahan.</p>' +
@@ -5245,22 +5253,22 @@ function spRenderTercatat_(jenis) {
       // sehingga baris pengembalian terbaca "&#8594; Pak Ali" alias barang KELUAR ke line,
       // padahal ia justru PULANG.
       const line = k.namaLine
-        ? ((jenis === "distribusi" && !kembali) ? " &#8594; " : " &#8592; ") + spEsc_(k.namaLine)
+        ? ((jenis === "distribusi" && !kembali) ? " &#8594; " : " &#8592; ") + spEsc_(k.namaLine) + spPindah_(k)
         : "";
       return '<tr' + (dibatalkan ? ' class="sp-ord-selesai"' : '') + '>' +
         '<td data-label="Catatan"><b>' + spEsc_(k[p.kunciId] || "-") + '</b>' +
           (dibatalkan ? ' <span class="sp-tag-batal">DIBATALKAN</span>' : '') +
           // @361 (P12): lencananya sudah ada di rumah (dipakai sisi setoran sejak lama);
           // sisi distribusi saja yang belum pernah memakainya.
-          (kembali && !dibatalkan ? ' <span class="sp-tag-kembali">DIKEMBALIKAN</span>' : '') +
-          (k.status && !dibatalkan
+          (kembali && !dibatalkan ? ' <span class="sp-tag-kembali">' + (k.pindahKe ? 'DIPINDAHKAN' : 'DIKEMBALIKAN') + '</span>' : '') +
+          (k.status && !dibatalkan && !k.pindahKe
             ? '<div class="sp-gelar-size">' + spEsc_(k.status) + '</div>' : '') +
           '</td>' +
         '<td data-label="Item">' + item + line +
           (sz ? '<div class="sp-gelar-size">' + sz + '</div>' : '') + '</td>' +
         // @361 (P12): qty tetap POSITIF -- konvensi v314 -- tapi diberi KATA, karena angka
         // telanjang di kolom yang sama dengan pembagian terbaca sebagai pembagian.
-        '<td class="num" data-label="Qty">' + (kembali ? '<span class="sp-qty-kembali">kembali</span> ' : '') +
+        '<td class="num" data-label="Qty">' + (kembali ? '<span class="sp-qty-kembali">' + (k.pindahKe ? 'pindah' : 'kembali') + '</span> ' : '') +
           '<b>' + (Number(k[p.kunciQty]) || 0) + '</b></td>' +
         '<td data-label="Tanggal">' + spEsc_(k[p.kunciTanggal] || "-") + '</td>' +
         '<td data-label="" class="sp-td-aksi">' +
@@ -5270,6 +5278,8 @@ function spRenderTercatat_(jenis) {
               ? spNotaSubkon_(k)
             : pembalik
               ? '<span class="sp-riw-kunci">cermin pengembalian &#8212; batalkan setorannya</span>'
+              : jenis === "distribusi" && k.pindahKe
+                ? '<span class="sp-riw-kunci">' + SP_KUNCI_PINDAH + '</span>'
               : terkunci
                 ? '<span class="sp-riw-kunci">sudah dikonfirmasi</span>'
                 : boleh
@@ -5379,7 +5389,7 @@ function spRenderRiwayat() {
       '</div>' +
       '<div class="sp-riw-artikel">' + rjdEscapeHtml_(k.artikel) +
         ' &#183; <b>' + rjdEscapeHtml_(k.warna || "-") + '</b>' +
-        (jenis === "distribusi" ? (kembaliDist ? ' &#8592; ' : ' &#8594; ') + rjdEscapeHtml_(k.namaLine) : '') +
+        (jenis === "distribusi" ? (kembaliDist ? ' &#8592; ' : ' &#8594; ') + rjdEscapeHtml_(k.namaLine) + spPindah_(k) : '') +
         (jenis === "setoran" ? ' &#8592; ' + rjdEscapeHtml_(k.namaLine || "-") : '') +
         // Pengembalian ditandai jelas: angkanya sama-sama "pcs", tapi artinya
         // sangat berbeda -- satu jadi baju, satu masih potongan.
@@ -5387,7 +5397,7 @@ function spRenderRiwayat() {
         // daripada di chip: `totalQty` tersimpan POSITIF, jadi kartunya terbaca "70 pcs" persis
         // seperti serahan biasa, dan satu-satunya pembedanya cuma teks status kecil di bawah.
         ((jenis === "setoran" && k.jenisSetoran === "Dikembalikan") || kembaliDist
-          ? ' <span class="sp-tag-kembali">DIKEMBALIKAN</span>' : '') + '</div>' +
+          ? ' <span class="sp-tag-kembali">' + (k.pindahKe ? 'DIPINDAHKAN' : 'DIKEMBALIKAN') + '</span>' : '') + '</div>' +
       '<div class="sp-riw-sizes">' +
         (jenis === "setoran"
           ? Object.keys(k.sizeQty || {}).map(function (sz) {
@@ -5400,9 +5410,11 @@ function spRenderRiwayat() {
       '</div>' +
       '<div class="sp-riw-status-row">' +
         '<span class="sp-riw-status' + (dibatalkan ? ' batal' : '') + '">' +
-          rjdEscapeHtml_(k.status || "-") + '</span>' +
+          rjdEscapeHtml_(k.pindahKe && !dibatalkan ? "Dipindahkan" : k.status || "-") + '</span>' +
         (dibatalkan
           ? ''
+          : jenis === "distribusi" && k.pindahKe
+          ? '<span class="sp-riw-kunci">' + SP_KUNCI_PINDAH + '</span>'
           : (pembalik
             ? '<span class="sp-riw-kunci">cermin otomatis pengembalian ' +
               rjdEscapeHtml_(String(k.pembalikDari)) +
@@ -5627,8 +5639,9 @@ function spRenderFormSetoran() {
       (po.totalPernahDiserahkan && po.totalDikembalikanDistribusi
         ? '<div class="sp-ringkas-item sp-ringkas-asal"><span>Pernah diserahkan</span><b>' +
           po.totalPernahDiserahkan + ' pcs</b></div>' +
-          '<div class="sp-ringkas-item sp-ringkas-asal"><span>Dikembalikan (belum dijahit)</span><b>' +
-          po.totalDikembalikanDistribusi + ' pcs</b></div>'
+          (po.totalDikembalikanDistribusi !== (po.totalDipindahkan || 0) ? '<div class="sp-ringkas-item sp-ringkas-asal"><span>Dikembalikan (belum dijahit)</span><b>' +
+          (po.totalDikembalikanDistribusi - (po.totalDipindahkan || 0)) + ' pcs</b></div>' : '') +
+          (po.totalDipindahkan ? '<div class="sp-ringkas-item sp-ringkas-asal"><span>Dipindahkan ke line lain</span><b>' + po.totalDipindahkan + ' pcs</b></div>' : '')
         : (po.totalDikembalikan
             ? '<div class="sp-ringkas-item sp-ringkas-asal"><span>Dikembalikan (belum dijahit)</span><b>' +
               po.totalDikembalikan + ' pcs</b></div>'

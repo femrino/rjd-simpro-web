@@ -347,7 +347,9 @@ function pdBatas_(x, L) { return PD_S.semua[x.j.k] ? x.a.length : x.j.sumber ===
 function pdLagi_(x, L) { const n = x.a.length - pdBatas_(x, L); return n > 0 ? '<button class="pd-lagi" data-pd="semua" data-v="' + x.j.k + '" type="button">Lihat ' + n + ' lagi</button>' : ""; }
 function pdKotak_(k, x) { return '<input type="checkbox" data-pd-cek="' + k + '" data-id="' + pdE_(x.id) + '" aria-label="Pilih ' + pdE_(pdSebut_(x)) + '"' + ((PD_S.pilih[k] || {})[x.id] ? " checked" : "") + '>'; }
 function pdKotakSemua_(k, a) { const P = PD_S.pilih[k] || {}; return '<input type="checkbox" data-pd-semua="' + k + '" aria-label="Pilih semua yang tampil"' + (a.length && a.every(function (x) { return P[x.id]; }) ? " checked" : "") + '>'; }
-function pdCatatanBaris_(x) { const c = pdT_(x.asli && x.asli.catatan); return c ? '<span class="pd-sz">Catatan: ' + pdE_(c) + '</span>' : ""; }
+/** Potongan yang datang dari line lain, bukan dari gudang potong (gs pindah-line.js): dari siapa, dan apa yang sudah dijahit di sana. "" = pembagian biasa. */
+function pdPindahan_(x) { const a = x.asli || {}, s = pdT_(a.sudahDikerjakan); return pdT_(a.asalPindah) ? '<b>Pindahan dari ' + pdE_(a.asalPindah) + '</b>' + (s ? ', sudah dijahit ' + pdE_(s) : "") : ""; }
+function pdCatatanBaris_(x) { const c = pdT_(x.asli && x.asli.catatan), p = pdPindahan_(x); return (p ? '<span class="pd-kt pd-bl pd-pin">' + p + '</span>' : "") + (c ? '<span class="pd-sz">Catatan: ' + pdE_(c) + '</span>' : ""); }
 
 /** HP: satu bundel. `kotak` kosong = hanya bisa dilihat. */
 function pdBarisCek_(x, kotak, satuPO) {
@@ -410,7 +412,7 @@ function pdTabelJenis_(x) {
     baris = a.map(function (y) {
       const r = pdRupa_(y), size = pdSize_(y.size), su = cek && (PD_S.pilih[j.k] || {})[y.id], t = pdTujuan_(j, y);
       return '<tr' + (su ? ' class="pd-su"' : "") + '>' + (cek ? '<td>' + pdKotak_(j.k, y) + '</td>' : "") + '<td><b>' + pdE_(r.nama) + '</b>' + (r.gaya ? ' <span class="pd-lun">' + pdE_(r.gaya) + '</span>' : "") + '<small>' + pdE_([y.po, r.klien].filter(Boolean).join(" · ")) + '</small></td>' +
-        (tanpaLine ? "" : '<td>' + pdE_(y.line) + '</td>') + '<td>' + pdE_(y.warna) + (size ? '<small class="pd-num">' + size + '</small>' : "") + (pdT_(y.asli.catatan) ? '<small>Catatan: ' + pdE_(y.asli.catatan) + '</small>' : "") + '</td><td class="pd-ka pd-num"><b>' + pdN_(y.pcs) + '</b></td><td>' + pdKapan_(y) + '</td>' +
+        (tanpaLine ? "" : '<td>' + pdE_(y.line) + '</td>') + '<td>' + pdE_(y.warna) + (size ? '<small class="pd-num">' + size + '</small>' : "") + (pdPindahan_(y) ? '<small class="pd-pin">' + pdPindahan_(y) + '</small>' : "") + (pdT_(y.asli.catatan) ? '<small>Catatan: ' + pdE_(y.asli.catatan) + '</small>' : "") + '</td><td class="pd-ka pd-num"><b>' + pdN_(y.pcs) + '</b></td><td>' + pdKapan_(y) + '</td>' +
         (j.satu ? '<td class="pd-ka">' + pdTombol_(boleh ? j.satu : "Lihat", t[0], t[1], "pd-kc" + (boleh ? " pd-ut" : "")) + '</td>' : "") + '</tr>';
     });
   }
@@ -623,7 +625,7 @@ function pdMuatTampil_(umurMs) { const po = PD_S.order; setTimeout(function () {
 function pdLangkah_(st, judul, ket, isi) {
   return '<div class="pd-lk ' + ({ su: "pd-lsu", ja: "pd-lja", be: "pd-lbe", mu: "pd-lbe" }[st]) + '"><i>' + (st === "su" ? pdIkon_("centang", 14, 3) : "") + '</i><h3>' + judul + '<span>' + ket + '</span></h3>' + (isi || "") + '</div>';
 }
-function pdKb_(n, k, tombol) { return '<div class="pd-kb"><div><div class="pd-kn">' + n + '</div>' + (k ? '<div class="pd-kk pd-num">' + k + '</div>' : "") + '</div>' + (tombol || "") + '</div>'; }
+function pdKb_(n, k, tombol, bawah) { return '<div class="pd-kb"><div><div class="pd-kn">' + n + '</div>' + (k ? '<div class="pd-kk pd-num">' + k + '</div>' : "") + (bawah || "") + '</div>' + (tombol || "") + '</div>'; }
 function pdKbTombol_(teks, aksi, v, tab, ut) { return pdBoleh_(tab) ? pdTombol_(teks, aksi, v, "pd-kc" + (ut ? " pd-ut" : "")) : ""; }
 /** Langkah yang datanya belum tiba atau gagal; null = datanya ada. */
 function pdTungguLangkah_(judul, X, po, b) {
@@ -661,12 +663,13 @@ function pdJalan_(po) {
 
   const line = ((R.d && R.d.daftar) || []).filter(function (x) { return num(x.keluar) > 0 || num(x.setor) > 0 || num(x.setorMenunggu) > 0; }), menunggu = num(t.setorMenunggu), setor = num(t.setor) + menunggu;
   const jahitBeres = line.length > 0 && line.every(function (x) { return num(x.diLine) <= 0; });
+  const pin = typeof PI_ADA !== "undefined" && PI_ADA && R.d && Array.isArray(R.d.pindahan) ? R.d.pindahan : null;   // simpro-pindah-line.js; null = gs lama, atau berkasnya (juga simpro-bagi-line.js) gagal dimuat: tombolnya tidak ada
   h.push(pdTungguLangkah_("Jahit", R, po, "rantai") || (!line.length ? pdLangkah_("be", "Jahit", "belum mulai")
     : pdLangkah_(jahitBeres ? "su" : "ja", "Jahit", '<b>' + pdN_(setor) + '</b> dari ' + pdN_(keluar) + ' pcs disetor', line.map(function (x) {
-      const d = num(x.diLine), nama = pdE_(x.namaLine || x.idLine), btl = num(x.dibetulkan) > 0 ? '<br><span class="pd-kun">' + pdN_(x.dibetulkan) + ' pcs sempat dibetulkan</span>' : "";
-      return d < 0 ? pdKb_(nama, '<span class="pd-mrh">disetor ' + pdN_(-d) + ' pcs lebih banyak daripada yang dibagikan</span>' + btl) : d === 0 ? pdKb_(nama, "selesai, " + pdN_(x.keluar) + " pcs" + btl)
-        : pdKb_(nama, "sisa " + pdN_(d) + " dari " + pdN_(x.keluar) + " pcs" + btl, pdKbTombol_("Catat setoran", "setor", po + "|" + pdT_(x.idLine), "setor"));
-    }).join("") + (setor > 0 || num(t.kembali) > 0 ? '<button class="pd-taut" data-pd="tercatat" data-v="' + pdE_(po) + '" type="button">Setoran yang tercatat' + pdIkon_("kanan", 16) + '</button>' : ""))));
+      const d = num(x.diLine), nama = pdE_(x.namaLine || x.idLine), btl = num(x.dibetulkan) > 0 ? '<br><span class="pd-kun">' + pdN_(x.dibetulkan) + ' pcs sempat dibetulkan</span>' : "", p = pin ? piBaris_(po, x, pin) : { ket: "", bawah: "", tombol: "" }, setor_ = pdKbTombol_("Catat setoran", "setor", po + "|" + pdT_(x.idLine), "setor");
+      return d < 0 ? pdKb_(nama, '<span class="pd-mrh">disetor ' + pdN_(-d) + ' pcs lebih banyak daripada yang dibagikan</span>' + btl + p.ket) : d === 0 ? pdKb_(nama, "selesai, " + pdN_(x.keluar) + " pcs" + btl + p.ket)
+        : pdKb_(nama, "sisa " + pdN_(d) + " dari " + pdN_(x.keluar) + " pcs" + btl + p.ket, p.tombol ? '<div class="pi-ak">' + p.tombol + setor_ + '</div>' : setor_, p.bawah);
+    }).join("") + (pin && pin.length ? '<button class="pd-taut" data-pd="piDaftar" data-v="' + pdE_(po) + '" type="button">Pindahan yang tercatat' + pdIkon_("kanan", 16) + '</button><br>' : "") + (setor > 0 || num(t.kembali) > 0 ? '<button class="pd-taut" data-pd="tercatat" data-v="' + pdE_(po) + '" type="button">Setoran yang tercatat' + pdIkon_("kanan", 16) + '</button>' : ""))));
 
   const belum = num(t.belumQC), lolos = num(K.d ? k.qtySiapKirim : t.lolos), periksa = num(t.diperiksa), finBeres = jahitBeres && menunggu <= 0 && belum <= 0 && periksa > 0;
   const tahan = num(t.ditahan) > 0 && pdJ_("tahan").buka ? pdKb_(pdN_(t.ditahan) + " pcs masih dibetulkan", "", pdKbTombol_("Catat", "ke", ke("qc"), "qc")) : "";
@@ -820,6 +823,7 @@ const PD_KARTU = {
   },
   selisih: pdKartuSelisih_, terimaPO: pdKartuTerimaPO_, setor: pdKartuSetor_, tercatat: pdKartuTercatat_
 };
+PD_KARTU.selisih.hitung = pdSelisihHitung_;
 function pdPilihHasil_(m) {
   const a = (window.SP_DAFTAR_PO || []).concat(m.selesai && pdT_(m.cari) ? window.SP_DAFTAR_PO_SELESAI || [] : []).filter(function (p) { return pdCocokPO_(p, m.cari); }).sort(pdUrutPO_), dulu = a.filter(function (p) { return m.tahap && (PD_TAHAP[pdTahapKe_(p.tahap)] || [])[1] === m.tahap; });
   const baris = function (g) { return g.map(function (p) { return pdBarisOrder_(p, false, m.aksi || "pilihPO"); }).join(""); };
@@ -891,12 +895,20 @@ function pdSelisih_(k, id) {
   pdMlBuka_({ j: "selisih", k: k, x: x, isi: isi, kenapa: "" });
 }
 function pdKartuSelisih_(m) {
-  const x = m.x, r = pdRupa_(x);
+  const x = m.x, r = pdRupa_(x), asal = pdT_(x.asli && x.asli.asalPindah);
   return { judul: "Catat selisih", siapa: pdE_([r.nama, x.warna].filter(Boolean).join(" ")) + ' &#183; ' + pdE_(x.po) + ' &#183; ' + pdE_(x.line), bd: "pd-form",
     isi: '<div class="pd-wr"><div class="pd-wrk"><div><b>Isi jumlah yang benar-benar diterima</b><span class="pd-num">tercatat ' + pdN_(x.pcs) + ' pcs</span></div></div>' + Object.keys(m.isi).map(function (s, i) {
       return '<label class="pd-ssz">' + pdE_(s) + '<span>tercatat <b class="pd-num">' + pdN_(x.size[s]) + '</b></span><input id="pd-s-' + i + '" inputmode="numeric" autocomplete="off" type="text" enterkeyhint="next" data-pd-qty="' + pdE_(s) + '" value="' + pdE_(m.isi[s]) + '"></label>';
-    }).join("") + '</div>' + pdIsian_("pd-kenapa", "Kenapa berbeda", m.kenapa, "kenapa", 'type="text" maxlength="300" placeholder="mis. 2 pcs cacat, kembali ke line"') + pdIsian_("pd-nama", "Nama yang menerima", PD_S.nama, "nama"),
+    }).join("") + '</div>' + (asal ? '<p class="pd-cttn pd-kotak" id="pd-pin-selisih" hidden></p>' : "") + pdIsian_("pd-kenapa", "Kenapa berbeda", m.kenapa, "kenapa", 'type="text" maxlength="300" placeholder="mis. ' + (asal ? "tertinggal saat dikirim" : "2 pcs cacat, kembali ke line") + '"') + pdIsian_("pd-nama", "Nama yang menerima", PD_S.nama, "nama"),
     kaki: pdTombol_("Batal", "tutup", "") + pdTombolUtama_(m, m.nol ? "Ya, tidak ada yang diterima" : "Simpan selisih", "simpanSelisih") };
+}
+/** Pindahan yang jumlahnya berbeda: selisihnya jadi tanggungan line asal (gs pindah-line.js), dan itu disebut sambil angkanya diketik. Kotak kosong = belum dihitung. */
+function pdSelisihHitung_(m) {
+  const p = document.getElementById("pd-pin-selisih"); if (!p) return;
+  let kurang = 0, lebih = 0; Object.keys(m.isi).forEach(function (s) { const d = pdT_(m.isi[s]) === "" ? 0 : (parseInt(m.isi[s], 10) || 0) - (Number(m.x.size[s]) || 0); if (d < 0) kurang -= d; else lebih += d; });
+  const asal = '<b>' + pdE_(m.x.asli.asalPindah) + '</b>';
+  p.hidden = !kurang && !lebih;
+  p.innerHTML = '<span>' + [kurang ? 'Kurang <b>' + pdN_(kurang) + ' pcs</b>. Yang kurang kembali tercatat di ' + asal + ', jadi tinggal dicari di sana.' : "", lebih ? 'Lebih <b>' + pdN_(lebih) + ' pcs</b>. Jatah ' + asal + ' ikut berkurang sebanyak itu.' : ""].filter(Boolean).join(" ") + '</span>';
 }
 function pdSimpanSelisih_() {
   const m = PD_ML; if (!m || m.j !== "selisih" || m.sibuk || pdHanyaLihat_(pdJ_(m.k))) return;
@@ -1439,7 +1451,7 @@ document.addEventListener("input", function (ev) {
   if (q !== null && m && m.isi) {
     const v = t.value.replace(/\D/g, ""); if (t.value !== v) t.value = v;
     m.isi[q] = v; m.kotor = true; if (m.pesan) pdMlPesan_("");
-    if (m.j === "setor") { pdSetorHitung_(); pdDrafSimpan_(m); } else if (PD_KARTU[m.j].hitung) PD_KARTU[m.j].hitung(m); else if (m.nol) { m.nol = false; pdMlGambar_(); }
+    if (m.j === "setor") { pdSetorHitung_(); pdDrafSimpan_(m); } else { if (PD_KARTU[m.j].hitung) PD_KARTU[m.j].hitung(m); if (m.nol) { m.nol = false; pdMlGambar_(); } }
     return;
   }
   if (isi && m) { if (isi === "nama") PD_S.nama = t.value; else m[isi] = t.value; m.kotor = true; if (m.pesan) pdMlPesan_(""); if (/^lain_/.test(isi)) pdDrafSimpan_(m); }

@@ -1,0 +1,34 @@
+/* ============================================================
+   PINDAHKAN POTONGAN ANTAR LINE (21 Des 2026)
+   ============================================================
+   Pasangan simpro-pindah-line.js; hanya dimuat di /p/produksi.html, sesudah simpro-bagi-line.css. Isian per line dan tabelnya milik kartu Bagi ke Line
+   (.bl-*); di sini hanya bagian yang tidak ada di sana. */
+
+/* ---------- di langkah Jahit rincian order ---------- */
+
+.pi-ak { display: flex; align-items: center; gap: 8px; }
+.pi-tt { margin-top: 2px; }
+.pd-lk .pi-tt > .fp-tt { min-height: 30px; margin: 0; color: var(--pd-navy); }
+
+/* ---------- line asalnya ---------- */
+
+.pi-dari { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; }
+.pi-dari > span:first-child { min-width: 0; }
+.pi-dari > span:last-child { flex: none; text-align: right; }
+#pd-ml .pi-dari small { display: block; font-size: 13px; line-height: 18px; color: var(--pd-lunak); }
+.pi-dari b { display: block; font-size: 15px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.pi-dari .pd-num { font: 800 20px/24px Archivo, sans-serif; }
+#pd-ml .pi-sel3 { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(max-content, 1fr)); }   /* nama line boleh membungkus, angkanya tidak */
+.pi-sel3 > div:first-child { overflow-wrap: anywhere; }
+
+/* ---------- keadaan potongannya ---------- */
+
+.pi-kd { display: grid; gap: 8px; }
+#pd-ml .pi-kd :is(.pd-lbl, .pd-cttn, .pd-fl) { margin: 0; }
+
+/* ---------- yang sudah dipindahkan ---------- */
+
+.pi-lk { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+#pd-ml .pi-lk .fp-tt { min-height: 28px; margin: 0; }
+
+@media (min-width: 1000px) { #pd-ml.bl-lebar .pi-kd > .pd-seg { max-width: 380px; } }

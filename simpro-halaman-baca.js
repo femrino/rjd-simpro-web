@@ -428,13 +428,14 @@ function hbRiwBaris_(j, x) {
     q: j === "setoran" ? Object.keys(x.sizeQty || {}).map(function (s) { return [s, Number(x.sizeQty[s]) || 0]; }) : (x.rincian || []).map(function (r) { return [r.size, Number(r.qty) || 0]; }) };
 }
 function hbRiwKet_(r) {
-  const s = r.x.status, apa = r.j === "cutting" ? "Hasil potong" : (r.kembali ? "Dikembalikan " : r.j === "setoran" ? "Disetor " : "Dibagi ke ") + (r.line || "line");
+  const s = r.x.status, apa = r.j === "cutting" ? "Hasil potong" : (r.kembali && !r.x.pindahKe ? "Dikembalikan " : r.j === "setoran" ? "Disetor " : r.x.pindahKe ? "Dipindahkan dari " : r.x.pindahDari ? "Pindahan ke " : "Dibagi ke ") + (r.line || "line") + (r.x.pindahKe ? " ke " + r.x.pindahKe : r.x.pindahDari ? " dari " + r.x.pindahDari : "");
   return pdE_(apa) + (r.batal ? ", dibatalkan" : r.kembali ? "" : s === "Menunggu Konfirmasi" ? (r.j === "setoran" ? ", belum diterima finishing" : ", belum diterima line") : s === "Ada Selisih" ? ', <span class="pd-kun">jumlahnya selisih</span>' : "");
 }
 /** Boleh dibatalkan ("" = boleh), atau sebabnya tidak. Aturan yang sama dengan Riwayat lama dan daftar "Pembagian tercatat"; server penjaga sebenarnya. */
 function hbKunciBatal_(r) {
   if (r.batal) return "Sudah dibatalkan.";
   if (r.j === "distribusi" && r.x.pembalikDari) return "Catatan otomatis dari pengembalian " + pdT_(r.x.pembalikDari) + ". Yang dibatalkan setoran itu, bukan catatan ini.";
+  if (r.j === "distribusi" && r.x.pindahKe) return "Yang dibatalkan catatan line penerimanya. Yang ini ikut batal sendiri.";
   if (r.j === "distribusi" && (r.x.status === "Diterima" || r.x.status === "Ada Selisih")) return "Sudah diterima line, jadi tidak bisa dibatalkan.";
   if (!spBolehBatalRiwayat_(r.j, r.x)) return "Hanya bisa dibatalkan " + (r.j === "setoran" && r.line ? r.line : "bagian " + (SP_RIW_BAGIAN[r.j] || "-")) + ".";
   return "";

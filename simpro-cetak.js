@@ -2589,7 +2589,7 @@ function ckSPKLineHtml_(line, ringkasan){
             : '') +
           ((line.batch.jumlahPengembalian || 0)
             ? ' &#183; line ini juga punya ' + line.batch.jumlahPengembalian + ' pengembalian di PO ini'
-            : '')
+            : '') + (line.batch.jumlahPindah ? ' &#183; ' + line.batch.jumlahPindah + ' kali dipindahkan ke line lain' : '')
         : 'Jatah ini <b>' + line.persenDariPO + '%</b> dari total PO ' + line.totalQtyPO + ' pcs' +
           (line.serahTerakhir ? ' &#183; serah terakhir ' + rjdEscapeHtml_(line.serahTerakhir) : '')) +
       (lain.length
@@ -2605,10 +2605,14 @@ function ckSPKLineHtml_(line, ringkasan){
     // ini hilang dari kertas bukan labelnya, melainkan angka 220 dan 90-nya.
     ((line.totalDikembalikanDistribusi || 0) > 0 && (line.totalPernahDiserahkan || 0) > 0
       ? '<div class="ck-spk-line-asal">pernah diserahkan <b>' + line.totalPernahDiserahkan +
-        '</b> pcs &#183; dikembalikan <b>' + line.totalDikembalikanDistribusi +
-        '</b> pcs &#183; jatah sekarang <b>' +
+        '</b> pcs' + (line.totalDikembalikanDistribusi !== (line.totalDipindahkan || 0) ? ' &#183; dikembalikan <b>' + (line.totalDikembalikanDistribusi - (line.totalDipindahkan || 0)) + '</b> pcs' : '') +
+        (line.totalDipindahkan ? ' &#183; dipindahkan ke line lain <b>' + line.totalDipindahkan + '</b> pcs' : '') + ' &#183; jatah sekarang <b>' +
         (line.totalPernahDiserahkan - line.totalDikembalikanDistribusi) + '</b> pcs</div>'
       : '') +
+    // 21 Des 2026: potongan yang datang dari line lain. Line penerima perlu tahu dari siapa, dan bagian mana yang sudah dijahit.
+    (line.pindahan || []).map(function (x) {
+      return '<div class="ck-spk-line-asal">pindahan dari ' + rjdEscapeHtml_(x.dari) + ' <b>' + x.qty + '</b> pcs' + (x.sudah ? ' &#183; <b>sudah dijahit ' + rjdEscapeHtml_(x.sudah) + '</b>' : '') + '</div>';
+    }).join("") +
     // @360 (P11): kalau ada jatah yang TIDAK tercetak di kertas ini, kertasnya mengaku alih-alih
     // diam-diam mencetak angka lebih kecil. Nol pada seluruh data hidup 10 Sep 2026 (28 pasangan
     // PO x line) -- ini penjaga, dan yang paling sering memicunya adalah artikel/warna yang
@@ -2713,7 +2717,8 @@ function ckRenderRekapLine(d){
             // `qtyLine`, jadi ketiganya selalu rekonsiliasi. Payload gs lama -> baris ini absen.
             ((p.qtyDikembalikan || 0) > 0 && (p.qtyLineBruto || 0) > 0
               ? '<div class="ck-rl-sub ck-rl-asal">pernah diserahkan <b>' + p.qtyLineBruto +
-                '</b> &#183; dikembalikan <b>' + p.qtyDikembalikan + '</b></div>'
+                '</b>' + (p.qtyDikembalikan !== (p.qtyDipindahkan || 0) ? ' &#183; dikembalikan <b>' + (p.qtyDikembalikan - (p.qtyDipindahkan || 0)) + '</b>' : '') +
+                (p.qtyDipindahkan ? ' &#183; dipindahkan <b>' + p.qtyDipindahkan + '</b>' : '') + '</div>'
               : '') +
             (p.rantai ? '<div class="ck-rl-sub ck-rl-diline">masih di line <b>' + p.rantai.diLine + '</b></div>' : '') + '</td>' +
           '<td class="ck-rl-rantai">' + ckRantaiSelHtml_(p.rantai) + '</td>' +
