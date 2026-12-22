@@ -2259,8 +2259,9 @@ const SP_PANDUAN = {
        "Catatan ini deteksi dini untuk tim sendiri -- salah ukuran pola dan kain " +
        "cacat yang tercatat itulah yang membuat marker dan bahan diperbaiki."],
       ["Panel rusak dari line juga dicatat di sini",
-       "Line setor sisa panelnya sebagai Dikembalikan dan menjawab Bisa dijahit lagi, lalu " +
-       "cutting mencatat afkirnya di form ini -- bukan di QC Jahit."],
+       "Line setor sisa panelnya sebagai Dikembalikan, lalu cutting mencatat afkirnya di form ini, " +
+       "bukan di QC Jahit. Kalau line sudah menjawab Tidak bisa dijahit lagi, form ini bertanya dulu " +
+       "supaya potongan yang sama tidak berkurang dua kali."],
       ["Centang koreksi + tombol re-cut menuntaskan bukunya",
        "Koreksi mengeluarkan panel mati dari sisa boleh dibagi; re-cut memotong " +
        "penggantinya dengan jejak QC yang sama."],
@@ -12059,6 +12060,10 @@ function qcResetForm_() {
   const pyAfkir = document.getElementById("qc-py-afkir");
   if (pyAfkir) pyAfkir.value = "";
   document.getElementById("qc-detail-rows").innerHTML = "";
+  // 22 Des 2026: rincian size panel afkir dan centangnya milik sesi yang tadi. Dibiarkan, sesi berikutnya yang afkirnya kebetulan sama banyak
+  // dianggap pas dengan size yang lama. Digambar ulang kosong begitu ada afkir lagi (qcRenderKoreksiCutting_).
+  const kor = document.getElementById("qc-koreksi-wrap");
+  if (kor) { kor.classList.add("hidden"); kor.innerHTML = ""; delete kor.dataset.sizes; }
   document.getElementById("qc-keputusan-override").value = "";
   document.getElementById("qc-catatan").value = "";
   document.getElementById("qc-cacat-angka").textContent = "0";
@@ -12157,127 +12162,179 @@ function qcSubmitInspeksi() {
       qtyCacat + " = " + qtyAfkir + " afkir + " + qtyDiperbaiki + " diperbaiki). Cek lagi rincian jenis cacat.");
   }
 
-  const btn = document.getElementById("qc-submit-btn");
-  btn.disabled = true;
-  btn.textContent = "Menyimpan...";
-
-  fetch(SP_API_URL, {
-    method: "POST",
-    body: JSON.stringify({
-      idToken: SP_ID_TOKEN,
-      action: "submitInspeksiQC",
-      payload: {
-        idPurchaseOrder: idPO,
-        tahap: QC_TAHAP_DIPILIH,
-        idLine: idLine,
-        operator: operator,
-        brand: QC_WARNA_DIPILIH.brand || "",
-        artikel: QC_WARNA_DIPILIH.artikel || "",
-        style: QC_WARNA_DIPILIH.style || "",
-        warna: QC_WARNA_DIPILIH.warna || "",
-        idSetoran: QC_TAHAP_DIPILIH === "Finishing" ? (QC_SETORAN_DIPILIH || "") : "",   // v297, gs >= @329
-        idPermintaan: qcIdPermintaan_(),   // v303, gs >= @336
-        qtyDiperiksa: qtyDiperiksa,
-        qtyLolos: qtyLolos,
-        qtyDiperbaiki: qtyDiperbaiki,
-        qtyDitahan: qtyDitahan,
-        koreksiCutting: qcKumpulkanKoreksi_(qtyAfkir),
-        lolosPerSize: lolosPerSize,
-        detailCacat: detailCacat,
-        catatan: document.getElementById("qc-catatan").value.trim(),
-        keputusanOverride: document.getElementById("qc-keputusan-override").value || ""
-      }
-    })
-  })
-    .then(function (r) { return r.json(); }, spTandaiJaringan_)
+  // Payloadnya disimpan utuh: jawaban "Potongan yang sama?" dikirim ulang dengan isian dan ID Permintaan yang sama (qcTanyaTidakJadi_).
+  const isi = {
+    idPurchaseOrder: idPO,
+    tahap: QC_TAHAP_DIPILIH,
+    idLine: idLine,
+    operator: operator,
+    brand: QC_WARNA_DIPILIH.brand || "",
+    artikel: QC_WARNA_DIPILIH.artikel || "",
+    style: QC_WARNA_DIPILIH.style || "",
+    warna: QC_WARNA_DIPILIH.warna || "",
+    idSetoran: QC_TAHAP_DIPILIH === "Finishing" ? (QC_SETORAN_DIPILIH || "") : "",   // v297, gs >= @329
+    idPermintaan: qcIdPermintaan_(),   // v303, gs >= @336
+    qtyDiperiksa: qtyDiperiksa,
+    qtyLolos: qtyLolos,
+    qtyDiperbaiki: qtyDiperbaiki,
+    qtyDitahan: qtyDitahan,
+    koreksiCutting: korKirim,
+    lolosPerSize: lolosPerSize,
+    detailCacat: detailCacat,
+    catatan: document.getElementById("qc-catatan").value.trim(),
+    keputusanOverride: document.getElementById("qc-keputusan-override").value || ""
+  };
+  if (korKirim && korKirim.aktif) korKirim.tidakJadi = "tanya";   // gs >= @540; server lama mengabaikannya dan langsung menyimpan
+  qcTombolSimpan_(true);
+  qcKirimSesi_(isi)
     .then(function (d) {
-      btn.disabled = false;
-      btn.textContent = "Simpan inspeksi";
+      qcTombolSimpan_(false);
       if (!d || !d.success) {
         qcTampilkanError_((d && d.error) || "Gagal menyimpan inspeksi. Coba lagi.");
+        if (d && d.tanyaTidakJadi) qcTanyaTidakJadi_(isi, d.tanyaTidakJadi);
         return;
       }
-      const el = document.getElementById("qc-submit-sukses");
-      // v183: cacat potong -> tombol "Buat re-cut". Konteks warna DIREKAM
-      // SEBELUM qcResetForm_ menghapusnya -- tombolnya dipencet sesudah reset.
-      const afkirPotong = (QC_TAHAP_DIPILIH === "Potong" && d.qtyAfkir > 0) ? d.qtyAfkir : 0;
-      if (afkirPotong && QC_WARNA_DIPILIH) {
-        window.QC_RECUT_SIAP = {
-          idQC: d.idQC, afkir: afkirPotong,
-          brand: QC_WARNA_DIPILIH.brand || "", artikel: QC_WARNA_DIPILIH.artikel || "",
-          style: QC_WARNA_DIPILIH.style || "", warna: QC_WARNA_DIPILIH.warna || ""
-        };
-        // v185: prefill TERPISAH untuk form Gelaran (buku kain). SP_RECUT_PENDING
-        // hidup-mati bersama tombol "Buat re-cut" (buku baju); yang ini bertahan
-        // sampai gelaran re-cut dengan ID ini tersimpan, urutan mana pun yang
-        // dipilih kepala cutting.
-        window.SP_RECUT_QC_GELARAN = { idQC: d.idQC, afkir: afkirPotong, po: idPO,
-          warna: QC_WARNA_DIPILIH.warna || "" };
-        // v184: laporkan nasib koreksinya -- gagal harus KELIHATAN, karena
-        // artinya sheet perlu dibetulkan tangan.
-        const kor = d.koreksiCutting;
-        const infoKor = !kor ? ""
-          : (kor.sukses ? " Hasil Potong dikurangi " + kor.totalDikurangkan + " pcs otomatis."
-            : ' <b class="qc-kor-gagal">Koreksi Hasil Potong GAGAL: ' + rjdEscapeHtml_(kor.error || "") +
-              " -- kurangi manual di SD Hasil Cutting.</b>");
-        el.innerHTML = "Tersimpan (" + rjdEscapeHtml_(d.idQC) + ") -- " + rjdEscapeHtml_(d.keputusan) +
-          ", defect rate " + d.defectRate + "%." + infoKor + " <b>" + afkirPotong + " pcs afkir potong perlu diganti.</b>" +
-          '<button class="qc-recut-btn" onclick="qcKeRecut_()" type="button">Buat re-cut ' + afkirPotong + ' pcs &#8594;</button>';
-      } else {
-        el.textContent = (d.duplikat ? "Sudah tersimpan sebelumnya (" : "Tersimpan (") + d.idQC + ") -- " + d.keputusan + ", defect rate " + d.defectRate + "%." +
-          (d.duplikat ? " Permintaan ulang tidak dicatat dua kali." : "");
-      }
-      // v311 (AUDIT-QC Sesi QC-4 Q-3, gs >= @348): pagar LUNAK Jahit/Potong. Sesi TERSIMPAN, tapi
-      // qty diperiksa melebihi potongan yang diterima line / hasil potong warna ini. Ditempel di teks
-      // sukses DAN dialertkan -- angka ini masuk progres tahap yang dilihat klien, jadi tidak boleh
-      // lewat tanpa dibaca checker.
-      if (d.peringatan && d.peringatan.length) {
-        el.innerHTML = el.innerHTML +
-          ' <b class="qc-kor-gagal">PERIKSA LAGI: ' + rjdEscapeHtml_(d.peringatan.join(" ")) + '</b>';
-        alert("Tersimpan, tapi periksa lagi:\n" + d.peringatan.join("\n"));
-      }
-      // v196: jenis cacat baru masuk master -> muncul di dropdown berikutnya.
-      // Dikabarkan supaya checker tahu tidak perlu mengetik ulang lain kali,
-      // dan supaya salah ketik ketahuan saat itu juga, bukan sebulan kemudian.
-      if (d.jenisCacatBaru && d.jenisCacatBaru.length) {
-        el.innerHTML = el.innerHTML +
-          '<div class="qc-jenis-baru">Jenis cacat baru masuk daftar: <b>' +
-          d.jenisCacatBaru.map(rjdEscapeHtml_).join(", ") +
-          '</b> &#183; mulai sekarang ada di dropdown tahap ini.</div>';
-        if (QC_MASTER && QC_MASTER.jenisCacatPerTahap && QC_MASTER.jenisCacatPerTahap[QC_TAHAP_DIPILIH]) {
-          d.jenisCacatBaru.forEach(function (j) {
-            if (QC_MASTER.jenisCacatPerTahap[QC_TAHAP_DIPILIH].indexOf(j) === -1) {
-              QC_MASTER.jenisCacatPerTahap[QC_TAHAP_DIPILIH].push(j);
-            }
-          });
-          qcPastikanDatalistCacat_();
-        }
-      }
-      el.classList.remove("hidden");
-      qcResetForm_();
-      QC_SETORAN_DIPILIH = "";
-      spSesudahTulis_("qc");   // v312 (P7 PF-1): SP_PO/SP_RANTAI/SP_CUT ikut basi sesudah sesi QC
-      qcMuatTersedia_();   // v297: angka per setoran/warna segar untuk sesi berikutnya (snapshot tidak boleh tampil sesudah tulis)
-      // v310 (AUDIT-QC Sesi QC-3 Q-7): keranjang ditahan & ringkasan juga BASI sesudah sesi ini.
-      // Dulu hanya jalur penyelesaian yang memanggil qcMuatDitahan_, jadi checker yang mencatat
-      // "ditahan 5" tidak melihat spanduk keranjangnya sama sekali (sejak v301 warna tetap terpilih,
-      // tidak ada pemicu ganti warna yang memuat ulang) lalu menyimpulkan keranjangnya kosong.
-      // Tab Ringkasan pun menampilkan angka SEBELUM sesi barusan sampai halaman dimuat ulang.
-      qcMuatDitahan_();
-      QC_RINGKASAN_DIMUAT = false;
-      // Operator baru yang barusan diketik ikut masuk daftar autocomplete
-      // tanpa perlu refresh halaman -- kecil, tapi lumayan buat checker yang
-      // input banyak PO berturut-turut dengan operator yang sama.
-      if (QC_MASTER && QC_MASTER.daftarOperator && QC_MASTER.daftarOperator.indexOf(operator) === -1) {
-        QC_MASTER.daftarOperator.push(operator);
-        qcIsiDaftarOperator_();
-      }
+      qcSesudahSimpan_(isi, d);
     })
     .catch(function (e) {
-      btn.disabled = false;
-      btn.textContent = "Simpan inspeksi";
+      qcTombolSimpan_(false);
       qcTampilkanError_(spPesanGalat_(e, "Simpan inspeksi"));
     });
+}
+
+function qcTombolSimpan_(sibuk) {
+  const btn = document.getElementById("qc-submit-btn");
+  btn.disabled = sibuk;
+  btn.textContent = sibuk ? "Menyimpan..." : "Simpan inspeksi";
+}
+function qcKirimSesi_(isi) {
+  return fetch(SP_API_URL, { method: "POST", body: JSON.stringify({ idToken: SP_ID_TOKEN, action: "submitInspeksiQC", payload: isi }) })
+    .then(function (r) { return r.json(); }, spTandaiJaringan_);
+}
+
+/* ---------- QC Potong: potongannya sudah dicatat tidak jadi dari line? (Femri 22 Des 2026, butuh gs >= @540) ----------
+ * Line yang mengembalikan potongan bisa menjawab "Tidak bisa" dijahit lagi, dan potongan itu langsung keluar dari hitungan (setoran-tidak-jadi.js).
+ * Kalau cacatnya dicatat lagi di sini dengan koreksi, hasil potongnya berkurang dua kali. Server yang memeriksa, dan balik bertanya (tanyaTidakJadi)
+ * sebelum menulis apa pun. Peringatan saja: barang, warna, dan size yang sama belum tentu potongan yang sama, jadi orangnya yang menjawab.
+ * isi = kiriman yang tadi; yang berubah hanya jawabannya. t = { pcs, sisa: afkir selebihnya, catatan: [{ namaLine, tanggal, jumlah, size, alasan }] }. */
+function qcTanyaTidakJadi_(isi, t) {
+  const pcs = Number(t.pcs) || 0, sisa = Number(t.sisa) || 0, semua = pdN_(pcs + sisa), N = pdNama_(isi.artikel, isi.style);
+  let jawab = "";
+  const el = rjdKartu_({ id: "qc-tj-kartu", judul: "Potongan yang sama?", utama: true, tombol: "Simpan", tidak: "Kembali ke form", diLuar: qcTampilkanError_,
+    siapa: "<b>" + [N.nama + (N.gaya ? " " + N.gaya : ""), isi.warna].map(pdE_).join(" &#183; ") + "</b><br>" + pdE_(isi.idPurchaseOrder),
+    ket: "Sudah dicatat tidak jadi waktu dikembalikan line, jadi sudah tidak dihitung lagi:",
+    periksa: function () { return jawab ? "" : "Jawab dulu: potongan yang sama atau bukan?"; },
+    kirim: function () {
+      isi.koreksiCutting.tidakJadi = jawab;
+      qcTombolSimpan_(true);
+      return qcKirimSesi_(isi).then(function (d) {
+        if (!d || !d.success) return (d && d.error) || "Gagal menyimpan inspeksi. Coba lagi.";
+        qcSesudahSimpan_(isi, d);
+        return true;
+      }).catch(function (e) { return spPesanGalat_(e, "Simpan inspeksi"); }).then(function (hasil) { qcTombolSimpan_(false); return hasil; });
+    } });
+  const kotak = document.createElement("div");
+  kotak.className = "qc-tj";
+  kotak.innerHTML = "<ul>" + (t.catatan || []).map(function (x) {
+    const line = pdT_(x.namaLine);
+    return "<li><b>" + pdN_(x.jumlah) + " pcs</b> (" + fpKmsSizeTeks_(x.size || {}) + ")" + (line ? ", " + pdE_((/^line\s/i.test(line) ? "" : "Line ") + line) : "") + (pdTgl_(x.tanggal) ? ", " + pdTgl_(x.tanggal) : "") +
+      "<br>" + pdE_(pdTjSebab_(x.alasan, ": ")) + "</li>";
+  }).join("") + '</ul><p class="qc-tj-tanya">' + (sisa ? "Dari " + semua + " pcs yang diafkir sekarang, " + pdN_(pcs) + " pcs potongan itu juga?" : semua + " pcs yang diafkir sekarang potongan itu juga?") + '</p><div class="qc-tj-pilih">' +
+    [["sama", "Ya, potongan itu", sisa ? "hasil potong dikurangi " + pdN_(sisa) + " pcs saja" : "hasil potong tidak dikurangi lagi"], ["lain", "Bukan, potongan lain", "hasil potong dikurangi " + semua + " pcs"]].map(function (x) {
+      return '<button aria-pressed="false" data-jawab="' + x[0] + '" type="button">' + x[1] + "<small>" + x[2] + "</small></button>";
+    }).join("") + "</div>";
+  kotak.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-jawab]");
+    if (!b || (RJD_ML && RJD_ML.sibuk)) return;
+    jawab = b.dataset.jawab;
+    kotak.querySelectorAll("[data-jawab]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    rjdMlPesan_("");
+  });
+  el.querySelector(".rjd-ml-aksi").insertAdjacentElement("beforebegin", kotak);
+}
+
+/** Sesudah server menyimpan sesinya. isi = payload yang dikirim, bukan isian yang sedang tampil: formnya dikosongkan di sini. */
+function qcSesudahSimpan_(isi, d) {
+  document.getElementById("qc-submit-error").classList.add("hidden");   // "Belum tersimpan" dari pertanyaan di atas
+  const el = document.getElementById("qc-submit-sukses");
+  // v183: cacat potong -> tombol "Buat re-cut". Konteks warna DIREKAM
+  // SEBELUM qcResetForm_ menghapusnya -- tombolnya dipencet sesudah reset.
+  const afkirPotong = (isi.tahap === "Potong" && d.qtyAfkir > 0) ? d.qtyAfkir : 0;
+  if (afkirPotong) {
+    window.QC_RECUT_SIAP = {
+      idQC: d.idQC, afkir: afkirPotong,
+      brand: isi.brand, artikel: isi.artikel, style: isi.style, warna: isi.warna
+    };
+    // v185: prefill TERPISAH untuk form Gelaran (buku kain). SP_RECUT_PENDING
+    // hidup-mati bersama tombol "Buat re-cut" (buku baju); yang ini bertahan
+    // sampai gelaran re-cut dengan ID ini tersimpan, urutan mana pun yang
+    // dipilih kepala cutting.
+    window.SP_RECUT_QC_GELARAN = { idQC: d.idQC, afkir: afkirPotong, po: isi.idPurchaseOrder, warna: isi.warna };
+    // v184: laporkan nasib koreksinya -- gagal harus KELIHATAN, karena
+    // artinya sheet perlu dibetulkan tangan.
+    const kor = d.koreksiCutting;
+    const sudah = Number(((kor && kor.sukses) ? kor : d).tidakDikurangi) || 0;   // pcs yang sudah dicatat tidak jadi waktu dikembalikan line
+    const dijawab = /^(sama|lain)$/.test((isi.koreksiCutting || {}).tidakJadi || "");
+    // kiriman ulang: jawabannya bisa sudah diganti, jadi yang disebut nasib kiriman yang tersimpan
+    const infoKor = !kor ? (!d.duplikat ? "" : " Yang tersimpan kiriman sebelumnya, tidak dicatat dua kali." +
+        (sudah ? " Di situ " + sudah + " pcs tidak dikurangi dari Hasil Potong: sudah tercatat tidak jadi waktu dikembalikan line." : dijawab ? " Di situ Hasil Potong dikurangi penuh." : ""))
+      : (sudah ? (kor.totalDikurangkan > 0 ? " Hasil Potong dikurangi " + kor.totalDikurangkan + " pcs saja: " + sudah + " pcs"
+          : " Hasil Potong tidak dikurangi lagi: " + sudah + " pcs ini") + " sudah tercatat tidak jadi waktu dikembalikan line."
+        : kor.sukses ? " Hasil Potong dikurangi " + kor.totalDikurangkan + " pcs otomatis."
+        : ' <b class="qc-kor-gagal">Koreksi Hasil Potong GAGAL: ' + rjdEscapeHtml_(kor.error || "") +
+          " -- kurangi manual di SD Hasil Cutting.</b>");
+    el.innerHTML = "Tersimpan (" + rjdEscapeHtml_(d.idQC) + ") -- " + rjdEscapeHtml_(d.keputusan) +
+      ", defect rate " + d.defectRate + "%." + infoKor + (sudah ? " Kalau mau diganti:" : " <b>" + afkirPotong + " pcs afkir potong perlu diganti.</b>") +
+      '<button class="qc-recut-btn" onclick="qcKeRecut_()" type="button">Buat re-cut ' + afkirPotong + ' pcs &#8594;</button>';
+  } else {
+    el.textContent = (d.duplikat ? "Sudah tersimpan sebelumnya (" : "Tersimpan (") + d.idQC + ") -- " + d.keputusan + ", defect rate " + d.defectRate + "%." +
+      (d.duplikat ? " Permintaan ulang tidak dicatat dua kali." : "");
+  }
+  // v311 (AUDIT-QC Sesi QC-4 Q-3, gs >= @348): pagar LUNAK Jahit/Potong. Sesi TERSIMPAN, tapi
+  // qty diperiksa melebihi potongan yang diterima line / hasil potong warna ini. Ditempel di teks
+  // sukses DAN dialertkan -- angka ini masuk progres tahap yang dilihat klien, jadi tidak boleh
+  // lewat tanpa dibaca checker.
+  if (d.peringatan && d.peringatan.length) {
+    el.innerHTML = el.innerHTML +
+      ' <b class="qc-kor-gagal">PERIKSA LAGI: ' + rjdEscapeHtml_(d.peringatan.join(" ")) + '</b>';
+    alert("Tersimpan, tapi periksa lagi:\n" + d.peringatan.join("\n"));
+  }
+  // v196: jenis cacat baru masuk master -> muncul di dropdown berikutnya.
+  // Dikabarkan supaya checker tahu tidak perlu mengetik ulang lain kali,
+  // dan supaya salah ketik ketahuan saat itu juga, bukan sebulan kemudian.
+  if (d.jenisCacatBaru && d.jenisCacatBaru.length) {
+    el.innerHTML = el.innerHTML +
+      '<div class="qc-jenis-baru">Jenis cacat baru masuk daftar: <b>' +
+      d.jenisCacatBaru.map(rjdEscapeHtml_).join(", ") +
+      '</b> &#183; mulai sekarang ada di dropdown tahap ini.</div>';
+    if (QC_MASTER && QC_MASTER.jenisCacatPerTahap && QC_MASTER.jenisCacatPerTahap[isi.tahap]) {
+      d.jenisCacatBaru.forEach(function (j) {
+        if (QC_MASTER.jenisCacatPerTahap[isi.tahap].indexOf(j) === -1) {
+          QC_MASTER.jenisCacatPerTahap[isi.tahap].push(j);
+        }
+      });
+      qcPastikanDatalistCacat_();
+    }
+  }
+  el.classList.remove("hidden");
+  qcResetForm_();
+  QC_SETORAN_DIPILIH = "";
+  spSesudahTulis_("qc");   // v312 (P7 PF-1): SP_PO/SP_RANTAI/SP_CUT ikut basi sesudah sesi QC
+  qcMuatTersedia_();   // v297: angka per setoran/warna segar untuk sesi berikutnya (snapshot tidak boleh tampil sesudah tulis)
+  // v310 (AUDIT-QC Sesi QC-3 Q-7): keranjang ditahan & ringkasan juga BASI sesudah sesi ini.
+  // Dulu hanya jalur penyelesaian yang memanggil qcMuatDitahan_, jadi checker yang mencatat
+  // "ditahan 5" tidak melihat spanduk keranjangnya sama sekali (sejak v301 warna tetap terpilih,
+  // tidak ada pemicu ganti warna yang memuat ulang) lalu menyimpulkan keranjangnya kosong.
+  // Tab Ringkasan pun menampilkan angka SEBELUM sesi barusan sampai halaman dimuat ulang.
+  qcMuatDitahan_();
+  QC_RINGKASAN_DIMUAT = false;
+  // Operator baru yang barusan diketik ikut masuk daftar autocomplete
+  // tanpa perlu refresh halaman -- kecil, tapi lumayan buat checker yang
+  // input banyak PO berturut-turut dengan operator yang sama.
+  if (QC_MASTER && QC_MASTER.daftarOperator && QC_MASTER.daftarOperator.indexOf(isi.operator) === -1) {
+    QC_MASTER.daftarOperator.push(isi.operator);
+    qcIsiDaftarOperator_();
+  }
 }
 
 // ============ MODE B: RINGKASAN & DASHBOARD ============

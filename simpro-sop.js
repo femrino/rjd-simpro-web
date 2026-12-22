@@ -420,12 +420,14 @@ const SOP_SKENARIO = [
       ["1. Line: setor hasil nyata",
        "Sewing \u203a Setoran: <b>98 Jadi Baju</b>, lalu <b>2 Dikembalikan</b> dengan catatan \"panel rusak\"",
        "WIP line jadi nol dan persen selesai dihitung dari 98 \u2014 line tidak menanggung dosa cutting. " +
-       "<b>Jangan catat 2 pcs itu di QC Jahit</b>: panel rusak bukan cacat jahitan."],
+       "<b>Jangan catat 2 pcs itu di QC Jahit</b>: panel rusak bukan cacat jahitan. " +
+       "Ditanya bisa dijahit lagi atau tidak, jawab <b>Bisa</b>: panelnya akan diganti."],
       ["2. Cutting: catat afkirnya",
        "Cutting \u203a <b>QC Potong</b>: diperiksa 2, lolos 0, jenis \"panel rusak\", catatan asal line-nya. " +
        "<b>Centang koreksi</b> + isi size panelnya",
        "Koreksi otomatis mengeluarkan panel mati dari \"sisa boleh dibagi\" \u2014 tanpa ini, " +
-       "sistem menawarkan panel rusak ke line berikutnya."],
+       "sistem menawarkan panel rusak ke line berikutnya. Kalau line terlanjur menjawab <b>Tidak bisa</b> dijahit lagi, " +
+       "formnya bertanya dulu; jawab <b>Ya, potongan itu</b> supaya tidak berkurang dua kali."],
       ["3. Cutting: catat KAIN penggantinya",
        "Cutting \u203a Gelaran \u203a mode <b>Re-cut</b> (BUKAN Normal): komponen yang diganti, alasan, " +
        "kain terpakai, kotak \u201cUntuk Line\u201d diisi line pemohon",

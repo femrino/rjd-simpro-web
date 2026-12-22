@@ -133,6 +133,8 @@ tr.sp-recut-target > td:first-child { box-shadow: inset 3px 0 0 #C9972B; }
 
 /* v184 -- blok koreksi Hasil Potong di form QC Potong. */
 #qc-koreksi-wrap { border: 1px dashed #C9972B; border-radius: 10px; padding: 11px 14px; margin: 0 0 16px; }
+/* 22 Des 2026: tanpa lebar, kotaknya 223 px di kolom 98 px. Di HP saling menimpa, dan ketukan di S jatuh ke M. */
+#qc-koreksi-wrap .qc-kor-size { width: 100%; padding: 12px 4px; text-align: center; }
 .qc-koreksi-cek { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; cursor: pointer; }
 .qc-kor-gagal { color: var(--thread, #B23B2E); }
 
@@ -271,6 +273,19 @@ tr.sp-recut-target > td:first-child { box-shadow: inset 3px 0 0 #C9972B; }
 .qc-riwayat-setoran { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
 .qc-riwayat-tanpa { color: var(--ink-soft); }
 .qc-riwayat-penyelesaian td { color: var(--ink-soft); font-style: italic; }
+
+/* 22 Des 2026: kartu "Potongan yang sama?" di QC Potong (qcTanyaTidakJadi_, simpro-spk.js), di dalam kartu tanya bersama #rjd-ml */
+.qc-tj { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--ink, #172134); }
+.qc-tj ul { margin: 0 0 14px; padding: 0; border: 1px solid var(--line, #E5E0D6); border-radius: 9px; list-style: none; }
+.qc-tj li { margin: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+.qc-tj li + li { border-top: 1px solid var(--line-soft, #EFEAE0); }
+.qc-tj .qc-tj-tanya { margin: 0 0 9px; font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+.qc-tj-pilih { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.qc-tj-pilih button { min-height: 54px; margin: 0; padding: 8px 10px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; color: inherit; font-family: inherit; font-size: 14.5px; font-weight: 600;
+  line-height: 1.3; text-align: center; cursor: pointer; }
+.qc-tj-pilih small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--ink-soft, #5F6B7A); }
+.qc-tj-pilih button[aria-pressed="true"] { border-color: var(--navy, #172134); background: var(--navy, #172134); color: #fff; }
+.qc-tj-pilih button[aria-pressed="true"] small { color: #D5DAE4; }
 
 /* v490 -- tabel riwayat sesi QC bergaya tabel Laporan SPT (saudara blok v490 di simpro-spk.css). Hanya layar, tanpa animasi baris masuk;
    jarak sel tetap (tabelnya nowrap & menggulir di .qc-riwayat-gulir). */
