@@ -2054,7 +2054,7 @@ const SP_PANDUAN = {
        "belum dicatat lengkap."],
       ["Potongan yang dikembalikan line muncul lagi di sini",
        "Line yang mengembalikan potongan tanpa dijahit membuat sisanya bertambah, " +
-       "dan bisa dibagikan ke line lain."],
+       "dan bisa dibagikan ke line lain, kecuali yang dijawab tidak bisa dijahit."],
       ["Mau dikerjakan line lain? Pindahkan, tidak perlu dikembalikan",
        "Buka ordernya di tab Order. Di langkah Jahit, tekan Pindahkan pada line " +
        "yang memegang potongannya."],
@@ -2068,6 +2068,9 @@ const SP_PANDUAN = {
       ["Pilih dulu: Jadi baju atau Dikembalikan",
        "Dikembalikan = potongan yang tidak jadi dijahit. Barangnya keluar dari " +
        "line, tapi TIDAK dihitung sebagai baju jadi."],
+      ["Dikembalikan: potongannya bisa dijahit lagi atau tidak?",
+       "Bisa = dibagi lagi ke line, juga kalau panel rusaknya akan dipotong ulang. " +
+       "Tidak bisa = langsung tercatat barang tidak jadi (BTJ) dan tidak ditawarkan lagi."],
       ["Angka di bawah kotak = sisa yang masih dipegang line",
        "Kalau line menyetor lebih dari itu, berarti ada yang belum tercatat " +
        "di Loading."],
@@ -2164,6 +2167,8 @@ const SP_PANDUAN = {
        "Barang yang tidak jadi tetap dikirim, di kolom sendiri, dan tidak ditagih."],
       ["QC mencatat jumlah dan alasan, gudang yang mengirim",
        "Sesudah dicatat di sini, BTJ muncul di form surat jalan dan saat surat jalan terbit dari packing."],
+      ["Potongan yang dikembalikan line sudah tercatat sendiri",
+       "Yang dijawab tidak bisa dijahit di kartu setoran langsung masuk ke sini. Jangan dicatat dua kali."],
       ["Alasannya dibaca klien",
        "Alasan dan keterangan tercetak di surat jalan. Tulis yang jelas, mis. Cacat kain (serat putus)."],
       ["Salah catat? Batalkan sebelum dikirim",
@@ -2254,8 +2259,8 @@ const SP_PANDUAN = {
        "Catatan ini deteksi dini untuk tim sendiri -- salah ukuran pola dan kain " +
        "cacat yang tercatat itulah yang membuat marker dan bahan diperbaiki."],
       ["Panel rusak dari line juga dicatat di sini",
-       "Line setor sisa panelnya sebagai Dikembalikan, lalu cutting mencatat " +
-       "afkirnya di form ini -- bukan di QC Jahit."],
+       "Line setor sisa panelnya sebagai Dikembalikan dan menjawab Bisa dijahit lagi, lalu " +
+       "cutting mencatat afkirnya di form ini -- bukan di QC Jahit."],
       ["Centang koreksi + tombol re-cut menuntaskan bukunya",
        "Koreksi mengeluarkan panel mati dari sisa boleh dibagi; re-cut memotong " +
        "penggantinya dengan jejak QC yang sama."],
@@ -13473,8 +13478,9 @@ function spBtjSimpan_(tombol) {
 }
 function spBtjBatal_(tombol) {
   const id = tombol.getAttribute("data-id") || "", d = SP_BTJ.data; if (!id || !d) return;
+  const asal = (d.catatan || []).some(function (x) { return x.idBtj === id && x.dariSetoran; });   // potongan yang dikembalikan line, dicatat dari kartu setoran
   rjdKartu_({ id: "sp-btj-batal", judul: "Batalkan catatan BTJ", siapa: '<b>' + rjdEscapeHtml_(d.idPurchaseOrder) + '</b> &#183; ' + rjdEscapeHtml_(tombol.getAttribute("data-sebut") || ""),
-    ket: "Barangnya kembali dihitung sebagai barang jadi yang siap dikirim.", isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 200, petunjuk: "mis. salah hitung" }], tombol: "Batalkan catatan", bahaya: true,
+    ket: asal ? "Potongannya dianggap bisa dijahit lagi dan kembali ke Bagi ke Line. Setorannya tetap tercatat dikembalikan." : "Barangnya kembali dihitung sebagai barang jadi yang siap dikirim.", isian: [{ nama: "alasan", label: "Alasan", min: 5, maks: 200, petunjuk: "mis. salah hitung" }], tombol: "Batalkan catatan", bahaya: true,
     kirim: function (n) { return spBtjKirim_(tombol, "batalkanBtj", { idBtj: id, alasan: n.alasan }, null, function (r) { return r.sudahDibatalkan ? "Catatan itu sudah dibatalkan sebelumnya." : "Catatan BTJ dibatalkan."; }); } });
 }
 /** Satu kiriman tulis. Jawabannya untuk kartu: true = tersimpan, teks = sebab gagal. Pesannya menyebut PO-nya kalau kartu sudah berganti PO. */

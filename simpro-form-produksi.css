@@ -155,6 +155,15 @@
 .fp-tnj { display: block; font-size: 14.5px; line-height: 20px; font-weight: 600; }
 .fp-pet { margin: 1px 0 9px; font-size: 13px; line-height: 18px; color: var(--pd-lunak); }
 .fp-bsr button { min-height: 46px; font-size: 14.5px; }
+/* Kartu setoran, potongan yang dikembalikan dan tidak bisa dijahit (simpro-produksi.js, pdTjHtml_) */
+#pd-dj .pd-seg { max-width: 420px; }
+.pd-djs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 2px; }
+.pd-djs button { min-height: 34px; padding: 0 11px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; }
+#pd-ml .pd-djs button[aria-pressed="true"] { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
+#pd-djt .pd-fl { padding: 8px 12px 0; }
+#pd-djt .pd-cttn { border-top: 0; padding: 4px 12px 10px; font-size: 12.5px; line-height: 18px; }
+.pd-djr { padding: 10px 13px; border: 1px solid #E4CFA6; border-radius: 12px; background: #FDF6E7; color: #6B4A0C; font-size: 13px; line-height: 19px; }
+.pd-djr b { display: block; margin-bottom: 2px; font-weight: 600; }
 .fp-mds button { min-height: 44px; }   /* tempat untuk "58 set diisi": isi di bawahnya tidak bergeser saat angka pertama diketik */
 .fp-nsb button { min-height: 52px; padding: 5px 4px; font-size: 12.5px; }
 #pd-ml .fp-nsb small { font-size: 12px; line-height: 15px; }

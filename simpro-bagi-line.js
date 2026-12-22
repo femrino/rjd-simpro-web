@@ -196,7 +196,7 @@ function blKartu_(m) {
   if (m.jadi) return isi("", blJadiHtml_(m));
   if (!m.d) return isi(m.galat ? pdUlangHtml_(m.galat, "blUlang", "") : spMuatHtml_("Memuat potongan..."), { kakiKls: "" });
   const siap = blSiap_(m), atas = blCatatan_(m) + (m.galat ? pdUlangHtml_(m.galat, "blUlang", "") : "");
-  if (!siap) return isi(atas + pdKosong_(m.it.length ? "Tidak ada yang perlu dibagi" : "Order ini belum punya rincian warna", m.it.length ? "Semua potongan order ini sudah dibagi ke line" + ((m.d.riwayatKeluar || []).length ? " atau diambil klien." : ".") : "Lengkapi warna dan size-nya lewat Edit PO.") + blSudah_(m), { kaki: pdTombol_("Tutup", "tutup", "") });
+  if (!siap) return isi(atas + pdKosong_(m.it.length ? "Tidak ada yang perlu dibagi" : "Order ini belum punya rincian warna", m.it.length ? "Semua potongan order ini sudah dibagi ke line" + ((m.d.riwayatKeluar || []).length ? " atau diambil klien" : "") + ((m.d.baris || []).some(function (b) { return b.tidakJadi; }) ? ", selain yang tidak bisa dijahit." : ".") : "Lengkapi warna dan size-nya lewat Edit PO.") + blSudah_(m), { kaki: pdTombol_("Tutup", "tutup", "") });
   if (!pdBoleh_("bagi")) return isi(atas + blLihat_(m) + blSudah_(m), { kaki: pdTombol_("Tutup", "tutup", "") });
   if (m.pilih) return isi(atas + '<div class="kl-at"><p class="pd-lun bl-info">Siap dibagi <b>' + pdN_(siap) + '</b> pcs.</p>' + (pdBoleh_("keluar") ? pdTombol_("Diambil klien", "klBuka", m.po, "pd-kc") : "") + '</div>' + blSudah_(m) + blPilihLine_(m),
     { kaki: (m.ln.length ? pdTombol_("Kembali", "blBatalPilih", "") : "") + fpBtn_(m.mau.length ? "Isi jumlah " + m.mau.length + " line" : "Pilih line dulu", "blLanjut", "", "pd-ut", !m.mau.length) });
