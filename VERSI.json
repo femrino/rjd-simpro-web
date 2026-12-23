@@ -1,5 +1,5 @@
 {
-  "web": "v566",
+  "web": "v567",
   "catatan": "Dibaca simpro-loader.js dari cabang main (jsDelivr @main, cache-buster per menit). 'web' = tag yang dimuat semua halaman; diubah rilis-web.sh sesudah tag terpush, lalu cache jsDelivr di-purge. 'halaman' = berkas per rute; salinan cadangannya ada di simpro-loader.js (HALAMAN_CADANGAN) -- kalau menambah halaman, ubah keduanya.",
   "halaman": {
     "_global": {
@@ -108,9 +108,11 @@
     },
     "/p/kas.html": {
       "css": [
-        "simpro-kas.css"
+        "simpro-kas.css",
+        "simpro-e-statement.css"
       ],
       "js": [
+        "simpro-e-statement.js",
         "simpro-kas.js"
       ]
     },

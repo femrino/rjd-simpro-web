@@ -269,11 +269,12 @@ function ksMuat(bulan, opsi) {
       KS_DARI_INGATAN = 0;
       // Buku Kasbon diturunkan dari baris kas: sesudah TULIS ia dibuang SEBELUM ksRender, yang memuatnya lagi kalau tabnya terbuka.
       // Dibuang SESUDAH ksRender = dua getBukuKasbon tiap muatan (terukur jalan165 A3); ganti bulan tidak menyentuhnya (kasbon tak berbulan).
-      if (KS_PRA_TULIS) { KS_KB = null; KS_KB_STATUS = ""; KS_KB_URUT++; }
+      if (KS_PRA_TULIS) { KS_KB = null; KS_KB_STATUS = ""; KS_KB_URUT++; if (typeof ksEsBasi_ === "function") ksEsBasi_(); }
       // Halaman yang sedang tepat di awal daftar tetap di sana. Bilah arsip dan bilah kabar muncul / hilang di ATAS daftar bersama datanya; Chrome
       // menahan posisi gulirnya sendiri, Safari tidak -- di sana baris pertama bulan barunya tertutup kartu tab.
       const yLama = ksYAwalIsi_(), diAwal = yLama >= 0 && Math.abs((window.scrollY || 0) - yLama) <= 2;
       KS_DATA = d; KS_BULAN = d.bulan; ksShow("ks-isi"); ksRender(); ksMasukPertama_();
+      if (typeof ksEsSegar_ === "function") ksEsSegar_();   // sesudah halamannya tampil: buku kas tidak menunggu e-statement
       KS_SUDAH_SEGAR = true; KS_SNAP_WAKTU = null;
       KS_PRA_TULIS = false; ksBilahPraTulis_(false);
       // @K18: tiap pemuatan buku kas yang BERHASIL membuang jurnal yang sedang tampil -- ia diturunkan dari data
@@ -288,7 +289,7 @@ function ksMuat(bulan, opsi) {
     .catch(function (e) {
       if (urut !== KS_MUAT_URUT) return;   // @K17 WK-5
       ksShow("ks-isi");
-      if (KS_PRA_TULIS) ksBilahPraTulis_(true);
+      if (KS_PRA_TULIS) { ksBilahPraTulis_(true); if (typeof ksEsBasi_ === "function") { ksEsBasi_(); if (KS_DATA) ksEsGambar_(); } }
       if (KS_DATA) ksRenderBulan_();   // v406: lepas tanda "Memuat..."/redup; judul kembali ke bulan yang datanya tampil
       if (KS_DARI_INGATAN) {
         // v406: yang tampil isi ingatan bulan ITU -- dipertahankan, dan dikatakan bahwa ia bukan yang terbaru.
@@ -314,6 +315,7 @@ function ksMuat(bulan, opsi) {
 function ksRender() {
   if (!KS_TAB) KS_TAB = ksTabAwal_();   // v448: SEBELUM ksRenderKpi_ -- KPI baru dimuat kalau tabnya yang dibuka
   ksRenderSaldo_(); ksRenderForm_(); ksRenderBulan_(); ksPasangSaring_(); ksRenderBuku_(); ksRenderArus_(); ksRenderRekon_(); ksRenderJurnal_(); ksRenderMasterSupplier_(); ksRenderBeli_(); ksRenderStok_(); ksRenderBiaya_(); ksRenderLaporan_(); ksRenderKpi_(); ksRenderKasbon_(); ksRenderPeringatan_();   // v389: KPI owner (Tahap 9B)
+  if (typeof ksEsRender_ === "function") ksEsRender_();   // tab E-statement (simpro-e-statement.js)
   ksTerapkanTab_();   // v448: SESUDAH semua wadah suntikan lahir -- kelas tab dipasang pada elemen yang sudah ada
 }
 
@@ -342,14 +344,15 @@ function ksRender() {
  * ========================================================================== */
 const KS_TAB_PETA = [
   ["buku", "Buku kas", ["ks-saldo", "ks-saldo-info", "ks-catat-tombol", "ks-saring", "ks-buku"]],   // formnya sendiri melayang (#ks-catat), ditutup ksPilihTab
+  ["es", "E-statement", ["ks-es"]],   // simpro-e-statement.js; tanpa berkas itu tabnya tidak ada (ksTabBoleh_)
   ["kasbon", "Kasbon", ["ks-kasbon"]],   // Buku Kasbon (RANCANGAN-GAJI-KASBON 6, Femri 28 Nov 2026)
   ["tutup", "Tutup bulan", ["ks-rekon", "ks-jurnal", "ks-laporan"]],
   ["laporan", "Laporan & KPI", ["ks-kpi", "ks-arus-judul", "ks-arus", "ks-biaya"]],
   ["beli", "Pembelian & stok", ["ks-master-supplier", "ks-beli", "ks-stok"]]
 ];
-const KS_TAB_ALAMAT = { buku: "buku-kas", kasbon: "kasbon", tutup: "tutup-bulan", laporan: "laporan-kpi", beli: "pembelian-stok" };
-/* Nama tab di layar sempit: kelimanya dan tombol bulan muat sebaris tanpa digeser sampai HP 360 px (terukur jalan218 B). Kasbon sudah pendek. */
-const KS_TAB_PENDEK = { buku: "Buku", tutup: "Tutup", laporan: "Laporan", beli: "Pembelian" };
+const KS_TAB_ALAMAT = { buku: "buku-kas", es: "e-statement", kasbon: "kasbon", tutup: "tutup-bulan", laporan: "laporan-kpi", beli: "pembelian-stok" };
+/* Nama tab di layar sempit: keenamnya dan tombol bulan muat sebaris tanpa digeser sampai HP 360 px (terukur jalan218 B). Kasbon sudah pendek. */
+const KS_TAB_PENDEK = { buku: "Buku", es: "Bank", tutup: "Tutup", laporan: "Laporan", beli: "Beli" };
 const KS_TAB_SIMPAN = "ks-tab";
 let KS_TAB = null;   // null = belum ditentukan; ksTabAwal_ mengisinya pada render pertama
 
@@ -368,6 +371,7 @@ function ksTabBoleh_(t) {
   if (t === "buku") return true;
   const fin = !!(KS_DATA && KS_DATA.bisaFinance);
   if (t === "laporan") return fin || !!(KS_DATA && (KS_DATA.arusKas || []).length);
+  if (t === "es") return fin && typeof ksEsRender_ === "function";
   return fin;
 }
 function ksTabPasangBilah_() {
@@ -421,6 +425,7 @@ function ksPilihTab(t) {
   ksTerapkanTab_();
   if (t === "laporan") ksRenderKpi_();   // dimuat malas: pertama kali tab ini dibuka (atau bulan berganti sejak itu)
   if (t === "kasbon") ksRenderKasbon_();   // Buku Kasbon dimuat malas, pola KPI
+  if (t === "es") ksEsRender_();
   if (ganti) ksSaringBuka_(false);
   if (ganti) ksMasuk_();   // v494
   if (!ganti) return;
@@ -447,7 +452,7 @@ function ksMasuk_(hanyaId) {
   if (akar.length) rjdMasuk_(akar, KS_MASUK_PETA);
   if (hanyaId) return;
   // isi yang dimuat malas dan BELUM tiba: masuk sekali lagi saat tiba (ubin KPI, rekap kasbon) -- hanya untuk pembukaan tab ini
-  KS_MASUK_TUNGGU = (KS_TAB === "laporan" && KS_KPI_STATUS === "memuat") ? "ks-kpi" : (KS_TAB === "kasbon" && KS_KB_STATUS === "memuat") ? "ks-kasbon" : "";
+  KS_MASUK_TUNGGU = (KS_TAB === "laporan" && KS_KPI_STATUS === "memuat") ? "ks-kpi" : (KS_TAB === "kasbon" && KS_KB_STATUS === "memuat") ? "ks-kasbon" : (KS_TAB === "es" && typeof ksEsMemuat_ === "function" && ksEsMemuat_()) ? "ks-es" : "";
 }
 function ksMasukPertama_() { if (KS_MASUK_SUDAH) return; KS_MASUK_SUDAH = true; ksMasuk_(); }
 function ksMasukTiba_(id) { if (KS_MASUK_TUNGGU !== id) return; KS_MASUK_TUNGGU = ""; ksMasuk_(id); }
@@ -584,7 +589,7 @@ function ksBuktiInfo_(teks, keadaan) {
 /** Isian yang milik SATU transaksi dikosongkan (sesudah Simpan, Simpan koreksi, Batalkan koreksi). Fotonya ikut: foto yang tertinggal akan
  *  menempel diam-diam di transaksi berikutnya. Tanggal, akun, dan kategori tetap. */
 function ksFormKosongkan_() {
-  KS_CATAT_GAGAL = "";
+  KS_CATAT_GAGAL = ""; if (typeof ksEsAsalLepas_ === "function") ksEsAsalLepas_();
   ["ks-in-jumlah", "ks-in-ref", "ks-in-pihak", "ks-in-ket"].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ""; });
   const foto = document.getElementById("ks-in-bukti"); if (foto) foto.value = ""; KS_BUKTI_JALAN = false;
   KS_BUKTI = null; KS_BUKTI_URUT++; ksBuktiInfo_("");
@@ -1317,6 +1322,7 @@ function ksSimpan() {
       // @K17 WK-9: foto DIKIRIM tapi jawaban tidak membawa tautannya. gs >= @387 menolak sebelum
       // menulis, jadi ini lapis kedua -- tapi dulu bedanya cuma tiga kata yang hilang dari pesan sukses.
       const fotoHilang = !!data.buktiBase64 && !res.bukti && !res.kembar;
+      if (typeof ksEsTercatat_ === "function" && ksEsTercatat_(res)) ksCatatTutup_();   // dibuka dari tab E-statement: kembali ke sana, pesannya melayang
       ksPesan_(fotoHilang ? "Tercatat, TAPI foto bukti GAGAL tersimpan -- unggah ulang lewat Ubah catatan di barisnya."
         : (res.kembar ? "Transaksi yang sama persis baru saja dicatat -- tidak digandakan." : "Tercatat: " + arah + " Rp " + ksRp(data.jumlah) + (data.kategori ? " (" + data.kategori + ")" : "") + (res.bukti ? " · bukti tersimpan" : "")), fotoHilang);
       ksFormKosongkan_();
@@ -1545,7 +1551,7 @@ function ksRenderBulan_() {
 }
 
 /* v406: wadah yang diredupkan selama bulan lain dimuat (data bulan lama). Form & bilah bulan TIDAK -- tetap bisa dipakai. */
-const KS_MEMUAT_WADAH = ["ks-saldo", "ks-buku", "ks-arus", "ks-rekon"];
+const KS_MEMUAT_WADAH = ["ks-saldo", "ks-buku", "ks-arus", "ks-rekon", "ks-es"];
 
 /** v406: daftar bulan pemilih = batas buku (awal arsip / awal buku) s.d. bulan berjalan, terbaru di atas. */
 function ksDaftarBulan_() {
@@ -2080,6 +2086,7 @@ function ksRenderBuku_() {
     : '<p class="ks-info">' + (!semua.length ? 'Belum ada transaksi di ' + bulan + '.' : 'Tidak ada transaksi di ' + bulan + ' yang cocok dengan saringan (' + semua.length +
       ' disembunyikan). <button type="button" class="ks-sr-hapus" onclick="ksSaringHapus()">Hapus saringan</button>') + '</p>';
   el.innerHTML = '<div class="ks-kartu ks-bk">' + kepala + isi + '</div>'; el.onclick = ksBukuKlik_;
+  if (typeof ksEsTandaBuku_ === "function") ksEsTandaBuku_();   // ada tidaknya di e-statement
   ksTandaiKoreksi_();
 }
 
@@ -2274,6 +2281,7 @@ function ksRenderRekon_() {
       '<button class="ks-btn" onclick="ksRekonSimpan()" type="button">Simpan rekonsiliasi</button>' +
       '<button class="ks-btn ks-btn-utama" ' + (bolehTutup ? '' : 'disabled="disabled" title="Semua akun harus cocok dan bulan sudah lewat"') + ' onclick="ksTutupBulan()" type="button">Tutup bulan</button>') +
     '<span class="ks-form-pesan hidden" id="ks-rekon-pesan"></span></div></div>';
+  if (typeof ksEsTutup_ === "function") ksEsTutup_();   // saldo rekening dari e-statement
 }
 
 function ksRekonSimpan() {

@@ -6870,6 +6870,7 @@ var RJD_CARI_TUJUAN = [
   ["produksi-riw-distribusi", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Bagi ke line", "loading, riwayat loading, batalkan distribusi", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "distribusi"]]],
   ["produksi-riw-setoran", "/p/produksi.html", "Produksi \u203A Riwayat \u203A Setoran", "setoran hasil, riwayat setoran hasil, batalkan setoran", [["f", "spSwitchTab", "riw"], ["f", "spSwitchRiwayat", "setoran"]]],
   ["kas-tab-buku", "/p/kas.html", "Buku Kas \u203A Buku kas", "transaksi, saldo, catat kas, uang masuk, uang keluar, kas kecil, kas tunai", [["f", "ksPilihTab", "buku"]]],
+  ["kas-tab-es", "/p/kas.html", "Buku Kas \u203A E-statement", "bca, rekening koran, mutasi bank, unggah pdf, cocokkan bank", [["f", "ksPilihTab", "es"]], {"p": "full|finance"}],
   ["kas-tab-kasbon", "/p/kas.html", "Buku Kas \u203A Kasbon", "pinjaman karyawan, potongan kasbon, titipan gaji, utang karyawan, pinjam", [["f", "ksPilihTab", "kasbon"]], {"p": "full|finance"}],
   ["kas-tab-tutup", "/p/kas.html", "Buku Kas \u203A Tutup bulan", "rekonsiliasi, jurnal, laporan keuangan, tutup periode, tutup buku", [["f", "ksPilihTab", "tutup"]], {"p": "full|finance"}],
   ["kas-tab-laporan", "/p/kas.html", "Buku Kas \u203A Laporan & KPI", "arus kas, margin, biaya po", [["f", "ksPilihTab", "laporan"]]],

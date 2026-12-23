@@ -441,9 +441,9 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
  * atau jarak tab di sini lagi; salinan per halaman itulah yang membuat tabnya sempat berbeda-beda.
  *
  * Yang tinggal di sini: TOMBOL BULAN di ujung kartu, angkanya = saringan periode portal (#lp-periode-tombol / #lp-periode-kartu).
- * Selalu satu baris dengan tab. Yang menyusut kalau ruangnya kurang, berurutan: lencana status (<= 1060 px, statusnya pindah ke baris
- * keterangan saldo), nama tab (<= 779 px, data-pendek), panah mundur / maju (<= 659 px), lalu tombolnya jadi bulat berisi "Des 2026"
- * (<= 571 px). Keempat ambang terukur dengan lima tab di SETIAP lebar 360 .. 1.420 px: tidak ada tab yang keluar kartu (jalan218 B).
+ * Selalu satu baris dengan tab. Yang menyusut kalau ruangnya kurang, berurutan: lencana status (<= 1159 px, statusnya pindah ke baris
+ * keterangan saldo), nama tab (<= 919 px, data-pendek), panah mundur / maju (<= 659 px), lalu tombolnya jadi bulat berisi "Des 2026"
+ * (<= 571 px). Keempat ambang terukur dengan enam tab di SETIAP lebar 360 .. 1.420 px: tidak ada tab yang keluar kartu (jalan218 B).
  * Jarak tepi halaman (.ks-wrap) berubah di 760 px, jadi ruangnya tidak selalu bertambah saat layarnya melebar.
  * Jangan memberi kartunya container-type atau overflow: keduanya mengurung alas (position: fixed) dan kartu pilihan yang melayang.
  * ============================================================ */
@@ -503,7 +503,7 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
 }
 @media (prefers-reduced-motion: reduce) { #ks-periode-kartu { animation: none; } #ks-periode-tombol.muat { animation: none; opacity: .6; } }
 
-@media (max-width: 1060px) {
+@media (max-width: 1159px) {
   .ks-tabbilah .ks-bulan > .ks-badge { display: none; }
   .ks-info-status { display: inline; }
   .ks-tabbilah > .ks-tabs { gap: 4px; }
@@ -513,7 +513,7 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   .ks-tabbilah .ks-tab { padding-left: 8px; padding-right: 8px; font-size: 12px; }
   .ks-tabbilah > .ks-bulan { margin-left: 2px; padding: 0 8px; }
 }
-@media (max-width: 779px) { .ks-tab[data-pendek] > span { display: none; } .ks-tab[data-pendek]::after { content: attr(data-pendek); } }
+@media (max-width: 919px) { .ks-tab[data-pendek] > span { display: none; } .ks-tab[data-pendek]::after { content: attr(data-pendek); } }
 @media (max-width: 659px) { .ks-tabs:not(.hidden) ~ .ks-bulan > .ks-btn { display: none; } }
 /* HP: bentuk portal. Dibaca lewat :not(.hidden): peran tanpa deret tab tetap mendapat tombol bulan yang lebar, kartunya kosong selain itu. */
 @media (max-width: 571px) {
@@ -527,7 +527,7 @@ body.ks-catat-buka #ks-catat { position: fixed; display: flex; flex-direction: c
   #ks-periode-singkat > b { display: block; font-size: 11px; line-height: 11px; }
   .ks-tabs:not(.hidden) ~ .ks-bulan #ks-periode-tombol > .ks-gembok { position: absolute; top: -6px; right: -5px; box-sizing: border-box; width: 13px; height: 13px; margin: 0; padding: 2px; border-radius: 50%; background: var(--navy); color: #fff; }
 }
-@media (max-width: 385px) { .ks-tabbilah .ks-tab { padding-left: 5px; padding-right: 5px; } }
+@media (max-width: 389px) { .ks-tabbilah .ks-tab { padding-left: 4.5px; padding-right: 4.5px; } }
 /* cetak: deret tab dan panahnya tidak dicetak; nama bulan utuh dan status bukunya dicetak di lebar kertas mana pun */
 @media print {
   .ks-tabbilah > .ks-bulan { margin: 0 !important; padding: 0 !important; border: 0; }
