@@ -2700,7 +2700,7 @@ function spMuatCutting() {
       idToken: SP_ID_TOKEN, action: "getPOUntukCutting",
       idPurchaseOrder: window.SP_PO_AKTIF,
       // v477 (size anak tahap 2): HANYA form hasil cutting yang meminta size LABEL
-      // ("5-6 th" .. "15+ th") sebagai kolom sendiri. Pemanggil lain rute yang sama
+      // ("5-6" .. "15+") sebagai kolom sendiri. Pemanggil lain rute yang sama
       // (form QC, approval sampel) sengaja tidak mengirimnya: mereka masih bekerja
       // per size baku sampai tahap 3. Butuh gs >= @498; gs lama mengabaikan bendera
       // ini dan menjawab bentuk lama (label tetap di All Size), jadi urutan rilis aman.
@@ -3874,7 +3874,7 @@ function spDetailTotal_(d) {
 /** Tabel warna x size untuk satu item. */
 function spDetailTabelItem_(it) {
   const kolom = it.sizeColumns || [];
-  // 3 Des 2026 (size anak tahap 1): size LABEL ("5-6 th", "S/M") ikut di sizeColumns sejak gs @497 dan nilainya tinggal di
+  // 3 Des 2026 (size anak tahap 1): size LABEL ("5-6", "S/M") ikut di sizeColumns sejak gs @497 dan nilainya tinggal di
   // detailAllSizeParsed -- sel dibaca seperti halaman cetak (qtyDi di simpro-cetak.js), bukan dari sizeQty saja. "Size lain"
   // tinggal untuk label yang TIDAK punya kolom (gs lama mengirim kolom baku saja), jadi layar ini benar dengan gs lama
   // maupun baru dan satu label tidak pernah tampil dua kali (kolom kosong + "Size lain").
@@ -11300,7 +11300,7 @@ function qcIsiDaftarOperator_() {
  */
 
 /**
- * Rincian size dari server (sizeLabel) memuat ukuran di luar kolom baku, mis. "5-6 th", sebagai size sendiri. Yang memakainya apa adanya hanya kotak
+ * Rincian size dari server (sizeLabel) memuat ukuran di luar kolom baku, mis. "5-6", sebagai size sendiri. Yang memakainya apa adanya hanya kotak
  * size panel afkir (b.sizePotong): hasil potong dikurangi di size itu. Kotak lolos tetap kolom baku, karena server QC menolak size lain: di sana
  * jumlahnya melebur ke "All Size", persis bentuk yang dikirim server sebelum v565.
  */

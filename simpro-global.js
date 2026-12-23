@@ -806,11 +806,18 @@ const OF_SIZE_PRESET = {
   "S-3XL": ["S", "M", "L", "XL", "2XL", "3XL"],
   "XS-5XL": ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
   "Anak 0-12": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
-  // 1 Des 2026 (Femri): baju anak ber-size RENTANG umur. Akhiran " th" disengaja -- "5-6" / "7-8" / "9-10" / "11-12" polos mirip
-  // tanggal dan berisiko diubah Sheets saat ditulis ke kolom Size (kejadian serupa: "28:10" jadi jam, "2026 09" jadi tanggal).
-  // Jalurnya sama dengan Anak 0-12: Detail All Size "5-6 th:40; 7-8 th:50; ...", dipecah server jadi baris Detail PO per label.
-  "Anak 5-15+": ["5-6 th", "7-8 th", "9-10 th", "11-12 th", "13-14 th", "15+ th"]
+  // 1 Des 2026 (Femri): baju anak ber-size RENTANG umur. 23 Des 2026 (Femri): ditulis angkanya saja. Dulu berakhiran " th" karena
+  // "5-6" polos dibaca Sheets sebagai tanggal; sejak gs @542 server menulisnya sebagai teks, dan "5-6 th" dibacanya sebagai "5-6".
+  // Jalurnya sama dengan Anak 0-12: Detail All Size "5-6:40; 7-8:50; ...", dipecah server jadi baris Detail PO per label.
+  "Anak 5-15+": ["5-6", "7-8", "9-10", "11-12", "13-14", "15+"]
 };
+/** Nama ukuran anak tanpa "th": "5-6 th" -> "5-6", "15+ th" -> "15+"; label lain apa adanya. Kembaran labelSize_ di konstanta-bersama.js (gs):
+ *  data yang tersimpan sebelum 23 Des 2026 tetap dikenali sebagai ukuran yang sama. */
+function rjdLabelSize_(v){
+  const s = String(v === null || v === undefined ? "" : v).trim();
+  const m = /^(\d{1,2})\s*(?:[-\u2013]\s*(\d{1,2})|(\+))\s*(?:th|thn|tahun)\.?$/i.exec(s);
+  return m ? m[1] + (m[3] ? "+" : "-" + m[2]) : s;
+}
 // Ukuran huruf yang bisa dicentang satu-satu (punya kolom sendiri di sheet).
 // Satuan dibatasi pilihan supaya penjumlahan lintas order tetap bisa dipercaya.
 // Kalau ada satuan yang belum ada di sini, tambahkan di daftar ini saja --
@@ -865,7 +872,7 @@ function rjdDetailAllSizeUrai_(teks){
     b = b.trim();
     const k = b.lastIndexOf(":");
     if(k === -1) return;
-    const label = b.slice(0, k).trim(), qty = Number(b.slice(k + 1).trim());
+    const label = rjdLabelSize_(b.slice(0, k)), qty = Number(b.slice(k + 1).trim());
     if(!label || !(qty > 0)) return;
     hasil.push({ label: label, qty: qty });
   });
