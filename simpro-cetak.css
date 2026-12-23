@@ -1110,3 +1110,6 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
 .ck-nsk-cap.lunas { border-color: #2C6B3F; color: #2C6B3F; }
 @media (max-width: 600px) { .ck-nsk .ck-dok-header { flex-wrap: wrap; } .ck-nsk-cap { top: auto; bottom: 96px; } .ck-nsk-bawah { flex-direction: column; gap: 10px; } .ck-nsk .ck-dok-ringkasan-box, .ck-nsk-bawah > div:first-child { max-width: none; width: 100%; } }
 @media print { .ck-nsk-cap { top: 10px; bottom: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .ck-nsk-bawah, .ck-nsk .ck-dok-tabel tr { break-inside: avoid; } }
+
+/* 24 Des 2026: potongan kasbon di bawah pembayarannya, nota subkon */
+.ck-nsk-bawah p.ck-nsk-ptg { margin-top: 0; padding-left: 12px; } .ck-nsk-bawah p > span { flex: none; white-space: nowrap; }

@@ -1,6 +1,6 @@
 /**
  * simpro-nota-subkon.js -- halaman /p/subkon.html: nota pembayaran subkon (21 Des 2026, SPEC-NOTA-SUBKON.md).
- * Butuh gs >= @535 (nota-subkon.js: getNotaSubkon dan rute tulisnya; tarif lewat simpanDataMaster data "subkon").
+ * Butuh gs >= @535 (nota-subkon.js: getNotaSubkon dan rute tulisnya; tarif lewat simpanDataMaster data "subkon"), dan @545 untuk potong kasbon di kartu bayar.
  *
  * Empat tab: Belum ditagih (setoran yang sudah diterima, dicentang lalu dibuat nota), Nota, DP, Tarif. Admin membuat nota dan mengisi tarif, finance membayar, owner menyetujui
  * dan membatalkan. Haknya dijawab server (S.data.hak) dan ditegakkan di sana; di sini tombolnya saja yang tidak digambar.
@@ -194,8 +194,8 @@ const KARTU = {
   },
   bayar: K => {
     const f = K.f, dp = K.untuk === "DP", x = dp ? cariDP(K.id) : cariNota(K.id), sisa = dp ? x.jumlah : x.sisa;
-    return bingkai("Bayar " + x.nama, `${x.no || x.id}, ${dp ? "" : "sisa "}${rp(sisa)}`, fl("Jumlah, Rp", inp("jumlah", f.jumlah, `inputmode="numeric"${dp ? " readonly" : ""}`), dp ? "DP dibayar sekaligus." : "Boleh sebagian. Sisanya bisa dibayar nanti.") + `<div class="mn-dua">${fl("Tanggal bayar", inp("tanggal", f.tanggal, `type="date" max="${S.data.hariIni}"`))}${fl("Dari rekening", pilihan("akun", f.akun, [["", "Pilih rekening"]].concat(S.data.akun.map(y => [y.kode, y.nama]))))}</div>` +
-      `<div class="mn-fl" id="nk-bukti">${buktiBayar(K)}</div><p class="nk-ket">Langsung tercatat di Buku Kas sebagai ongkos subkon untuk order di ${dp ? "DP" : "nota"} ini.</p>`, tb("simpanbayar", "Catat pembayaran", 1));
+    return bingkai("Bayar " + x.nama, `${x.no || x.id}, ${dp ? "" : "sisa "}${rp(sisa)}`, fl("Jumlah, Rp", inp("jumlah", f.jumlah, `inputmode="numeric"${dp ? " readonly" : ""}`), dp ? "DP dibayar sekaligus." : "Boleh sebagian. Sisanya bisa dibayar nanti.") + (dp ? "" : `<div id="nk-kasbon" class="nk-kb">${kasbonBayar(K)}</div>`) + `<div class="mn-dua">${fl("Tanggal bayar", inp("tanggal", f.tanggal, `type="date" max="${S.data.hariIni}"`))}${fl("Dari rekening", pilihan("akun", f.akun, [["", "Pilih rekening"]].concat(S.data.akun.map(y => [y.kode, y.nama]))))}</div>` +
+      `<div class="mn-fl" id="nk-bukti">${buktiBayar(K)}</div><p class="nk-ket">Langsung tercatat di Buku Kas sebagai ongkos subkon untuk order di ${dp ? "DP" : "nota"} ini.${f.kasbon ? " Potongannya tercatat sebagai pengembalian kasbon." : ""}</p>`, tb("simpanbayar", "Catat pembayaran", 1));
   },
   ajukan: K => {
     const f = K.f, P = K.pilihan, x = P && P.find(y => y.line + "|" + y.po === f.pilih); if (!P) return bingkai("Ajukan DP", "", '<p role="status">Memuat order yang bisa diberi DP...</p>', "");
@@ -212,7 +212,30 @@ const KARTU = {
 };
 const totalBuat = N => total([["Ongkos jahit", rp(N.subtotal)]].concat(N.potong ? [["Dikurangi", "-" + rp(N.potong)]] : [], [["Dibayar ke " + e(N.sub.nama), rp(N.total), "nk-akhir"]])) + (N.perlu ? `<p class="nk-info">${hak().setuju ? `Karena ${e(N.perlu)}, nota ini dicatat Anda setujui.` : `Karena ${e(N.perlu)}, nota ini menunggu persetujuan owner sebelum bisa dibayar.`}</p>` : "");
 const buktiBayar = K => { const f = K.f, a = S.data.akun.find(y => y.kode === f.akun), wajib = a && a.tunai && angka(f.jumlah) > 500000; return `<span>Foto bukti${wajib ? ", wajib" : ""}</span><label class="mn-btn nk-foto">${ik("foto", 17)}<span>${f.foto ? "Foto siap, " + f.foto.kb + " KB" : K.foto === "jalan" ? "Memperkecil foto..." : "Ambil atau pilih foto"}</span><input type="file" accept="image/*" data-i="foto"></label>${wajib ? "<small>Uang tunai di atas Rp 500.000 harus pakai foto.</small>" : ""}`; };
-const barisBayar = b => `<p class="nk-byr"><span>${tg(b.tanggal)}</span><span>${rp(b.jumlah)}, ${e(b.akun)}${b.status === "Dibatalkan" ? `, <s>dibatalkan</s> ${e(b.alasanBatal)}` : ""}${b.bukti ? `, <a href="${e(b.bukti)}" target="_blank" rel="noopener">bukti</a>` : ""}<small>${e(b.id)}, dicatat ${e(b.dicatat)}</small>${b.status === "Menunggu kas" ? `<em>Belum masuk Buku Kas.</em> ${hak().bayar ? `<button type="button" class="mn-tt" data-nk="selesaikan" data-v="${e(b.id)}">Selesaikan</button>` : ""}` : ""}${b.status !== "Dibatalkan" && hak().batal ? ` <button type="button" class="mn-tt dm-mt" data-nk="batalbayar" data-v="${e(b.id)}">Batalkan</button>` : ""}</span></p>`;
+/* ---------- potong kasbon di kartu bayar (24 Des 2026) ---------- */
+/* K.kasbon = jawaban getKasbonSubkon (null = masih dimuat, { galat } = tidak terbaca). K.f.kasbon = null atau { nama, jumlah } yang diisi orangnya; usulan server tidak
+   masuk isian sebelum tombolnya ditekan, jadi menutup kartu yang belum disentuh tidak bertanya apa-apa. Jumlah nota tetap yang melunasi nota; yang diserahkan = jumlah - potongan. */
+const orangKasbon = K => K.f.kasbon && K.kasbon && (K.kasbon.orang || []).find(y => y.nama === K.f.kasbon.nama);
+/** Diisi sisa kasbonnya, paling banyak yang dibayar. Angka yang diketik orangnya tidak ditimpa. */
+function isiKasbon(K) { const q = K.f.kasbon, x = orangKasbon(K), n = angka(K.f.jumlah); if (q.jumlah && q.jumlah !== K.kbOto) return; q.jumlah = K.kbOto = x ? ribu(Math.floor(n > 0 ? Math.min(x.sisa, n) : x.sisa)) : ""; }
+const serahKasbon = K => {
+  const n = angka(K.f.jumlah), q = angka(K.f.kasbon.jumlah), x = orangKasbon(K), a = S.data.akun.find(y => y.kode === K.f.akun), tunai = S.data.akun.find(y => y.tunai); if (!(n > 0) || !(q > 0)) return "";
+  if (x && q > x.sisa) return `<p class="nk-info">Sisa kasbonnya tinggal ${rp(x.sisa)}.</p>`; if (q > n) return '<p class="nk-info">Potongannya lebih besar dari yang dibayar.</p>';
+  return total([["Dibayar di nota", rp(n)], ["Potong kasbon", "-" + rp(q)], ["Diserahkan", rp(n - q), "nk-akhir"]]) + (n === q && a && !a.tunai && tunai ? `<p class="nk-ket">Tidak ada uang yang ditransfer. Pilih ${e(tunai.nama)}, supaya tidak dicari di e-statement.</p>` : "");
+};
+const kasbonBayar = K => {
+  const B = K.kasbon, q = K.f.kasbon; if (!B) return '<p role="status">Memuat kasbon...</p>'; if (B.galat) return '<p><span>Kasbon belum bisa dibaca. Membayar tanpa potongan tetap bisa.</span><button type="button" class="mn-tt" data-nk="kbulang">Coba lagi</button></p>';
+  if (!B.orang.length) return "<p>Tidak ada kasbon yang bisa dipotong.</p>"; const usul = B.orang.find(y => y.nama === B.usul), x = orangKasbon(K);
+  if (!q) return usul ? `<p><span>Kasbon ${e(usul.nama)}, sisa <b>${rp(usul.sisa)}</b></span><button type="button" class="mn-btn mn-kc" data-nk="kbbuka">Potong</button></p>` : '<button type="button" class="mn-tt nk-kiri" data-nk="kbbuka">Potong kasbon</button>';
+  return `<div class="nk-kbisi"><div class="nk-pj"><b>Potong kasbon</b><button type="button" class="mn-tt" data-nk="kbtutup">Tidak jadi</button></div>${fl("Kasbon atas nama", pilihan("kasbon.nama", q.nama, [["", "Pilih nama"]].concat(B.orang.map(y => [y.nama, y.nama]))))}` +
+    (x ? `${fl("Dipotong, Rp", inp("kasbon.jumlah", q.jumlah, 'inputmode="numeric"'), "Sisa kasbon " + rp(x.sisa) + ".")}<div id="nk-serah">${serahKasbon(K)}</div>` : "") + "</div>";
+};
+/** Dimuat sesudah kartunya terbuka, dan hanya barisnya yang digambar: papan ketik yang sedang dipakai mengisi jumlah tidak tertutup. */
+function muatKasbon() {
+  const K = S.kartu, s = S, pasang = d => { if (s !== S || S.kartu !== K) return; K.kasbon = d; nskPasang(nskEl_("nk-kasbon"), kasbonBayar(K)); }; pasang(null);
+  nskKirim_("getKasbonSubkon", { id: K.id }).then(d => pasang({ orang: d.orang || [], usul: d.usul || "" }), g => pasang({ galat: g.message }));
+}
+const barisBayar = b => `<p class="nk-byr"><span>${tg(b.tanggal)}</span><span>${rp(b.jumlah)}, ${e(b.akun)}${b.status === "Dibatalkan" ? `, <s>dibatalkan</s> ${e(b.alasanBatal)}` : ""}${b.bukti ? `, <a href="${e(b.bukti)}" target="_blank" rel="noopener">bukti</a>` : ""}${b.potongKasbon ? `<small>Potong kasbon ${e(b.namaKasbon)} ${rp(b.potongKasbon)}, diserahkan ${rp(b.jumlah - b.potongKasbon)}</small>` : ""}<small>${e(b.id)}, dicatat ${e(b.dicatat)}</small>${b.status === "Menunggu kas" ? `<em>Belum masuk Buku Kas.</em> ${hak().bayar ? `<button type="button" class="mn-tt" data-nk="selesaikan" data-v="${e(b.id)}">Selesaikan</button>` : ""}` : ""}${b.status !== "Dibatalkan" && hak().batal ? ` <button type="button" class="mn-tt dm-mt" data-nk="batalbayar" data-v="${e(b.id)}">Batalkan</button>` : ""}</span></p>`;
 const caraTarif = (f, t) => `<span class="mn-lbl">Kenapa berubah?</span><div class="mn-plh dm-dua">${[["baru", "Tarif baru", `Sebelum tanggal mulainya tetap ${rp(t.harga)}`], ["salah", "Salah ketik", "Semua yang belum dibuat nota ikut dibetulkan"]].map(c => `<button type="button" class="dm-peran" data-nk="cara" data-v="${c[0]}" aria-pressed="${f.cara === c[0]}"><b>${c[1]}</b><small>${c[2]}</small></button>`).join("")}</div>${f.cara === "baru" ? fl("Mulai berlaku", inp("mulai", f.mulai, `type="date" max="${S.data.hariIni}"`), "Dilihat dari tanggal setornya.") : ""}`;
 const kartuTanya = t => `<div class="mn-ov" data-nk="luar"><div class="mn-md dm-tanya" role="alertdialog" aria-modal="true" aria-label="${e(t.judul)}"><header><div><h2>${e(t.judul)}</h2></div></header><div class="mn-bd"><p>${t.isi}</p>${t.alasan === undefined ? "" : fl("Alasannya", `<input data-i="alasan" value="${e(t.alasan)}" maxlength="300" autocomplete="off">`)}</div>${t.psn ? `<p class="mn-psn" role="alert">${e(t.psn)}</p>` : ""}<div class="mn-kaki"><button type="button" class="mn-btn mn-ttp" data-nk="bataltanya"${S.sibuk ? " disabled" : ""}>Tidak jadi</button><button type="button" class="mn-btn mn-ut" data-nk="yatanya"${S.sibuk ? " disabled" : ""}>${S.sibuk ? "Menyimpan..." : t.ya}</button></div></div></div>`;
 
@@ -271,7 +294,9 @@ function simpanNota(terbitkan) {
 function simpanBayar() {
   const K = S.kartu, f = K.f, dp = K.untuk === "DP", x = dp ? cariDP(K.id) : cariNota(K.id), n = angka(f.jumlah), sisa = dp ? x.jumlah : x.sisa, a = S.data.akun.find(y => y.kode === f.akun);
   if (!(n > 0)) return tolak("Isi jumlah yang dibayar."); if (n > sisa) return tolak("Jumlahnya melebihi sisa, tinggal " + rp(sisa) + "."); if (!f.tanggal || f.tanggal > S.data.hariIni) return tolak("Tanggal bayar paling lambat hari ini."); if (!a) return tolak("Pilih rekeningnya."); if (K.foto === "jalan") return tolak("Fotonya masih diperkecil, tunggu sebentar."); if (a.tunai && n > 500000 && !f.foto) return tolak("Uang tunai di atas Rp 500.000 harus pakai foto bukti.");
-  tulis("bayarNotaSubkon", "simpanbayar", { untuk: dp ? "DP" : "Nota", id: K.id, tanggal: f.tanggal, akun: f.akun, jumlah: n, buktiBase64: f.foto ? f.foto.base64 : "", buktiMime: f.foto ? f.foto.mime : "" }, d => { buka(dp ? "dp" : "nota", K.id); nskKabar(rp(n) + " tercatat di Buku Kas" + (d.idBayar ? ", " + d.idBayar : "") + "."); });
+  const kb = dp ? null : f.kasbon, q = kb ? angka(kb.jumlah) : 0, o = orangKasbon(K);
+  if (kb) { if (!o) return tolak("Pilih kasbon atas nama siapa, atau tekan Tidak jadi."); if (!(q > 0)) return tolak("Isi potongan kasbonnya, atau tekan Tidak jadi."); if (q > o.sisa) return tolak("Sisa kasbon " + o.nama + " tinggal " + rp(o.sisa) + "."); if (q > n) return tolak("Potongan kasbon lebih besar dari yang dibayar."); }
+  tulis("bayarNotaSubkon", "simpanbayar", Object.assign({ untuk: dp ? "DP" : "Nota", id: K.id, tanggal: f.tanggal, akun: f.akun, jumlah: n, buktiBase64: f.foto ? f.foto.base64 : "", buktiMime: f.foto ? f.foto.mime : "" }, kb ? { kasbon: { nama: o.nama, jumlah: q } } : {}), d => { buka(dp ? "dp" : "nota", K.id); nskKabar(rp(n) + " tercatat di Buku Kas" + (d.idBayar ? ", " + d.idBayar : "") + "." + (kb ? ` ${rp(q)} di antaranya memotong kasbon ${o.nama}.` : "")); });
 }
 function simpanTarif() {
   const K = S.kartu, f = K.f, t = S.data.tarif.find(y => y.id === K.id), n = angka(f.harga); if (!(n > 0)) return tolak("Isi tarifnya."); if (n === t.harga) return tolak("Belum ada yang diubah."); if (t.harga && !f.cara) return tolak("Pilih dulu: tarif baru, atau salah ketik."); if (t.harga && f.cara === "baru" && !f.mulai) return tolak("Isi mulai berlakunya.");
@@ -279,11 +304,11 @@ function simpanTarif() {
 }
 
 /* ---------- aksi: data-nk -> yang dikerjakan ---------- */
-const formBayar = (untuk, id, n) => buka("bayar", id, { jumlah: ribu(n), tanggal: S.data.hariIni, akun: "", foto: null }, { untuk });
+const formBayar = (untuk, id, n) => buka("bayar", id, { jumlah: ribu(n), tanggal: S.data.hariIni, akun: "", foto: null, kasbon: null }, { untuk, kasbon: null, kbOto: "" });
 const AK = {
   muat: () => { nskMuat(); return false; }, tab: v => { S.tab = v; }, saring: v => { S.saring = v; }, mati: () => { S.mati = !S.mati; }, nota: v => buka("nota", v), dp: v => buka("dp", v), buat: () => buka("buat", "", { koreksi: [], catatan: "" }, { ids: terpilih().map(k => k.id) }),
   tandai: () => buka("tandai", terpilih()[0].id, { idKas: "", catatan: "" }), tarif: v => { const t = S.data.tarif.find(y => y.id === v); buka("tarif", v, { harga: t.harga ? ribu(t.harga) : "", cara: "", mulai: S.data.hariIni }); }, atur: () => buka("atur", "", { batas: ribu(S.data.atur.batas), mulai: S.data.atur.mulai }),
-  bayar: v => formBayar("Nota", v, cariNota(v).sisa), bayardp: v => formBayar("DP", v, cariDP(v).jumlah), cara: v => { S.kartu.f.cara = v; }, kortambah: () => { S.kartu.f.koreksi.push({ po: nskSusun(S.kartu.ids, []).perPO[0].po, jumlah: "", keterangan: "" }); }, korhapus: v => { S.kartu.f.koreksi.splice(+v, 1); },
+  bayar: v => { formBayar("Nota", v, cariNota(v).sisa); muatKasbon(); }, kbbuka: () => { const K = S.kartu; K.f.kasbon = { nama: K.kasbon.usul, jumlah: "" }; isiKasbon(K); }, kbtutup: () => { S.kartu.f.kasbon = null; }, kbulang: () => { muatKasbon(); return false; }, bayardp: v => formBayar("DP", v, cariDP(v).jumlah), cara: v => { S.kartu.f.cara = v; }, kortambah: () => { S.kartu.f.koreksi.push({ po: nskSusun(S.kartu.ids, []).perPO[0].po, jumlah: "", keterangan: "" }); }, korhapus: v => { S.kartu.f.koreksi.splice(+v, 1); },
   ajukan: () => { buka("ajukan", "", { pilih: "", jumlah: "", catatan: "" }, { pilihan: null }); const K = S.kartu, s = S; nskKirim_("getPilihanDPSubkon").then(d => { if (s === S && S.kartu === K) { K.pilihan = d.pilihan; nskGambar(); } }, g => { if (s === S && S.kartu === K) { K.pilihan = []; K.psn = g.message; nskGambar(); } }); },
   simpannota: v => simpanNota(v === "terbit"), simpanbayar: simpanBayar, simpantarif: simpanTarif,
   simpandp: () => { const f = S.kartu.f, x = S.kartu.pilihan.find(y => y.line + "|" + y.po === f.pilih), n = angka(f.jumlah); if (!(n > 0)) return tolak("Isi jumlah DP-nya."); if (n > x.maks) return tolak("DP paling besar " + rp(x.maks) + "."); tulis("ajukanDPSubkon", "simpandp", { line: x.line, po: x.po, jumlah: n, catatan: f.catatan.trim() }, d => { S.tab = "dp"; buka("dp", d.idDP); nskKabar(d.idDP + (hak().setuju ? " disetujui, tinggal dibayar." : " diajukan, menunggu owner.")); }); },
@@ -292,7 +317,7 @@ const AK = {
   terbitkan: v => tulis("terbitkanNotaSubkon", "terbitkan" + v, { id: v }, d => { buka("nota", v); nskKabar(cariNota(v).no + " terbit."); }, true), setuju: v => tulis("setujuiNotaSubkon", "setuju" + v, { id: v }, () => { buka("nota", v); nskKabar(cariNota(v).no + " disetujui."); }, true), setujudp: v => tulis("setujuiDPSubkon", "setujudp" + v, { id: v }, () => { buka("dp", v); nskKabar(v + " disetujui, tinggal dibayar."); }, true),
   selesaikan: v => { const K = S.kartu; tulis("bayarNotaSubkon", "selesaikan" + v, { selesaikan: v }, () => { buka(K.j, K.id); nskKabar(v + " sudah masuk Buku Kas."); }, true); },
   batalnota: v => { const n = cariNota(v); batalkan(n.no ? "Batalkan " + n.no + "?" : "Buang draf ini?", "Setorannya kembali ke Belum ditagih.", n.no ? "Ya, batalkan" : "Ya, buang", "batalkanNotaSubkon", { id: v }, () => nskKabar((n.no || "Draf") + " dibatalkan.")); },
-  batalbayar: v => { const K = S.kartu; batalkan("Batalkan pembayaran " + v + "?", "Uangnya dicatat kembali di Buku Kas, dan sisa tagihannya bertambah lagi.", "Ya, batalkan", "batalkanBayarNotaSubkon", { idBayar: v }, () => { buka(K.j, K.id); nskKabar(v + " dibatalkan."); }); }, bataldp: v => batalkan("Batalkan " + v + "?", "DP ini belum dibayar, jadi tidak ada uang yang berubah.", "Ya, batalkan", "batalkanDPSubkon", { id: v }, () => nskKabar(v + " dibatalkan.")),
+  batalbayar: v => { const K = S.kartu, b = ((cariNota(K.id) || {}).bayar || []).find(y => y.id === v) || {}; batalkan("Batalkan pembayaran " + v + "?", "Uangnya dicatat kembali di Buku Kas, dan sisa tagihannya bertambah lagi." + (b.potongKasbon ? ` Kasbon ${e(b.namaKasbon)} bertambah lagi ${rp(b.potongKasbon)}.` : ""), "Ya, batalkan", "batalkanBayarNotaSubkon", { idBayar: v }, () => { buka(K.j, K.id); nskKabar(v + " dibatalkan."); }); }, bataldp: v => batalkan("Batalkan " + v + "?", "DP ini belum dibayar, jadi tidak ada uang yang berubah.", "Ya, batalkan", "batalkanDPSubkon", { id: v }, () => nskKabar(v + " dibatalkan.")),
   urungtandai: v => { S.kartu = { kunci: "urung|" + v, j: "tandai", id: v, f: {}, awal: "{}", psn: "", y: 0, sekali: true }; batalkan("Tagih lagi setoran ini?", "Setorannya kembali ke Belum ditagih.", "Ya, tagih lagi", "tandaiSetoranSubkon", { kiriman: v, batal: true }, () => nskKabar("Setoran itu kembali ke Belum ditagih.")); },
   bataltanya: () => { if (S.kartu.sekali) S.kartu = null; else delete S.kartu.tanya; }, yatanya: () => { const t = S.kartu.tanya; t.lakukan(t); },
   tutup: () => { const K = S.kartu; if (S.sibuk) return false; if (K.tanya) { AK.bataltanya(); return; } const isi = JSON.stringify(Object.assign({}, K.f, { foto: K.f.foto ? 1 : null })), awal = JSON.stringify(Object.assign({}, JSON.parse(K.awal), { foto: null })); if (isi !== awal && !["nota", "dp"].includes(K.j)) tanya("Tutup tanpa menyimpan?", "Yang sudah Anda isi akan hilang.", "Ya, tutup", () => { S.kartu = null; }); else S.kartu = null; },
@@ -308,12 +333,13 @@ document.addEventListener("click", ev => {
   const sel = `${S.kartu ? "#mn-lapis" : "#mn-app"} ${t.tagName === "TR" ? ".dm-nm" : ""}[data-nk="${t.dataset.nk}"][data-v="${CSS.escape(t.dataset.v || "")}"]`, kunci = S.kartu && S.kartu.kunci; nskGambar();
   if (!document.contains(t) && kunci === (S.kartu && S.kartu.kunci) && !(S.kartu && S.kartu.tanya)) { const z = $(sel); if (z) z.focus({ preventScroll: true }); }
 });
-const taruh = (i, v) => { const K = S.kartu, p = i.split("."); if (K.tanya) K.tanya.alasan = v; else if (p[0] === "kor") K.f.koreksi[+p[1]][p[2]] = v; else K.f[i] = v; };
+const taruh = (i, v) => { const K = S.kartu, p = i.split("."); if (K.tanya) K.tanya.alasan = v; else if (p[0] === "kor") K.f.koreksi[+p[1]][p[2]] = v; else if (p[0] === "kasbon") K.f.kasbon[p[1]] = v; else K.f[i] = v; };
 /** Bagian kartu yang mengikuti ketikan dihitung di tempat. Kartunya TIDAK digambar ulang saat isian ditinggalkan: tombol yang sedang ditekan ikut diganti, dan ketukannya hilang. */
 function hitungLagi(K, i) {
   if (K.tanya) return;
   if (K.j === "buat" && /^kor/.test(i)) { const N = nskSusun(K.ids, K.f.koreksi); if (N.sub) { nskPasang(nskEl_("nk-rinci"), N.perPO.map(rinciPO).join("")); nskPasang(nskEl_("nk-total"), totalBuat(N)); } }
-  if (K.j === "bayar" && i === "jumlah") nskPasang(nskEl_("nk-bukti"), buktiBayar(K));
+  if (K.j === "bayar" && i === "jumlah") { nskPasang(nskEl_("nk-bukti"), buktiBayar(K)); if (K.f.kasbon) { if (K.f.kasbon.jumlah) isiKasbon(K); nskPasang(nskEl_("nk-kasbon"), kasbonBayar(K)); } }
+  if (i === "kasbon.jumlah") nskPasang(nskEl_("nk-serah"), serahKasbon(K));
   if (K.j === "tarif" && i === "harga") { const x = S.data.tarif.find(y => y.id === K.id), n = angka(K.f.harga); nskPasang(nskEl_("nk-cara"), x.harga && n > 0 && n !== x.harga ? caraTarif(K.f, x) : ""); }
 }
 document.addEventListener("input", ev => {
@@ -329,7 +355,7 @@ document.addEventListener("change", ev => {
   const i = t.dataset.i, K = S.kartu; if (!i || !K) return;
   if (i === "foto") { const f = t.files && t.files[0]; if (!f) return; K.psn = ""; K.foto = "jalan"; K.f.foto = null; nskGambar(); nskKecilkanFoto_(f).then(b => { K.foto = ""; K.f.foto = b; if (S.kartu === K) nskGambar(); }, g => { K.foto = ""; K.psn = g.message; if (S.kartu === K) nskGambar(); }); return; }
   if (t.tagName !== "SELECT") { if (/jumlah$|^harga$|^batas$/.test(i) && angka(t.value) > 0) t.value = ribu(angka(t.value)); taruh(i, t.value); return; }
-  K.psn = ""; taruh(i, t.value); if (i === "pilih") K.f.jumlah = ""; nskGambar();
+  K.psn = ""; taruh(i, t.value); if (i === "pilih") K.f.jumlah = ""; if (i === "kasbon.nama") isiKasbon(K); nskGambar();
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape" && S.kartu && !(window.RJD_CARI && window.RJD_CARI.buka)) { if (AK.tutup() !== false) nskGambar(); return; }
