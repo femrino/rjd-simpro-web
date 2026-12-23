@@ -153,11 +153,11 @@ function pdKabar_(teks) {
 }
 function pdKabarTetap_(judul, teks, baris) { pdMlBuka_({ j: "kabar", judul: judul, teks: teks, baris: baris || [] }); }
 
-/** Tulis ke server -> { h } kalau diterima, { teks } kalau ditolak, { teks, putus: true } kalau jawabannya tidak sampai (belum pasti tersimpan). */
+/** Tulis ke server -> { h } kalau diterima, { teks, jawab: jawaban utuhnya } kalau ditolak, { teks, putus: true } kalau jawabannya tidak sampai (belum pasti tersimpan). */
 function pdKirim_(action, payload) {
   return fetch(SP_API_URL, { method: "POST", body: JSON.stringify({ idToken: SP_ID_TOKEN, action: action, payload: payload }) })
     .then(function (r) { return r.json(); }, spTandaiJaringan_)
-    .then(function (h) { return h && h.success ? { h: h } : { teks: (h && h.error) || "Ditolak server tanpa keterangan." }; },
+    .then(function (h) { return h && h.success ? { h: h } : { teks: (h && h.error) || "Ditolak server tanpa keterangan.", jawab: h || {} }; },
       function (e) { return { teks: spPesanGalat_(e, "Simpan"), putus: !!(e && e.spJaringan) }; })
     .then(function (r) { if (document.getElementById("rjd-sesi-habis")) pdMlTutup_(); return r; });   // lapisan "login ulang" ada di bawah kartu: kartunya yang mengalah
 }
@@ -1359,23 +1359,60 @@ function pdSimpanSetor_() {
   });
   m.kiriman = { idPermintaan: m.kunci, idPurchaseOrder: m.po, idLine: m.idLine, jenisSetoran: m.jenis, tanggalSetor: m.tgl, disetorkanOleh: pdT_(m.dari), diterimaOleh: pdT_(m.oleh), catatan: pdT_(m.cat), baris: baris };
   if (qc) m.kiriman.qc = { ada: m.ada };
-  if (kembali && m.dj === "0") m.kiriman.tidakJadi = { alasan: m.djSebab, catatan: pdT_(m.djKet) };
+  if (kembali && m.dj === "0") m.kiriman.tidakJadi = { alasan: m.djSebab, catatan: pdT_(m.djKet), qcPotong: "tanya" };   // gs >= @541; server lama mengabaikannya dan langsung menyimpan
   pdSetorKirim_(m);
 }
 /** Jawaban yang hilang di jalan: dikirim sekali lagi dengan ID Permintaan yang sama. Kalau yang pertama ternyata masuk, server menjawab yang sudah tercatat. */
-function pdSetorKirim_(m) {
-  const kirim = function () { return pdKirim_("simpanSetoranHasil", m.kiriman); };
-  PD_SETOR = m; m.sibuk = "Menyimpan..."; pdMlPesan_(""); pdMlGambar_();
-  kirim().then(function (r) {
-    if (!r.putus) return r;
-    if (PD_ML === m) { m.sibuk = "Mengirim ulang..."; pdMlGambar_(); }
-    return kirim();
-  }).then(function (r) {
+function pdSetorDuaKali_(m) {
+  const kirim = function () { return pdKirim_("simpanSetoranHasil", m.kiriman); }, sibuk = function (t) { m.sibuk = t; if (PD_ML === m) pdMlGambar_(); };
+  sibuk("Menyimpan...");
+  return kirim().then(function (r) { if (!r.putus) return r; sibuk("Mengirim ulang..."); return kirim(); }).then(function (r) {
     m.sibuk = "";
-    if (r.h) return pdSetorBeres_(m, r.h);
-    if (r.putus && !m.susul) { m.gantung = true; pdDrafSimpan_(m); }
-    pdMlGagal_(m, m.susul ? pdSusulApa_(m) + " belum tercatat" : "Setoran belum tersimpan", r.putus ? FP_PUTUS_JARING : r.teks);
+    if (r.putus) { r.teks = FP_PUTUS_JARING; if (!m.susul) { m.gantung = true; pdDrafSimpan_(m); } }
+    return r;
   });
+}
+function pdSetorKirim_(m) {
+  PD_SETOR = m; pdMlPesan_("");
+  pdSetorDuaKali_(m).then(function (r) {
+    if (r.h) return pdSetorBeres_(m, r.h);
+    pdMlGagal_(m, m.susul ? pdSusulApa_(m) + " belum tercatat" : "Setoran belum tersimpan", r.teks);
+    if (PD_ML === m && r.jawab && r.jawab.tanyaQcPotong) pdTanyaQcPotong_(m, r.jawab.tanyaQcPotong);
+  });
+}
+/**
+ * "Potongan yang sama?" (Femri 23 Des 2026, butuh gs >= @541): kebalikan qcTanyaTidakJadi_. Cacatnya sudah dicatat cutting di QC Potong dan hasil potongnya
+ * sudah dikurangi, lalu line mengembalikan potongannya dan menjawab "Tidak bisa". Kalau itu potongan yang sama, tidak dicatat tidak jadi lagi. Server
+ * bertanya sebelum menulis apa pun; jawabannya dikirim dengan isian dan ID Permintaan yang sama. Form setorannya tetap terbuka di belakang kartu ini.
+ * t = { pcs, sisa: selebihnya, catatan: [{ tanggal, warna, jumlah, size, cacat }] }.
+ */
+function pdTanyaQcPotong_(m, t) {
+  const pcs = Number(t.pcs) || 0, sisa = Number(t.sisa) || 0, semua = pdN_(pcs + sisa), n = pdNamaPO_(pdPO_(m.po), m.po);
+  let jawab = "";
+  const el = rjdKartu_({ id: "pd-tj-kartu", judul: "Potongan yang sama?", utama: true, tombol: "Simpan", tidak: "Kembali ke form", diLuar: function (x) { pdMlGagal_(m, "Setoran belum tersimpan", x); },
+    siapa: "<b>" + pdE_(n.nama) + "</b> &#183; " + pdE_(pdT_((m.data || {}).namaLine) || m.idLine) + "<br>" + pdE_(m.po),
+    ket: "Cacatnya sudah dicatat di QC Potong, dan hasil potongnya sudah dikurangi:",
+    periksa: function () { return jawab ? "" : "Jawab dulu: potongan yang sama atau bukan?"; },
+    kirim: function () {
+      m.kiriman.tidakJadi.qcPotong = jawab;
+      return pdSetorDuaKali_(m).then(function (r) {
+        if (r.h) { pdSetorBeres_(m, r.h); return true; }
+        if (PD_ML === m) pdMlGambar_();   // form di belakangnya hidup lagi
+        if (document.getElementById("rjd-sesi-habis")) rjdMlTutup_();   // lapisan "login ulang" ada di bawah kartu ini
+        return r.teks;
+      });
+    } });
+  qcTjKotak_(el, (t.catatan || []).map(function (x) {
+    return "<b>" + pdN_(x.jumlah) + " pcs</b> (" + fpKmsSizeTeks_(x.size || {}) + ")" + (pdT_(x.warna) ? ", " + pdE_(x.warna) : "") + (pdTgl_(x.tanggal) ? ", " + pdTgl_(x.tanggal) : "") + (pdT_(x.cacat) ? "<br>" + pdE_(x.cacat) : "");
+  }), sisa ? "Dari " + semua + " pcs yang tidak bisa dijahit, " + pdN_(pcs) + " pcs potongan itu juga?" : semua + " pcs yang tidak bisa dijahit sekarang potongan itu juga?",
+    sisa ? pdN_(sisa) + " pcs saja yang dicatat tidak jadi" : "tidak dihitung dua kali", semua + " pcs dicatat tidak jadi", function (j) { jawab = j; });
+}
+/** Nasib potongan yang dikembalikan, untuk kabarnya. tj = jawaban server; tj.qcPotong = pcs yang sudah dikurangi lewat QC Potong, jadi tidak jadi BTJ. */
+function pdTjNasib_(tj, total) {
+  const n = Number((tj || {}).pcs) || 0, qp = Number((tj || {}).qcPotong) || 0; if (!n && !qp) return " (belum dijahit)";
+  const sebab = " (" + pdTjSebab_(tj.alasan, ", ") + ")";
+  if (!qp) return ", tidak bisa dijahit: dicatat sebagai barang tidak jadi" + sebab;
+  return ", tidak bisa dijahit" + sebab + ": " + (n ? pdN_(n) + " pcs dicatat sebagai barang tidak jadi, " : "") + (qp < Number(total) ? pdN_(qp) + " pcs sudah dikurangi lewat QC Potong" : "sudah dikurangi lewat QC Potong, jadi tidak dicatat dua kali");
 }
 function pdSetorBeres_(m, h) {
   const kembali = m.jenis === "Dikembalikan", mintaTj = m.kiriman.tidakJadi, tj = h.tidakJadi, minta = m.kiriman.qc || mintaTj, q = mintaTj ? tj : h.qc, apa = pdSusulApa_(m);   // satu setoran hanya bisa punya salah satunya
@@ -1385,7 +1422,7 @@ function pdSetorBeres_(m, h) {
   if (PD_ML === m && !kurang) pdMlTutup_();
   if (!kurang) m.susul = null;
   spSesudahTulis_("setoran"); pdSesudah_(PD_TURUNAN.setor);
-  const pb = h.pembalikDistribusi, kerja = pdN_(h.totalQty) + " pcs " + (kembali ? "dikembalikan" : "disetor") + " oleh " + pdT_(h.namaLine) + (!kembali ? "" : tj && tj.pcs > 0 ? ", tidak bisa dijahit: dicatat sebagai barang tidak jadi (" + pdTjSebab_(tj.alasan, ", ") + ")" : " (belum dijahit)") + ".";
+  const pb = h.pembalikDistribusi, kerja = pdN_(h.totalQty) + " pcs " + (kembali ? "dikembalikan" : "disetor") + " oleh " + pdT_(h.namaLine) + (kembali ? pdTjNasib_(tj, h.totalQty) : "") + ".";
   if (pb && (pb.galat || pb.ditulis === 0)) {   // pengembaliannya tercatat, pengurang jatahnya tidak: angka sisa SENGAJA tidak disebut
     pdKabarTetap_("Tercatat, tapi jatah line belum berkurang", kerja + " Baris pembalik di SD Distribusi Potongan gagal ditulis" + (pb.galat ? ": " + pdT_(pb.galat) : "") + ". Sampai itu dijalankan susulan, Bagi ke Line akan berkata potongan ini masih di tangan line. " +
       "Minta admin menjalankan jalankanSemuaPembalikSetoranTertunda() dari editor Apps Script (distribusi-potongan.gs).");
@@ -1399,7 +1436,8 @@ function pdSetorBeres_(m, h) {
     if (PD_ML === m) pdMlGambar_(true); else pdKabarTetap_(apa + " belum tercatat", m.susul + " Buka lagi kartu setorannya untuk mencoba lagi.");
     return;
   }
-  pdKabar_(kerja + " Sisa di tangan line: " + pdN_(h.sisaDiTangan) + " pcs." + (mintaTj ? (tj.pcs > 0 ? "" : " Catatan barang tidak jadinya sudah dibatalkan, jadi potongannya ada di Bagi ke Line.") : minta ? " QC Jahit ikut tercatat: " + (q.dibetulkan > 0 ? pdN_(q.dibetulkan) + " sempat dibetulkan." : "tanpa cacat.") : "") + (h.kembar ? " Sudah tersimpan sebelumnya, tidak dicatat dua kali." : ""));
+  if (mintaTj && tj.peringatan) { pdKabarTetap_("Tersimpan, QC Potong tidak diperiksa", kerja + " " + pdT_(tj.peringatan) + " Kalau cacatnya memang sudah dicatat di sana, batalkan setoran ini di Setoran yang tercatat, lalu catat lagi."); return; }
+  pdKabar_(kerja + " Sisa di tangan line: " + pdN_(h.sisaDiTangan) + " pcs." + (mintaTj ? (tj.pcs > 0 || tj.qcPotong > 0 ? "" : " Catatan barang tidak jadinya sudah dibatalkan, jadi potongannya ada di Bagi ke Line.") : minta ? " QC Jahit ikut tercatat: " + (q.dibetulkan > 0 ? pdN_(q.dibetulkan) + " sempat dibetulkan." : "tanpa cacat.") : "") + (h.kembar ? " Sudah tersimpan sebelumnya, tidak dicatat dua kali." : ""));
 }
 
 /* ---------- setoran yang tercatat ---------- */
@@ -1424,7 +1462,7 @@ function pdKartuTercatat_(m) {
   const n = pdNamaPO_(pdPO_(m.po), m.po), a = m.daftar, sah = (a || []).filter(function (k) { return k.status !== "Dibatalkan" && k.jenisSetoran !== "Dikembalikan"; });
   return { judul: "Setoran yang tercatat", siapa: pdE_(n.nama) + ' &#183; ' + pdE_(m.po) + (a ? ", " + pdN_(sah.reduce(function (t, k) { return t + (Number(k.total) || 0); }, 0)) + " pcs jadi baju" : ""), bd: "pd-rt",
     isi: m.galat ? pdUlangHtml_(m.galat, "ulangTercatat", "") : !a ? spMuatHtml_("Memuat setoran...") : !a.length ? pdKosong_("Belum ada setoran", "Order ini belum punya setoran yang tercatat.") : a.map(function (k) {
-      const batal = k.status === "Dibatalkan", kor = /-KOR/.test(pdT_(k.idSetoran)), st = batal ? "dibatalkan" : kor ? (pdT_(k.idKoreksi) ? "koreksi data" : "koreksi penerimaan") : k.jenisSetoran === "Dikembalikan" ? (k.tidakJadi ? "dikembalikan, tidak jadi: " + pdE_(pdTjSebab_(k.tidakJadi)) : "dikembalikan, belum dijahit") : k.status === "Diterima" ? "sudah diterima" : k.status === "Ada Selisih" ? "diterima dengan selisih" : '<span class="pd-kun">belum diterima</span>';
+      const batal = k.status === "Dibatalkan", kor = /-KOR/.test(pdT_(k.idSetoran)), st = batal ? "dibatalkan" : kor ? (pdT_(k.idKoreksi) ? "koreksi data" : "koreksi penerimaan") : k.jenisSetoran === "Dikembalikan" ? (k.tidakJadi ? "dikembalikan, tidak jadi: " + pdE_(pdTjSebab_(k.tidakJadi)) + (k.qcPotong > 0 ? ", " + (k.qcPotong < k.total ? pdN_(k.qcPotong) + " pcs " : "") + "sudah dikurangi lewat QC Potong" : "") : "dikembalikan, belum dijahit") : k.status === "Diterima" ? "sudah diterima" : k.status === "Ada Selisih" ? "diterima dengan selisih" : '<span class="pd-kun">belum diterima</span>';
       return '<div class="pd-tc' + (batal ? " pd-btl" : "") + '"><div><div class="pd-nm">' + pdE_(k.namaLine || k.idLine) + '</div><div class="pd-kt">' + pdE_([k.artikel, k.style, k.warna].filter(Boolean).join(", ")) + '</div><div class="pd-kt">' + pdE_(pdTgl_(k.tanggal)) + ", " + st + '</div></div><b class="pd-num">' + pdN_(k.total) + ' <small>pcs</small></b>' +
         (pdBisaBatal_(k) ? pdTombol_("Batalkan", "batalSetor", k.idSetoran, "pd-kc") : (typeof kskTombol_ === "function" && kskTombol_(k)) || "<span></span>") + '</div>';   // 22 Des 2026: Koreksi, simpro-koreksi-setoran.js
     }).join("") + (a.length >= 60 ? '<p class="pd-cttn">Yang tampil 60 setoran terakhir. Selebihnya ada di Riwayat.</p>' : "") + '<p class="pd-cttn">Setoran jadi baju yang sudah diterima finishing tidak bisa dibatalkan dari sini' + (typeof kskBoleh_ === "function" && kskBoleh_() ? ". Kalau angka, line, atau tanggalnya salah, pakai Koreksi." : ".") + '</p>',

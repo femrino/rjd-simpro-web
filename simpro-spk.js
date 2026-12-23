@@ -2070,7 +2070,8 @@ const SP_PANDUAN = {
        "line, tapi TIDAK dihitung sebagai baju jadi."],
       ["Dikembalikan: potongannya bisa dijahit lagi atau tidak?",
        "Bisa = dibagi lagi ke line, juga kalau panel rusaknya akan dipotong ulang. " +
-       "Tidak bisa = langsung tercatat barang tidak jadi (BTJ) dan tidak ditawarkan lagi."],
+       "Tidak bisa = langsung tercatat barang tidak jadi (BTJ) dan tidak ditawarkan lagi. " +
+       "Kalau cacatnya sudah dicatat cutting di QC Potong, kartunya bertanya dulu supaya tidak berkurang dua kali."],
       ["Angka di bawah kotak = sisa yang masih dipegang line",
        "Kalau line menyetor lebih dari itu, berarti ada yang belum tercatat " +
        "di Loading."],
@@ -11298,6 +11299,18 @@ function qcIsiDaftarOperator_() {
  * yang harus ikut diperbaiki kalau cara baca Rincian SO berubah.
  */
 
+/**
+ * Rincian size dari server (sizeLabel) memuat ukuran di luar kolom baku, mis. "5-6 th", sebagai size sendiri. Yang memakainya apa adanya hanya kotak
+ * size panel afkir (b.sizePotong): hasil potong dikurangi di size itu. Kotak lolos tetap kolom baku, karena server QC menolak size lain: di sana
+ * jumlahnya melebur ke "All Size", persis bentuk yang dikirim server sebelum v565.
+ */
+function qcSizeBaku_(q) {
+  const h = {}; let lain = 0;
+  Object.keys(q || {}).forEach(function (sz) { if (OF_SIZE_CENTANG.indexOf(sz) !== -1) h[sz] = q[sz]; else lain += Number(q[sz]) || 0; });
+  if (lain) h["All Size"] = (Number(h["All Size"]) || 0) + lain;
+  return h;
+}
+
 function qcMuatRincianPO_(idPO) {
   QC_RINCIAN_PO = null;
   QC_WARNA_DIPILIH = null;
@@ -11308,7 +11321,7 @@ function qcMuatRincianPO_(idPO) {
   const urutMuat = spMuatMulai_("qcMuatRincianPO_");   // v343 (PF-3)
   fetch(SP_API_URL, {
     method: "POST",
-    body: JSON.stringify({ idToken: SP_ID_TOKEN, action: "getPOUntukCutting", idPurchaseOrder: idPO })
+    body: JSON.stringify({ idToken: SP_ID_TOKEN, action: "getPOUntukCutting", idPurchaseOrder: idPO, sizeLabel: true })
   })
   .then(function (r) { return r.json(); }, spTandaiJaringan_)
   .then(function (d) {
@@ -11318,6 +11331,7 @@ function qcMuatRincianPO_(idPO) {
       qcTampilkanError_((d && d.error) || "Gagal memuat rincian warna PO ini.");
       return;
     }
+    (d.baris || []).forEach(function (b) { b.sizePotong = b.sizeQty; b.sizeQty = qcSizeBaku_(b.sizeQty); });
     QC_RINCIAN_PO = d;
     qcIsiDropdownItem_();
     qcIsiDropdownWarna_();
@@ -11693,7 +11707,7 @@ function qcRenderKoreksiCutting_(afkir) {
   wadah.classList.toggle("hidden", !tampil);
   if (!tampil) { wadah.dataset.afkir = "0"; return; }
 
-  const sizes = QC_WARNA_DIPILIH ? Object.keys(QC_WARNA_DIPILIH.sizeQty || {}) : [];
+  const sizes = QC_WARNA_DIPILIH ? Object.keys(QC_WARNA_DIPILIH.sizePotong || {}) : [];
   // Dirender ulang hanya saat daftar size berubah -- supaya angka yang sudah
   // diketik tidak hilang tiap kali qcRecalc jalan.
   if (wadah.dataset.sizes !== sizes.join("|")) {
@@ -12233,20 +12247,26 @@ function qcTanyaTidakJadi_(isi, t) {
         return true;
       }).catch(function (e) { return spPesanGalat_(e, "Simpan inspeksi"); }).then(function (hasil) { qcTombolSimpan_(false); return hasil; });
     } });
+  qcTjKotak_(el, (t.catatan || []).map(function (x) {
+    const line = pdT_(x.namaLine);
+    return "<b>" + pdN_(x.jumlah) + " pcs</b> (" + fpKmsSizeTeks_(x.size || {}) + ")" + (line ? ", " + pdE_((/^line\s/i.test(line) ? "" : "Line ") + line) : "") + (pdTgl_(x.tanggal) ? ", " + pdTgl_(x.tanggal) : "") +
+      "<br>" + pdE_(pdTjSebab_(x.alasan, ": "));
+  }), sisa ? "Dari " + semua + " pcs yang diafkir sekarang, " + pdN_(pcs) + " pcs potongan itu juga?" : semua + " pcs yang diafkir sekarang potongan itu juga?",
+    sisa ? "hasil potong dikurangi " + pdN_(sisa) + " pcs saja" : "hasil potong tidak dikurangi lagi", "hasil potong dikurangi " + semua + " pcs", function (j) { jawab = j; });
+}
+/** Isi kartu "Potongan yang sama?": catatan yang sudah ada (li = HTML per catatan), pertanyaannya, dan dua jawaban dengan akibatnya. pilih("sama" | "lain")
+ * dipanggil tiap jawabannya ditekan. Dipakai form QC Potong di atas dan kartu setoran (pdTanyaQcPotong_, simpro-produksi.js): pertanyaannya satu, arahnya dua. */
+function qcTjKotak_(el, li, tanya, akibatSama, akibatLain, pilih) {
   const kotak = document.createElement("div");
   kotak.className = "qc-tj";
-  kotak.innerHTML = "<ul>" + (t.catatan || []).map(function (x) {
-    const line = pdT_(x.namaLine);
-    return "<li><b>" + pdN_(x.jumlah) + " pcs</b> (" + fpKmsSizeTeks_(x.size || {}) + ")" + (line ? ", " + pdE_((/^line\s/i.test(line) ? "" : "Line ") + line) : "") + (pdTgl_(x.tanggal) ? ", " + pdTgl_(x.tanggal) : "") +
-      "<br>" + pdE_(pdTjSebab_(x.alasan, ": ")) + "</li>";
-  }).join("") + '</ul><p class="qc-tj-tanya">' + (sisa ? "Dari " + semua + " pcs yang diafkir sekarang, " + pdN_(pcs) + " pcs potongan itu juga?" : semua + " pcs yang diafkir sekarang potongan itu juga?") + '</p><div class="qc-tj-pilih">' +
-    [["sama", "Ya, potongan itu", sisa ? "hasil potong dikurangi " + pdN_(sisa) + " pcs saja" : "hasil potong tidak dikurangi lagi"], ["lain", "Bukan, potongan lain", "hasil potong dikurangi " + semua + " pcs"]].map(function (x) {
+  kotak.innerHTML = "<ul>" + li.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ul><p class="qc-tj-tanya">' + tanya + '</p><div class="qc-tj-pilih">' +
+    [["sama", "Ya, potongan itu", akibatSama], ["lain", "Bukan, potongan lain", akibatLain]].map(function (x) {
       return '<button aria-pressed="false" data-jawab="' + x[0] + '" type="button">' + x[1] + "<small>" + x[2] + "</small></button>";
     }).join("") + "</div>";
   kotak.addEventListener("click", function (e) {
     const b = e.target.closest("[data-jawab]");
     if (!b || (RJD_ML && RJD_ML.sibuk)) return;
-    jawab = b.dataset.jawab;
+    pilih(b.dataset.jawab);
     kotak.querySelectorAll("[data-jawab]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
     rjdMlPesan_("");
   });

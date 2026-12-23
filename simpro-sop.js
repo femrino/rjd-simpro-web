@@ -427,7 +427,8 @@ const SOP_SKENARIO = [
        "<b>Centang koreksi</b> + isi size panelnya",
        "Koreksi otomatis mengeluarkan panel mati dari \"sisa boleh dibagi\" \u2014 tanpa ini, " +
        "sistem menawarkan panel rusak ke line berikutnya. Kalau line terlanjur menjawab <b>Tidak bisa</b> dijahit lagi, " +
-       "formnya bertanya dulu; jawab <b>Ya, potongan itu</b> supaya tidak berkurang dua kali."],
+       "formnya bertanya dulu; jawab <b>Ya, potongan itu</b> supaya tidak berkurang dua kali. " +
+       "Kalau QC Potong yang dicatat lebih dulu, kartu setoran line yang bertanya, dan jawabannya sama."],
       ["3. Cutting: catat KAIN penggantinya",
        "Cutting \u203a Gelaran \u203a mode <b>Re-cut</b> (BUKAN Normal): komponen yang diganti, alasan, " +
        "kain terpakai, kotak \u201cUntuk Line\u201d diisi line pemohon",
