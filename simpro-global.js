@@ -3283,7 +3283,7 @@ var RJD_AREA_HALAMAN = {
 var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/mesin.html", "Mesin"]]],
-  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah Borongan"], ["/p/laporan-omset.html", "Laporan SPT"]]],
+  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Laporan SPT"]]],
   ["Lainnya", [["/p/master.html", "Data Master"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 var RJD_MENU_PERAN = { full: "Owner", admin: "Admin", finance: "Finance", produksi: "Staf produksi" };
@@ -6779,7 +6779,7 @@ function rjdMasuk_(akar, peta) {
  *
  * SIMPRO sudah 16 halaman dengan tab, subtab dan kartu di dalamnya; orang harus MENGINGAT di halaman dan tab mana sebuah
  * pekerjaan tinggal. Kotak ini menjawab "di mana X?": ketik topik (kasbon, opname, slip gaji, surat jalan) -> daftar TUJUAN
- * (mis. "Upah Borongan > Slip gaji") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
+ * (mis. "Upah & Gaji > Slip gaji") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
  * menampilkan yang DISEMATKAN, lima yang TERAKHIR DIBUKA (lewat kotak ini maupun klik tab biasa), lalu daftar halaman.
  *
  * Daftar di bawah hanya mengenal TEMPAT. DATA (nomor PO, invoice, surat jalan, klien) dicari di kotak yang sama lewat blok PENCARIAN DATA.
@@ -6825,7 +6825,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
   ["hal-omset", "/p/laporan-omset.html", "Laporan SPT", "omset, pajak, pph, spt tahunan", []],
   ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
-  ["hal-upah", "/p/upah.html", "Upah Borongan", "gaji, gajian, slip, penggajian, payroll", []],
+  ["hal-upah", "/p/upah.html", "Upah & Gaji", "upah borongan, gajian, slip, penggajian, payroll", []],
   ["hal-kalkulator", "/p/kalkulator-harga.html", "Kalkulator Harga", "harga jual, hpp, penawaran", []],
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
@@ -6907,10 +6907,19 @@ var RJD_CARI_TUJUAN = [
   ["kas-stok-opname", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Opname", "stok opname", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "opname"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
   ["kas-stok-saldo", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Saldo", "stok saldo", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "saldo"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
   ["kas-stok-mutasi", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Mutasi", "stok mutasi", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "mutasi"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
-  ["upah-tab-gajian", "/p/upah.html", "Upah Borongan \u203A Gajian HCM", "bayar gaji, release, kasbon gajian, penggajian, payroll, gaji tunai, transfer gaji", [["f", "upPilihTab", "gajian"]], {"p": "full|finance"}],
-  ["upah-tab-komponen", "/p/upah.html", "Upah Borongan \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
-  ["upah-tab-slip", "/p/upah.html", "Upah Borongan \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
-  ["upah-tab-upah", "/p/upah.html", "Upah Borongan \u203A Upah borongan", "tarif, per operator, periode upah, upah operator, upah jahit", [["f", "upPilihTab", "upah"]]],
+  ["upah-tab-gajian", "/p/upah.html", "Upah & Gaji \u203A Gajian", "gajian hcm, impor gaji, bayar gaji, release, kasbon gajian, penggajian, payroll, gaji tunai, transfer gaji", [["f", "upPilihTab", "gajian"]], {"p": "full|finance"}],
+  ["upah-tab-komponen", "/p/upah.html", "Upah & Gaji \u203A Gajian \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
+  ["upah-tab-slip", "/p/upah.html", "Upah & Gaji \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
+  ["upah-tab-upah", "/p/upah.html", "Upah & Gaji \u203A Upah borongan", "tarif, per operator, periode upah, upah operator, upah jahit", [["f", "upPilihTab", "upah"]]],
+  ["upah-v3", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3", "simulasi gaji v3, skema gaji baru, peta tarif, komponen v3", [["f", "upPilihTab", "v3"]], {"p": "full|finance"}],
+  ["upah-v3-ringkasan", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Ringkasan", "simulasi gaji ringkasan", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "ringkasan"]], {"p": "full|finance"}],
+  ["upah-v3-komponen", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Komponen v3", "simulasi gaji komponen v3", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "komponen"]], {"p": "full|finance"}],
+  ["upah-v3-sewing", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Sewing per lokasi", "simulasi gaji sewing per lokasi", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "sewing"]], {"p": "full|finance"}],
+  ["upah-v3-orang", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Per orang", "simulasi gaji per orang", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "orang"]], {"p": "full|finance"}],
+  ["upah-v3-peta", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Peta Tarif", "simulasi gaji peta tarif", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "peta"]], {"p": "full|finance"}],
+  ["upah-v3-borongan", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Dua cara borongan", "simulasi gaji dua cara borongan", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "borongan"]], {"p": "full|finance"}],
+  ["upah-v3-tren", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Tren", "simulasi gaji tren", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "tren"]], {"p": "full|finance"}],
+  ["upah-v3-mutu", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Mutu data", "simulasi gaji mutu data", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "mutu"]], {"p": "full|finance"}],
   ["dashboard-perhatian", "/p/dashboard.html", "Dashboard \u203A Urusan", "perlu perhatian, terlambat, order telat, deadline, harus dibereskan", [["f", "dbGoToTab", "urusan"]]],
   ["dashboard-perjalanan", "/p/dashboard.html", "Dashboard \u203A Perjalanan order", "tahap produksi, posisi order, order di tahap mana, distribusi tahap, papan order", [["f", "dbGoToTab", "perjalanan"]]],
   ["dashboard-klien", "/p/dashboard.html", "Dashboard \u203A Laporan", "piutang per klien, ringkasan klien, outstanding, per klien", [["f", "dbGoToTab", "laporan"]]],
@@ -6936,20 +6945,11 @@ var RJD_CARI_TUJUAN = [
   ["omset-hpp", "/p/laporan-omset.html", "Laporan SPT \u203A HPP & Harga", "harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
   ["omset-kalk", "/p/laporan-omset.html", "Laporan SPT \u203A Kalkulator Harga", "simulasi harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
   ["omset-oo", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi", "omset per menit, smv, lokasi divisi, subkon", [["f", "loGantiTab", "oo"]]],
-  ["omset-gv", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3", "peta tarif, komponen v3", [["f", "loGantiTab", "gv"]]],
   ["omset-oo-lokasi", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Lokasi & divisi", "omset lokasi & divisi", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "lokasi"]]],
   ["omset-oo-orang", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per orang", "omset per orang", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "orang"]]],
   ["omset-oo-style", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per style", "omset per style", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "style"]]],
   ["omset-oo-mutu", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Mutu data", "omset mutu data", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "mutu"]]],
   ["omset-oo-subkon", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Subkon", "omset subkon", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "subkon"]]],
-  ["omset-gv-ringkasan", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Ringkasan", "simulasi gaji ringkasan", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "ringkasan"]]],
-  ["omset-gv-komponen", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Komponen v3", "simulasi gaji komponen v3", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "komponen"]]],
-  ["omset-gv-sewing", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Sewing per lokasi", "simulasi gaji sewing per lokasi", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "sewing"]]],
-  ["omset-gv-orang", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Per orang", "simulasi gaji per orang", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "orang"]]],
-  ["omset-gv-peta", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Peta Tarif", "simulasi gaji peta tarif", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "peta"]]],
-  ["omset-gv-borongan", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Dua cara borongan", "simulasi gaji dua cara borongan", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "borongan"]]],
-  ["omset-gv-tren", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Tren", "simulasi gaji tren", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "tren"]]],
-  ["omset-gv-mutu", "/p/laporan-omset.html", "Laporan SPT \u203A Simulasi gaji v3 \u203A Mutu data", "simulasi gaji mutu data", [["f", "loGantiTab", "gv"], ["f", "loGvGantiSub", "mutu"]]],
   ["jadwal-harian", "/p/jadwal.html", "Jadwal Produksi \u203A Hari ini", "jadwal per hari, harian, pekerjaan hari ini, jadwal mingguan", [["f", "jmGantiMode", "harian"]]],
   ["jadwal-artikel", "/p/jadwal.html", "Jadwal Produksi \u203A Order", "jadwal per artikel, matriks, jadwal po, garis waktu", [["f", "jmGantiMode", "artikel"]]],
   ["jadwal-tahap", "/p/jadwal.html", "Jadwal Produksi \u203A Bagian", "jadwal per tahap, per line, beban line, tabrakan", [["f", "jmGantiMode", "tahap"]]],

@@ -29,7 +29,7 @@ function dmPasangKerangka_() {
   // Tautan Produksi menandai menu staf; yang tidak tertulis di sini dilengkapi rjdSusunMenu_ (simpro-global.js)
   const menu = [["/", "Beranda"], ["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"],
     ["/p/pengiriman.html", "Pengiriman"], ["/p/mesin.html", "Mesin"], ["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/laporan-omset.html", "Laporan SPT"], ["/p/master.html", "Data Master", true], ["/p/sop.html", "SOP Produksi"],
-    ["/p/upah.html", "Upah Borongan"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"], ["https://www.rjdapparel.id/", "Profil"]];
+    ["/p/upah.html", "Upah & Gaji"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"], ["https://www.rjdapparel.id/", "Profil"]];
   const div = document.createElement("div");
   div.innerHTML =
     '<div class="bg-canvas"><div class="bg-gradient"></div><div class="float-shape s1"></div><div class="float-shape s2"></div></div>' +

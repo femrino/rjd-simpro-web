@@ -279,12 +279,12 @@
 /* ============================================================
  * v451 (Femri 29 Nov 2026) -- TAB HALAMAN UPAH + tabel slip ringkas + penjaga akun gajian.
  * Rupa tab: kartu bersama .rjd-tabkartu di simpro-global.css, sama dengan halaman Kas dan Portal Klien (Femri 13 Des 2026).
- * Di berkas ini tinggal yang milik Upah: kelas penyembunyi isi tab, deret yang hilang untuk lingkup satu tab, dan lebar mulai nama
- * tabnya dipendekkan (di 389 px ke bawah keempat nama utuhnya tidak muat lagi, di 401 px sisanya tinggal 12 px; terukur jalan218 B).
+ * Di berkas ini tinggal yang milik Upah: kelas penyembunyi isi tab, deret yang hilang untuk lingkup satu tab, lebar mulai nama tabnya
+ * dipendekkan (sejak tombol periode duduk di kartu yang sama: 659 px ke bawah), dan tombol periodenya (blok 24 Des 2026 di ujung berkas).
  * ============================================================ */
 .up-tab-luar { display: none !important; }
 .up-tabbilah.hidden { display: none; }
-@media (max-width: 401px) { .up-tab[data-pendek] > span { display: none; } .up-tab[data-pendek]::after { content: attr(data-pendek); } }
+@media (max-width: 659px) { .up-tab[data-pendek] > span { display: none; } .up-tab[data-pendek]::after { content: attr(data-pendek); } }
 
 /* ---------- tabel slip ringkas: satu baris per slip, rincian dibuka dengan klik ---------- */
 .up-slip-tabel td { padding: 8px 10px; vertical-align: middle; }
@@ -362,7 +362,7 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 .up-gj-daftar-rp { white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
 .up-gj-daftar-jumlah { margin-top: 6px; font-size: 12.5px; }
 .up-tag-tabung { background: #E8F1FA; color: #1F4E79; }
-/* v456: tab Komponen gaji. Tabelnya 8 kolom berisi rincian per komponen: kata utuh melawan bundel Blogger (PF-19) + lantai lebar di dalam
+/* v456: Komponen gaji (langkah 1 di tab Gajian). Tabelnya 8 kolom berisi rincian per komponen: kata utuh melawan bundel Blogger (PF-19) + lantai lebar di dalam
    .up-tabelwrap yang menggulir (PF-21). Sel .num ber-nowrap untuk ANGKA; baris rincian di bawahnya (.up-sub) HARUS membungkus -- ikut
    nowrap ia melebarkan kolom Tambahan sepanjang "premi ... · hadir penuh ... · skill ... · masa kerja ... · tim ..." (pelajaran v452). */
 .up-kg-tabel { min-width: 900px; }
@@ -379,7 +379,7 @@ details.up-lipat-tarif > ul { max-height: 320px; overflow-y: auto; }
 .up-kg-rentang-daftar li b, .up-kg-rentang-daftar li span { white-space: nowrap; }   /* tanggal dan keterangannya masing-masing utuh; di layar 320 px keterangannya turun baris, tidak terbelah */
 .up-kg-rentang-daftar li span { color: var(--ink-soft, #5F6B7A); }
 .up-kg-tabel td .up-sub.up-kg-rentang-baris { color: #8A4B00; font-weight: 600; }
-/* v459: nominasi kontribusi (tab Komponen gaji). Baris nominasi = isi di kiri, tombol Batalkan di kanan; di layar sempit tombolnya turun. */
+/* v459: nominasi kontribusi (di dalam Komponen gaji). Baris nominasi = isi di kiri, tombol Batalkan di kanan; di layar sempit tombolnya turun. */
 .up-kg-nom { margin: 4px 0 14px; padding: 12px 0 2px; border-top: 1px solid var(--line, #E5E0D6); border-bottom: 1px solid var(--line, #E5E0D6); }
 .up-kg-nom .up-kg-nom-ket { margin: 0 0 8px; }
 .up-kg-nom-baris { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 13px; }
@@ -418,7 +418,7 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
   .up-slip-tabel.up-s-kartu { min-width: 0; display: block; }
   .up-slip-tabel.up-s-kartu thead { display: none; }
   .up-slip-tabel.up-s-kartu tbody { display: block; }
-  .up-slip-tabel.up-s-kartu tr.up-s-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 2px; border-bottom: 1px solid var(--line-soft, #EFEBE2); }
+  .up-slip-tabel.up-s-kartu tr.up-s-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px; border-bottom: 1px solid var(--line-soft, #EFEBE2); }
   .up-slip-tabel.up-s-kartu tr.up-s-baris > td { display: block; padding: 0; border: 0; text-align: left; }
   /* Selektor di bawah SENGAJA sepanjang aturan umum di atas (tr.up-s-baris > td.kelas): versi pendek (.up-s-kartu .up-s-bruto)
      kalah spesifisitas -- terukur di pratinjau pertama: Hadir & Bruto tetap tampil dan Netto rata kiri. */
@@ -487,4 +487,185 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
 @media screen and (min-width: 1101px) {
   .up-tabel:not(:has(input:not([type="checkbox"]), select, textarea)) > thead > tr > th { padding: 12px 14px; }
   .up-tabel:not(:has(input:not([type="checkbox"]), select, textarea)) > tbody > tr > td { padding: 10px 14px; }
+}
+
+/* ============================================================================================================================
+   24 Des 2026 (Femri, opsi B) -- PERIODE BERSAMA, LANGKAH GAJIAN, SIMULASI v3. Diletakkan di ujung berkas: ia menang seri atas aturan
+   tabel dan kotak di atas. Rupa tombol periode = tombol bulan halaman Kas (simpro-kas.css, #ks-periode-tombol); yang diubah di sana
+   diubah juga di sini.
+   Jangan memberi .up-tabbilah container-type atau overflow: keduanya mengurung alas (position: fixed) dan kartu pilihan yang melayang.
+   ============================================================================================================================ */
+.up-periode { position: relative; flex: 0 0 auto; display: flex; align-items: center; margin: 0 0 0 4px; padding: 0 10px; border-left: 1px solid var(--line, #E5E0D6); }
+.up-periode.buka::after { content: ""; position: fixed; inset: 0; }   /* alas: menangkap ketukan di luar kartu pilihan */
+#up-periode-tombol {
+  position: relative; z-index: 1; display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
+  padding: 8px 30px 8px 14px; border: 1px solid var(--line, #E5E0D6); border-radius: 9999px;
+  font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--navy, #17212F); cursor: pointer;
+  background: var(--cream, #F9F7F2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23172134' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center / 10px;
+}
+#up-periode-tombol > small { font-size: 11.5px; font-weight: 400; color: var(--ink-soft, #5F6B7A); }
+#up-periode-singkat { display: none; }
+#up-periode-tombol.lain { border-color: var(--terra, #B4552D); background-color: #FBF0EE; }   /* tab ini sedang memakai rentang di luar periode */
+#up-periode-tombol:disabled { opacity: .45; cursor: default; }
+#up-periode-tombol:focus-visible, #up-periode-kartu button:focus-visible, .up-lk-kepala:focus-visible { outline: 2px solid var(--navy, #17212F); outline-offset: 2px; }
+#up-periode-kartu {
+  position: absolute; z-index: 2; top: calc(100% + 8px); right: -1px; box-sizing: border-box; width: 272px; max-height: min(400px, calc(100vh - 220px)); overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--white, #fff); border: 1px solid var(--line, #E5E0D6); border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 22, 35, .06), 0 18px 44px rgba(15, 22, 35, .18);
+}
+#up-periode-kartu::-webkit-scrollbar { display: none; }
+#up-periode-kartu.hidden { display: none; }
+#up-periode-kartu button {
+  flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid transparent; border-radius: 9px;
+  background: var(--cream, #F9F7F2); font-family: 'Inter', sans-serif; font-size: 13px; color: var(--navy, #17212F); text-align: left; cursor: pointer;
+}
+#up-periode-kartu button b { font-weight: 600; white-space: nowrap; }
+#up-periode-kartu button span { font-size: 11.5px; color: var(--ink-soft, #5F6B7A); white-space: nowrap; }
+#up-periode-kartu button[aria-pressed="true"] { background: var(--navy, #17212F); border-color: var(--navy, #17212F); color: var(--cream, #F9F7F2); }
+#up-periode-kartu button[aria-pressed="true"] span { color: inherit; opacity: .8; }
+@media (hover: hover) {   /* di layar sentuh sorotan tertinggal sesudah diketuk */
+  #up-periode-tombol:enabled:not(.lain):hover { border-color: var(--terra-light, #D08A6A); }
+  #up-periode-kartu button:not([aria-pressed="true"]):hover { background: var(--cream-deep, #F0EBE0); }
+}
+@media (max-width: 859px) { #up-periode-tombol > small { display: none; } }   /* rentangnya tetap ada di kartu pilihan dan di isi tab */
+@media (max-width: 571px) {   /* HP: tombol bulat berisi "Des 2026", bentuk Kas dan portal */
+  .up-tabbilah > .up-tabs { margin-right: -1px; border-radius: 13px 0 0 13px; }
+  .up-periode { margin: 0; padding: 0 5px 0 6px; }
+  #up-periode-tombol { justify-content: center; align-items: center; width: 34px; height: 34px; padding: 0; background-image: none; }
+  #up-periode-tombol::after { content: ""; position: absolute; inset: -6px; }   /* bidang sentuhnya 46px */
+  #up-periode-nama { display: none; }
+  #up-periode-singkat { display: block; font-size: 9px; line-height: 10px; text-align: center; }
+  #up-periode-singkat > b { display: block; font-size: 11px; line-height: 11px; }
+}
+
+/* ---------- kepala gajian + empat langkah ---------- */
+.up-maju { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; padding: 14px 18px; border-radius: 14px; background: var(--navy, #17212F); color: var(--cream, #F9F7F2); }
+.up-maju-teks { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.up-maju-teks b { font-family: 'Archivo', sans-serif; font-size: 15.5px; font-weight: 700; }
+.up-maju-teks span { font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .82); }
+.up-maju-titik { display: flex; gap: 5px; }
+.up-maju-titik i { width: 26px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .24); }
+.up-maju-titik i.ok { background: #6FCB9B; }
+.up-maju-titik i.cek { background: #E9B44C; }
+.up-maju-titik i.kini { background: var(--terra-light, #D08A6A); }
+.up-btn.up-maju-muat { background: transparent; border: 1px solid rgba(255, 255, 255, .4); color: inherit; }
+.up-btn.up-maju-muat:hover { background: rgba(255, 255, 255, .12); }
+.up-gj-tunggu { margin-bottom: 14px; }
+.up-gj-tunggu > .up-info { margin: 0; }
+.up-gj-tunggu > .up-info + button, .up-gj-tunggu > .up-galat + button { margin-top: 12px; }
+
+.up-lk { margin-bottom: 10px; background: #fff; border: 1px solid var(--line, #E5E0D6); border-radius: 14px; }
+.up-lk-berikut { border-color: var(--navy, #17212F); box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 22, 35, .06)); }
+.up-lk-kepala { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 16px; border: 0; border-radius: 13px; background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.up-lk-kepala:disabled { cursor: default; }
+.up-lk-no { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--cream-deep, #F0EBE0); color: var(--ink-soft, #5F6B7A); font-family: 'Archivo', sans-serif; font-size: 13px; font-weight: 700; }
+.up-lk-r-ok .up-lk-no { background: #E3F3E8; color: #1D6B3A; }
+.up-lk-r-cek .up-lk-no { background: #FBEFD9; color: #7A4B12; }
+.up-lk-berikut .up-lk-no { background: var(--navy, #17212F); color: #fff; }
+.up-lk-teks { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.up-lk-teks b { font-family: 'Archivo', sans-serif; font-size: 14.5px; font-weight: 700; color: var(--navy, #17212F); }
+.up-lk-ket { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft, #5F6B7A); }
+.up-lk-tanda { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #F1F0EC; color: #5F6B7A; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.up-lk-tanda.hidden { display: none; }
+.up-lk-r-ok .up-lk-tanda { background: #E3F3E8; color: #1D6B3A; }
+.up-lk-r-cek .up-lk-tanda { background: #FBEFD9; color: #7A4B12; }
+.up-lk-berikut .up-lk-tanda { background: var(--navy, #17212F); color: #fff; }
+.up-lk-kepala::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: -4px 4px 0 2px; border-right: 1.8px solid var(--ink-soft, #5F6B7A); border-bottom: 1.8px solid var(--ink-soft, #5F6B7A); transform: rotate(45deg); }
+.up-lk.buka > .up-lk-kepala::after { margin-top: 4px; transform: rotate(225deg); }
+.up-lk-kepala:disabled::after { visibility: hidden; }
+.up-lk-isi { padding: 14px 16px 16px; border-top: 1px solid var(--line-soft, #EFEBE2); }
+.up-lk-isi.hidden { display: none; }
+.up-lk-isi > .up-gj-blok:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#up-komponen > .up-kartu { padding: 0; border: 0; box-shadow: none; }
+#up-komponen > .up-kartu > :first-child, .up-lk-isi > .up-info:first-child { margin-top: 0; }
+@media (max-width: 520px) {
+  .up-maju { padding: 13px 14px; }
+  .up-lk-kepala { padding: 12px 13px; gap: 10px; }
+  .up-lk-isi { padding: 13px; }
+  .up-lk-r-diam .up-lk-tanda { display: none; }   /* "Menunggu" / "Tidak wajib": keterangannya sudah menyebutnya, tempatnya untuk nama langkah */
+}
+
+/* ---------- angka lain, rentang lain, rincian per orang: dilipat ---------- */
+#up-gj-pesan:empty, #up-kg-pesan:empty, #up-slip-pesan:empty { min-height: 0; margin: 0; }
+#up-gajian .up-kotak b, #up-slip .up-kotak b, #up-v3 .up-kotak b { white-space: nowrap; }
+/* HP dua kolom: kotak utama selebar layar, kecuali kotak sebelumnya sendirian di barisnya (ia mengisi lubang di sebelahnya) */
+@media (max-width: 620px) { :is(#up-gajian, #up-slip, #up-v3) .up-kotak:nth-child(odd) + .up-kotak-utama { grid-column: auto; } #up-gajian .up-kotak b, #up-slip .up-kotak b, #up-v3 .up-kotak b { font-size: 15px; } #up-gajian .up-kotak, #up-slip .up-kotak, #up-v3 .up-kotak { padding: 10px 12px; } }
+.up-gj-tgl { white-space: nowrap; }
+.up-ringkas > .up-kotak-cek { background: #FFF8EC; border-color: #EBD6A8; }
+.up-ringkas > .up-kotak-cek b { color: #8A5A00; }
+details.up-sisa { margin: 0 0 12px; }
+details.up-sisa > summary { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; font-weight: 600; color: var(--ink-soft, #5F6B7A); list-style: none; cursor: pointer; }
+details.up-sisa > summary::-webkit-details-marker { display: none; }
+details.up-sisa > summary::after { content: ""; width: 5px; height: 5px; margin-top: -3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); }
+details.up-sisa[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
+.up-tautan { padding: 0; border: 0; background: none; color: var(--navy, #17212F); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.up-alat-ringkas > label:not(.up-cari) { display: none; }   /* Dari / Sampai di balik "Rentang lain"; kotak cari tetap */
+.up-alat-ringkas > .up-cari { order: -1; }
+.up-alat-ringkas > .up-btn { padding: 9px 13px; font-size: 12.5px; border-radius: 9px; }
+@media (max-width: 620px) { .up-alat.up-alat-ringkas { flex-direction: row; } .up-alat-ringkas > .up-cari { flex: 1 1 100%; } }
+#up-upah-lain.hidden { display: none; }
+#up-slip > .up-kartu > .up-sub { margin-bottom: 10px; }
+
+/* ---------- slip per bagian ---------- */
+.up-s-grup { cursor: pointer; }
+#up-slip-tabel > tbody > tr.up-s-grup > td { padding: 0; background: var(--paper, #FAF7F2); }
+.up-s-grup-kepala { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; background: transparent; color: var(--navy, #17212F); font-family: 'Inter', sans-serif; font-size: 13px; text-align: left; cursor: pointer; }
+.up-s-grup-kepala::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-right: 1.8px solid var(--thread, #C2410C); border-bottom: 1.8px solid var(--thread, #C2410C); transform: rotate(-45deg); }
+.up-s-grup.buka .up-s-grup-kepala::before { transform: rotate(45deg); }
+.up-s-grup-kepala > span { color: var(--ink-soft, #5F6B7A); font-size: 12px; white-space: nowrap; }
+.up-s-grup-kepala > .up-s-grup-netto { margin-left: auto; color: var(--navy, #17212F); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media screen { .up-slip-tabel > tbody > tr.up-s-tutup { display: none !important; } }   /* kertas: semua baris tercetak */
+@media (max-width: 640px) {
+  .up-slip-tabel.up-s-kartu tr.up-s-grup, .up-slip-tabel.up-s-kartu tr.up-s-grup > td { display: block; }
+  .up-s-grup-kepala { padding: 11px 10px; }
+}
+
+/* ---------- tabel gajian dan komponen jadi kartu di HP: tombolnya selalu di layar ---------- */
+@media (max-width: 620px) {
+  .up-hp { min-width: 0; display: block; }
+  .up-hp > thead { display: none; }
+  .up-hp > tbody { display: block; }
+  .up-hp > tbody > tr { display: block; padding: 11px 13px; }
+  .up-hp > tbody > tr + tr { border-top: 1px solid var(--line, #E5E0D6); }
+  .up-hp > tbody > tr > td, .up-hp.up-kg-tabel > tbody > tr > td { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 14px; min-width: 0; padding: 3px 0; border: 0; text-align: right; white-space: normal; }
+  .up-hp > tbody > tr > td > * { grid-column: 2; }
+  .up-hp > tbody > tr > td::before { content: attr(data-l); grid-column: 1; color: var(--ink-soft, #5F6B7A); font-size: 11.5px; font-weight: 400; }
+  .up-hp > tbody > tr > td:not([data-l])::before { content: none; }
+  .up-hp > tbody > tr > td.up-slip-aksi { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+  .up-hp > tbody > tr > td.up-slip-aksi:empty { display: none; }
+  .up-hp > tbody > tr > td > .up-gj-dobel { grid-column: 1 / -1; max-width: none; text-align: left; }
+  .up-hp > tbody > tr > td.up-gj-sebab { display: block; text-align: left; }
+  .up-hp > tbody > tr > td.up-gj-sebab::before { display: block; }
+  .up-hp.up-kg-tabel > tbody > tr > td:first-child { display: block; text-align: left; }
+  .up-hp.up-kg-tabel > tbody > tr > td:first-child::before { content: none; }
+}
+
+/* ---------- Simulasi gaji v3 (pindah dari simpro-omset.css) ----------
+   Pita label terlihat di SETIAP keadaan tab ini dan capnya di tiap judul bagian. Panelnya tidak dicetak: tidak boleh ada keluaran
+   simulasi tanpa label. */
+.up-gv-label { margin: 0 0 12px; padding: 10px 14px; border: 2px solid var(--terra, #B4552D); border-radius: 10px; background: #F9EFEA; color: #8A3B1E; font-size: 14px; font-weight: 800; letter-spacing: .04em; text-align: center; text-transform: uppercase; }
+.up-gv-judul { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 10px; font-size: 15px; font-weight: 700; color: var(--ink, #17212F); }
+.up-gv-cap { padding: 2px 8px; border: 1px solid var(--terra, #B4552D); border-radius: 999px; background: #F9EFEA; color: #8A3B1E; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.up-gv-ket { max-width: 96ch; margin: 0 0 12px; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft, #5F6B7A); }
+.up-gv-tabel + .up-gv-ket, .up-tabelwrap + .up-gv-ket { margin-top: 12px; }
+.up-gv-kosong { margin: 0 0 12px; padding: 14px 16px; border: 1px dashed var(--line, #E5E0D6); border-radius: 10px; font-size: 13px; line-height: 1.55; color: var(--ink-soft, #5F6B7A); }
+.up-gv-awas { color: #8A3B1E; font-weight: 600; }
+.up-gv-samar { color: #8A5D1F; }   /* "tidak diketahui", "belum pernah aktif", "jeda": beda warna dari keterangan biasa */
+.up-gv-tabel { min-width: 640px; }
+.up-gv-tabel td, .up-gv-tabel th { word-break: normal; overflow-wrap: normal; }
+.up-gv-tabel td.num, .up-gv-tabel th.num, .up-gv-tabel td b { white-space: nowrap; }   /* nama hal di Mutu data ("Biaya non-upah kosong") utuh sebaris */
+.up-gv-tabel > tbody > tr.up-gv-dipakai > td { background: rgba(180, 85, 45, .07); font-weight: 600; }
+.up-gv-tabel > tfoot td { padding: 10px; border-top: 2px solid var(--navy, #17212F); background: var(--cream-deep, #F0EBE0); color: var(--navy, #17212F); font-weight: 800; }
+.up-gv-tabel > tfoot td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.up-gv-tanda { padding: 1px 6px; border: 1px solid var(--terra, #B4552D); border-radius: 999px; color: var(--terra, #B4552D); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.up-gv-status { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.up-gv-naik { color: #2F6B3A; }
+.up-gv-turun { color: #8A3B1E; }
+.up-gv-tetap { color: var(--ink-soft, #5F6B7A); }
+.up-gv-mk { display: block; font-size: 11px; color: var(--ink-soft, #5F6B7A); }   /* baris kedua sel masa kerja: keterangan sebaris melebarkan kolomnya */
+#up-gv-sub { margin: 0 0 14px; }
+@media print {
+  #up-v3, .up-periode, .up-maju, .up-lk-kepala, #up-slip-lain { display: none !important; }
+  .up-lk { border: 0; }
 }
