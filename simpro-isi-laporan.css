@@ -1,0 +1,113 @@
+/* ============================================================
+   SIMPRO -- simpro-isi-laporan.css (25 Des 2026)
+   Mengisi laporan harian dengan nama dan PIN (simpro-isi-laporan.js). Semua kelas berawalan il- dan dikurung .il-app; .il-app dipakai dua kali: #il-app (layar) dan
+   #il-lapis (kartu melayang). Diturunkan dari pratinjau yang disetujui (pratinjau/laporan-harian/kerja/isi.css); sesudah dirilis, sunting langsung di sini.
+   ============================================================ */
+.il-app { --navy: #172134; --lunak: #5A6270; --garis: #E5E0D6; --tipis: #EFEAE0; --krim: #F9F7F2; --bata: #BD4335; --merah: #A32D20; --kuning: #7A4B06; color: var(--navy); font: 14px/20px Inter, system-ui, sans-serif; text-align: left; }
+.il-app[hidden], .il-app [hidden] { display: none !important; }
+#il-app { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; }
+:where(.il-app), :where(.il-app) * { box-sizing: border-box; min-width: 0; }
+:where(.il-app) button, :where(.il-app) input { font: inherit; color: inherit; }
+:where(.il-app) button { cursor: pointer; text-align: left; }
+:where(.il-app) h1, :where(.il-app) h2, :where(.il-app) p { margin: 0; }
+:where(.il-app) svg { display: block; flex: none; }
+:where(.il-app) :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.il-app :is(.il-r, .il-hr button):focus-visible { outline-offset: -2px; }   /* kartunya memotong yang di luar */
+.il-app input::placeholder { color: #6C727D; opacity: 1; }
+.il-app .il-red { color: var(--merah); }
+.il-app .il-jdl { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.il-app h1 { font: 800 22px/28px Archivo, sans-serif; letter-spacing: -.015em; }
+.il-app .il-jdl p, .il-app .il-masuk > p { font-size: 13px; line-height: 19px; color: var(--lunak); }
+.il-app .il-pil, .lh-app .il-pil { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.il-app .il-kartu { background: #fff; border: 1px solid var(--garis); border-radius: 14px; box-shadow: 0 2px 8px rgba(15, 22, 35, .05); overflow: hidden; }
+.il-app .il-kartu > h2 { padding: 13px 14px 9px; font: 800 16.5px/22px Archivo, sans-serif; }
+.il-app .il-pita { padding: 10px 14px; border: 1px solid #E3C27A; border-radius: 12px; background: #FFF8E8; font-size: 13px; color: var(--kuning); }
+.il-app .il-pita button { padding: 6px 0; border: 0; background: none; font-weight: 600; text-decoration: underline; }
+.il-app .il-utm { width: 100%; min-height: 48px; padding: 0 18px; border: 1px solid var(--navy); border-radius: 12px; background: var(--navy); color: #fff; font-size: 15px; font-weight: 600; text-align: center; }
+.il-app .il-utm:disabled { background: #E3E6EC; border-color: #E3E6EC; color: #5A6270; cursor: default; }
+.il-app .il-dua { min-height: 44px; padding: 0 16px; border: 1px solid #B4BBC8; border-radius: 12px; background: #fff; font-weight: 600; text-align: center; }
+.il-app .il-penuh { width: 100%; }
+.il-app .il-dua:disabled { color: #5A6270; cursor: default; }
+.il-app .il-tautan { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; font-size: 13px; font-weight: 600; text-align: center; color: var(--lunak); }
+.il-app .il-hr { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--garis); border-radius: 12px; background: #fff; overflow: hidden; }
+.il-app .il-hr button { min-height: 44px; border: 0; background: none; font-weight: 600; text-align: center; color: var(--lunak); }
+.il-app .il-hr button + button { border-left: 1px solid var(--garis); }
+.il-app .il-hr [aria-pressed=true] { background: var(--navy); color: #fff; box-shadow: inset 0 -3px 0 var(--bata); }
+.il-app .il-tgl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--lunak); }
+#il-app > .il-tgl { margin-top: 0; }
+.il-app .il-tgl input { width: 170px; height: 44px; padding: 0 12px; border: 1px solid #B4BBC8; border-radius: 10px; background: #fff; color: var(--navy); font-size: 16px; }
+.il-app .il-jml { display: flex; align-items: baseline; gap: 8px; padding: 14px; }
+.il-app .il-jml b { font: 800 30px/34px Archivo, sans-serif; font-variant-numeric: tabular-nums; }
+.il-app .il-jml span { color: var(--lunak); }
+.il-app .il-r { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; width: 100%; min-height: 54px; padding: 9px 14px; border: 0; border-top: 1px solid var(--tipis); background: none; }
+.il-app .il-r.il-ct { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
+.il-app .il-r b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.il-app .il-r i { font-style: normal; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.il-app .il-r small { font-size: 13px; line-height: 18px; color: var(--lunak); overflow-wrap: anywhere; }
+.il-app .il-r.il-ct small:last-child { text-align: right; }
+.il-app .il-r:disabled { cursor: default; }
+.il-app .il-r:disabled b { color: var(--lunak); }
+.il-app .il-r.il-mati :is(b, i) { text-decoration: line-through; color: var(--lunak); }
+.il-app .il-g { padding: 9px 14px; border-top: 1px solid var(--garis); background: var(--krim); font-size: 13px; font-weight: 600; }
+.il-app .il-ksg { display: grid; justify-items: center; gap: 4px; padding: 26px 16px; border-top: 1px solid var(--tipis); text-align: center; font-size: 13.5px; color: var(--lunak); }
+.il-app .il-ksg b { font-size: 15px; color: var(--navy); }
+.il-app .il-ksg .il-dua { margin-top: 10px; color: var(--navy); }
+.il-app .il-kartu > .il-ksg:first-child, .il-app .il-bdn > :first-child { border-top: 0; }
+@media (hover: hover) { .il-app .il-r:not(:disabled):hover { background: var(--krim); } }
+
+/* masuk */
+.il-app .il-masuk { padding: 20px 4px 12px; }
+.il-app .il-masuk > h1, .il-app .il-masuk > p { padding: 0 16px; }
+.il-app .il-rahasia { -webkit-text-security: disc; letter-spacing: .3em; }
+.il-app .il-masuk .il-red { margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+
+/* kartu melayang */
+#il-lapis { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 12px; background: rgba(15, 22, 35, .5); }
+#il-lapis:empty { display: none; }
+.il-app .il-md { display: flex; flex-direction: column; width: min(480px, 100%); max-height: min(740px, 100%); margin: 0; padding: 0; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(15, 22, 35, .35); overflow: hidden; }
+.il-app .il-md header { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--garis); }
+.il-app .il-md header.il-bk { padding-left: 4px; }
+.il-app .il-md h2 { flex: 1; font: 800 17px/22px Archivo, sans-serif; overflow-wrap: anywhere; }
+.il-app .il-ikn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--lunak); }
+.il-app .il-bdn { flex: 1; overflow-y: auto; scrollbar-width: none; }
+.il-app .il-bdn::-webkit-scrollbar { display: none; }
+.il-app .il-kaki { padding: 12px 16px; border-top: 1px solid var(--garis); }
+.il-app .il-kaki > p { margin-bottom: 8px; font-size: 13px; color: var(--lunak); }
+.il-app .il-kaki > p:only-child { margin: 0; }
+.il-app .il-kaki > p.il-red { font-weight: 600; color: var(--merah); }
+.il-app .il-bdu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.il-app .il-br { padding: 12px 16px 0; }
+.il-app .il-br:last-child, .il-app .il-br.il-cari { padding-bottom: 14px; }
+.il-app .il-br > b, .il-app .il-br > label:not(.il-tgl) { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.il-app .il-plh { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 7px 12px; border: 1px solid #B4BBC8; border-radius: 12px; background: #fff; }
+.il-app .il-plh span { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.il-app .il-plh small { display: block; font-weight: 400; font-size: 13px; line-height: 18px; color: var(--lunak); }
+.il-app .il-plh.il-ksong span { color: var(--lunak); font-weight: 400; }
+.il-app .il-plh svg { color: #7A8499; }
+.il-app .il-wrn { display: flex; flex-wrap: wrap; gap: 8px; }
+.il-app .il-wrn button { min-height: 44px; padding: 0 16px; border: 1px solid #B4BBC8; border-radius: 22px; background: #fff; font-weight: 600; }
+.il-app .il-wrn [aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.il-app .il-uk { border: 1px solid var(--garis); border-radius: 12px; overflow: hidden; }
+.il-app .il-uk > div { display: grid; grid-template-columns: 1fr 104px; align-items: center; gap: 2px 12px; padding: 8px 10px 8px 14px; border-top: 1px solid var(--tipis); }
+.il-app .il-uk > div:first-child { border-top: 0; }
+.il-app .il-uk label b { display: block; font-size: 15px; }
+.il-app .il-uk label small { font-size: 13px; line-height: 18px; color: var(--lunak); }
+.il-app .il-uk p { grid-column: 1 / -1; font-size: 13px; line-height: 18px; scroll-margin-bottom: 12px; }
+.il-app .il-uk p:empty { display: none; }
+.il-app .il-kun { color: var(--kuning); font-weight: 600; }
+.il-app .il-uk input, .il-app .il-teks { width: 100%; height: 46px; margin: 0; padding: 0 12px; border: 1px solid #B4BBC8; border-radius: 10px; background: #fff; font-size: 16px; }
+.il-app .il-uk input { text-align: right; font-size: 18px; font-weight: 600; }
+.il-app .il-uk input:focus, .il-app .il-teks:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
+.il-app input:disabled, .il-app .il-plh:disabled, .il-app .il-wrn button:disabled { opacity: .65; cursor: default; }
+.il-app .il-dt { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 11px 16px; border-top: 1px solid var(--tipis); }
+.il-app .il-dt small { font-size: 13px; color: var(--lunak); }
+.il-app .il-dt span { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.il-app .il-ptj { padding: 14px 16px; font-size: 13.5px; line-height: 20px; color: var(--lunak); }
+.il-app .il-pin { padding: 22px 16px 6px; font: 800 38px/44px Archivo, sans-serif; letter-spacing: .14em; text-align: center; font-variant-numeric: tabular-nums; }
+#il-kbr { position: fixed; z-index: 1300; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 12px; background: #172134; color: #fff; font: 600 14px/20px Inter, system-ui, sans-serif; }
+#il-kbr:empty { display: none; }
+
+/* pintunya di halaman Laporan Harian: dua tombol pemilik dan admin, dan tombol di kotak masuk */
+.lh-app .il-staf { display: none; gap: 8px; margin-top: 10px; }
+body:is([data-peran="full"], [data-peran="admin"]) .lh-app .il-staf { display: flex; }
+.lh-kotak-login .il-pintu { width: 100%; min-height: 48px; margin: 0 0 14px; padding: 0 18px; border: 1px solid #172134; border-radius: 12px; background: #172134; color: #fff; font: 600 15px/20px Inter, system-ui, sans-serif; cursor: pointer; }

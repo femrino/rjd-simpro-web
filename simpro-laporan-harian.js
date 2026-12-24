@@ -1,6 +1,7 @@
 /**
  * simpro-laporan-harian.js -- halaman /p/laporan-harian.html: isi laporan harian karyawan, melihat saja (25 Des 2026, opsi A + tabel, pilihan Femri).
- * Butuh gs >= @549 (laporan-harian.js: getLaporanHarian, getLaporanPerOrder). Mengisi tetap lewat AppSheet; yang tampil di sini salinan tiap malamnya.
+ * Butuh gs >= @549 (laporan-harian.js: getLaporanHarian, getLaporanPerOrder). Mengisi lewat AppSheet (tampil sesudah salinan malamnya), atau lewat
+ * simpro-isi-laporan.js untuk lokasi yang sudah pindah ke SIMPRO (tampil seketika).
  *
  * Tiga tab: Per hari (siapa melapor apa, siapa belum), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
  * adanya, seperti daftar di AppSheet). Dua tab pertama punya tombol "Lihat di tabel" yang membuka tab ketiga dengan saringannya sudah terisi.
@@ -36,7 +37,7 @@ function lhPasangKerangka_() {
     '<hr class="rjd-menu-divider"/><button class="rjd-menu-logout" id="lh-menu-logout" type="button">Keluar</button></div></details></div></div>' +
     '<div class="lh-wrap" id="lh-wrap">' +
     '<div class="lh-kotak-login hidden" id="lh-login-box"><h2>Masuk dulu</h2><p>Halaman ini untuk staf produksi RJD Apparel. Cukup sekali: perangkat ini tetap masuk selama dipakai.</p>' +
-    '<p class="lh-login-galat hidden" id="lh-login-pesan"></p><div id="lh-google-btn"></div></div>' +
+    '<p class="lh-login-galat hidden" id="lh-login-pesan"></p><button class="il-pintu" id="lh-pintu-pin" type="button">Isi laporan dengan nama dan PIN</button><div id="lh-google-btn"></div></div>' +
     '<div class="lh-app hidden" id="lh-app"></div></div>';
   const frag = document.createDocumentFragment();
   while (div.firstChild) frag.appendChild(div.firstChild);
@@ -44,6 +45,7 @@ function lhPasangKerangka_() {
   const lapis = document.createElement("div"); lapis.id = "lh-lapis"; lapis.className = "lh-app"; document.body.appendChild(lapis);
   lhEl_("lh-nav-logout").addEventListener("click", lhLogout);
   lhEl_("lh-menu-logout").addEventListener("click", lhLogout);
+  lhEl_("lh-pintu-pin").addEventListener("click", function () { ilMulai_(); });
 }
 function lhShow_(id) { ["lh-login-box", "lh-app"].forEach(function (x) { lhEl_(x).classList.toggle("hidden", x !== id); }); }
 
@@ -75,6 +77,7 @@ function lhLogout() {
   LH_ID_TOKEN = null; try { localStorage.removeItem("db_session"); } catch (e) { /* private mode */ }
   if (typeof google !== "undefined" && google.accounts) google.accounts.id.disableAutoSelect();
   if (typeof lhKosongkan_ === "function") lhKosongkan_();
+  if (typeof ilKosongkan_ === "function") ilKosongkan_();
   lhTampilLogin_("");
 }
 function lhMulai() { if (typeof rjdJagaHalaman === "function") rjdJagaHalaman(LH_ID_TOKEN, LH_API_URL, lhMulaiIsi_); else lhMulaiIsi_(); }
@@ -170,7 +173,7 @@ function belumLapor(t) {
 const barisR = b => `<button type="button" class="lh-r" data-lh="rinci" data-v="${b.id}"><b>${e(b.pr)}</b><i>${A(b.out)} pcs</i><small>${e([nPO(b.po), [b.w, b.sz].filter(Boolean).join(" ")].filter(Boolean).join(", "))}</small><small>${jam(b)}</small></button>`;
 const blIsi = (b, t) => `<div class="lh-bel">${b.map(o => `<div><span>${e(o.n)} <span class="lh-lun">${e(o.l)}</span></span><span class="lh-lun">terakhir ${hr(o.akhir)}</span></div>`).join("")}<p>Melapor dalam 7 hari sebelumnya, tetapi tidak ada catatan untuk ${hr(t)}. Bisa juga karena tidak masuk.${t === S.akhir ? " Banyak yang mengisi keesokan harinya, dan itu baru tampil sesudah disalin nanti malam." : ""}</p></div>`;
 /** Hari terdekat ke arah n yang ada laporannya atau hari kerja: Minggu dan libur tanpa laporan dilompati. "" = tidak ada lagi. */
-function hariTetangga(t, n) { for (let x = geser(t, n), i = 0; x <= S.akhir && i < 40; x = geser(x, n), i++) if (!HARI_[x] || HARI_[x].length || !LIBUR[x]) return x; return ""; }
+function hariTetangga(t, n) { for (let x = geser(t, n), i = 0; x <= S.hariIni && i < 40; x = geser(x, n), i++) if (x > S.akhir ? (HARI_[x] || []).length : !HARI_[x] || HARI_[x].length || !LIBUR[x]) return x; return ""; }
 function tabHari() {
   const T = S.tgl, L = lebar(), bisa = lengkap(T, T), semua = bisa ? HARI_[T] : [], r = semua.filter(b => !S.lok || b.l === S.lok), b = bisa ? belumLapor(T) || [] : [], org = kel(r.filter(x => !x.rekon), x => x.n), lk = kel(r, x => x.l).sort((x, y) => setara(x[0], y[0])).map(([l, rl]) => [l, rl, kel(rl, x => x.n).sort((x, y) => setara(x[0], y[0]))]);
   if (L && !r.some(x => x.n === S.buka)) S.buka = lk.length ? lk[0][2][0][0] : "";
@@ -178,7 +181,7 @@ function tabHari() {
   const rn = r.filter(x => x.n === S.buka), kanan = L && rn.length ? `<div class="lh-kartu" id="lh-orang"><div class="lh-kj"><h2>${e(S.buka)}</h2><span>${e(rn[0].l)}, ${A(jml(rn))} pcs${new Set(rn.map(x => x.pr)).size > 1 ? " dari semua proses" : ""}</span></div>${tabelKecil(rn, [KOL.pr, KOL.po, KOL.w, KOL.out, KOL.ol, KOL.jam])}${keTabel({ q: S.buka, pas: { n: S.buka }, rg: T })}</div>` : "";
   const isi = !bisa ? S.galat ? gagal(S.galat, "ulang") : tunggu(`Memuat laporan ${hr(T)}`) : rows || kosong(LIBUR[T] ? "Hari libur, tidak ada laporan" : "Belum ada laporan", S.lok ? "Coba lokasi atau tanggal lain." : "Coba tanggal lain.");
   return `<div class="lh-alat"><div class="lh-tgl"><button type="button" data-lh="geser" data-v="-1" aria-label="Hari sebelumnya">${ik("kiri")}</button><button type="button" data-lh="pop" data-v="tgl" aria-haspopup="true">${L ? hrp(T) : hr(T)}</button><button type="button" data-lh="geser" data-v="1" aria-label="Hari berikutnya" ${hariTetangga(T, 1) ? "" : "disabled"}>${ik("kanan")}</button></div>${pil("lok", S.lok || "Lokasi", S.lok)}</div>
-  <div class="lh-dk"><div class="lh-kiri">${b.length ? `<div class="lh-kartu" id="lh-belum"><button type="button" class="lh-r" data-lh="bl" aria-expanded="${!!S.bl}"><b class="lh-kun">${b.length} orang belum lapor</b><i></i>${ik("bawah")}</button>${S.bl ? blIsi(b, T) : ""}</div>` : ""}<div class="lh-kartu" id="lh-melapor">${bisa ? `<div class="lh-kj"><h2>${org.length} orang melapor</h2><span>${r.length} catatan</span></div>` : ""}${isi}${KURANG[T] ? ketKurang : ""}</div></div>${kanan}</div>`;
+  <div class="lh-dk"><div class="lh-kiri">${b.length ? `<div class="lh-kartu" id="lh-belum"><button type="button" class="lh-r" data-lh="bl" aria-expanded="${!!S.bl}"><b class="lh-kun">${b.length} orang belum lapor</b><i></i>${ik("bawah")}</button>${S.bl ? blIsi(b, T) : ""}</div>` : ""}<div class="lh-kartu" id="lh-melapor">${bisa ? `<div class="lh-kj"><h2>${org.length} orang melapor</h2><span>${r.length} catatan</span></div>` : ""}${isi}${bisa && r.length && T > S.akhir ? '<div class="lh-ket">Baru yang mengisi lewat SIMPRO. Lokasi lain menyusul sesudah salinan malam.</div>' : ""}${KURANG[T] ? ketKurang : ""}</div></div>${kanan}</div>`;
 }
 const ketKurang = '<div class="lh-ket lh-kun">Arsipnya terlalu panjang untuk dibaca sampai habis, jadi sebagian laporan di tanggal ini mungkin tidak tampil.</div>';
 
@@ -263,7 +266,7 @@ const kabar = () => !S.hariIni ? "" : (S.isi ? `Isian sampai ${hr(S.isi.slice(0,
 function lhGambar() {
   const app = lhEl_("lh-app"); if (!app) return; const gs = $(".lh-gsr"), gx = gs ? gs.scrollLeft : 0;
   // kerangka yang tetap: kotak carinya tidak pernah digambar ulang selama diketik, jadi papan ketik HP tidak menutup
-  if (!lhEl_("lh-isi")) app.innerHTML = '<div class="lh-jdl"><h1>Laporan Harian</h1><p id="lh-kabar"></p></div><div id="lh-tabs"></div><div class="lh-alat" id="lh-alat"><div id="lh-cari-t"></div><div id="lh-pil"></div></div><div id="lh-isi" class="lh-isi"></div>';
+  if (!lhEl_("lh-isi")) app.innerHTML = '<div class="lh-jdl"><h1>Laporan Harian</h1><p id="lh-kabar"></p><div class="il-staf"><button type="button" class="il-pil" data-il="bukaStaf">Isi laporan</button><button type="button" class="il-pil" data-il="bukaPin">PIN operator</button></div></div><div id="lh-tabs"></div><div class="lh-alat" id="lh-alat"><div id="lh-cari-t"></div><div id="lh-pil"></div></div><div id="lh-isi" class="lh-isi"></div>';
   // yang belum ada diminta dulu, baru digambar: tulisannya langsung "Memuat". Per hari butuh seminggu sebelumnya (belum lapor); sekali minta tiga minggu, supaya mundur sehari-sehari tidak menunggu tiap kali
   if (S.hariIni && !S.galat) { if (S.tab === "hari" && !lengkap(geser(S.tgl, -7), S.tgl)) butuh(geser(S.tgl, -20), S.tgl); else if (S.tab === "tabel") butuh(...rentang()); }
   if (S.hariIni && S.tab === "order" && !S.order && !S.orderMuat && !S.orderGalat) muatOrder();
@@ -317,12 +320,13 @@ let lb = lebar(); addEventListener("resize", () => { tepi(); if (lebar() !== lb)
 /* dibuka lagi sesudah berjam-jam (mis. besok paginya): isinya dimuat ulang, karena salinan malamnya sudah masuk */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hariIni && LH_ID_TOKEN && !S.muat && !S.md && Date.now() - S.waktu > 36e5) muatAwal(); });
 
+window.lhSegarkan_ = () => muatAwal();   // kembali dari layar isi laporan
 window.lhBuka_ = () => { if (!S.hariIni) muatAwal(); else lhGambar(); };
 /** Keluar: data orang sebelumnya tidak boleh tertinggal di layar maupun di ingatan halaman, dan jawaban yang masih di jalan tidak dipakai. */
 window.lhKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; HARI_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; terurut = { k: "", r: [] }; Object.keys(BARIS).forEach(k => delete BARIS[k]); document.body.style.overflow = ""; terkunci = false; const w = lhEl_("lh-lapis"); w.innerHTML = w.__lh = ""; lhEl_("lh-app").innerHTML = ""; };
 })();
 
 (function () {
-  const mulai = function () { lhPasangKerangka_(); LH_ID_TOKEN = lhBacaSesi_(); if (LH_ID_TOKEN) lhMulai(); else lhTampilLogin_(""); };
+  const mulai = function () { lhPasangKerangka_(); LH_ID_TOKEN = lhBacaSesi_(); if (typeof ilOperator_ === "function" && ilOperator_()) ilMulai_(); else if (LH_ID_TOKEN) lhMulai(); else lhTampilLogin_(""); };
   if (typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(mulai); else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mulai); else mulai();
 })();
