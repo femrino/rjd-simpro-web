@@ -27,6 +27,7 @@
 .nk-app .nk-cips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; } .nk-app .nk-cips::-webkit-scrollbar { display: none; } .nk-app .nk-cips .dm-cip { flex: none; background: #fff; } .nk-app .nk-cips .dm-cip[aria-pressed=true] { border-color: var(--navy); background: var(--navy); color: #fff; }
 
 /* ---------- kartu ---------- */
+.nk-app .nk-hapus { gap: 6px; }
 .nk-app .nk-atas { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .nk-app .nk-atas a { color: var(--navy); text-decoration: none; }
 .nk-app .nk-po { border: 1px solid var(--garis); border-radius: 11px; overflow: hidden; } .nk-app .nk-pj { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .nk-app .nk-po .nk-pj { padding: 8px 12px; background: #F6F3EC; font-size: 13.5px; line-height: 19px; font-weight: 600; font-variant-numeric: tabular-nums; } .nk-app .nk-pj b { font-weight: 600; overflow-wrap: anywhere; } .nk-app .nk-po .nk-pj span { flex: none; }
