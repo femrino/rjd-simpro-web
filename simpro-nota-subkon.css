@@ -50,3 +50,6 @@
 .nk-app .nk-kb { display: grid; align-items: center; min-height: 40px; } .nk-app .nk-kb > p { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; line-height: 19px; color: #4B5463; }
 .nk-app .nk-kb > p span { overflow-wrap: anywhere; } .nk-app .nk-kb > p b { font-weight: 600; color: var(--navy); white-space: nowrap; } .nk-app .nk-kb > p button { flex: none; } .nk-app .nk-kb .nk-kiri { align-self: center; margin: 0; }
 .nk-app .nk-kbisi { display: grid; gap: 10px; padding: 10px 12px 12px; border: 1px solid var(--garis); border-radius: 11px; background: #FBFAF6; } .nk-app .nk-kbisi .nk-pj { font-size: 13.5px; line-height: 19px; } .nk-app #nk-serah:empty { display: none; }
+
+/* 24 Des 2026: DP yang uangnya mungkin sudah ada di Buku Kas. Baris jumlah: tema Blogger menebalkan dt, dan angkanya menyusut kalau labelnya turun baris */
+.nk-app .nk-pakai { display: grid; gap: 7px; } .nk-app .nk-pakai .mn-plh { min-width: 0; } .nk-app .nk-pakai .dm-peran { width: 100%; min-width: 0; text-align: left; } .nk-app .nk-pakai .dm-peran small { overflow-wrap: anywhere; } .nk-app .nk-tot dt { font-weight: inherit; min-width: 0; } .nk-app .nk-tot dd { flex: none; }
