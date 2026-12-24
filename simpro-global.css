@@ -1682,7 +1682,7 @@ body[data-bagian~="lintas"] .rjd-bagian-lain { display: none; }
 /* v405 (3 Nov 2026): tautan Cutting per roll DISISIPKAN simpro-global.js (rjdSusunMenu_) ke menu template; ia berarea
    produksi (RJD_AREA_HALAMAN), jadi ikut disembunyikan selama peran belum diketahui -- pola yang sama dengan daftar
    body:not([data-peran]) di <b:skin> template. Tanpa ini peran finance sempat melihatnya sekejap sebelum penyaring berjalan. */
-body:not([data-peran]) .rjd-menu-panel a:is([href='/p/cutting.html'], [href='/p/mesin.html'], [href='/p/master.html'], [href='/p/subkon.html']) { display: none !important; }
+body:not([data-peran]) .rjd-menu-panel a:is([href='/p/cutting.html'], [href='/p/mesin.html'], [href='/p/laporan-harian.html'], [href='/p/master.html'], [href='/p/subkon.html']) { display: none !important; }
 
 /* ============================================================
  * SUSUNAN MENU HAMBURGER (16 Des 2026) -- disusun rjdSusunMenu_ (simpro-global.js) dari markup template.
@@ -1690,17 +1690,17 @@ body:not([data-peran]) .rjd-menu-panel a:is([href='/p/cutting.html'], [href='/p/
  * Tiap selektor berawalan .rjd-menu-panel.rjd-menu-susun: <b:skin> template menggayakan ".rjd-menu-panel a:hover" (0,2,1) dan memuatnya
  * sebelum atau sesudah berkas ini tergantung halamannya, jadi yang setara dengannya tidak cukup.
  *
- * Tinggi baris mengikuti layar supaya menu owner (17 baris: "Lainnya" berdua-dua) muat tanpa digulir: 256 px = kepala, kaki, dan empat nama
- * kelompok. Di HP tidak pernah di bawah 31 px (38 sampai halaman Mesin, 35 sampai Data Master, 33 sampai Nota Subkon, 21 Des 2026); di laptop bertetikus boleh 24 px. Akun yang halamannya paling banyak sepuluh mendapat baris sampai 50 px.
+ * Tinggi baris mengikuti layar supaya menu owner (18 baris: "Lainnya" berdua-dua) muat tanpa digulir: 256 px = kepala, kaki, dan empat nama
+ * kelompok. Di HP tidak pernah di bawah 29 px (38 sampai halaman Mesin, 35 sampai Data Master, 33 sampai Nota Subkon, 31 sampai Laporan Harian, 25 Des 2026); di laptop bertetikus boleh 23 px. Akun yang halamannya paling banyak sepuluh mendapat baris sampai 50 px.
  * ============================================================ */
 .rjd-menu-panel.rjd-menu-susun {
-  --baris: clamp(31px, calc((100vh - 256px) / 17), 46px);
+  --baris: clamp(29px, calc((100vh - 256px) / 18), 46px);
   box-sizing: border-box; width: min(360px, 88vw); height: 100vh; padding: 0; gap: 0; overflow: hidden; background: var(--cream); color: var(--navy);
   font: 400 14px/20px 'Inter', 'Public Sans', sans-serif; letter-spacing: normal; text-align: left; text-transform: none; animation-duration: .22s;
 }
-@supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun { --baris: clamp(31px, calc((100dvh - 256px) / 17), 46px); height: 100dvh; } }
+@supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun { --baris: clamp(29px, calc((100dvh - 256px) / 18), 46px); height: 100dvh; } }
 @media (min-width: 720px) and (pointer: fine) {
-  .rjd-menu-panel.rjd-menu-susun { --baris: clamp(24px, calc((100vh - 256px) / 17), 46px); }
+  .rjd-menu-panel.rjd-menu-susun { --baris: clamp(23px, calc((100vh - 256px) / 18), 46px); }
 }
 .rjd-menu-panel.rjd-menu-susun.rjd-menu-sedikit { --baris: clamp(38px, calc((100vh - 240px) / 10), 50px); }   /* 10 halaman tetap muat di laptop pendek */
 .rjd-menu-panel.rjd-menu-susun svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

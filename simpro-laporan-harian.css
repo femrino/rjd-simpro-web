@@ -1,0 +1,180 @@
+/* ============================================================
+   SIMPRO -- simpro-laporan-harian.css (25 Des 2026)
+   Gaya halaman Laporan Harian (simpro-laporan-harian.js). Semua kelas berawalan lh- dan dikurung .lh-app, jadi tidak menyentuh kepala halaman dan menu.
+   .lh-app dipakai dua kali: #lh-app (layar) dan #lh-lapis (kartu dan pilihan melayang).
+   Diturunkan dari pratinjau yang disetujui (pratinjau/laporan-harian/kerja/gaya.css); sesudah dirilis, sunting langsung di sini.
+   ============================================================ */
+/* <b:skin> template menyembunyikan hamburger sampai tombol Keluar halaman itu terlihat, dan daftar id-nya ditulis tangan (pola #mn-nav-logout) */
+#lh-nav-logout:not(.hidden) ~ details.rjd-menu { display: block; }
+.lh-wrap { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 16px 16px 72px; }
+.lh-kotak-login { max-width: 420px; margin: 40px auto; padding: 28px 24px; border: 1px solid var(--line, #E5E0D6); border-radius: 16px; background: #fff; text-align: center; }
+.lh-kotak-login h2 { margin: 0 0 8px; font-size: 20px; }
+.lh-kotak-login p { margin: 0 0 18px; font-size: 13.5px; color: var(--ink-soft, #6B7280); }
+.lh-kotak-login .lh-login-galat { color: #A32D20; }
+#lh-google-btn { display: flex; justify-content: center; }
+.lh-app { --navy: #172134; --lunak: #5A6270; --garis: #E5E0D6; --tipis: #EFEAE0; --krim: #F9F7F2; --krim2: #F0EBE0; --bata: #BD4335; --merah: #A32D20; --kuning: #7A4B06; --biru: #F2F5FA; color: var(--navy); font: 14px/20px Inter, system-ui, sans-serif; text-align: left; }
+#lh-app, #lh-isi { display: flex; flex-direction: column; gap: 12px; }
+#lh-app.hidden, .lh-app [hidden] { display: none !important; }
+#lh-cari-t, #lh-pil { display: contents; }
+:where(.lh-app), :where(.lh-app) * { box-sizing: border-box; min-width: 0; }
+:where(.lh-app) button, :where(.lh-app) input { font: inherit; color: inherit; }
+:where(.lh-app) button { cursor: pointer; text-align: left; }
+:where(.lh-app) h1, :where(.lh-app) h2, :where(.lh-app) p { margin: 0; }
+:where(.lh-app) svg { display: block; flex: none; }
+:where(.lh-app) :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.lh-app :is(.lh-tbs, .lh-tgl, .lh-r, th button, tr) :focus-visible, .lh-app :is(.lh-tbs button, .lh-tgl button, button.lh-r, th button, tr[data-lh], .lh-lagi):focus-visible { outline-offset: -2px; }   /* kartunya memotong yang di luar */
+.lh-app .lh-cari input::placeholder { color: #6C727D; opacity: 1; }
+.lh-app .lh-cari input { -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+.lh-app .lh-cari input::-webkit-search-cancel-button { display: none; }
+.lh-app .lh-red { color: var(--merah) !important; font-weight: 600; }
+.lh-app .lh-kun { color: var(--kuning) !important; font-weight: 600; }
+.lh-app .lh-lun { color: var(--lunak); font-weight: 400; }
+.lh-app .lh-jdl h1 { font: 800 22px/28px Archivo, sans-serif; letter-spacing: -.015em; }
+.lh-app .lh-jdl p { font-size: 13px; line-height: 19px; color: var(--lunak); }
+.lh-app .lh-jdl .lh-tt { padding: 0 4px; color: var(--navy); }
+.lh-app .lh-jdl .lh-red { display: block; }
+.lh-app .lh-kartu { background: #fff; border: 1px solid var(--garis); border-radius: 14px; box-shadow: 0 2px 8px rgba(15, 22, 35, .05); overflow: hidden; }
+.lh-app .lh-tbs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--garis); border-radius: 12px; background: #fff; overflow: hidden; }
+.lh-app .lh-tbs button { position: relative; min-height: 42px; padding: 0 8px; border: 0; border-left: 1px solid var(--garis); background: none; font-size: 13.5px; font-weight: 600; text-align: center; color: var(--lunak); }
+.lh-app .lh-tbs button:first-child { border-left: 0; }
+.lh-app .lh-tbs [aria-selected=true] { background: var(--navy); color: #fff; box-shadow: inset 0 -3px 0 var(--bata); }
+.lh-app .lh-alat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lh-app .lh-pil { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; max-width: 100%; padding: 0 13px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lh-app .lh-pil span { overflow: hidden; text-overflow: ellipsis; }
+.lh-app .lh-pil.lh-on { border-color: var(--navy); background: var(--biru); }
+.lh-app .lh-tgl { display: flex; flex: 1 1 190px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; overflow: hidden; }
+.lh-app .lh-tgl button { display: grid; place-items: center; min-height: 38px; border: 0; background: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.lh-app .lh-tgl button:first-child, .lh-app .lh-tgl button:last-child { width: 42px; }
+.lh-app .lh-tgl button:nth-child(2) { flex: 1; border: solid var(--garis); border-width: 0 1px; }
+.lh-app .lh-tgl button:disabled { opacity: .3; cursor: default; }
+.lh-app .lh-cari { position: relative; flex: 1 1 100%; }
+.lh-app .lh-cari svg { position: absolute; left: 14px; top: 12px; color: var(--lunak); }
+.lh-app .lh-cari input { width: 100%; height: 40px; padding: 0 14px 0 38px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; font-size: 16px; }
+.lh-app .lh-cari input:focus { outline: none; border-color: var(--navy); }
+.lh-app .lh-kj { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1px 12px; padding: 13px 14px 9px; }
+.lh-app .lh-kj h2 { font: 800 16.5px/22px Archivo, sans-serif; }
+.lh-app .lh-kj span { flex: none; font-size: 13px; color: var(--lunak); }
+.lh-app .lh-g { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; background: var(--krim); border-top: 1px solid var(--garis); font-size: 13px; line-height: 18px; color: var(--lunak); }
+.lh-app .lh-g b { color: var(--navy); }
+.lh-app .lh-g span { flex: none; white-space: nowrap; }
+.lh-app .lh-kartu > .lh-g:first-child { border-top: 0; }
+.lh-app .lh-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; column-gap: 10px; align-items: baseline; width: 100%; padding: 9px 14px; border: 0; border-top: 1px solid var(--tipis); background: none; }
+.lh-app .lh-g + .lh-r { border-top-color: var(--garis); }
+.lh-app .lh-kartu > .lh-r:first-child { border-top: 0; }
+.lh-app .lh-r > svg { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: #7A8499; transition: transform .15s; }
+.lh-app .lh-r[aria-expanded=true] { background: var(--biru); }
+.lh-app .lh-r[aria-expanded=true] > svg { transform: rotate(180deg); }
+.lh-app .lh-r b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.lh-app .lh-r i { font-style: normal; text-align: right; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lh-app .lh-r small { font-size: 13px; line-height: 18px; color: var(--lunak); overflow-wrap: anywhere; }
+.lh-app #lh-melapor > .lh-r small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* daftar ordernya bisa panjang; lengkapnya ada di rinciannya */
+.lh-app .lh-r small + small { text-align: right; }
+.lh-app .lh-r:not(:has(> svg)) { grid-template-columns: minmax(0, 1fr) auto; }
+.lh-app .lh-r > span:empty { display: none; }
+.lh-app .lh-r > small.lh-red, .lh-app .lh-r > small.lh-kun { grid-column: 1 / -1; text-align: left; white-space: normal; }
+.lh-app .lh-r.lh-pilih { background: var(--biru); box-shadow: inset 3px 0 0 var(--bata); }
+.lh-app .lh-dlm { background: #FBFCFE; border-top: 1px solid var(--garis); }
+.lh-app .lh-dlm .lh-r { padding-left: 24px; }
+.lh-app .lh-dlm .lh-r:first-child { border-top: 0; }
+.lh-app .lh-dlm .lh-r b { font-size: 14px; font-weight: 500; }
+.lh-app .lh-bel { padding: 0 14px 12px; display: grid; gap: 6px; font-size: 13.5px; }
+.lh-app .lh-bel div { display: flex; justify-content: space-between; gap: 12px; }
+.lh-app .lh-bel p { font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .lh-btg { grid-column: 1 / 3; height: 5px; margin: 5px 0 1px; border-radius: 9px; background: var(--krim2); overflow: hidden; }
+.lh-app .lh-btg u { display: block; height: 100%; border-radius: 9px; background: #6F7F9C; }
+.lh-app .lh-btg u.lh-m { background: var(--bata); }
+.lh-app .lh-lagi { display: block; width: 100%; padding: 11px 14px 13px; border: 0; border-top: 1px solid var(--tipis); background: none; font-size: 13px; font-weight: 600; text-align: center; }
+.lh-app .lh-bal { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 0; border: 0; background: none; font-size: 13px; font-weight: 600; }
+.lh-app .lh-ksg { padding: 24px 18px; text-align: center; color: var(--lunak); }
+.lh-app .lh-ksg b { display: block; color: var(--navy); }
+.lh-app .lh-ksg .lh-btn { display: block; margin: 12px auto 0; }
+.lh-app .lh-btn { min-height: 38px; padding: 0 16px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; color: var(--navy); }
+.lh-app .lh-muat i { display: block; position: relative; width: 150px; height: 4px; margin: 12px auto 4px; border-radius: 9px; background: var(--krim2); overflow: hidden; }
+.lh-app .lh-muat i::after { content: ""; position: absolute; inset: 0 60% 0 0; border-radius: 9px; background: #6F7F9C; animation: lh-muat-jalan 1.1s ease-in-out infinite alternate; }
+@keyframes lh-muat-jalan { to { transform: translateX(150%); } }
+.lh-app .lh-pop { position: fixed; z-index: 90; width: max-content; min-width: 190px; max-width: calc(100vw - 24px); max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px; border: 1px solid var(--garis); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(15, 22, 35, .2); }
+.lh-app .lh-pop::-webkit-scrollbar { display: none; }
+.lh-app .lh-lain { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 5px; padding: 4px 6px 8px 10px; border-bottom: 1px solid var(--tipis); font-size: 13.5px; }
+.lh-app .lh-lain input { height: 36px; padding: 0 8px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; font-size: 16px; }
+.lh-app .lh-pop button { display: flex; justify-content: space-between; gap: 18px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font-size: 13.5px; }
+.lh-app .lh-pop [aria-pressed=true] { background: var(--biru); font-weight: 600; }
+.lh-app .lh-ov { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px 12px; background: rgba(15, 22, 35, .5); }
+/* margin dan padding ditulis: tema Blogger memberi tiap <section> ruang kosong di atas dan bawah */
+.lh-app .lh-md { display: flex; flex-direction: column; margin: 0; padding: 0; width: min(480px, 100%); max-height: min(720px, 100%); border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(15, 22, 35, .35); overflow: hidden; }
+.lh-app .lh-md header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 8px 12px 16px; border-bottom: 1px solid var(--garis); }
+.lh-app .lh-md h2 { font: 800 18px/24px Archivo, sans-serif; }
+.lh-app .lh-md header p { font-size: 13px; color: var(--lunak); }
+.lh-app .lh-md header button { display: grid; place-items: center; width: 40px; height: 40px; margin: -6px 0; border: 0; background: none; color: var(--lunak); font-size: 20px; }
+.lh-app .lh-bd { overflow-y: auto; scrollbar-width: none; }
+.lh-app .lh-bd::-webkit-scrollbar { display: none; }
+.lh-app .lh-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 16px 18px; }
+.lh-app .lh-dl dt { font-weight: 400; font-size: 12.5px; line-height: 17px; color: #555E6C; }
+.lh-app .lh-dl dd { margin: 1px 0 0; font-size: 14px; }
+.lh-app .lh-dl .lh-lbr { grid-column: 1 / -1; }
+.lh-app .lh-ket { padding: 10px 14px 13px; border-top: 1px solid var(--garis); font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* tabel kecil (rincian satu orang): lebarnya ikut isinya, jadi jam dan nama tidak terpotong di layar 1000 px */
+.lh-app table:not(.lh-tb) { table-layout: auto; }
+.lh-app table:not(.lh-tb) th { white-space: nowrap; }
+.lh-app table:not(.lh-tb) td:not(.lh-k) { white-space: normal; overflow-wrap: anywhere; }
+.lh-app th { padding: 9px 10px; background: var(--krim2); border-bottom: 1px solid var(--garis); font-size: 12.5px; font-weight: 600; text-align: left; color: var(--lunak); }
+.lh-app td { padding: 8px 10px; border-top: 1px solid var(--tipis); font-size: 13.5px; line-height: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh-app th:first-child, .lh-app td:first-child { padding-left: 16px; }
+.lh-app th.lh-k, .lh-app td.lh-k { text-align: right; font-variant-numeric: tabular-nums; }
+.lh-app tbody tr[data-lh] { cursor: pointer; }
+.lh-app tr.lh-gt td { background: var(--krim); border-top: 1px solid var(--garis); color: var(--lunak); }
+.lh-app tr.lh-gt b { color: var(--navy); }
+.lh-app td.lh-lbg { white-space: normal; }
+.lh-app .lh-tb .lh-gt span { white-space: normal; }
+.lh-app .lh-tt { padding: 6px 2px; border: 0; background: none; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #A9B0BC; }
+.lh-app .lh-tt:disabled { opacity: .6; cursor: default; text-decoration: none; }
+.lh-app .lh-kj.lh-kt { flex-wrap: nowrap; align-items: center; }
+.lh-app .lh-kt span { display: block; }
+.lh-app .lh-kt .lh-pil span { color: var(--navy); }
+.lh-app .lh-kt .lh-pil { flex: none; min-height: 34px; }
+.lh-app .lh-gsr { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; border-top: 1px solid var(--garis); }
+.lh-app .lh-gsr::-webkit-scrollbar { display: none; }
+.lh-app .lh-gsr.lh-ada { -webkit-mask-image: linear-gradient(to left, transparent, #000 34px); mask-image: linear-gradient(to left, transparent, #000 34px); }
+.lh-app .lh-tb .lh-gt i { font-style: normal; white-space: nowrap; }
+.lh-app .lh-tb { border-collapse: separate; border-spacing: 0; }
+.lh-app .lh-tb th { padding: 0; border-top: 0; }
+.lh-app .lh-tb th button { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; background: none; font-size: 12.5px; font-weight: 600; }
+.lh-app .lh-tb th.lh-k button { justify-content: flex-end; }
+.lh-app .lh-tb th svg { width: 13px; height: 13px; }
+.lh-app .lh-tb th[aria-sort=ascending] svg { transform: rotate(180deg); }
+.lh-app .lh-tb th:not([aria-sort=none]) { color: var(--navy); }
+.lh-app .lh-tb tbody tr:first-child td { border-top: 0; }
+.lh-app .lh-tb tr.lh-gt td { padding-left: 0; padding-right: 0; overflow: visible; }
+.lh-app .lh-tb .lh-gt span { display: inline-block; position: sticky; left: 0; padding: 0 16px; }
+@media (max-width: 999px) {
+  .lh-app .lh-tb .lh-gt span { width: calc(100vw - 34px); padding: 0 14px; }
+  .lh-app .lh-tb th:first-child, .lh-app .lh-tb tr:not(.lh-gt) td:first-child { position: sticky; left: 0; z-index: 1; padding-left: 0; border-right: 1px solid var(--garis); }
+  .lh-app .lh-tb tr:not(.lh-gt) td:first-child { padding-left: 14px; background: #fff; }
+  .lh-app .lh-tb th:first-child button { padding-left: 14px; }
+  .lh-app .lh-tb td { font-size: 13.5px; }
+}
+@media (hover: hover) {
+  .lh-app .lh-pil:hover, .lh-app .lh-tgl button:not(:disabled):hover { background: #EEF1F6; }
+  .lh-app button.lh-r:hover, .lh-app tbody tr[data-lh]:hover td, .lh-app .lh-pop button:hover { background: #F8F6F1; }
+}
+@media (min-width: 1000px) {
+  .lh-app .lh-tb td, .lh-app .lh-tb th button { font-size: 13px; }
+  .lh-app .lh-tb td { padding: 8px; }
+  .lh-app .lh-tb th button { padding: 0 8px; }
+  .lh-app .lh-tb td:first-child, .lh-app .lh-tb th:first-child button { padding-left: 16px; }
+  .lh-wrap { padding: 20px 24px 72px; }
+  .lh-app .lh-tbs { width: 480px; }
+  .lh-app .lh-tgl { flex: 0 0 300px; }
+  .lh-app .lh-cari { flex: 1 1 260px; max-width: 460px; }
+  .lh-app .lh-cari input { height: 38px; font-size: 13.5px; }
+  .lh-app .lh-cari svg { top: 11px; }
+  .lh-app .lh-lain input { font-size: 13.5px; }
+  .lh-app .lh-dk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 16px; align-items: start; }
+  .lh-app .lh-kiri { display: grid; gap: 12px; }
+}
+@media (max-width: 999px) {
+  .lh-app .lh-kiri { display: grid; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lh-app *, .lh-app *::after { transition: none !important; animation: none !important; }
+}
