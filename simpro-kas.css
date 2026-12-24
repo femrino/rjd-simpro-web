@@ -1069,6 +1069,13 @@ tr.ks-r-buka .ks-aksi-buka { background: #E3E9F3; color: var(--navy, #172134); }
 .ks-aksi-isi { display: none; }
 #ks-buku .ks-aksi-isi > button { min-height: 34px; margin: 0; padding: 0 14px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--navy, #172134); white-space: nowrap; }
 #ks-buku .ks-aksi-isi > .ks-btn-bahaya { color: #8f2c22; }
+/* Hapus baris, pemilik saja: ikon di ujung tindakannya, atau sendirian di pojok rincian baris yang dibatalkan dan pembaliknya. */
+.ks-btn-hapus { display: grid; place-items: center; color: #8f2c22; cursor: pointer; }
+.ks-btn-hapus > svg { width: 17px; height: 17px; }
+#ks-buku .ks-aksi-isi > .ks-btn-hapus { flex: none; width: 40px; padding: 0; color: #8f2c22; }
+.ks-td-aksi > .ks-btn-hapus { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.ks-td-aksi > .ks-btn-hapus:focus-visible { outline: 2px solid var(--navy, #172134); }
+@media (hover: hover) { .ks-td-aksi > .ks-btn-hapus:hover { background: #E3E9F3; } }
 @media (hover: hover) { #ks-buku .ks-aksi-isi > button:hover { background: #EEF1F6; border-color: var(--navy, #172134); } }
 
 /* ---------- panel Ubah catatan ---------- */
@@ -1140,7 +1147,7 @@ tr.ks-r-buka .ks-aksi-buka { background: #E3E9F3; color: var(--navy, #172134); }
     #ks-buku .ks-bk-tabel tr.ks-r > .ks-td-akun { justify-self: end; text-align: right; }
     #ks-buku .ks-bk-tabel tr.ks-r > .ks-td-ref { margin-top: 9px; padding-right: 40px; }
     #ks-buku .ks-bk-tabel tr.ks-r-rinci > .ks-td-aksi { display: contents; }
-    #ks-buku .ks-aksi-buka { grid-area: detail; justify-self: end; width: 40px; height: 40px; margin: 0 -11px -8px 0; }   /* di pojok kanan atas rinciannya; titiknya lurus dengan tepi angka di atasnya */
+    #ks-buku :is(.ks-aksi-buka, .ks-td-aksi > .ks-btn-hapus) { grid-area: detail; justify-self: end; width: 40px; height: 40px; margin: 0 -11px -8px 0; }   /* di pojok kanan atas rinciannya; titiknya lurus dengan tepi angka di atasnya */
     #ks-buku tr.ks-r-buka .ks-aksi-isi { grid-area: buka; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     #ks-buku .ks-aksi-isi > button { min-height: 36px; }
     #ks-buku tr.ks-r-hari:not(:first-child) { border-top: 1px solid #D3CCBC; }

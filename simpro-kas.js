@@ -2012,6 +2012,7 @@ function ksKomboPasang_(sel, opsiKombo) {
 const KS_IKON_KLIP = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
 const KS_IKON_TITIK = '<svg class="ks-i-titik" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>';
 const KS_IKON_TUTUP = '<svg class="ks-i-silang" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+const KS_IKON_SAMPAH = '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4.3h10.8"/><path d="M6.4 4.3V3.1a1 1 0 0 1 1-1h1.2a1 1 0 0 1 1 1v1.2"/><path d="M4.1 4.3l.6 8.3a1.3 1.3 0 0 0 1.3 1.2h4a1.3 1.3 0 0 0 1.3-1.2l.6-8.3"/><path d="M6.7 6.9v4.6M9.3 6.9v4.6"/></svg>';
 const KS_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 function ksHariNama_(iso) { const p = String(iso || "").split("-"); return KS_HARI[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] || ""; }
 
@@ -2059,6 +2060,8 @@ function ksRenderBuku_() {
       rinci("Nomor", id, " ks-rd-layar") +
       (t.bukti ? rinci("Bukti", '<a class="ks-bukti-link" href="' + ksEsc_(t.bukti) + '" target="_blank" rel="noopener" aria-label="Lihat foto bukti ' + id + '" data-foto="' + id + '">' + KS_IKON_KLIP + 'Foto</a>') : "");
     const tanda = batal ? (pengganti ? "dikoreksi" : "dibatalkan") : pembalik ? "pembalik" : "";
+    // Hanya pemilik (Femri 24 Des 2026). Baris biasa: di balik titik tiga, sesudah Batalkan. Yang dibatalkan dan pembaliknya tidak punya tindakan lain, jadi ikonnya langsung menempati pojok titik tiga.
+    const hapus = KS_DATA.bisaHapus && t.sumber === "kas" ? '<button class="ks-btn-hapus" data-id="' + id + '" onclick="ksHapus(this)" type="button" aria-label="Hapus baris ' + id + '" title="Hapus baris">' + KS_IKON_SAMPAH + '</button>' : "";
     return '<tr class="ks-r' + (hariBaru ? " ks-r-hari" : "") + (batal ? " ks-r-batal" : "") + (pembalik ? " ks-r-pembalik" : "") + (dibaca ? " ks-r-rinci" : "") + '" data-id="' + id + '">' +
       '<td class="ks-td-tgl"><b>' + ksEsc_(ksTgl(t.tanggal)) + '</b> <span data-pendek="' + hari.slice(0, 3) + '">' + hari + '</span></td>' +
       '<td class="ks-td-kat"><button class="ks-rinci-buka" type="button" onclick="ksRinciBuka(this)" aria-expanded="' + dibaca + '">' + ksEsc_(t.kategori || t.arah) + '</button></td>' +
@@ -2073,7 +2076,7 @@ function ksRenderBuku_() {
       '<td class="ks-td-aksi">' + (bisa ? '<button class="ks-aksi-buka" type="button" onclick="ksAksiBuka(this)" aria-expanded="false" aria-label="Tindakan untuk ' + id + '">' + KS_IKON_TITIK + KS_IKON_TUTUP + '</button>' +
         '<span class="ks-aksi-isi"><button class="ks-btn-ubah" data-id="' + id + '" onclick="ksUbahCatatan(this)" type="button" title="Ubah keterangan, pihak, ref, atau foto">Ubah catatan</button>' +
         (KS_DATA.bisaFinance ? '<button class="ks-btn-koreksi" data-id="' + id + '" onclick="ksKoreksi(this)" type="button">Koreksi</button>' +
-          '<button class="ks-btn-kecil ks-btn-bahaya" data-id="' + id + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : "") + '</span>' : "") + '</td></tr>';
+          '<button class="ks-btn-kecil ks-btn-bahaya" data-id="' + id + '" onclick="ksBatalkan(this)" type="button">Batalkan</button>' : "") + hapus + '</span>' : hapus) + '</td></tr>';
   }).join("");
   const bersih = masuk - keluar, rp = function (n, t) { return (n ? t : "") + ksRp(Math.abs(n)); };
   // Layar yang lencana Terbuka / Ditutup-nya tidak muat di kartu tab membaca statusnya di sini (.ks-info-status, CSS yang memilih salah satu).
@@ -2207,6 +2210,29 @@ function ksBatalkan(btn) {
         // @K17 WK-4 (v362): lihat ksUbahCatatanSimpan. Dulu klik ulang ditolak server ("sudah
         // dibatalkan") sementara tabel masih menampilkan barisnya aktif.
         if (e instanceof TypeError) { ksMuat(KS_BULAN, { sesudahTulis: true }); return "Jawaban server tidak sampai. Daftar dimuat ulang -- periksa apakah " + id + " sudah dibatalkan sebelum mengulang."; }
+        btn.disabled = false; return e.message;
+      });
+    } });
+}
+
+/**
+ * Menghapus baris: pemilik saja, dan server memeriksanya sendiri (hapusKas_). Yang dibatalkan atau dikoreksi hilang berdua dengan pembaliknya, jadi
+ * saldonya tidak bergerak; baris biasa mengubah saldo, dan kartunya menyebut rekening mana yang naik atau turun. Bulan arsip punya bukunya sendiri,
+ * saldonya tidak tampil di kartu saldo, jadi tidak disebut.
+ */
+function ksHapus(btn) {
+  const id = btn.getAttribute("data-id"), semua = (KS_DATA && KS_DATA.transaksi) || [], t = semua.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+  const berdua = !!(t.membatalkan || t.dibatalkanOleh), pengganti = semua.filter(function (x) { return x.koreksiDari && x.koreksiDari === (t.membatalkan || id); })[0];
+  const akun = function (k) { return ksEsc_(ksNamaAkun(k)); }, rp = " Rp " + ksRp(t.jumlah), es = typeof KS_ES === "object" && KS_ES[KS_BULAN] && !KS_ES[KS_BULAN].basi ? KS_ES[KS_BULAN].d.tanda || {} : {};
+  const saldo = t.tanggal < KS_DATA.tanggalMulai ? "" : "Saldo " + akun(t.akun) + (t.arah === "Transfer" ? " naik" + rp + ", saldo " + akun(t.akunTujuan) + " turun" : t.arah === "Keluar" ? " naik" : " turun") + rp + ". ";
+  const ket = berdua ? (pengganti ? "Baris lama dan pembaliknya dihapus sekaligus. Penggantinya, " + ksEsc_(pengganti.id) + ", tetap ada. " : "Baris yang dibatalkan dan pembaliknya dihapus sekaligus. ") + "Saldo tidak berubah."
+    : "Hilang dari Buku Kas dan laporan. " + saldo + (es[id] === 1 ? "Baris ini ada di e-statement bank." : "");
+  rjdKartu_({ id: "ks-hapus-kartu", judul: berdua ? "Hapus dua baris" : "Hapus baris", siapa: ksSiapa_(t.arah + rp, [t.kategori, ksPoTgl_(t.tanggal), id]), ket: ket.trim(), isian: [], bahaya: true, tombol: "Hapus",
+    diLuar: function (teks) { window.alert(teks); },
+    kirim: function () {
+      btn.disabled = true;
+      return ksKirim_("hapusKas", { id: id }).then(function () { ksMuat(KS_BULAN, { sesudahTulis: true }); return true; }, function (e) {
+        if (e instanceof TypeError) { ksMuat(KS_BULAN, { sesudahTulis: true }); return "Jawaban server tidak sampai. Daftarnya dimuat ulang: kalau barisnya masih ada, hapus lagi."; }
         btn.disabled = false; return e.message;
       });
     } });
