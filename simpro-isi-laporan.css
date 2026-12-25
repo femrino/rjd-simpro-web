@@ -59,6 +59,27 @@
 .il-app .il-salin .il-dua:not(:disabled) { color: var(--navy); }
 .il-app .il-salin .il-red { font-weight: 600; color: var(--merah); }
 
+/* setoran subkon */
+.sk-atas { display: flex; flex-direction: column; gap: 12px; }
+.sk-kisi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.sk-r { display: flex; align-items: center; border-top: 1px solid var(--tipis); }
+.il-app .sk-r .il-r { flex: 1; border-top: 0; }
+.il-app .sk-r .il-r.il-ct small { grid-column: 1 / -1; text-align: left; }
+.il-app .sk-r .il-r small.il-kun { color: var(--kuning); }
+.il-app .sk-a { flex: none; width: 100px; margin-right: 12px; padding: 0 8px; }
+.sk-p { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px; border-top: 1px solid var(--tipis); font-size: 14.5px; cursor: pointer; }
+.sk-p span { overflow-wrap: anywhere; }
+.sk-p input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #172134; }
+.il-app .il-dt span small { font-weight: 400; }
+.il-app .sk-ket { font-size: 13px; color: var(--lunak); }
+@media (min-width: 900px) {
+  #il-app.il-lebar { max-width: 960px; }
+  .il-lebar .sk-tab { width: 420px; }
+  .il-lebar .sk-atas { flex-direction: row; align-items: center; justify-content: space-between; }
+  .il-lebar .sk-atas .il-utm { width: auto; }
+  .il-lebar .sk-kisi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* masuk */
 .il-app .il-masuk { padding: 20px 4px 12px; }
 .il-app .il-masuk > h1, .il-app .il-masuk > p { padding: 0 16px; }
