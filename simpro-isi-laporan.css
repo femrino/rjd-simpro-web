@@ -58,6 +58,13 @@
 .il-app .il-salin { display: grid; gap: 10px; padding: 14px; font-size: 13.5px; color: var(--lunak); }
 .il-app .il-salin .il-dua:not(:disabled) { color: var(--navy); }
 .il-app .il-salin .il-red { font-weight: 600; color: var(--merah); }
+.il-app .il-salin .il-plh { color: var(--navy); font-size: 14px; }
+/* daftar yang belum tersalin: hanya dibaca, jadi barisnya tidak menyala waktu ditunjuk */
+.il-app .il-gk { display: flex; justify-content: space-between; gap: 12px; }
+.il-app .il-gk span:first-child { overflow-wrap: anywhere; }
+.il-app .il-gk span + span { flex: none; font-variant-numeric: tabular-nums; }
+.il-app .il-r.il-ct.il-tg small { grid-column: 1 / -1; text-align: left; }
+.il-app .il-r.il-tg:hover { background: none; }
 
 /* setoran subkon */
 .sk-atas { display: flex; flex-direction: column; gap: 12px; }
