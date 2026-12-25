@@ -178,3 +178,79 @@
 @media (prefers-reduced-motion: reduce) {
   .lh-app *, .lh-app *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- tab Kehadiran (25 Des 2026; dari pratinjau/laporan-harian/kerja/hadir.css yang disetujui). Awalan lhk-; tanda tiap hari k-m, k-b, k-t, k-x, k-l, k-o ---------- */
+.lh-app .lhk-sg { display: flex; flex: 1 1 190px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; overflow: hidden; }
+.lh-app .lhk-sg button { flex: 1; min-height: 38px; padding: 0 16px; border: 0; background: none; font-size: 13.5px; font-weight: 600; text-align: center; color: var(--lunak); }
+.lh-app .lhk-sg button + button { border-left: 1px solid var(--garis); }
+.lh-app .lhk-sg [aria-pressed=true] { background: var(--biru); color: var(--navy); }
+.lh-app .lhk-sg button:focus-visible, .lh-app .lhk-tb tr:focus-visible { outline-offset: -2px; }
+.lh-app .lhk-tgl { flex-basis: 100%; }
+.lh-app .lhk-org { display: grid; gap: 7px; padding: 2px 14px 12px; }
+.lh-app .lhk-org button { display: flex; justify-content: space-between; gap: 12px; padding: 0; border: 0; background: none; font-size: 13.5px; }
+.lh-app .lhk-org button > span:last-child { flex: none; text-align: right; }
+.lh-app .lhk-org p { font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app #lh-perlu > .lh-ket { border-top: 0; padding: 11px 14px; }
+.lh-app .lhk-strip { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
+.lh-app .lhk-strip u { flex: 1; height: 2px; border-radius: 1.5px; background: #CFC8B8; text-decoration: none; }
+.lh-app .lhk-strip .k-m, .lh-app .lhk-leg .k-m { height: 18px; background: #6F7F9C; }
+.lh-app .lhk-strip .k-b, .lh-app .lhk-leg .k-b { height: 12px; background: #D7A13B; }
+.lh-app .lhk-strip .k-x, .lh-app .lhk-leg .k-x { height: 6px; background: var(--bata); }
+.lh-app .lhk-strip .k-t, .lh-app .lhk-leg .k-t { height: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px #6F7F9C; }
+.lh-app .lhk-strip .k-o, .lh-app .lhk-leg .k-o { height: 18px; background: #E4E7EE; }
+.lh-app .lhk-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 14px 11px; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .lhk-leg span { display: inline-flex; align-items: flex-end; gap: 6px; }
+.lh-app .lhk-leg u { width: 7px; height: 2px; margin-bottom: 2px; border-radius: 1.5px; background: #CFC8B8; text-decoration: none; }
+.lh-app .lhk-leg .k-m, .lh-app .lhk-leg .k-t, .lh-app .lhk-leg .k-o { height: 14px; }
+.lh-app .lhk-leg .k-b { height: 9px; }
+.lh-app .lhk-leg .k-x { height: 5px; }
+.lh-app .lh-r > .lhk-strip { grid-column: 1 / -1; margin: 6px 0 4px; }
+.lh-app .lh-r.lhk-rk { grid-template-columns: minmax(0, 1fr) auto; }
+.lh-app .lh-r.lhk-rk > .lhk-ket { grid-column: 1 / -1; text-align: left; }
+.lh-app .lhk-henti { color: var(--kuning); }
+.lh-app .lhk-w { position: relative; height: 12px; border-radius: 9px; overflow: hidden; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(20% - 1px), #D9D2C3 calc(20% - 1px), #D9D2C3 20%) var(--krim2); }
+.lh-app .lhk-w u { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 9px; background: #6F7F9C; text-decoration: none; }
+.lh-app .lhk-w u.lhk-o { background: linear-gradient(90deg, #6F7F9C 30%, transparent); }
+.lh-app .lhk-jam { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lh-app .lhk-jam span { width: 0; display: flex; justify-content: center; }
+.lh-app .lhk-jam span:first-child { justify-content: flex-start; }
+.lh-app .lhk-jam span:last-child { justify-content: flex-end; }
+.lh-app .lhk-tb td { overflow: visible; }
+.lh-app table.lhk-tb:not(.lh-tb) td { white-space: nowrap; }
+.lh-app .lhk-tb td b { font-weight: 600; }
+.lh-app .lhk-tb td small { display: block; font-size: 12px; line-height: 16px; color: var(--lunak); }
+.lh-app .lhk-tb th button { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lh-app .lhk-tb th[aria-sort]:not([aria-sort=none]) button { color: var(--navy); }
+.lh-app .lhk-tb th svg { width: 13px; height: 13px; }
+.lh-app .lhk-tb th[aria-sort=ascending] svg { transform: rotate(180deg); }
+.lh-app .lhk-tb td:last-child, .lh-app .lhk-tb th:last-child { padding-right: 16px; }
+.lh-app .lhk-dl { padding-bottom: 4px; }
+.lh-app .lhk-kal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding: 12px 12px 6px; font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; text-align: center; }
+.lh-app .lhk-kal > b { color: var(--lunak); font-weight: 600; padding-bottom: 3px; }
+.lh-app .lhk-kal div { min-height: 54px; padding: 4px 0; border-radius: 7px; color: #5F6673; }
+.lh-app .lhk-kal div b { display: block; color: var(--navy); }
+.lh-app .lhk-kal .k-m { background: #E9EDF4; color: var(--navy); }
+.lh-app .lhk-kal .k-b { background: #FAEBCB; color: #5E3A04; }
+.lh-app .lhk-kal .k-x { background: #F9E3DF; color: var(--merah); }
+.lh-app .lhk-kal .k-t { box-shadow: inset 0 0 0 1.5px #6F7F9C; color: var(--navy); }
+.lh-app .lhk-kal .k-o { box-shadow: inset 0 0 0 1px var(--garis); }
+.lh-app .lh-bd .lhk-leg { padding: 2px 16px 12px; }
+.lh-app .lhk-g { margin-bottom: 8px; border-bottom: 1px solid var(--garis); }
+.lh-app .lhk-cek { display: grid; gap: 6px; padding: 4px 16px 14px; font-size: 13.5px; }
+.lh-app .lhk-cek div { display: flex; justify-content: space-between; gap: 12px; }
+.lh-app .lhk-cek span:last-child { text-align: right; }
+@media (max-width: 999px) { .lh-app .lh-dk { display: grid; gap: 12px; } }
+@media (max-width: 1239px) {
+  .lh-app .lhk-lt { display: none; }
+  .lh-app .lhk-tb td, .lh-app .lhk-tb th { padding-left: 7px; padding-right: 7px; }
+}
+@media (max-width: 360px) {
+  .lh-app .lhk-kal { padding: 12px 8px 6px; gap: 2px; letter-spacing: -.03em; }
+  .lh-app .lh-tbs button { font-size: 12.5px; padding: 0 4px; }
+}
+@media (min-width: 1000px) {
+  .lh-app .lh-tbs { width: 560px; }
+  .lh-app .lhk-sg { flex: 0 0 200px; }
+  .lh-app .lhk-tgl { flex: 0 0 300px; }
+  .lh-app .lhk-strip { gap: 3px; }
+}

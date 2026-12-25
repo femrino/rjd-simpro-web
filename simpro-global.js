@@ -6826,6 +6826,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-mesin", "/p/mesin.html", "Mesin", "mesin jahit, inventaris mesin, daftar mesin, mesin rusak, lapor rusak, lokasi mesin, pindah mesin, cek fisik, foto mesin, jenis mesin, servis, obras, overdeck, bartack", []],
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
   ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, daily report, dailyreport, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order, tabel laporan", []],
+  ["laporan-kehadiran", "/p/laporan-harian.html", "Laporan Harian \u203A Kehadiran", "absensi, absen, presensi, siapa masuk, tidak masuk, bolos, terlambat, jam masuk, jam pulang, lupa absen, kehadiran karyawan, rekap absen", [["f", "lhBukaTab", "hadir"]]],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
@@ -6997,6 +6998,7 @@ var RJD_CARI_SIAP = {
   "/p/laporan-omset.html":    function () { return rjdCariTampak_("#lo-isi"); },
   "/p/jadwal.html":           function () { return !!document.querySelector("#jd-app .jd-tabs, #jm-sumbu"); },
   "/p/kalkulator-harga.html": function () { return !!document.getElementById("pj-wadah"); },
+  "/p/laporan-harian.html":   function () { return typeof lhBukaTab === "function" && rjdCariTampak_("#lh-app .lh-tbs"); },
   "/p/sop.html":              function () { var e = document.getElementById("sop-isi"); return !!e && e.children.length > 0; }
 };
 /**
@@ -7008,6 +7010,7 @@ var RJD_CARI_KINI = {
   "/p/kas.html":           function () { return ["ksPilihTab", KS_TAB]; },
   "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
   "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
+  "/p/laporan-harian.html": function () { return ["lhBukaTab", lhTabKini_()]; },
   "/p/dashboard.html":     function () { return ["dbGoToTab", dbTabAktif_()]; },
   "/p/invoice.html":       function () { return ["ivSwitchTab", document.querySelector(".iv-tab.active").dataset.tab]; },
   "/p/pengiriman.html":    function () { return ["krSwitchTab", document.querySelector(".kr-tab.active").dataset.tab]; },

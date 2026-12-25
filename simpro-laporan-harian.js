@@ -3,15 +3,16 @@
  * Butuh gs >= @549 (laporan-harian.js: getLaporanHarian, getLaporanPerOrder). Mengisi lewat AppSheet (tampil sesudah salinan malamnya), atau lewat
  * simpro-isi-laporan.js untuk lokasi yang sudah pindah ke SIMPRO (tampil seketika).
  *
- * Tiga tab: Per hari (siapa melapor apa, siapa belum), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
- * adanya, seperti daftar di AppSheet). Dua tab pertama punya tombol "Lihat di tabel" yang membuka tab ketiga dengan saringannya sudah terisi.
+ * Empat tab: Per hari (siapa melapor apa, siapa belum), Kehadiran (absensi AppSheet disandingkan dengan laporannya, butuh gs dengan kehadiran.js), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
+ * adanya, seperti daftar di AppSheet). Tiga tab pertama punya tombol "Lihat di tabel" yang membuka tab Tabel dengan saringannya sudah terisi.
  *
  * BARISNYA DISIMPAN PER TANGGAL (HARI_). Yang diminta ke server hanya tanggal yang belum pernah dimuat, jadi pindah hari dan pindah tab tidak menunggu lagi.
  * Tanggal yang sudah dimuat tetapi kosong juga dicatat: "tidak ada laporan" dan "belum dimuat" dua hal yang berbeda, dan yang kedua tidak pernah ditampilkan
  * sebagai yang pertama.
  *
  * "Belum lapor" = melapor dalam 7 hari sebelumnya, tapi tidak di hari itu; hanya orang yang aktif di SD Master Operator (siswa PKL tidak), dan tidak dihitung
- * di hari libur. Kalau masternya kosong, daftarnya tidak ditampilkan: lebih baik diam daripada menuduh.
+ * di hari libur. Kalau masternya kosong, daftarnya tidak ditampilkan: lebih baik diam daripada menuduh. Sejak ada absensinya, daftar itu dipecah jadi "masuk, belum
+ * lapor" dan "tidak masuk" (belumHari); yang lama tinggal cadangan kalau absensinya gagal dimuat.
  *
  * Kerangkanya disusun berkas ini seperti simpro-mesin.js, karena template tidak punya cabang untuk rute ini. Semua kelas berawalan lh- dan dikurung .lh-app.
  */
@@ -111,8 +112,8 @@ const jam = b => b.m === null ? "" : ("0" + Math.floor((b.m % 1440 + 1440) % 144
 const kapan = b => { const j = jam(b), h = b.m === null ? 0 : Math.floor(b.m / 1440); return h ? `${j}, ${tg(geser(b.t, h))}` : j; };
 
 /* ---------- keadaan ---------- */
-/* tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
-const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0 });
+/* hv, ht, hp, hu + ha = tampilan, hari, periode, dan urutan di tab Kehadiran; hb = daftar yang sedang dibuka; hm = permintaan absensi yang berjalan; hg = sebab gagalnya. tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
+const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0, hv: "hari", ht: "", hp: "", hu: "n", ha: 1, hb: "", hm: 0, hg: "" });
 let S = AWAL(), HARI_ = {}, AKTIF = {}, LIBUR = {}, KURANG = {}, jejak = false, terkunci = false;   // HARI_[tanggal] = barisnya ([] = sudah dimuat, kosong); KURANG = tanggal yang tidak terbaca semua
 const BARIS = {}; let nomor = 0, versi = 0, terurut = { k: "", r: [] };   // versi naik tiap datanya berubah; terurut = isi rentang yang sudah diurutkan
 const nPO = id => { const i = String(id).indexOf("/"); return !id ? "Tanpa order" : i === -1 ? id : id.slice(i + 1) || id; }, sama = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -137,9 +138,9 @@ function butuh(dari, sampai) {
 const lengkap = (a, b) => deret(a, b > S.hariIni ? S.hariIni : b).every(t => HARI_[t]);
 /** Pertama kali dan tombol Perbarui: semuanya dari awal, pilihan orangnya (tab, saringan, tanggal) dipertahankan. */
 function muatAwal() {
-  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = ""; S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
+  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = S.hg = ""; S.hm = 0; HJ_ = {}; S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
   lhKirim_("getLaporanHarian", {}).then(d => {
-    if (sesi !== S.sesi) return; HARI_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; Object.keys(BARIS).forEach(k => delete BARIS[k]); S.akhir = S.isi = ""; S.master = true; S.waktu = Date.now(); if (S.md && S.md[0] === "baris") S.md = null; S.buka = ""; lhTerima(d);
+    if (sesi !== S.sesi) return; HARI_ = {}; HD_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; Object.keys(BARIS).forEach(k => delete BARIS[k]); S.akhir = S.isi = ""; S.master = true; S.waktu = Date.now(); if (S.md && S.md[0] !== "proses") S.md = null; S.buka = ""; lhTerima(d);
     if (!S.tgl) S.tgl = S.akhir || S.hariIni; if (!S.rg) S.rg = S.akhir || "14";
   }, g => { if (sesi === S.sesi) S[S.hariIni ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat--; lhGambar(); });
 }
@@ -175,15 +176,97 @@ const blIsi = (b, t) => `<div class="lh-bel">${b.map(o => `<div><span>${e(o.n)} 
 /** Hari terdekat ke arah n yang ada laporannya atau hari kerja: Minggu dan libur tanpa laporan dilompati. "" = tidak ada lagi. */
 function hariTetangga(t, n) { for (let x = geser(t, n), i = 0; x <= S.hariIni && i < 40; x = geser(x, n), i++) if (x > S.akhir ? (HARI_[x] || []).length : !HARI_[x] || HARI_[x].length || !LIBUR[x]) return x; return ""; }
 function tabHari() {
-  const T = S.tgl, L = lebar(), bisa = lengkap(T, T), semua = bisa ? HARI_[T] : [], r = semua.filter(b => !S.lok || b.l === S.lok), b = bisa ? belumLapor(T) || [] : [], org = kel(r.filter(x => !x.rekon), x => x.n), lk = kel(r, x => x.l).sort((x, y) => setara(x[0], y[0])).map(([l, rl]) => [l, rl, kel(rl, x => x.n).sort((x, y) => setara(x[0], y[0]))]);
+  const T = S.tgl, L = lebar(), bisa = lengkap(T, T), semua = bisa ? HARI_[T] : [], r = semua.filter(b => !S.lok || b.l === S.lok), org = kel(r.filter(x => !x.rekon), x => x.n), lk = kel(r, x => x.l).sort((x, y) => setara(x[0], y[0])).map(([l, rl]) => [l, rl, kel(rl, x => x.n).sort((x, y) => setara(x[0], y[0]))]);
   if (L && !r.some(x => x.n === S.buka)) S.buka = lk.length ? lk[0][2][0][0] : "";
   const rows = lk.map(([l, rl, orang]) => `<div class="lh-g"><b>${e(l || "Tanpa lokasi")}</b><span>${orang.length} orang, ${rl.length} catatan</span></div>` + orang.map(([n, rn]) => { const on = S.buka === n; return `<button type="button" class="lh-r${L && on ? " lh-pilih" : ""}" data-lh="orang" data-v="${e(n)}" ${L ? `aria-pressed="${on}"` : `aria-expanded="${on}"`}><b>${e(n)}</b><i>${A(jml(rn))} pcs</i>${L ? "" : ik("bawah")}<small>${e([...new Set(rn.map(x => nPO(x.po)))].join(", "))}</small><small>${rn.length} catatan</small></button>${!L && on ? `<div class="lh-dlm">${rn.map(barisR).join("")}${keTabel({ q: n, pas: { n: n }, rg: T })}</div>` : ""}`; }).join("")).join("");
   const rn = r.filter(x => x.n === S.buka), kanan = L && rn.length ? `<div class="lh-kartu" id="lh-orang"><div class="lh-kj"><h2>${e(S.buka)}</h2><span>${e(rn[0].l)}, ${A(jml(rn))} pcs${new Set(rn.map(x => x.pr)).size > 1 ? " dari semua proses" : ""}</span></div>${tabelKecil(rn, [KOL.pr, KOL.po, KOL.w, KOL.out, KOL.ol, KOL.jam])}${keTabel({ q: S.buka, pas: { n: S.buka }, rg: T })}</div>` : "";
   const isi = !bisa ? S.galat ? gagal(S.galat, "ulang") : tunggu(`Memuat laporan ${hr(T)}`) : rows || kosong(LIBUR[T] ? "Hari libur, tidak ada laporan" : "Belum ada laporan", S.lok ? "Coba lokasi atau tanggal lain." : "Coba tanggal lain.");
   return `<div class="lh-alat"><div class="lh-tgl"><button type="button" data-lh="geser" data-v="-1" aria-label="Hari sebelumnya">${ik("kiri")}</button><button type="button" data-lh="pop" data-v="tgl" aria-haspopup="true">${L ? hrp(T) : hr(T)}</button><button type="button" data-lh="geser" data-v="1" aria-label="Hari berikutnya" ${hariTetangga(T, 1) ? "" : "disabled"}>${ik("kanan")}</button></div>${pil("lok", S.lok || "Lokasi", S.lok)}</div>
-  <div class="lh-dk"><div class="lh-kiri">${b.length ? `<div class="lh-kartu" id="lh-belum"><button type="button" class="lh-r" data-lh="bl" aria-expanded="${!!S.bl}"><b class="lh-kun">${b.length} orang belum lapor</b><i></i>${ik("bawah")}</button>${S.bl ? blIsi(b, T) : ""}</div>` : ""}<div class="lh-kartu" id="lh-melapor">${bisa ? `<div class="lh-kj"><h2>${org.length} orang melapor</h2><span>${r.length} catatan</span></div>` : ""}${isi}${bisa && r.length && T > S.akhir ? '<div class="lh-ket">Baru yang mengisi lewat SIMPRO. Lokasi lain menyusul sesudah salinan malam.</div>' : ""}${KURANG[T] ? ketKurang : ""}</div></div>${kanan}</div>`;
+  <div class="lh-dk"><div class="lh-kiri">${belumHari(T, bisa)}<div class="lh-kartu" id="lh-melapor">${bisa ? `<div class="lh-kj"><h2>${org.length} orang melapor</h2><span>${r.length} catatan</span></div>` : ""}${isi}${bisa && r.length && T > S.akhir ? '<div class="lh-ket">Baru yang mengisi lewat SIMPRO. Lokasi lain menyusul sesudah salinan malam.</div>' : ""}${KURANG[T] ? ketKurang : ""}</div></div>${kanan}</div>`;
 }
 const ketKurang = '<div class="lh-ket lh-kun">Arsipnya terlalu panjang untuk dibaca sampai habis, jadi sebagian laporan di tanggal ini mungkin tidak tampil.</div>';
+
+/* ---------- tab Kehadiran: absensi AppSheet disandingkan dengan laporan hariannya ---------- */
+/* HD_[periode] = jawaban getKehadiran (kehadiran.js), sekali minta satu periode gaji; dipakai Harian, Rekap, kartu satu orang, dan kartu "belum lapor" di tab Per hari. Tiap orang tiap hari satu
+   huruf: m masuk, M masuk di hari libur, b masuk belum lapor, t melapor tidak absen, x tidak masuk, l libur, - tidak dinilai, ? dan q absennya belum lengkap tersalin. Yang menilai server; di sini
+   hanya dihitung dan digambar. d.telat hanya dikirim ke yang boleh melihat keterlambatan. */
+const PERI = /^P\d{4}-\d\d$/, perDari = t => new Date(Date.UTC(+t.slice(0, 4), t.slice(5, 7) - (+t.slice(8) > 25 ? 0 : 1), 1)).toISOString().slice(0, 7), jendela = p => [geser(p + "-01", -1).slice(0, 7) + "-26", p + "-25"], namaPer = p => jendela(p).map(tg).join(" – ");
+const jm = x => ("0" + Math.floor(x / 60)).slice(-2) + "." + ("0" + x % 60).slice(-2), lama = x => x < 60 ? x + " menit" : Math.floor(x / 60) + " jam" + (x % 60 ? " " + x % 60 + " menit" : "");
+const HNAMA = { m: "masuk", b: "masuk, belum lapor", t: "melapor, tidak absen", x: "tidak masuk", l: "libur", o: "belum lengkap disalin" }, HKLS = { M: "m", "?": "o", q: "o", "-": "l" }, hkls = c => HKLS[c] || c, masuk = c => c === "m" || c === "M" || c === "b";
+let HD_ = {}, HJ_ = {};
+function muatHadir(p) {
+  const k = p || "awal"; if (HJ_[k] || S.hg || (p && HD_[p])) return; const sesi = S.sesi; HJ_[k] = 1; S.hm++;
+  lhKirim_("getKehadiran", p ? { periode: p } : {}).then(d => { if (sesi !== S.sesi) return; const li = {}; d.libur.forEach(i => { li[i] = 1; }); d.li = li; d.orang.forEach(o => { o.am = {}; o.a.forEach(x => { o.am[x[0]] = x; }); o.pm = {}; o.p.forEach(x => { o.pm[x[0]] = x; }); }); HD_[d.periode] = d; }, g => { if (sesi === S.sesi) S.hg = g.message; })
+    .then(() => { if (sesi !== S.sesi) return; delete HJ_[k]; S.hm--; if (S.bl && !S.hb) S.hb = "b"; lhGambar(); });
+}
+/** Hari kerja lengkap terakhir yang ada orangnya; dibuka pertama kali di tiap periode. */
+const hariBuka = d => { const ada = (i, c) => d.orang.some(o => c.includes(o.s[i])); for (const c of ["mb", "mbM"]) for (let i = d.hari.length - 1; i >= 0; i--) if (d.hari[i] <= d.utuh && ada(i, c)) return d.hari[i]; return d.hari[d.hari.length - 1] || ""; };
+const hadirOrang = d => d.orang.filter(o => !S.lok || o.l === S.lok);
+/** Hari sebelum atau sesudahnya yang ada absennya atau hari kerja; "" = tidak ada lagi. Yang jatuh di periode lain dibuka tanpa diperiksa dulu, kecuali Minggu. */
+function hadirTetangga(n) { const d = HD_[S.hp]; if (!d || !S.ht) return ""; for (let t = geser(S.ht, n), i = 0; i < 40 && t <= d.akhir && t >= "2025-04-26"; t = geser(t, n), i++) { const j = d.hari.indexOf(t); if (j === -1 ? hariKe(t) : !d.li[j] || d.orang.some(o => masuk(o.s[j]))) return t; } return ""; }
+const absenAkhir = (d, o, i) => { for (let j = i - 1; j >= 0; j--) if (o.am[j]) return "terakhir " + hr(d.hari[j]); return o.u ? "terakhir " + hr(o.u) : ""; };
+
+/** Daftar yang perlu ditindaklanjuti. hanya = tanda mana yang ditampilkan (tab Per hari memakai b, q, x); tetap = selalu terbuka (kolom kiri di laptop). */
+function hadirPerlu(d, i, hanya, tetap) {
+  const O = hadirOrang(d), k = d.periode + "|", susul = d.hari[i] === d.laporAkhir ? " Banyak yang mengisi keesokan harinya, dan itu baru tampil sesudah disalin nanti malam." : "";
+  const G = [["b", "orang masuk, belum lapor", "lh-kun", o => "masuk " + jm(o.am[i][1]), "Sudah absen, tetapi belum ada laporan hariannya." + susul], ["t", "orang melapor, tidak absen", "lh-kun", o => o.pm[i][1] + " catatan", "Ada laporannya, jadi kemungkinan lupa absen."],
+    ["q", "orang belum lapor", "lh-kun", o => absenAkhir(d, o, i), "Absensi tanggal ini belum selesai disalin, jadi belum ketahuan mereka masuk atau tidak." + susul], ["x", "orang tidak masuk", "", o => absenAkhir(d, o, i), "Biasanya absen, tetapi di tanggal ini tidak ada absen dan tidak ada laporan."]]
+    .map(g => [O.filter(o => o.s[i] === g[0]), ...g]).filter(g => g[0].length && hanya.includes(g[1]));
+  return !G.length ? "" : `<div class="lh-kartu" id="lh-perlu">${G.map(([a, c, j, w, f, ket]) => { const on = tetap || S.hb === c, kpl = `<b class="${w}">${a.length} ${j}</b>`; return (tetap ? `<div class="lh-r">${kpl}</div>` : `<button type="button" class="lh-r" data-lh="hbuka" data-v="${c}" aria-expanded="${on}">${kpl}<i></i>${ik("bawah")}</button>`) + (on ? `<div class="lhk-org" data-c="${c}">${a.map(o => `<button type="button" data-lh="hmd" data-v="${k + d.orang.indexOf(o)}"><span>${e(o.n)} <span class="lh-lun">${e(o.l)}</span></span><span class="lh-lun">${f(o)}</span></button>`).join("")}<p>${ket}</p></div>` : ""); }).join("")}</div>`;
+}
+/** Kartu di atas daftar pelapor tab Per hari. Absensinya gagal dimuat = kembali ke daftar lama (blIsi), yang tidak tahu siapa yang masuk. */
+function belumHari(T, bisa) {
+  const d = HD_[perDari(T)], i = d ? d.hari.indexOf(T) : -1;
+  if (d) return i === -1 || !bisa ? "" : hadirPerlu(d, i, "bqx", false);
+  /* absensinya belum datang (terukur 20 sampai 26 detik) atau gagal dimuat: daftar lama yang tampil, supaya tidak ada yang hilang dari layar selama menunggu */
+  const b = bisa ? belumLapor(T) || [] : [], t = !S.hg && bisa && !LIBUR[T] ? '<div class="lh-ket" role="status">Memuat kehadiran, bisa sampai setengah menit</div>' : "";
+  return b.length || t ? `<div class="lh-kartu" id="lh-belum">${b.length ? `<button type="button" class="lh-r" data-lh="bl" aria-expanded="${!!S.bl}"><b class="lh-kun">${b.length} orang belum lapor</b><i></i>${ik("bawah")}</button>${S.bl ? blIsi(b, T) : ""}` : ""}${t}</div>` : "";
+}
+
+function hadirHarian(d) {
+  const T = S.ht, i = d.hari.indexOf(T), L = lebar(), O = hadirOrang(d), utuh = T <= d.utuh, M = O.filter(o => masuk(o.s[i])), k = d.periode + "|", lk = kel(M, o => o.l).sort((x, y) => !x[0] - !y[0] || setara(x[0], y[0])).map(([l, a]) => [l, a.sort((x, y) => x.am[i][1] - y.am[i][1])]), v = o => k + d.orang.indexOf(o);
+  const lap = o => o.pm[i] ? `${o.pm[i][1]} catatan, ${A(o.pm[i][2])} pcs` : o.s[i] === "b" ? '<span class="lh-kun">belum lapor</span>' : T > d.laporAkhir ? "" : `<span class="lh-lun">${o.v ? "tidak ada laporan" : "tidak mengisi laporan"}</span>`;
+  const tanda = o => { const x = o.am[i], a = x[3] === 1 ? ["hanya " + lama(x[2] - x[1])] : x[3] === 2 ? ["masuk siang"] : x[3] === 3 ? ["jam pulangnya terbalik"] : []; if (x[2] === null && utuh) a.push("belum absen pulang"); return [a.length ? `<span class="lh-kun">${a.join(", ")}</span>` : "", x[4] ? "terlambat " + lama(x[4]) : ""].filter(Boolean).join(", "); };
+  /* garis waktu pukul 06 sampai 21 */
+  const J = x => ((Math.min(Math.max(x, 360), 1260) - 360) / 9).toFixed(1), garis = x => `<div class="lhk-w"><u class="${x[2] === null ? "lhk-o" : ""}" style="left:${J(x[1])}%;width:${x[2] === null ? 9 : Math.max(0, J(x[2]) - J(x[1])).toFixed(1)}%"></u></div>`;
+  const isi = !M.length ? kosong(d.akhir && T > d.akhir ? "Absensinya belum disalin" : d.li[i] ? "Hari libur, tidak ada yang absen" : "Tidak ada yang absen", S.lok ? "Coba lokasi atau tanggal lain." : "Coba tanggal lain.") : !L ? lk.map(([l, a]) => `<div class="lh-g"><b>${e(l || "Tanpa lokasi")}</b><span>${a.length} orang</span></div>` + a.map(o => `<button type="button" class="lh-r" data-lh="hmd" data-v="${v(o)}"><b>${e(o.n)}</b><i>${jm(o.am[i][1])}${o.am[i][2] === null ? "" : "–" + jm(o.am[i][2])}</i><small>${lap(o)}</small><small>${tanda(o)}</small></button>`).join("")).join("")
+    : `<table class="lhk-tb"><thead><tr><th scope="col">Nama</th><th scope="col" class="lh-k">Masuk</th><th scope="col" class="lh-k">Pulang</th><th scope="col" class="lhk-lt" style="width:34%"><div class="lhk-jam">${["06", "09", "12", "15", "18", "21"].map(x => `<span>${x}</span>`).join("")}</div></th><th scope="col">Laporan</th><th scope="col">Catatan</th></tr></thead><tbody>${lk.map(([l, a]) => `<tr class="lh-gt"><td colspan="6"><b>${e(l || "Tanpa lokasi")}</b> ${a.length} orang</td></tr>` + a.map(o => `<tr data-lh="hmd" data-v="${v(o)}" tabindex="0"><td><b>${e(o.n)}</b></td><td class="lh-k">${jm(o.am[i][1])}</td><td class="lh-k">${o.am[i][2] === null ? "" : jm(o.am[i][2])}</td><td class="lhk-lt">${garis(o.am[i])}</td><td>${lap(o)}</td><td>${tanda(o)}</td></tr>`).join("")).join("")}</tbody></table>`;
+  const tutup = d.tutup.filter(x => x[0] === i && (!S.lok || x[1] === S.lok)).map(x => x[1]), dinilai = O.filter(o => "mbtx".includes(o.s[i])).length, kiri = utuh ? hadirPerlu(d, i, "btx", L) : "";
+  const ket = [!utuh && M.length ? `<div class="lh-ket lh-kun">Absensi tanggal ini belum lengkap${T === d.akhir ? `, baru sampai pukul ${jm(d.jam)}` : ""}. Jam pulang dan siapa yang tidak masuk baru ketahuan sesudah salinan berikutnya.</div>` : "", tutup.length ? `<div class="lh-ket">${tutup.map(e).join(" dan ")}: tidak seorang pun absen atau melapor, jadi dianggap libur.</div>` : "",
+    `<div class="lh-ket">${d.telat ? `Terlambat dihitung dari pukul ${jm(d.telat.jam)}, lewat ${d.telat.toleransi} menit baru dianggap terlambat. Absen yang kurang dari 30 menit atau mulai sesudah pukul 12.00 tidak dihitung terlambat, tetapi ditandai untuk dicek. Keterlambatan hanya tampil untuk pemilik dan admin. ` : ""}Lokasi mengikuti tempat orang itu melapor.</div>`].join("");
+  return `<div class="${kiri || !L ? "lh-dk" : ""}">${kiri ? `<div class="lh-kiri">${kiri}</div>` : ""}<div class="lh-kartu" id="lh-masuk"><div class="lh-kj"><h2>${M.length} orang masuk</h2><span>${d.li[i] ? "hari libur" : utuh ? `dari ${dinilai} orang` : "belum lengkap"}</span></div>${isi}${ket}${d.kurang && T < d.kurang ? ketKurang : ""}</div></div>`;
+}
+
+const HURUT = { n: ["Nama"], masuk: ["Masuk"], x: ["Tidak masuk"], b: ["Belum lapor"], t: ["Lupa absen"], pl: ["Lupa absen pulang"], tl: ["Terlambat"] };
+/** Hitungan satu orang satu periode. kerja = hari kerja yang dinilai untuk orang itu (yang baru mulai atau sudah berhenti lebih sedikit). */
+function hadirHitung(d, o) {
+  const r = { o: o, n: o.n, masuk: 0, libur: 0, x: 0, b: 0, t: 0, pl: 0, tl: 0, mt: 0, cek: [] }; for (const c of o.s) { if (c === "m" || c === "b") r.masuk++; if (c === "M") r.libur++; if (c === "x" || c === "b" || c === "t") r[c]++; }
+  o.a.forEach(([i, a, z, tanda, telat]) => { const t = d.hari[i]; if (telat) { r.tl++; r.mt += telat; } if (z === null && t <= d.utuh) { r.pl++; r.cek.push([i, "belum absen pulang"]); } if (tanda === 1 || tanda === 3) r.cek.push([i, `masuk ${jm(a)}, pulang ${jm(z)}`]); if (tanda === 2) r.cek.push([i, "masuk siang, " + jm(a)]); });
+  [...o.s].forEach((c, i) => { if (c === "t") r.cek.push([i, "melapor, tidak absen"]); }); r.cek.sort((x, y) => y[0] - x[0]); r.kerja = r.masuk + r.x + r.t; return r;
+}
+const hadirStrip = (d, o, ket) => `<div class="lhk-strip" role="img" aria-label="${e(ket)}">${[...o.s].map(c => `<u class="k-${hkls(c)}"></u>`).join("")}</div>`, hadirArti = d => `<div class="lhk-leg">${["m", "b", "t", "x", "l", "o"].filter(c => c !== "o" || d.orang.some(o => /[?q]/.test(o.s))).map(c => `<span><u class="k-${c}"></u>${HNAMA[c]}</span>`).join("")}</div>`;
+function hadirRekap(d) {
+  const L = lebar(), uk = d.telat || S.hu !== "tl" ? S.hu : "n", r = hadirOrang(d).map(o => hadirHitung(d, o)).sort((x, y) => (uk === "n" ? setara(x.n, y.n) : x[uk] - y[uk]) * S.ha || setara(x.n, y.n)), n = d.hari.filter((t, i) => t <= d.utuh && !d.li[i]).length, k = d.periode + "|", v = x => k + d.orang.indexOf(x.o), nol = q => q || '<span class="lh-lun">0</span>';
+  if (!r.length) return `<div class="lh-kartu">${kosong("Belum ada absensi di periode ini", S.lok ? "Coba lokasi atau periode lain." : "Coba periode lain.")}</div>`;
+  const kata = x => [x.x && x.x + " tidak masuk", x.b && x.b + " belum lapor", x.t && x.t + " lupa absen", x.pl && x.pl + " lupa absen pulang", x.tl && x.tl + " kali terlambat", x.libur && x.libur + " kali masuk di hari libur"].filter(Boolean).join(", "), henti = x => x.o.z ? `terakhir absen ${tg(x.o.z)}` : "", ringkas = x => `masuk ${x.masuk} dari ${x.kerja} hari kerja${kata(x) ? ", " + kata(x) : ""}`;
+  const kepala = `<div class="lh-kj"><h2>${r.length} orang</h2><span>${n} hari kerja</span></div>${hadirArti(d)}`, kaki = `${d.tutup.length ? `<div class="lh-ket">Satu lokasi yang kosong sama sekali dianggap libur: ${d.tutup.filter(x => !S.lok || x[1] === S.lok).map(x => `${e(x[1])} ${tg(d.hari[x[0]])}`).join(", ") || "tidak ada di lokasi ini"}.</div>` : ""}${d.kurang ? ketKurang.replace("di tanggal ini", "di periode ini") : ""}`;
+  if (!L) return `<div class="lh-kartu" id="lh-rekap">${kepala}${r.map(x => `<button type="button" class="lh-r lhk-rk" data-lh="hmd" data-v="${v(x)}"><b>${e(x.n)}</b><i>${x.masuk} dari ${x.kerja}</i><small>${e(x.o.l)}</small><small class="${x.o.z ? "lhk-henti" : ""}">${henti(x)}</small>${hadirStrip(d, x.o, ringkas(x))}<small class="lhk-ket">${kata(x) || "Lengkap"}</small></button>`).join("")}${kaki}</div>`;
+  const kol = [["n", ""], ["", ""], ["masuk", "lh-k"], ["x", "lh-k"], ["b", "lh-k"], ["t", "lh-k"], ["pl", "lh-k"]].concat(d.telat ? [["tl", "lh-k"]] : []);
+  return `<div class="lh-kartu" id="lh-rekap">${kepala}<table class="lhk-tb"><thead><tr>${kol.map(([c, kl]) => c ? `<th scope="col" class="${kl}" aria-sort="${uk !== c ? "none" : S.ha > 0 ? "ascending" : "descending"}"><button type="button" data-lh="hurut" data-v="${c}">${HURUT[c][0]}${uk === c ? ik("bawah") : ""}</button></th>` : `<th scope="col" style="width:30%">${jendela(d.periode).map(tg).join(" sampai ")}</th>`).join("")}</tr></thead><tbody>${r.map(x => `<tr data-lh="hmd" data-v="${v(x)}" tabindex="0"><td><b>${e(x.n)}</b> <span class="lh-lun">${e(x.o.l)}</span>${x.o.z ? `<small>${henti(x)}</small>` : ""}</td><td>${hadirStrip(d, x.o, ringkas(x))}</td><td class="lh-k">${x.masuk} hari${x.libur ? `<small>+${x.libur} hari libur</small>` : ""}</td><td class="lh-k">${nol(x.x)}</td><td class="lh-k">${nol(x.b)}</td><td class="lh-k">${nol(x.t)}</td><td class="lh-k">${nol(x.pl)}</td>${d.telat ? `<td class="lh-k">${x.tl ? `${x.tl} kali<small>${lama(x.mt)}</small>` : nol(0)}</td>` : ""}</tr>`).join("")}</tbody></table>${kaki}</div>`;
+}
+
+function tabHadir() {
+  const d = HD_[S.hp], L = lebar(), hari = S.hv === "hari", T = S.ht;
+  const alat = `<div class="lh-alat"><div class="lhk-sg" role="group" aria-label="Tampilan">${[["hari", "Harian"], ["rekap", "Rekap"]].map(([k, t]) => `<button type="button" data-lh="hv" data-v="${k}" aria-pressed="${S.hv === k}">${t}</button>`).join("")}</div>${pil("lok", S.lok || "Lokasi", S.lok)}${!S.hp ? "" : !hari ? pil("hp", namaPer(S.hp), 1) + (L ? "" : pil("hu", "Urut: " + HURUT[S.hu][0].toLowerCase(), S.hu !== "n")) : !T ? "" : `<div class="lh-tgl lhk-tgl"><button type="button" data-lh="hgeser" data-v="-1" aria-label="Hari sebelumnya" ${hadirTetangga(-1) ? "" : "disabled"}>${ik("kiri")}</button><button type="button" data-lh="pop" data-v="ht" aria-haspopup="true">${L ? hrp(T) : hr(T)}</button><button type="button" data-lh="hgeser" data-v="1" aria-label="Hari berikutnya" ${hadirTetangga(1) ? "" : "disabled"}>${ik("kanan")}</button></div>`}</div>`;
+  return alat + (!d ? `<div class="lh-kartu">${S.hg ? gagal(S.hg, "ulanghadir") : tunggu("Memuat absensi" + (S.hp ? " " + namaPer(S.hp) : "") + ", bisa sampai setengah menit")}</div>` : !d.orang.length || !T ? `<div class="lh-kartu">${kosong("Belum ada absensi di periode ini", "Coba periode lain lewat Rekap.")}</div>` : hari ? hadirHarian(d) : hadirRekap(d));
+}
+/** Kartu satu orang: [judul, keterangan, isi]. */
+function kartuHadir(v) {
+  const [p, no] = v.split("|"), d = HD_[p], o = d && d.orang[no]; if (!o) return null; const r = hadirHitung(d, o), x = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`, nm = o.r || o.n;
+  const sel = (t, i) => { const c = o.s[i], k = hkls(c), a = o.am[i], y = o.pm[i]; return `<div class="k-${k}" title="${e(hr(t) + ", " + (c === "M" ? "masuk di hari libur" : c === "-" ? "tidak dinilai" : HNAMA[k]) + (y ? `, ${y[1]} catatan` : ""))}"><b>${+t.slice(8)}</b>${a ? `${jm(a[1])}<br>${a[2] === null ? t <= d.utuh ? "?" : "" : jm(a[2])}` : k === "x" ? "tidak masuk" : k === "t" ? "tidak absen" : ""}</div>`; };
+  return [o.n, [o.l, o.d, namaPer(p)].filter(Boolean).join(", "), `<dl class="lh-dl lhk-dl">${x("Masuk", `${r.masuk} dari ${r.kerja} hari kerja`)}${x("Tidak masuk", r.x ? r.x + " hari" : "Tidak pernah")}${o.v ? x("Masuk, belum lapor", r.b ? r.b + " hari" : "Tidak pernah") : ""}${d.telat ? x("Terlambat", r.tl ? `${r.tl} kali, ${lama(r.mt)}` : "Tidak pernah") : ""}${r.libur ? x("Masuk di hari libur", r.libur + " hari") : ""}${o.z ? x("Terakhir absen", hr(o.z)) : ""}</dl><div class="lhk-kal">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map(h => `<b>${h}</b>`).join("")}${(hariKe(d.hari[0]) + 6) % 7 ? `<i style="grid-column:span ${(hariKe(d.hari[0]) + 6) % 7}"></i>` : ""}${d.hari.map(sel).join("")}</div>${hadirArti(d)}${r.cek.length ? `<div class="lh-g lhk-g"><b>Perlu dicek</b><span>${r.cek.length} hari</span></div><div class="lhk-cek">${r.cek.map(([i, t]) => `<div><span>${hr(d.hari[i])}</span><span class="lh-kun">${t}</span></div>`).join("")}</div>` : ""}${o.v ? keTabel({ q: nm, pas: { n: nm }, rg: "P" + p }) : ""}`];
+}
+const kabarHadir = () => { const d = HD_[S.hp]; return d && d.akhir ? `Absensi sampai ${hr(d.akhir)} pukul ${jm(d.jam)}, disalin dari AppSheet sekali sehari` : "Disalin dari AppSheet sekali sehari"; };
 
 /* ---------- tab Per order ---------- */
 const barisPO = (P, L) => `<button type="button" class="lh-r${L && S.od === P.id ? " lh-pilih" : ""}" data-lh="od" data-v="${e(P.id)}"><b>${e(nPO(P.id))}</b><i class="${P.merah ? "lh-red" : ""}">${P.merah ? P.merah + " proses kurang dicatat" : ""}</i><small>${e(P.kl)}</small><small>${P.kirim ? `terkirim ${A(P.kirim)} dari ${A(P.pt)}` : `${P.dasar === "order" ? "pesanan" : "potongan"} ${A(P.pt)}`}</small></button>`;
@@ -215,8 +298,8 @@ const KOLOM_LT = ["t", "n", "l", "d", "po", "st", "pr", "w", "sz", "out", "ol", 
 /* kelompok: nama di tombol, kunci, judul barisnya, kolom yang tidak perlu diulang di dalamnya */
 const KELOMPOK = { "": ["Tanpa kelompok"], n: ["Per orang", b => b.n, k => k, ["n"]], po: ["Per order", b => b.po, nPO, ["po"]], pr: ["Per proses", b => nPO(b.po) + ", " + b.pr, k => k, ["po", "pr"]], l: ["Per lokasi", b => b.l, k => k || "Tanpa lokasi", ["l"]], t: ["Per tanggal", b => b.t, hrp, ["t"]] };
 const beda = (a, b) => typeof a === "number" ? a - b : setara(String(a), String(b));
-const RG = { 7: "7 hari terakhir", 14: "2 minggu terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir" }, namaBulan = v => BLP[v.slice(5) - 1] + " " + v.slice(0, 4), namaRg = () => RG[S.rg] || (BLN.test(S.rg) ? namaBulan(S.rg) : hr(S.rg));
-const rentang = () => RG[S.rg] ? [geser(S.hariIni, 1 - S.rg), S.hariIni] : BLN.test(S.rg) ? [S.rg + "-01", geser(new Date(Date.UTC(+S.rg.slice(0, 4), +S.rg.slice(5), 1)).toISOString().slice(0, 10), -1)] : [S.rg, S.rg];
+const RG = { 7: "7 hari terakhir", 14: "2 minggu terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir" }, namaBulan = v => BLP[v.slice(5) - 1] + " " + v.slice(0, 4), namaRg = () => RG[S.rg] || (BLN.test(S.rg) ? namaBulan(S.rg) : PERI.test(S.rg) ? namaPer(S.rg.slice(1)) : hr(S.rg));
+const rentang = () => RG[S.rg] ? [geser(S.hariIni, 1 - S.rg), S.hariIni] : BLN.test(S.rg) ? [S.rg + "-01", geser(new Date(Date.UTC(+S.rg.slice(0, 4), +S.rg.slice(5), 1)).toISOString().slice(0, 10), -1)] : PERI.test(S.rg) ? jendela(S.rg.slice(1)) : [S.rg, S.rg];
 const dalamRentang = () => { const [a, b] = rentang(); return deret(a, b > S.hariIni ? S.hariIni : b).flatMap(t => HARI_[t] || []); };
 const saring = r => { const k = S.q.toLowerCase().split(/\s+/).filter(Boolean); return r.filter(b => (!S.lok || b.l === S.lok) && (!S.dv || b.d === S.dv) && (!S.po || b.po === S.po) && (!S.pas || Object.keys(S.pas).every(x => sama(x === "nm" ? b.st || b.ar : b[x], S.pas[x]))) && k.every(x => b.cari.includes(x))); };
 /* 3 bulan = belasan ribu catatan: diurutkan sekali, lalu mengetik di kotak cari hanya menyaring (dulu 0,5 detik per huruf di HP) */
@@ -239,7 +322,8 @@ function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.
 /* ---------- kartu melayang ---------- */
 function kartuMd() {
   if (!S.md) return ""; let j, k, isi;
-  if (S.md[0] === "baris") {
+  if (S.md[0] === "hadir") { const x = kartuHadir(S.md[1]); if (!x) return ""; [j, k, isi] = x; }
+  else if (S.md[0] === "baris") {
     const b = BARIS[S.md[1]]; if (!b) return ""; const d = (t, v, l) => v ? `<div${l ? ' class="lh-lbr"' : ""}><dt>${t}</dt><dd>${e(v)}</dd></div>` : ""; j = b.pr || "Tanpa nama proses"; k = b.n + ", " + hrp(b.t);
     isi = `<dl class="lh-dl">${d("Output", A(b.out) + " pcs")}${d("Warna, ukuran", [b.w, b.sz].filter(Boolean).join(", "))}${d("Order", b.po || "Tanpa order", 1)}${d("Brand", b.br)}${d("Artikel", b.ar)}${d("Style", b.st, 1)}${d("Lokasi", b.l)}${d("Divisi", b.d)}${d("Diisi oleh", oleh(b) || b.n + " (sendiri)")}${d("Jam diisi", kapan(b) || "Tidak tercatat")}${d("Catatan", b.cat || "Tidak ada", 1)}</dl>`;
   } else {
@@ -251,18 +335,21 @@ function kartuMd() {
 function pilihan(k) {
   const hari = Object.keys(HARI_).sort().reverse().filter(t => HARI_[t].length || (!LIBUR[t] && t <= S.akhir)), unik = f => [...new Set((S.tab === "hari" ? HARI_[S.tgl] || [] : dalamRentang()).map(f).filter(Boolean))].sort(setara), bulan = [...Array(12)].map((_, i) => new Date(Date.UTC(+S.hariIni.slice(0, 4), S.hariIni.slice(5, 7) - 1 - i, 1)).toISOString().slice(0, 7));
   const pakai = (a, v) => v && !a.includes(v) ? [v].concat(a) : a;   // yang sedang dipilih selalu ada di daftarnya
-  return { tgl: () => hari.slice(0, 31).map(t => [t, hr(t), HARI_[t].length ? HARI_[t].length + " catatan" : "kosong"]), rg: () => Object.keys(RG).map(v => [v, RG[v]]).concat(ISO.test(S.rg) ? [[S.rg, hr(S.rg)]] : [], bulan.map(v => [v, namaBulan(v)])), grp: () => Object.keys(KELOMPOK).map(v => [v, KELOMPOK[v][0]]),
-    lok: () => [["", "Semua lokasi"]].concat(pakai(unik(b => b.l), S.lok).map(v => [v, v])), dv: () => [["", "Semua divisi"]].concat(pakai(unik(b => b.d), S.dv).map(v => [v, v])), po: () => [["", "Semua order"]].concat(pakai(unik(b => b.po), S.po).reverse().map(v => [v, nPO(v), v.includes("/") ? v.split("/")[0] : ""])) }[k]();
+  return { tgl: () => hari.slice(0, 31).map(t => [t, hr(t), HARI_[t].length ? HARI_[t].length + " catatan" : "kosong"]), rg: () => Object.keys(RG).map(v => [v, RG[v]]).concat(ISO.test(S.rg) || PERI.test(S.rg) ? [[S.rg, namaRg()]] : [], bulan.map(v => [v, namaBulan(v)])), grp: () => Object.keys(KELOMPOK).map(v => [v, KELOMPOK[v][0]]),
+    ht: () => { const d = HD_[S.hp]; return d.hari.map((t, i) => [t, hr(t), d.orang.filter(o => masuk(o.s[i])).length, i]).filter(x => x[2] || !d.li[x[3]]).reverse().map(x => [x[0], x[1], x[2] ? x[2] + " masuk" : x[0] > d.akhir ? "belum disalin" : "kosong"]); },
+    hp: () => { const kini = perDari(S.hariIni); return [...Array(12)].map((_, i) => new Date(Date.UTC(+kini.slice(0, 4), kini.slice(5) - 1 - i, 1)).toISOString().slice(0, 7)).filter(p => p >= "2025-05").map(p => [p, namaPer(p), p === kini ? "berjalan" : ""]); },
+    hu: () => Object.keys(HURUT).filter(k => k !== "tl" || (HD_[S.hp] || {}).telat).map(k => [k, HURUT[k][0]]),
+    lok: () => { if (S.tab !== "hadir") return [["", "Semua lokasi"]].concat(pakai(unik(b => b.l), S.lok).map(v => [v, v])); const a = (HD_[S.hp] || { orang: [] }).orang; return [["", "Semua lokasi"]].concat(pakai([...new Set(a.map(o => o.l).filter(Boolean))].sort(setara), S.lok).map(v => [v, v, a.filter(o => o.l === v).length + " orang"])); }, dv: () => [["", "Semua divisi"]].concat(pakai(unik(b => b.d), S.dv).map(v => [v, v])), po: () => [["", "Semua order"]].concat(pakai(unik(b => b.po), S.po).reverse().map(v => [v, nPO(v), v.includes("/") ? v.split("/")[0] : ""])) }[k]();
 }
 function kartuPop() {
-  if (!S.pop) return ""; const k = S.pop.k, tglLain = k === "tgl" || k === "rg";
+  if (!S.pop) return ""; const k = S.pop.k, tglLain = k === "tgl" || k === "rg" || k === "ht";
   return `<div class="lh-pop" style="left:${S.pop.x}px;top:${S.pop.y}px">${tglLain ? `<label class="lh-lain"><span>Tanggal lain</span><input type="date" id="lh-tgl-lain" max="${S.hariIni}" min="2025-01-01" value="${ISO.test(S[k]) ? S[k] : ""}"></label>` : ""}${pilihan(k).map(([v, t, x]) => `<button type="button" data-lh="set" data-v="${e(v)}" aria-pressed="${S[k] === v}"><span>${e(t)}</span>${x ? `<span class="lh-lun">${e(x)}</span>` : ""}</button>`).join("")}</div>`;
 }
 
 /* ---------- menggambar ---------- */
 const pasang = (el, h) => { if (el && el.__lh !== h) { el.innerHTML = h; el.__lh = h; } };
 const kotakCari = () => `<label class="lh-cari">${ik("cari")}<input id="lh-q" type="search" enterkeyhint="search" autocomplete="off" value="${e(S.q)}" placeholder="Cari nama, order, atau proses" aria-label="Cari nama, order, atau proses"></label>`;
-const kabar = () => !S.hariIni ? "" : (S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat ? "disabled" : ""}>${S.muat || S.orderMuat ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
+const kabar = () => !S.hariIni ? "" : (S.tab === "hadir" ? kabarHadir() : S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat || S.hm ? "disabled" : ""}>${S.muat || S.orderMuat || S.hm ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
 function lhGambar() {
   const app = lhEl_("lh-app"); if (!app) return; const gs = $(".lh-gsr"), gx = gs ? gs.scrollLeft : 0;
   // kerangka yang tetap: kotak carinya tidak pernah digambar ulang selama diketik, jadi papan ketik HP tidak menutup
@@ -270,11 +357,16 @@ function lhGambar() {
   // yang belum ada diminta dulu, baru digambar: tulisannya langsung "Memuat". Per hari butuh seminggu sebelumnya (belum lapor); sekali minta tiga minggu, supaya mundur sehari-sehari tidak menunggu tiap kali
   if (S.hariIni && !S.galat) { if (S.tab === "hari" && !lengkap(geser(S.tgl, -7), S.tgl)) butuh(geser(S.tgl, -20), S.tgl); else if (S.tab === "tabel") butuh(...rentang()); }
   if (S.hariIni && S.tab === "order" && !S.order && !S.orderMuat && !S.orderGalat) muatOrder();
+  if (S.hariIni && S.tab === "hari" && lengkap(S.tgl, S.tgl) && !LIBUR[S.tgl]) muatHadir(perDari(S.tgl));
+  if (S.hariIni && S.tab === "hadir") {
+    const ada = Object.values(HD_)[0]; if (!S.hp) ada ? S.hp = ada.awal ? perDari(ada.awal) : ada.periode : muatHadir("");
+    if (S.hp && !HD_[S.hp]) muatHadir(S.hp); else if (S.hp && (!S.ht || perDari(S.ht) !== S.hp)) S.ht = hariBuka(HD_[S.hp]);
+  }
   pasang(lhEl_("lh-kabar"), kabar());
   if (!S.hariIni) { pasang(lhEl_("lh-tabs"), ""); lhEl_("lh-alat").hidden = true; pasang(lhEl_("lh-isi"), `<div class="lh-kartu">${S.galat ? gagal(S.galat, "perbarui") : tunggu("Memuat laporan dua minggu terakhir")}</div>`); pasang(lhEl_("lh-lapis"), ""); return; }
-  pasang(lhEl_("lh-tabs"), `<div class="lh-tbs" role="tablist">${[["hari", "Per hari"], ["order", "Per order"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-lh="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
+  pasang(lhEl_("lh-tabs"), `<div class="lh-tbs" role="tablist">${[["hari", "Per hari"], ["hadir", "Kehadiran"], ["order", "Per order"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-lh="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
   const T = S.tab === "tabel"; lhEl_("lh-alat").hidden = !T; if (T) { if (!lhEl_("lh-q")) lhEl_("lh-cari-t").innerHTML = kotakCari(); const q = lhEl_("lh-q"); if (q.value.trim() !== S.q) q.value = S.q; pasang(lhEl_("lh-pil"), alatTabel()); }
-  pasang(lhEl_("lh-isi"), { hari: tabHari, order: tabOrder, tabel: tabTabel }[S.tab]());
+  pasang(lhEl_("lh-isi"), { hari: tabHari, hadir: tabHadir, order: tabOrder, tabel: tabTabel }[S.tab]());
   const g2 = $(".lh-gsr"); if (g2) { if (g2.scrollLeft !== gx) g2.scrollLeft = gx; tepi(); }
   gambarLapis();
   // satu entri riwayat peramban selama ada yang terbuka: tombol Kembali di HP menutup kartu atau ordernya, bukan meninggalkan halaman
@@ -292,19 +384,20 @@ const fokus = x => { const z = x && $(`.lh-app [data-lh="${x[0]}"][data-v="${CSS
 let asal = null;   // yang ditekan sebelum kartunya terbuka: fokus kembali ke sana sesudah ditutup
 const SARING = { q: "", pas: null, lok: "", po: "", dv: "", n: 40 };
 const AK = {
-  tab: v => { S.tab = v; S.n = 40; S.galat = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
-  geser: v => { const t = hariTetangga(S.tgl, +v); if (!t) return; S.tgl = t; S.galat = ""; S.bl = 0; if (!lebar()) S.buka = ""; }, orang: v => { S.buka = !lebar() && S.buka === v ? "" : v; }, bl: () => { S.bl = !S.bl; },
+  hv: v => { S.hv = v; S.hb = ""; }, hgeser: v => { const t = hadirTetangga(+v); if (!t) return; S.ht = t; S.hp = perDari(t); S.hb = S.hg = ""; }, hbuka: v => { S.hb = S.hb === v ? "" : v; }, hmd: v => { S.md = ["hadir", v]; }, hurut: v => { S.ha = S.hu === v ? -S.ha : v === "n" ? 1 : -1; S.hu = v; }, ulanghadir: () => { S.hg = ""; },
+  tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
+  geser: v => { const t = hariTetangga(S.tgl, +v); if (!t) return; S.tgl = t; S.galat = S.hg = S.hb = ""; S.bl = 0; if (!lebar()) S.buka = ""; }, orang: v => { S.buka = !lebar() && S.buka === v ? "" : v; }, bl: () => { S.bl = !S.bl; },
   od: v => { S.od = v; if (!lebar()) scrollTo(0, 0); }, rinci: v => { S.md = ["baris", v]; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
   urut: v => { S.ua = S.uk === v ? -S.ua : v === "out" || v === "t" ? -1 : 1; S.uk = v; S.n = 40; }, bersih: () => { Object.assign(S, SARING); }, lagi: () => { S.n += 40; },
   ketabel: v => { Object.assign(S, SARING, { uk: "t", ua: -1, grp: "", md: null, tab: "tabel", galat: "" }, JSON.parse(v)); scrollTo(0, 0); },
-  pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { S[S.pop.k] = v; S.n = 40; S.galat = ""; if (S.tab === "hari") { S.bl = 0; if (!lebar()) S.buka = ""; } S.pop = null; }
+  pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { const k = S.pop.k; S[k] = v; if (k === "hu") S.ha = v === "n" ? 1 : -1; if (k === "ht") S.hp = perDari(v); S.n = 40; S.galat = S.hg = S.hb = ""; if (S.tab === "hari") { S.bl = 0; if (!lebar()) S.buka = ""; } S.pop = null; }
 };
 const diSini = t => !!(t && t.closest && t.closest(".lh-app"));
 document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-lh]") : null, di = diSini(ev.target), pop = S.pop; if (ev.target.closest && ev.target.closest(".lh-lain")) return;
   if (!t || !di || t.disabled) { if (pop) { S.pop = null; gambarLapis(); } return; }
   const a = t.dataset.lh, v = t.dataset.v; if (a !== "set") S.pop = null; if (a === "pop" && pop && pop.k === v) { gambarLapis(); return; }
-  if (a === "rinci" || a === "pr") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
+  if (a === "rinci" || a === "pr" || a === "hmd") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
   lhGambar(); if (!document.contains(t) && !S.md) fokus((a === "tutup" || a === "luar") && asal ? asal : [a, v]);
 });
 document.addEventListener("input", ev => { if (ev.target.id !== "lh-q") return; S.q = ev.target.value.trim(); S.pas = null; S.n = 40; pasang(lhEl_("lh-pil"), alatTabel()); pasang(lhEl_("lh-isi"), tabTabel()); tepi(); });
@@ -321,9 +414,12 @@ let lb = lebar(); addEventListener("resize", () => { tepi(); if (lebar() !== lb)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hariIni && LH_ID_TOKEN && !S.muat && !S.md && Date.now() - S.waktu > 36e5) muatAwal(); });
 
 window.lhSegarkan_ = () => muatAwal();   // kembali dari layar isi laporan
+/** Dari kotak Cari: boleh dipanggil sebelum datanya datang, tabnya dibuka begitu tiba. */
+function lhBukaTab(v) { S.md = null; AK.tab(v); if (S.hariIni) lhGambar(); scrollTo(0, 0); }
+window.lhBukaTab = lhBukaTab; window.lhTabKini_ = () => S.tab;
 window.lhBuka_ = () => { if (!S.hariIni) muatAwal(); else lhGambar(); };
 /** Keluar: data orang sebelumnya tidak boleh tertinggal di layar maupun di ingatan halaman, dan jawaban yang masih di jalan tidak dipakai. */
-window.lhKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; HARI_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; terurut = { k: "", r: [] }; Object.keys(BARIS).forEach(k => delete BARIS[k]); document.body.style.overflow = ""; terkunci = false; const w = lhEl_("lh-lapis"); w.innerHTML = w.__lh = ""; lhEl_("lh-app").innerHTML = ""; };
+window.lhKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; HARI_ = {}; HD_ = {}; HJ_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; terurut = { k: "", r: [] }; Object.keys(BARIS).forEach(k => delete BARIS[k]); document.body.style.overflow = ""; terkunci = false; const w = lhEl_("lh-lapis"); w.innerHTML = w.__lh = ""; lhEl_("lh-app").innerHTML = ""; };
 })();
 
 (function () {
