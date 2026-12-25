@@ -3,7 +3,8 @@
  *
  * Dua pemakai, satu layar:
  *   operator   masuk dengan nama dan PIN (tanpa Google). Tandanya di localStorage "op_sesi"; hanya dikirim ke rute op*. Alamat untuk operator: /p/laporan-harian.html#isi
- *   staf       pemilik dan admin, dari tombol di halaman Laporan Harian: mengisikan siapa saja sampai 31 hari ke belakang, dan membuat PIN.
+ *   staf       pemilik dan admin, dari tombol di halaman Laporan Harian: mengisikan siapa saja sampai 31 hari ke belakang, menyalin ke arsip tanpa
+ *              menunggu malam, dan membuat PIN.
  *
  * Kiriman yang jawabannya hilang bisa saja sudah tersimpan. Karena itu isiannya DIKUNCI sampai dikirim ulang apa adanya dengan ID Permintaan yang sama: kalau
  * boleh diubah dulu, server menganggapnya kiriman ulang dan perubahannya hilang tanpa kabar.
@@ -107,6 +108,8 @@ const KARTU = {
 const ukuran = isi => isi.map(([s, q]) => `${s} ${A(q)}`).join(", "), jumlah = c => c.isi.reduce((a, x) => a + x[1], 0);
 
 // ---------- layar ----------
+const jamSalin = t => `${tgl(t.slice(0, 10))} pukul ${t.slice(11, 16).replace(":", ".")}`;
+const salinKartu = () => { const D = S.D, n = D.belum; return `<div class="il-kartu il-salin"><p>${D.salin ? "Terakhir disalin ke arsip " + jamSalin(D.salin) : "Belum pernah disalin ke arsip"}. ${n ? A(n) + " catatan belum tersalin." : "Semua sudah tersalin."}</p>${S.salinGalat ? `<p class="il-red" role="alert">${e(S.salinGalat)}</p>` : ""}<button type="button" class="il-dua il-penuh" data-il="salinArsip" ${!n || S.menyalin ? "disabled" : ""}>${S.menyalin ? "Menyalin" : "Salin ke arsip"}</button></div>`; };
 function kartu() {
   let w = $("#il-lapis"); if (!w) { w = document.createElement("div"); w.id = "il-lapis"; w.className = "il-app"; document.body.appendChild(w); }
   const ada = !!w.firstChild; w.innerHTML = S.md ? `<section class="il-md" role="dialog" aria-modal="true">${KARTU[S.md]()}</section>` : "";
@@ -123,9 +126,9 @@ function ilGambar() {
   const jdl = `<div class="il-jdl"><div><h1>${S.staf ? "Isi laporan" : "Laporan Harian"}</h1><p>${D ? S.staf ? "Lokasi yang mengisi lewat SIMPRO" : e(D.saya.n + ", " + D.saya.l) : ""}</p></div>${atas}</div>`;
   if (!D) { w.innerHTML = jdl + `<div class="il-kartu">${S.galat ? `<div class="il-ksg"><b>Belum bisa dimuat</b>${e(S.galat)}<button type="button" class="il-dua" data-il="muat">Coba lagi</button></div>` : kosong("Memuat laporanmu", "Sebentar.")}</div>`; return kartu(); }
   const c = D.kiriman.filter(x => x.t === S.hari), hid = c.filter(x => !x.btl), jm = f => hid.filter(f).reduce((a, x) => a + jumlah(x), 0), saya = x => S.staf || N(x.n) === N(D.saya.n), sy = jm(saya), tm = jm(x => !saya(x)), lj = S.staf ? [] : D.lanjut.filter(x => { const b = barang(x), L = D.daftar; return b && b.w.some(w2 => w2[0] === x.w) && b.pr.some(p => L.d[p[0]] === x.d && L.p[p[1]] === x.pr); });
-  w.innerHTML = jdl + (S.galat ? `<p class="il-pita" role="alert">${e(S.galat)} Yang tampil isi sebelumnya. <button type="button" data-il="muat">Coba lagi</button></p>` : "") + (S.staf && D.telat ? '<p class="il-pita" role="alert">Ada isian yang belum tersalin ke arsip lebih dari sehari, jadi belum masuk hitungan upah. Jalankan salinIsiLaporan di berkas isi-laporan.gs.</p>' : "") + hariTombol("hari", S.hari) + tglLain("il-thari", S.hari) +
+  w.innerHTML = jdl + (S.galat ? `<p class="il-pita" role="alert">${e(S.galat)} Yang tampil isi sebelumnya. <button type="button" data-il="muat">Coba lagi</button></p>` : "") + (S.staf && D.telat ? '<p class="il-pita" role="alert">Ada isian yang belum tersalin ke arsip lebih dari sehari, jadi belum masuk hitungan upah. Tekan Salin ke arsip di bawah.</p>' : "") + hariTombol("hari", S.hari) + tglLain("il-thari", S.hari) +
     `<div class="il-kartu"><div class="il-jml"><b>${A(sy)}</b><span>pcs${S.staf ? "" : " kamu"}, ${tgl(S.hari)}${tm ? `<br>${A(tm)} pcs diisikan untuk teman` : ""}</span></div>${S.muat ? kosong("Memuat", "Sebentar.") : c.map(x => `<button type="button" class="il-r il-ct ${x.btl ? "il-mati" : ""}" data-il="rinci" data-v="${e(x.kir)}"><b>${e(x.pr)}</b><i>${A(jumlah(x))}</i><small>${e(nPO(x.po))}, ${e(x.w)}${S.staf ? ", " + e(x.n) : saya(x) ? "" : ", untuk " + e(x.n)}</small><small>${x.btl ? "dibatalkan" : e(ukuran(x.isi))}</small></button>`).join("") || kosong("Belum ada laporan", "Ketuk Isi laporan untuk mulai.")}</div>
-    <button type="button" class="il-utm" data-il="baru">Isi laporan</button>` + (lj.length ? `<div class="il-kartu"><h2>Lanjutkan yang terakhir</h2>${lj.map(x => baris("lanjut", D.lanjut.indexOf(x), x.pr, nPO(x.po) + ", " + x.w)).join("")}</div>` : "");
+    <button type="button" class="il-utm" data-il="baru">Isi laporan</button>` + (S.staf ? salinKartu() : "") + (lj.length ? `<div class="il-kartu"><h2>Lanjutkan yang terakhir</h2>${lj.map(x => baris("lanjut", D.lanjut.indexOf(x), x.pr, nPO(x.po) + ", " + x.w)).join("")}</div>` : "");
   kartu();
 }
 function layarMasuk(p) {
@@ -168,6 +171,11 @@ const AKSI = {
   ganti: () => { const c = S.D.kiriman.find(x => x.kir === S.kir), isi = {}; c.isi.forEach(x => { isi[x[0]] = String(x[1]); }); S.f = formBaru({ n: c.n, t: c.t, po: c.po, ar: c.ar, st: c.st, d: c.d, pr: c.pr, w: c.w, isi: isi, ct: c.cat, ganti: c.kir, asal: c }); if (!barang(S.f)) { S.f = null; S.md = null; ilKabar("Ordernya sudah tidak berjalan. Batalkan saja kalau salah."); return; } S.md = "form"; muatCatat(); },
   nama: v => { S.nama = v; S.md = null; S.pesan = ""; layarMasuk(); const i = $("#il-pin"); if (i) i.focus(); return "sudah"; }, gantiOrang: () => { sesi.simpan(""); const l = S.daftarNama; S = AWAL(); S.daftarNama = l; S.nama = ""; try { localStorage.removeItem("op_nama"); } catch (x) { /* mode pribadi */ } putaran++; layarMasuk(); return "sudah"; },
   kestaf: () => { putaran++; S = AWAL(); $("#il-app").hidden = true; document.body.classList.remove("il-operator"); if (location.hash === "#isi") history.replaceState(null, "", location.pathname + location.search); LH_ID_TOKEN = lhBacaSesi_(); if (LH_ID_TOKEN) lhMulai(); else lhTampilLogin_(""); return "sudah"; },
+  salinArsip: () => {
+    if (S.menyalin) return; const milik = S, p = putaran, gbr = () => { if (!S.md) ilGambar(); }; S.menyalin = true; S.salinGalat = "";   // form yang sedang diketik tidak digambar ulang
+    ilKirim("salinKeArsip", { tanggal: S.hari }).then(d => { if (S !== milik) return; const h = d.hasil; S.menyalin = false; if (p === putaran) ilTerima(d); else if (S.D) Object.assign(S.D, { salin: d.salin, belum: d.belum, telat: d.telat }); ilKabar([h.baru + h.pulih ? A(h.baru + h.pulih) + " baris disalin" : "", h.batal ? A(h.batal) + " baris ditandai batal" : ""].filter(Boolean).join(", ") || "Tidak ada yang perlu disalin"); gbr(); },
+      g => { if (S !== milik) return; S.menyalin = false; S.salinGalat = g.message + (g.putus ? " Tekan lagi, tidak akan dobel." : ""); gbr(); });
+  },
   keluarStaf: () => { putaran++; S = AWAL(); $("#il-app").hidden = true; lhShow_("lh-app"); lhSegarkan_(); return "sudah"; },
   bukaStaf: () => { window.ilStaf_(); return "sudah"; }, bukaPin: () => { window.ilPin_(); return "sudah"; }, pinMuat: pinMuat, pinOrang: v => { S.pin = Object.assign({}, S.orang.orang.find(o => o.n === v)); S.pesan = ""; S.md = "pinOrang"; }, pinNama: () => { const n = $("#il-nb").value.trim().replace(/\s+/g, " "); if (n.length < 3) { S.pesan = "Tulis nama lengkapnya."; return; } S.pesan = ""; S.pin = Object.assign({}, S.orang.orang.find(o => N(o.n) === N(n)) || { n: n, l: S.orang.lokasi[0], d: "" }); S.md = "pinOrang"; },
   pinBuat: () => { pinKirim(false); return "sudah"; }, pinMati: () => { pinKirim(true); return "sudah"; },
