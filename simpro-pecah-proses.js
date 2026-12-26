@@ -1,6 +1,7 @@
 /**
  * simpro-pecah-proses.js -- halaman /p/pecah-proses.html: melihat dan mengisi pecah proses (26 Des 2026, pilihan A Femri).
- * Butuh gs >= @563 (pecah-proses.js: getPecahProses, getRiwayatPecahProses, simpanPecahProses, terapkanPecahProses). Yang tersimpan langsung masuk Archive_PecahProses.
+ * Butuh gs >= @563 (pecah-proses.js: getPecahProses, getRiwayatPecahProses, simpanPecahProses, terapkanPecahProses). Yang tersimpan langsung masuk Archive_PecahProses,
+ * lalu dikirim ke AppSheet database (kirimPecahAppSheet, pecah-appsheet.js): form laporan harian di AppSheet mengambil pilihan prosesnya dari sana.
  *
  * Dua tab: Per barang (daftar, rinciannya, dan barang di order berjalan yang belum punya) dan Tabel (semua baris seperti di AppSheet). Staf produksi melihat saja;
  * tombol Buat, Ubah, dan Salin hanya untuk pemilik dan admin, dan servernya memeriksa lagi.
@@ -98,8 +99,8 @@ const ukur = ct => ct !== "" && ct > 1, menit = r => (r.reduce((a, x) => a + (uk
 const kunci = (b, a, s) => [b, a, s].map(N).join("|"), kunciBaru = () => "pp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), besar = d => String(d).charAt(0).toUpperCase() + String(d).slice(1);
 
 /* ---------- keadaan ----------
-   D = isi server: D.b[kunci] = { k, br, ar, st, r: barisnya, t: tanggal terakhir, po: order berjalan yang memakainya }.  S.buka = barang yang dibuka; S.f = isian yang sedang diubah; S.md = kartu; S.pop = pilihan melayang */
-const AWAL = () => ({ siap: false, muat: 0, galat: "", basi: "", tab: "barang", q: "", buka: "", rinci: {}, n: 40, nt: 60, fb: "", fd: "", fw: "", f: null, md: null, pop: null, kabar: "", kabarG: false, waktu: 0, sesi: 0 });
+   D = isi server: D.b[kunci] = { k, br, ar, st, r: barisnya, t: tanggal terakhir, po: order berjalan yang memakainya }.  S.buka = barang yang dibuka; S.f = isian yang sedang diubah; S.md = kartu; S.pop = pilihan melayang; S.as = kiriman ke AppSheet: "", kirim, sampai, gagal, mati */
+const AWAL = () => ({ siap: false, muat: 0, galat: "", basi: "", tab: "barang", q: "", buka: "", rinci: {}, n: 40, nt: 60, fb: "", fd: "", fw: "", f: null, md: null, pop: null, kabar: "", kabarG: false, as: "", asG: "", waktu: 0, sesi: 0 });
 let S = AWAL(), D = { b: {}, a: [], perlu: [], divisi: [] }, NAMA = null, jejak = false, terkunci = false, uid = 0;
 
 /* ---------- server ---------- */
@@ -117,7 +118,7 @@ const urutD2 = d => { const i = ["sewing", "finishing", "cutting", "interlining"
 const kelD = r => { const m = new Map(); r.forEach(x => { const k = N(x.d); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m.values()]; };
 function ppMuatAwal_() {
   const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = ""; ppGambar_();
-  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
+  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); if (S.as !== "kirim") { const a = d.appsheet || {}; S.as = a.antre ? "gagal" : ""; S.asG = a.g || ""; } S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
 }
 
 /* ---------- potongan kecil ---------- */
@@ -223,14 +224,21 @@ function ppSimpan_(yakin) {
     k.b.isi.forEach((r, i) => { const x = f.isi.find(y => y.u === k.u[i]), y = b.r.find(z => (r[0] ? z.id === r[0] : N(z.d) === N(r[1]) && N(z.p) === N(r[2]))); if (x && y) { x.id = y.id; x.as = y; } });
     f.dari = b.r.map(x => [x.id, x.d, x.n, x.p, x.ct]); f.idp = kunciBaru(); f.awal = JSON.stringify(k.b.isi.map((r, i) => { const x = f.isi.find(y => y.u === k.u[i]); return [x ? x.id : "", N(r[1]), r[2], tulisCt(ppAngkaKe_(r[3]))]; }));
     if (f.awal !== sidik()) { f.baru = false; ppSimpan_(true); return; }
-    S.f = null; S.buka = b.k; S.tab = "barang"; S.rinci = {}; S.kabarG = false; S.kabar = d.tetap ? "Tidak ada yang berubah." : "Tersimpan."; ppGambar_(); scrollTo(0, 0); if (!d.tetap && b.po.length) ppTerapkan_();
-  }, g => { f.kirim = false; const putus = /terputus|tidak terbaca/.test(g.message); if (!putus) f.gantung = null; f.galat = putus ? g.message + " Isiannya masih utuh. Tekan Simpan sekali lagi." : g.message; if (S.f === f) segarF(); }).then(null, x => { f.kirim = false; f.galat = "Sudah terkirim, tetapi layarnya gagal digambar. Muat ulang halamannya."; if (S.f === f) segarF(); throw x; });
+    S.f = null; S.buka = b.k; S.tab = "barang"; S.rinci = {}; const lama = d.tetap && !k.putus; S.kabarG = false; S.kabar = lama ? "Tidak ada yang berubah." : "Tersimpan."; ppGambar_(); scrollTo(0, 0); if (!lama) { ppKirimAs_(); if (b.po.length) ppTerapkan_(); }
+  }, g => { f.kirim = false; const putus = /terputus|tidak terbaca/.test(g.message); if (putus) k.putus = true; else f.gantung = null; f.galat = putus ? g.message + " Isiannya masih utuh. Tekan Simpan sekali lagi." : g.message; if (S.f === f) segarF(); }).then(null, x => { f.kirim = false; f.galat = "Sudah terkirim, tetapi layarnya gagal digambar. Muat ulang halamannya."; if (S.f === f) segarF(); throw x; });
 }
 const ppAngkaKe_ = v => v === "" ? "" : Number(String(v).replace(",", "."));
 function ppTerapkan_() {
-  const dasar = S.kabar; S.kabar = dasar + " Pilihan proses di form laporan dan AppSheet sedang diperbarui."; ppGambar_();
-  ppKirim_("terapkanPecahProses", {}).then(() => { S.kabar = "Tersimpan. Pilihan proses di form laporan dan AppSheet sudah diperbarui."; }, () => { S.kabarG = true; S.kabar = "Tersimpan, tetapi pilihan proses di form laporan dan AppSheet belum bisa diperbarui sekarang. Menyusul sendiri besok pukul 06.00."; }).then(() => { if (S.siap) ppGambar_(); });
+  const dasar = S.kabar; S.kabar = dasar + " Pilihan proses di form laporan SIMPRO sedang diperbarui."; ppGambar_();
+  ppKirim_("terapkanPecahProses", {}).then(() => { S.kabar = "Tersimpan. Pilihan proses di form laporan SIMPRO sudah diperbarui."; }, () => { S.kabarG = true; S.kabar = "Tersimpan, tetapi pilihan proses di form laporan SIMPRO belum bisa diperbarui sekarang. Menyusul sendiri besok pukul 06.00."; }).then(() => { if (S.siap) ppGambar_(); });
 }
+/** Ke AppSheet database. Gagal tidak membatalkan simpanannya: server mengulang tiap jam, dan tandanya tampil terus di halaman sampai terkirim. */
+let asKe = 0;
+function ppKirimAs_() {
+  const ke = ++asKe, s = S; s.as = "kirim"; s.asG = ""; ppGambar_();
+  ppKirim_("kirimPecahAppSheet", {}).then(d => [!d.pasang ? "mati" : d.sampai ? "sampai" : "gagal", d.sebab], g => ["gagal", g.message]).then(([a, g]) => { if (ke !== asKe || S !== s) return; s.as = a; s.asG = g || ""; if (s.siap) ppGambar_(); });
+}
+const isiAs = () => ({ kirim: "Sedang dikirim ke AppSheet.", sampai: "Sudah sampai di AppSheet. Di HP operator muncul sesudah aplikasinya sync.", mati: "Belum dikirim ke AppSheet: sambungannya belum dipasang.", gagal: `Ada perubahan yang belum sampai ke AppSheet.${S.asG ? " " + e(S.asG) : ""} Dikirim ulang sendiri tiap jam. <button type="button" class="lh-tt" data-pp="kirimas">Kirim sekarang</button>` })[S.as] || "";
 
 /* ---------- kartu ---------- */
 const kepalaMd = (j, k) => `<header><div><h2>${e(j)}</h2>${k ? `<p>${e(k)}</p>` : ""}</div><button type="button" class="lh-ttp" data-pp="tutup" aria-label="Tutup">${ik("tutup", 18)}</button></header>`, bungkus = (j, k, isi) => `<div class="lh-ov" data-pp="luar"><section class="lh-md" role="dialog" aria-modal="true" aria-label="${e(j)}">${kepalaMd(j, k)}${isi}</section></div>`;
@@ -262,12 +270,13 @@ const salinan = (b, ikut) => b.r.map(x => ({ d: x.d, p: x.p, ct: ikut ? tulisCt(
 const pasang = (el, h) => { if (el && el.__pp !== h) { el.innerHTML = h; el.__pp = h; } };
 function ppGambar_() {
   const app = ppEl_("pp-app"); if (!app) return;
-  if (!ppEl_("pp-isi")) app.innerHTML = '<div class="pp-jd" id="pp-jd"><div class="lh-jdl"><h1>Pecah Proses</h1><p id="pp-kabar"></p></div><div id="pp-buat"></div></div><div id="pp-tabs"></div><p id="pp-pesan" role="status" hidden></p><div class="lh-alat" id="pp-alat"><label class="lh-cari">' + ik("cari") + '<input id="pp-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari brand, artikel, atau style"></label><div id="pp-pil"></div></div><div id="pp-isi"></div>';
+  if (!ppEl_("pp-isi")) app.innerHTML = '<div class="pp-jd" id="pp-jd"><div class="lh-jdl"><h1>Pecah Proses</h1><p id="pp-kabar"></p></div><div id="pp-buat"></div></div><div id="pp-tabs"></div><p id="pp-pesan" role="status" hidden></p><p id="pp-as" role="status" hidden></p><div class="lh-alat" id="pp-alat"><label class="lh-cari">' + ik("cari") + '<input id="pp-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari brand, artikel, atau style"></label><div id="pp-pil"></div></div><div id="pp-isi"></div>';
   const F = !!S.f, T = S.tab === "tabel", rin = !T && !lebar() && !!D.b[S.buka];
   ppEl_("pp-jd").hidden = F; ppEl_("pp-tabs").hidden = F || rin || !S.siap; ppEl_("pp-alat").hidden = F || rin || !S.siap;
   pasang(ppEl_("pp-kabar"), `Daftar proses dan waktunya untuk tiap barang <button type="button" class="lh-tt" data-pp="perbarui" ${S.muat ? "disabled" : ""}>${S.muat ? "Memuat..." : "Perbarui"}</button>${S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : ""}`);
   pasang(ppEl_("pp-buat"), S.siap && D.ubah ? '<button type="button" class="lh-btn pp-ut" data-pp="baru">Buat baru</button>' : "");
   const ps = ppEl_("pp-pesan"); ps.textContent = S.kabar; ps.hidden = !S.kabar || F; ps.className = "pp-pesan" + (S.kabarG ? " lh-kun" : "");
+  const pa = ppEl_("pp-as"), ia = isiAs(); pasang(pa, ia); pa.hidden = !ia || F; pa.className = "pp-pesan" + (S.as === "gagal" || S.as === "mati" ? " lh-kun" : "");
   if (!S.siap) { pasang(ppEl_("pp-isi"), `<div class="lh-kartu">${S.galat ? `<div class="lh-ksg" role="alert"><b>Datanya belum bisa dimuat</b>${e(S.galat)}<button type="button" class="lh-btn" data-pp="perbarui">Coba lagi</button></div>` : '<div class="lh-ksg lh-muat" role="status"><b>Memuat pecah proses</b><i></i></div>'}</div>`); lapis(); return; }
   pasang(ppEl_("pp-tabs"), `<div class="lh-tbs" role="tablist">${[["barang", "Per barang"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-pp="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
   const q = ppEl_("pp-q"); if (q.value.trim() !== S.q) q.value = S.q; q.placeholder = T ? "Cari barang atau nama proses" : "Cari brand, artikel, atau style"; q.setAttribute("aria-label", q.placeholder);
@@ -288,6 +297,7 @@ let asal = null;
 const AK = {
   tab: v => { S.tab = v; S.n = 40; S.nt = 60; S.kabar = ""; }, perbarui: () => { ppMuatAwal_(); return false; }, buka: v => { S.buka = v; S.rinci = {}; S.kabar = ""; if (!lebar()) scrollTo(0, 0); }, tutupb: () => { S.buka = ""; S.kabar = ""; }, semua: v => { S.rinci[v] = 1; }, lagi: () => { S.n += 40; }, lagit: () => { S.nt += 100; },
   daritabel: v => { S.tab = "barang"; S.buka = v; S.q = D.b[v].ar || D.b[v].st; S.rinci = {}; scrollTo(0, 0); },
+  kirimas: () => { ppKirimAs_(); return false; },
   baru: () => { S.md = { j: "tujuan" }; }, buat: v => { bukaForm(D.perlu.find(x => x.k === v)); return false; }, ubah: v => { bukaForm(D.b[v]); return false; }, salinke: v => { S.md = { j: "tujuan", dari: v }; },
   tujuan: v => { const m = S.md, x = D.perlu.find(y => y.k === v); bukaForm(x, m.dari ? salinan(D.b[m.dari], false).map(y => isiBaru(y.d, y.p)) : null); return false; },
   tulis: () => { const m = S.md, t = i => ppEl_(i).value.trim().replace(/\s+/g, " "); m.br = t("pp-br"); m.ar = t("pp-ar"); m.st = t("pp-st"); const g = ppEl_("pp-tg"); if (!m.br || !m.ar || !m.st) { g.textContent = "Isi brand, artikel, dan style."; return false; } const k = kunci(m.br, m.ar, m.st); if (D.b[k]) { if (m.dari) { g.textContent = "Barang itu sudah punya pecah proses. Buka barangnya, tekan Ubah, lalu Salin dari barang lain."; return false; } bukaForm(D.b[k]); S.f.galat = "Barang ini sudah punya pecah proses, jadi yang dibuka yang sudah ada."; segarF(); return false; }
@@ -304,7 +314,7 @@ const AK = {
 const diSini = t => !!(t && t.closest && t.closest("#pp-app, #pp-lapis"));
 document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-pp]") : null, pop = S.pop; if (!t || !diSini(t) || t.disabled) { if (pop) { S.pop = null; lapis(); } return; } if (S.f && S.f.kirim) return;
-  const a = t.dataset.pp, v = t.dataset.v; if (a !== "set") S.pop = null; if (a === "pop" && pop && pop.k === v) { lapis(); return; } if (["riwayat", "baru", "salinke", "salindari", "tempel"].includes(a)) asal = [a, v];
+  const a = t.dataset.pp, v = t.dataset.v; if (a !== "set") S.pop = null; if (S.as === "sampai" && ["tab", "buka", "tutupb", "daritabel"].includes(a)) S.as = ""; if (a === "pop" && pop && pop.k === v) { lapis(); return; } if (["riwayat", "baru", "salinke", "salindari", "tempel"].includes(a)) asal = [a, v];
   if (AK[a](v, t, ev) === false) { if (pop) lapis(); return; } ppGambar_(); if (!document.contains(t) && !S.md) fokus(a === "tutup" || a === "luar" ? asal : [a, v]);
 });
 const fokus = x => { const z = x && $(`#pp-app [data-pp="${x[0]}"]${x[1] ? `[data-v="${CSS.escape(x[1])}"]` : ""}`); if (z) z.focus({ preventScroll: true }); };
