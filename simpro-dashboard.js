@@ -1406,6 +1406,11 @@ function dbLihatLagi_(tombol){
   if(sisa) sisa.hidden = false;
   tombol.remove();
 }
+/** Tanpa mesin kotak Cari (simpro-global.js gagal dimuat) = true: halamannya sendiri yang menjaga. */
+function dbBolehTujuan_(id){
+  const t = typeof rjdCariAmbil_ === "function" ? rjdCariAmbil_(id) : null;
+  return !t || rjdCariBoleh_(t, rjdCariPeran_());
+}
 /** Buka halaman lain tepat di tabnya, lewat mesin kotak Cari (nama tujuannya di RJD_CARI_TUJUAN). Tujuan yang tidak boleh dibuka peran ini = halamannya saja. */
 function dbBuka_(id, path){
   const t = typeof rjdCariAmbil_ === "function" ? rjdCariAmbil_(id) : null;
@@ -1451,11 +1456,11 @@ function dbAngkaKe_(k){
 
 /* ---------- tab Urusan ---------- */
 function dbKelompokUrusan_(d){
-  const pcs = function(a){ return dbRibu_(dbJumlah_(a, "pcs")) + " pcs"; };
+  const pcs = function(a){ return dbRibu_(dbJumlah_(a, "pcs")) + " pcs"; }, sj = dbBolehTujuan_("pengiriman-buat");   // finance melihat pengirimannya, tidak membuat surat jalan
   return [
     { k: "telat", daftar: d.telat, baris: function(o){ return dbBarisOrder_(o, true); }, judul: "Kejar yang telat", tombol: "Buka Produksi", ke: ["hal-produksi", "/p/produksi.html"], warna: "merah",
       ket: function(a){ return "Terlama " + dbRibu_(-a[0].hari) + " hari" + (a[0].tahap ? ", di " + a[0].tahap : ""); } },
-    { k: "kirim", daftar: d.siap, baris: function(o){ return dbBarisOrder_(o, false); }, judul: "Kirim yang sudah selesai", tombol: "Buat surat jalan", ke: ["pengiriman-buat", "/p/pengiriman.html"],
+    { k: "kirim", daftar: d.siap, baris: function(o){ return dbBarisOrder_(o, false); }, judul: "Kirim yang sudah selesai", tombol: sj ? "Buat surat jalan" : "Lihat pengiriman", ke: [sj ? "pengiriman-buat" : "pengiriman-daftar", "/p/pengiriman.html"],
       ket: function(a){ return pcs(a) + " menunggu surat jalan"; } },
     { k: "invoice", daftar: d.tanpaInvoice, baris: dbBarisKirim_, judul: "Buatkan invoice", tombol: "Buat invoice", ke: ["invoice-buat", "/p/invoice.html"],
       ket: function(a){ return pcs(a) + " sudah dikirim"; } },

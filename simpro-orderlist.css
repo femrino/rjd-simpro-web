@@ -174,7 +174,7 @@ body { padding-top: 0; }
    aturan lama dibiarkan (dipakai pesan galat dan keadaan memuat). Bentuk form Edit ada di simpro-global.css (.ox-form).
    ============================================================ */
 /* Proforma dan semua tombol tindakan hanya untuk area keuangan (lihat kepala blok v536 di simpro-orderlist.js) */
-body:not([data-area~="keuangan"]) #ol-isi .ox-uang { display: none !important; }
+body:not([data-area~="keuangan"]) #ol-isi .ox-uang, body:not([data-area~="edit-order"]) #ol-isi .ox-edit { display: none !important; }
 #ol-isi [hidden] { display: none !important; }
 .ol-wrap { padding-top: 2px; }
 #ol-isi svg { width: 18px; height: 18px; flex: none; }

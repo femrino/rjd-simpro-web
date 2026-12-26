@@ -209,6 +209,7 @@ function dbMuatDaftarPO(){
  * Acuannya daftar Buku Kas (v520): dua baris per order di layar sempit, ketuk baris = rincian + tindakan; tab status
  * (dibuka di Berjalan), satu tombol Saring. Order berjalan diurutkan dan dikelompokkan menurut deadline.
  * Yang DIPERTAHANKAN dari tabel lama, beserta alasannya:
+ * - Edit hanya untuk area "edit-order" (kelas ox-edit; 26 Des 2026: finance tidak lagi mengubah PO).
  * - Proforma dan semua tombol (Edit, cetak, terbitkan) hanya untuk area "keuangan" (kelas ox-uang): halaman ini bagi
  *   staf produksi tempat MELIHAT; SPK tetap ada di Detail Order dan tab SPK & Rekap (v174).
  * - Tiga keadaan proforma: rincian belum ada = tanpa tombol; belum terbit = Terbitkan; sudah terbit = cetak + Revisi.
@@ -300,7 +301,7 @@ function oxTanda(t) {   // teks yang cocok dengan pencarian diberi tanda
 function oxTombol(p, letak) {
   var id = rjdAttrJs_(p.idPurchaseOrder), cetak = function (jenis, dok, teks) { return '<a class="ox-btn" href="/p/cetak.html?jenis=' + jenis + '&amp;id=' + encodeURIComponent(dok) + '" rel="noopener" target="_blank">' + teks + '</a>'; };
   if (!p.siapCetakSPK) return letak === "baris" ? '' : '<p class="ox-kurang">Rincian warna dan size belum diisi, jadi order ini belum bisa diubah atau dicetak dari sini.</p>';
-  var edit = '<button type="button" class="ox-btn' + (letak === "baris" ? '' : ' ox-utama') + '" onclick="dbBukaEditPO(\'' + id + '\')">' + (letak === "baris" ? 'Edit' : 'Edit order') + '</button>';
+  var edit = '<button type="button" class="ox-btn ox-edit' + (letak === "baris" ? '' : ' ox-utama') + '" onclick="dbBukaEditPO(\'' + id + '\')">' + (letak === "baris" ? 'Edit' : 'Edit order') + '</button>';
   if (letak === "baris") return cetak("spk", p.idPurchaseOrder, "SPK") + edit;
   return edit + cetak("spk", p.idPurchaseOrder, "Cetak SPK") + (p.idProforma ? cetak("proforma", p.idProforma, "Cetak proforma") : '') + (p.idOrderRequest ? cetak("konfirmasiorder", p.idOrderRequest, "Cetak konfirmasi") : '') +
     (p.siapCetakProforma ? '<button type="button" class="ox-btn" onclick="olTerbitkanProforma(\'' + id + '\', ' + !!p.idProforma + ')">' + (p.idProforma ? 'Revisi proforma' : 'Terbitkan proforma') + '</button>' : '');

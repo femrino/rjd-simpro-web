@@ -3238,7 +3238,7 @@ var RJD_AREA_HALAMAN = {
   // tidak ada yang mengklik sesuatu yang pasti menolaknya.
   "/p/upah.html":          "penggajian",
   "/p/invoice.html":       "keuangan",
-  "/p/kas.html":           "keuangan",   // v225
+  "/p/kas.html":           "kas",        // 26 Des 2026: pemilik dan finance; dulu "keuangan", jadi admin ikut
   "/p/kalkulator-harga.html": "keuangan",
   "/p/laporan-omset.html": "pajak",
   // Dashboard Operasional memang tertutup penuh untuk peran Produksi -- itu
@@ -3397,7 +3397,8 @@ function rjdRapikanMenu_() {
       var n = Array.prototype.filter.call(k.querySelectorAll("a"), function (a) { return a.style.display !== "none"; }).length;
       k.style.display = n ? "" : "none"; jumlah += n;
     });
-    panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);   // finance 10 halaman sejak Nota Subkon
+    panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);
+    panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 15);   // finance 14 halaman sejak bisa melihat produksi (26 Des 2026)
     rjdMenuAkun_(panel);
   });
 }
@@ -3545,7 +3546,7 @@ function rjdTerapkanPeranKeMenu() {
     // Halaman klien (Portal, Form Order) & halaman tak terdaftar: menu mereka
     // memang versi ringkas tanpa tautan staff, jadi tidak ada yang perlu
     // disembunyikan -- lepaskan penyembunyian awal supaya menunya tidak hilang.
-    rjdTandaiPeranSelesai_("publik", ["keuangan", "order", "produksi", "pajak"]);
+    rjdTandaiPeranSelesai_("publik", ["keuangan", "kas", "order", "edit-order", "produksi", "pajak"]);
     return;
   }
 
@@ -3557,7 +3558,7 @@ function rjdTerapkanPeranKeMenu() {
   // rjdJagaHalaman. Menyerah cepat di sini murahnya: paling-paling menu tampil
   // berlebih sebentar. Menyerah cepat di satpam mahal: seluruh halaman tertahan.
   var jaring = setTimeout(function () {
-    rjdTandaiPeranSelesai_("tidak-diketahui", ["keuangan", "order", "produksi", "pajak"]);
+    rjdTandaiPeranSelesai_("tidak-diketahui", ["keuangan", "kas", "order", "edit-order", "produksi", "pajak"]);
   }, 6000);
 
   // Lewat rjdAmbilPeran_ supaya satu kali muat halaman cuma menembak
@@ -3572,7 +3573,7 @@ function rjdTerapkanPeranKeMenu() {
     clearTimeout(jaring);
     // Gagal (jaringan/server) -> tampilkan menu apa adanya. Lihat catatan
     // di jaring pengaman di atas.
-    rjdTandaiPeranSelesai_("tidak-diketahui", ["keuangan", "order", "produksi", "pajak"]);
+    rjdTandaiPeranSelesai_("tidak-diketahui", ["keuangan", "kas", "order", "edit-order", "produksi", "pajak"]);
   });
 }
 
@@ -3700,10 +3701,10 @@ var RJD_JAGA_HALAMAN = {
   // memasang menu per peran. Finance (tanpa area produksi) ditolak satpam ini,
   // jadi tautannya ikut disembunyikan di menu (16 Des 2026, rjdPasangMenuPeran_).
   "/p/sop.html":          "produksi",
-  // v225: buku kas & bank. Uang = area keuangan (finance, admin, owner).
-  "/p/kas.html":          "keuangan",
-  // Daftar PO boleh dilihat peran produksi; yang ditolak cuma tab Edit PO di
-  // dalamnya (area keuangan), dan itu sudah ditegakkan backend per-action.
+  // v225: buku kas & bank. Sejak 26 Des 2026 (keputusan Femri) areanya sendiri: pemilik dan finance, admin tidak.
+  "/p/kas.html":          "kas",
+  // Daftar PO boleh dilihat peran produksi; yang ditolak cuma Edit PO di
+  // dalamnya (area edit-order), dan itu sudah ditegakkan backend per-action.
   "/p/order-list.html":   "produksi",
   "/p/invoice.html":      "keuangan",
   // Dashboard Operasional memuat omset, aging piutang & konsentrasi risiko --
@@ -3717,6 +3718,26 @@ var RJD_JAGA_HALAMAN = {
   // menambahkan area "pajak" untuk mereka, jadi tidak perlu pengecualian di sini.
   "/p/laporan-omset.html": "pajak"
 };
+
+/**
+ * HALAMAN YANG BOLEH DIBUKA UNTUK MELIHAT SAJA (26 Des 2026, keputusan Femri: finance melihat Orderan, Pengiriman, Laporan Harian, dan tab Order di
+ * Produksi). Pemakainya = peran yang areanya tidak sampai ke halaman itu, tapi server menyebut areanya di medan `lihat` (getPeranSaya;
+ * AREA_LIHAT_PER_PERAN dan AKSI_LIHAT_SAJA di akses-role.gs). Tiap halaman menyembunyikan sendiri yang menulis lewat rjdLihatSaja_();
+ * di kotak Cari yang ditawarkan hanya tujuan bersyarat {"l": 1}. Menambah halaman di sini tanpa keduanya = tombol yang pasti ditolak server.
+ */
+var RJD_LIHAT_HALAMAN = { "/p/order-list.html": 1, "/p/pengiriman.html": 1, "/p/laporan-harian.html": 1, "/p/produksi.html": 1 };
+/** Satu aturan untuk menu, satpam, dan kotak Cari -> "penuh" | "lihat" | "" (tidak boleh). Halaman tanpa area = "penuh". */
+function rjdAksesHalaman_(path, area, lihat) {
+  var perlu = RJD_AREA_HALAMAN[path] || RJD_JAGA_HALAMAN[path];
+  if (!perlu || (area || []).indexOf(perlu) !== -1) return "penuh";
+  return RJD_LIHAT_HALAMAN[path] === 1 && (lihat || []).indexOf(perlu) !== -1 ? "lihat" : "";
+}
+/** Halaman ini sedang dibuka orang yang hanya boleh melihat? d = jawaban getPeranSaya; tanpa itu dibaca dari penanda body atau ingatan browser.
+ *  Perannya belum diketahui = false: penolakan sebenarnya tetap di server. */
+function rjdLihatSaja_(d) {
+  var s = d && d.peran ? d : rjdCariPeran_();
+  return !!s.peran && s.peran !== "publik" && rjdAksesHalaman_(window.location.pathname, s.area, s.lihat) === "lihat";
+}
 
 /**
  * Ambil peran SEKALI per halaman, hasilnya dipakai bersama.
@@ -3833,7 +3854,7 @@ function rjdPasangMenuPeran_(d) {
   // jatuh ke cabang ini dan mendapat menu penuh, termasuk tautan ke halaman
   // yang pasti menolak mereka.
   if (!d.peran && !area.length) {
-    rjdTandaiPeranSelesai_("publik", ["keuangan", "order", "produksi", "pajak"]);
+    rjdTandaiPeranSelesai_("publik", ["keuangan", "kas", "order", "edit-order", "produksi", "pajak"]);
     return;
   }
 
@@ -3841,8 +3862,7 @@ function rjdPasangMenuPeran_(d) {
   // Sampai 16 Des 2026 hanya yang pertama, jadi finance ditawari lima tautan yang pasti menolaknya (Orderan, Produksi, Jadwal, Pengiriman, SOP).
   // Yang boleh ditampilkan lagi: dulu ganti akun tanpa memuat ulang halaman meninggalkan menu akun sebelumnya.
   document.querySelectorAll(".rjd-menu-panel a").forEach(function (a) {
-    var href = a.getAttribute("href"), perlu = RJD_AREA_HALAMAN[href] || RJD_JAGA_HALAMAN[href];
-    a.style.display = perlu && area.indexOf(perlu) === -1 ? "none" : "";
+    a.style.display = rjdAksesHalaman_(a.getAttribute("href"), area, d.lihat) ? "" : "none";
   });
 
   // Ditandai di <body> supaya CSS/JS halaman bisa ikut menyesuaikan tanpa
@@ -3854,6 +3874,7 @@ function rjdPasangMenuPeran_(d) {
   // diinginkan (nilai dari server lebih benar daripada nilai sementara).
   document.body.setAttribute("data-peran", d.peran || "publik");
   document.body.setAttribute("data-area", area.join(" "));
+  document.body.setAttribute("data-lihat", (d.lihat || []).join(" "));
 
   // v175: BAGIAN ikut ditandai -- penanda ketiga, untuk menyembunyikan FORM
   // yang memang akan ditolak (bukan sekadar menu).
@@ -3875,6 +3896,7 @@ function rjdPasangMenuPeran_(d) {
   // daripada servernya -- form yang disembunyikan padahal servernya menerima
   // adalah kebalikan dari yang kita mau.
   if (!bagian.length) penanda.push("lintas");
+  if (rjdLihatSaja_(d)) penanda = ["lihat"];   // melihat saja: form bagian mana pun tidak dibuka di halaman ini, juga kalau kolom Bagian-nya kosong
   document.body.setAttribute("data-bagian", penanda.join(" "));
 
   // Sesudah penyembunyian DAN penandaan: kelompok yang habis dibaca dari keadaan akhir, nama akunnya dari data-peran.
@@ -3978,7 +4000,7 @@ function rjdJagaHalaman(idToken, apiUrl, saatLolos) {
   var cepat = false;
   try {
     var tersimpan = rjdPeranBaca_();
-    if (tersimpan && (tersimpan.area || []).indexOf(perlu) !== -1) {
+    if (tersimpan && rjdAksesHalaman_(window.location.pathname, tersimpan.area, tersimpan.lihat)) {
       cepat = true;
       jalanSekali();
     }
@@ -4037,7 +4059,7 @@ function rjdJagaHalaman(idToken, apiUrl, saatLolos) {
       //
       // Aturannya sekarang sejalan dengan backend: area yang berwenang, `staff`
       // cuma dipakai untuk memilih KATA-KATA di layar penolakan.
-      if (area.indexOf(perlu) !== -1) { jalanSekali(); return; }
+      if (rjdAksesHalaman_(window.location.pathname, area, d.lihat)) { jalanSekali(); return; }   // "penuh", atau halaman yang boleh dilihat saja
 
       // ---------- STAFF, tapi area tidak cocok ----------
       // Sengaja TIDAK menyebut nama peran atau daftar area di layar. Buat orang
@@ -6818,15 +6840,15 @@ function rjdMasuk_(akar, peta) {
 var RJD_CARI_TUJUAN = [
   ["hal-beranda", "/", "Beranda", "home, awal", []],
   ["hal-dashboard", "/p/dashboard.html", "Dashboard", "operasional, ringkasan, kondisi hari ini", []],
-  ["hal-orderlist", "/p/order-list.html", "Orderan", "daftar po, purchase order, edit po, proforma, ubah po, ubah order, po, harga po, status po, tandai selesai, cetak proforma, ubah deadline", []],
-  ["hal-produksi", "/p/produksi.html", "Produksi", "lantai produksi, spk", []],
+  ["hal-orderlist", "/p/order-list.html", "Orderan", "daftar po, purchase order, edit po, proforma, ubah po, ubah order, po, harga po, status po, tandai selesai, cetak proforma, ubah deadline", [], {"l": 1}],
+  ["hal-produksi", "/p/produksi.html", "Produksi", "lantai produksi, spk", [], {"l": 1}],
   ["hal-cutting", "/p/cutting.html", "Cutting per roll", "gelaran, neraca kain, sisa roll, koreksi cutting, sisa kain, isi per roll, ukur sisa, tempel excel", []],
   ["hal-jadwal", "/p/jadwal.html", "Jadwal Produksi", "matriks, kalender, rencana, kapasitas line, beban line", []],
-  ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", []],
+  ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", [], {"l": 1}],
   ["hal-mesin", "/p/mesin.html", "Mesin", "mesin jahit, inventaris mesin, daftar mesin, mesin rusak, lapor rusak, lokasi mesin, pindah mesin, cek fisik, foto mesin, jenis mesin, servis, obras, overdeck, bartack", []],
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
-  ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, daily report, dailyreport, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order, tabel laporan", []],
-  ["laporan-kehadiran", "/p/laporan-harian.html", "Laporan Harian \u203A Kehadiran", "absensi, absen, presensi, siapa masuk, tidak masuk, bolos, terlambat, jam masuk, jam pulang, lupa absen, kehadiran karyawan, rekap absen", [["f", "lhBukaTab", "hadir"]]],
+  ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, daily report, dailyreport, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order, tabel laporan", [], {"l": 1}],
+  ["laporan-kehadiran", "/p/laporan-harian.html", "Laporan Harian \u203A Kehadiran", "absensi, absen, presensi, siapa masuk, tidak masuk, bolos, terlambat, jam masuk, jam pulang, lupa absen, kehadiran karyawan, rekap absen", [["f", "lhBukaTab", "hadir"]], {"l": 1}],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
@@ -6837,12 +6859,12 @@ var RJD_CARI_TUJUAN = [
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
   ["produksi-kerja", "/p/produksi.html", "Produksi \u203A Pekerjaan", "antrean, menunggu dikerjakan, tugas, belum dikerjakan", [["f", "spSwitchTab", "pdkerja"]]],
-  ["produksi-order", "/p/produksi.html", "Produksi \u203A Order", "perjalanan order, progres PO, sampai mana, order berjalan, orderan berjalan, daftar po, pilih po, po", [["f", "spSwitchTab", "pdorder"]]],
+  ["produksi-order", "/p/produksi.html", "Produksi \u203A Order", "perjalanan order, progres PO, sampai mana, order berjalan, orderan berjalan, daftar po, pilih po, po", [["f", "spSwitchTab", "pdorder"]], {"l": 1}],
   ["produksi-menu", "/p/produksi.html", "Produksi \u203A Semua menu", "semua fase, semua subtab", [["f", "spSwitchTab", "pdmenu"]]],
   ["produksi-sop-tab", "/p/produksi.html", "Produksi \u203A SOP", "panduan kerja, alur, aturan tahap, skenario", [["f", "spSwitchTab", "sop"]]],
   ["produksi-orderan-ordermasuk", "/p/produksi.html", "Produksi \u203A Order \u203A Pengajuan", "orderan masuk, order masuk, pengajuan klien, setujui order, approve, proofing, tolak order, po baru, buat po", [["f", "spSwitchTab", "ordermasuk"]], {"a": "order"}],
-  ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Order \u203A Selesai", "order selesai, order batal, order dibatalkan, po selesai, orderan selesai dan batal, arsip order, order lama", [["f", "spSwitchTab", "orderan"]]],
-  ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Order \u203A Rincian", "detail order, spk, rincian po, size, warna, artikel, po, foto model, size chart, catatan jahit", [["f", "spSwitchTab", "detailorder"]]],
+  ["produksi-orderan-tab", "/p/produksi.html", "Produksi \u203A Order \u203A Selesai", "order selesai, order batal, order dibatalkan, po selesai, orderan selesai dan batal, arsip order, order lama", [["f", "spSwitchTab", "orderan"]], {"l": 1}],
+  ["produksi-orderan-detailorder", "/p/produksi.html", "Produksi \u203A Order \u203A Rincian", "detail order, spk, rincian po, size, warna, artikel, po, foto model, size chart, catatan jahit", [["f", "spSwitchTab", "detailorder"]], {"l": 1}],
   ["produksi-polamarker-pola", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Pola", "pecah pola, durasi pola, layout marker", [["f", "spSwitchTab", "pola"]]],
   ["produksi-polamarker-marker", "/p/produksi.html", "Produksi \u203A Pola & Marker \u203A Marker", "panjang marker, kode marker, susunan size, plt", [["f", "spSwitchTab", "marker"]]],
   ["produksi-sampel-tab", "/p/produksi.html", "Produksi \u203A Sampel \u203A Sampel", "contoh, sample, durasi sampel", [["f", "spSwitchTab", "sampel"]]],
@@ -6861,9 +6883,9 @@ var RJD_CARI_TUJUAN = [
   ["produksi-finishing-qc", "/p/produksi.html", "Produksi \u203A Finishing \u203A QC Finishing", "inspeksi, lolos qc, ditahan, cacat, noda, reject, barang cacat", [["f", "spSwitchTab", "qc"]]],
   ["produksi-finishing-btj", "/p/produksi.html", "Produksi \u203A Finishing \u203A BTJ", "barang tidak jadi, barang gagal, afkir dikirim, reject dikirim, tidak ditagih", [["f", "spSwitchTab", "btj"]]],
   ["produksi-finishing-qcring", "/p/produksi.html", "Produksi \u203A Finishing \u203A Ringkasan QC", "dashboard qc, riwayat qc, cacat per line", [["f", "spSwitchTab", "qcring"]]],
-  ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Order \u203A Kiriman", "siap kirim, stok siap kirim, barang jadi, terkirim, sudah dikirim, riwayat kirim", [["f", "spSwitchTab", "stok"]]],
+  ["produksi-packing-stok", "/p/produksi.html", "Produksi \u203A Order \u203A Kiriman", "siap kirim, stok siap kirim, barang jadi, terkirim, sudah dikirim, riwayat kirim", [["f", "spSwitchTab", "stok"]], {"l": 1}],
   ["produksi-packing-kemas", "/p/produksi.html", "Produksi \u203A Packing & Kirim \u203A Packing", "kemas, karung, plastik, packing list, koli, karton, dus", [["f", "spSwitchTab", "kemas"]]],
-  ["produksi-laporan-lprpo", "/p/produksi.html", "Produksi \u203A Order \u203A Laporan", "laporan per po, laporan produksi, rantai produksi, progres po, progress po, status po", [["f", "spSwitchTab", "lprpo"]]],
+  ["produksi-laporan-lprpo", "/p/produksi.html", "Produksi \u203A Order \u203A Laporan", "laporan per po, laporan produksi, rantai produksi, progres po, progress po, status po", [["f", "spSwitchTab", "lprpo"]], {"l": 1}],
   ["produksi-laporan-lprselisih", "/p/produksi.html", "Produksi \u203A Laporan \u203A Daftar Selisih", "po tidak seimbang, selisih rantai", [["f", "spSwitchTab", "lprselisih"]]],
   ["produksi-riw-tab", "/p/produksi.html", "Produksi \u203A Riwayat", "catatan, batalkan catatan, koreksi", [["f", "spSwitchTab", "riw"]]],
   ["produksi-master-mwarna", "/p/produksi.html", "Produksi \u203A Master \u203A Warna", "master warna, kode warna, alias warna", [["f", "spSwitchTab", "mwarna"]]],
@@ -6945,9 +6967,9 @@ var RJD_CARI_TUJUAN = [
   ["invoice-bayar-invoice", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Bayar Invoice", "pelunasan", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "invoice"]]],
   ["invoice-bayar-order", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Uang Muka Order", "dp, proforma", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "order"]]],
   ["invoice-bayar-split", "/p/invoice.html", "Invoice \u203A Pembayaran \u203A Split Transfer", "satu transfer banyak invoice, bagi transfer", [["f", "ivSwitchTab", "bayar"], ["f", "ivGantiTujuanBayar", "split"]]],
-  ["pengiriman-daftar", "/p/pengiriman.html", "Pengiriman \u203A Status Kirim", "daftar pengiriman, surat jalan, resi, sudah dikirim, sj, cetak surat jalan, batalkan surat jalan, sisa kirim, belum dikirim", [["f", "krSwitchTab", "daftar"]]],
+  ["pengiriman-daftar", "/p/pengiriman.html", "Pengiriman \u203A Status Kirim", "daftar pengiriman, surat jalan, resi, sudah dikirim, sj, cetak surat jalan, batalkan surat jalan, sisa kirim, belum dikirim", [["f", "krSwitchTab", "daftar"]], {"l": 1}],
   ["pengiriman-buat", "/p/pengiriman.html", "Pengiriman \u203A Buat Surat Jalan", "sj baru, kirim barang, kurir, sj", [["f", "krSwitchTab", "buat"]], {"b": "gudang"}],
-  ["pengiriman-umum", "/p/pengiriman.html", "Pengiriman \u203A Surat Jalan Umum", "kirim kain, kirim potongan, kirim aksesoris, konveksi lain, sablon, bordir, retur supplier, barang kembali, tanpa invoice, sju", [["f", "krSwitchTab", "umum"]]],
+  ["pengiriman-umum", "/p/pengiriman.html", "Pengiriman \u203A Surat Jalan Umum", "kirim kain, kirim potongan, kirim aksesoris, konveksi lain, sablon, bordir, retur supplier, barang kembali, tanpa invoice, sju", [["f", "krSwitchTab", "umum"]], {"l": 1}],
   ["omset-spt", "/p/laporan-omset.html", "Laporan SPT \u203A Laporan SPT", "omset pajak, pph final, export csv, cetak laporan, excel, ekspor", [["f", "loGantiTab", "spt"]]],
   ["omset-hpp", "/p/laporan-omset.html", "Laporan SPT \u203A HPP & Harga", "harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
   ["omset-kalk", "/p/laporan-omset.html", "Laporan SPT \u203A Kalkulator Harga", "simulasi harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
@@ -7048,10 +7070,10 @@ function rjdCariPeran_() {
   var b = document.body, kini = b.getAttribute("data-peran");
   if (!kini || kini === "tidak-diketahui") {   // "tidak-diketahui" = server belum menjawab dalam 6 detik (rjdTerapkanPeranKeMenu)
     var d = rjdPeranBaca_(), bagian = (d && d.bagian) || [];
-    if (d && d.peran) return { peran: d.peran, area: d.area || [], bagian: d.lintasBagian || !bagian.length ? bagian.concat("lintas") : bagian };
+    if (d && d.peran) return { peran: d.peran, area: d.area || [], lihat: d.lihat || [], bagian: d.lintasBagian || !bagian.length ? bagian.concat("lintas") : bagian };
   }
   var pisah = function (n) { return (b.getAttribute(n) || "").split(/\s+/).filter(function (x) { return x; }); };
-  return { peran: b.getAttribute("data-peran") || "", area: pisah("data-area"), bagian: pisah("data-bagian") };
+  return { peran: b.getAttribute("data-peran") || "", area: pisah("data-area"), lihat: pisah("data-lihat"), bagian: pisah("data-bagian") };
 }
 /** Staf yang perannya sudah disebut server atau masih diingat browser. Klien, pengunjung, dan yang perannya belum diketahui: tidak. */
 function rjdCariStaf_() {
@@ -7067,10 +7089,10 @@ function rjdCariPantauSesi_() {
   if (RJD_CARI.sesi && !ada) { document.body.setAttribute("data-cari-keluar", ""); rjdCariTutup_(); }
   RJD_CARI.sesi = ada;
 }
-/** Syarat satu tujuan: area halamannya (sumber yang sama dengan menu & satpam) + syarat tambahan a / p / b. */
+/** Syarat satu tujuan: area halamannya (sumber yang sama dengan menu & satpam) + syarat tambahan a / p / b; l = ditawarkan juga ke yang hanya boleh melihat. */
 function rjdCariBoleh_(t, siapa) {
-  var s = t.syarat || {}, area = RJD_AREA_HALAMAN[t.path] || RJD_JAGA_HALAMAN[t.path] || "";
-  if (area && siapa.area.indexOf(area) === -1) return false;
+  var s = t.syarat || {}, akses = rjdAksesHalaman_(t.path, siapa.area, siapa.lihat);
+  if (!akses || (akses === "lihat" && !s.l)) return false;
   if (s.a && siapa.area.indexOf(s.a) === -1) return false;
   if (s.p && s.p.split("|").indexOf(siapa.peran) === -1) return false;
   if (s.b && siapa.bagian.indexOf(s.b) === -1 && siapa.bagian.indexOf("lintas") === -1) return false;

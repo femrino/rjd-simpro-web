@@ -150,6 +150,7 @@ function krBukaDariTautan_() {
   // tiba -- jembatan tetap dijalankan: gerbang sesungguhnya ada di backend,
   // dan menahan orang yang berhak lebih merugikan daripada membuka tab yang
   // isinya tetap akan ditolak saat disimpan.
+  if (krLihatSaja_()) return;   // sama untuk yang hanya melihat, juga sebelum penandanya terpasang
   const tanda = document.body.getAttribute("data-bagian");
   if (tanda !== null && !/\b(gudang|lintas)\b/.test(tanda)) return;
 
@@ -558,7 +559,10 @@ function krToggleRincian(i){
  * 15 Des 2026: panelnya dua keadaan (data-kx): "pilih" = daftar order, "isi" = form order yang dipilih. Yang lain disembunyikan CSS.
  * ============================================================ */
 
+/** Yang hanya boleh melihat (finance, 26 Des 2026): daftar, rincian, dan cetak. Tombol yang menulis hilang lewat data-bagian "lihat" (rjdPasangMenuPeran_). */
+function krLihatSaja_() { return typeof rjdLihatSaja_ === "function" && rjdLihatSaja_(); }
 function krSwitchTab(tab) {
+  if (tab === "buat" && krLihatSaja_()) tab = "daftar";
   krSusun_();   // kotak Cari bisa meminta tab "umum" sebelum tabnya dipasang
   var panelTuju_ = document.getElementById("kr-panel-" + tab), ganti_ = !!(panelTuju_ && panelTuju_.classList.contains("hidden"));   // v494
   document.querySelectorAll(".kr-tab").forEach(function (b) {

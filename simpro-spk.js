@@ -128,6 +128,7 @@ function spMulai() {
 
 function spMulaiIsi_() {
   spShow("sp-isi");
+  window.SP_LIHAT_SAJA = typeof rjdLihatSaja_ === "function" && rjdLihatSaja_();   // dari peran yang teringat; diganti jawaban server di spTerapkanBagian_, dan tetap berlaku kalau servernya tidak menjawab
   const el = document.getElementById("sp-nav-logout");
   if (el) el.classList.remove("hidden");
   spPasangPengamatOffset_();   // v346 (PF-7): terbitkan tinggi navwrap ke --sp-atas-konten
@@ -871,6 +872,7 @@ function spTautanCari_(po) {
 /** Pendaratan lewat tautan. true = tautan dipakai (pendaratan biasa dilewati). */
 function spBukaTautan_() {
   if (window.SP_TAUTAN_DIPAKAI) return false;
+  if (window.SP_LIHAT_SAJA) return false;   // tautannya menuju form
   const t = spTautanAwal_(); if (!t) return false;
   window.SP_TAUTAN_DIPAKAI = true;
   const p = t.po ? spTautanCari_(t.po) : null;
@@ -1658,12 +1660,14 @@ function spTabBoleh_(tab) {
   // dihapus karena SUDAH tersambung ke dua tempat yang menentukan: pemilihan
   // subtab awal di spPilihFase_ dan tampil-tidaknya bar subtab di
   // spRenderSub_. Menghidupkannya kembali = nol konsep baru.
+  if (window.SP_LIHAT_SAJA) return tab === "orderan" || (typeof hbPindah_ === "function" && hbPindah_(tab));   // isi tab Order; lihat spTerapkanBagian_
   if (tab === "ordermasuk") return spBisaOrderMasuk_();
   return true;
 }
 
 /** Boleh MENGISI tab ini? Ini yang menggantikan peran lama spTabBoleh_. */
 function spTabEditBoleh_(tab) {
+  if (window.SP_LIHAT_SAJA) return false;
   if (window.SP_BAGIAN_SEMUA !== false) return true;   // peran belum datang / admin
   const perlu = SP_BAGIAN_TAB[tab];
   const bagian = window.SP_BAGIAN || [];
@@ -1833,6 +1837,9 @@ function spTerapkanBagian_(d) {
   const bagian = (d && d.bagian) ? d.bagian : [];
   const lintas = !!(d && d.lintasBagian);
   window.SP_PERAN = (d && d.peran) ? String(d.peran) : "";   // v379: dibaca layar master (boleh ubah = full/admin)
+  // 26 Des 2026: peran tanpa area produksi yang boleh melihat (finance) hanya mendapat tab Order, tanpa satu tombol pun yang menulis: semuanya
+  // bertanya ke spTabEditBoleh_. Datanya aksi yang disebut AKSI_LIHAT_SAJA di akses-role.gs; yang lain ditolak server.
+  window.SP_LIHAT_SAJA = typeof rjdLihatSaja_ === "function" && rjdLihatSaja_(d);
   // v383: tombol Edit di Orderan Berjalan bergantung peran; kalau tabnya sudah dirender sebelum jawaban peran
   // tiba (peran dan daftar PO datang dari dua permintaan yang berlomba), render ulang -- tanpa ini tombolnya baru
   // lahir sesudah pindah tab dan kembali.
@@ -2549,6 +2556,7 @@ function spMasukPanel_(kartuBaru) {
 function spSwitchTab(tab) {
   if (typeof pdAlihDaftar_ === "function" && pdAlihDaftar_(tab)) return;   // 22 Des 2026: Orderan Masuk dan Order selesai dan batal jadi pilihan di tab Order
   if (typeof hbAlih_ === "function" && hbAlih_(tab)) return;   // 21 Des 2026: empat tab per order dibuka di tab Order, dari mana pun dipanggil
+  if (window.SP_LIHAT_SAJA && typeof pdBuka_ === "function") tab = "pdorder";   // tab lain tidak ada baginya, dari mana pun dipanggil
   const lama_ = window.SP_TAB, paksa_ = SP_MASUK_PAKSA, k_ = document.getElementById("sp-kartu-po"), kSembunyi_ = !!k_ && k_.classList.contains("hidden"); SP_MASUK_PAKSA = false;
   spSwitchTabInti_(tab);
   if (lama_ !== tab || paksa_ || SP_MASUK_PERTAMA) spMasukPanel_(kSembunyi_);   // v495 (PERTAMA: SP_TAB sudah "orderan" sejak spInitDuaTingkat_, jadi pendaratan tidak terbaca berganti)

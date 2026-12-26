@@ -252,7 +252,7 @@ function hbKiriman_(po, d) {
     (ada.length && habis.length ? hbCttn_((habis.length < 4 ? habis.map(nama).join(", ") : habis.length + " warna lain") + " sudah terkirim semua.") : "") +
     (minus ? hbCttn_('<span class="pd-mrh">Angka minus</span> berarti barangnya sudah dikirim, tapi lolos QC-nya belum dicatat.') : "") +
     (gagal ? hbCttn_(pdN_(gagal) + " pcs lolos QC tapi ternyata tidak jadi (BTJ), jadi tidak dihitung siap kirim.") : "") +
-    (num(d.totalSiap) > 0 ? '<div class="hb-kaki"><a class="pd-btn pd-ut" href="/p/pengiriman.html?po=' + encodeURIComponent(po) + '" rel="noopener" target="_blank">Buat surat jalan</a></div>' : ""));
+    (num(d.totalSiap) > 0 && !window.SP_LIHAT_SAJA ? '<div class="hb-kaki"><a class="pd-btn pd-ut" href="/p/pengiriman.html?po=' + encodeURIComponent(po) + '" rel="noopener" target="_blank">Buat surat jalan</a></div>' : ""));
   const sj = (d.pengiriman || []).slice().sort(function (x, y) { return pdT_(y.tanggal).localeCompare(pdT_(x.tanggal)); });
   if (!sj.length) return siap + hbKartu_(hbKj_("Sudah dikirim", "") + hbCttn_("Belum ada surat jalan untuk order ini."));
   const kirim = a.filter(function (b) { return num(b.totalTerkirim); });
@@ -308,6 +308,7 @@ function hbDi_(d, t, ringkas) {
 function hbTautTemuan_(po, t) {
   const x = (HB_TEMUAN[t.jenis] || [])[2]; if (!x) return "";
   const a = x[1] === "tercatat" ? ["tercatat", po] : x[1] === "kirim" ? ["hbSisi", "kirim"] : ["ke", x[1] + "|" + po];
+  if (a[0] === "ke" && window.SP_LIHAT_SAJA) return "";   // menuju form
   return '<button class="pd-taut" data-pd="' + a[0] + '" data-v="' + pdE_(a[1]) + '" type="button">' + x[0] + pdIkon_("kanan", 16) + '</button>';
 }
 /** Tahap yang tampil: [kunci di jawaban server, namanya, ikut dibandingkan]. Yang tidak dipakai order ini tidak disebut. */

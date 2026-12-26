@@ -1499,7 +1499,7 @@ function pdRenderTab_(w) {
   const kini = window.SP_TAB;
   if (kini !== PD_S.tabKini) { if (PD_S.siap && PD_TAB[PD_S.tabKini] && !PD_TAB[kini]) PD_S.asal = PD_S.tabKini; PD_S.tabKini = kini; }
   const aktif = PD_TAB[kini] ? kini : "pdmenu";   // subtab lama = anak Semua menu
-  w.innerHTML = Object.keys(PD_TAB).map(function (t) {
+  w.innerHTML = Object.keys(PD_TAB).filter(function (t) { return !window.SP_LIHAT_SAJA || t === "pdorder"; }).map(function (t) {
     return '<button class="sp-tab' + (t === aktif ? " active" : "") + '" aria-pressed="' + (t === aktif) + '" data-tab="' + t + '" onclick="spSwitchTab(\'' + t + '\')" type="button">' + PD_TAB[t] + '<span class="pd-n">' + pdAngkaTab_(t) + '</span></button>';
   }).join("");
   document.body.classList.toggle("pd-mode", !!PD_TAB[kini]);
