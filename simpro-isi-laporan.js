@@ -140,7 +140,7 @@ function skKaki(x) {
     belum: () => n ? skTombol("skCatat", x, catat) : "<p>Pilih paling sedikit satu proses.</p>",
     appsheet: () => `<p>Sudah ada ${A(x.app)} pcs di AppSheet untuk subkon, style, warna, dan ukuran ini.</p><div class="il-bdu">${n ? skTombol("skTetap", x, "Tetap catat", "il-dua") : "<span></span>"}${skTombol("skLewati", x, "Jangan catat lagi")}</div>`,
     berubah: () => `<p>Tercatat ${e(ukuran(x.lama))}, ${tglP(x.lamaT)}. Setorannya sekarang ${e(ukuran(x.isi))}, ${tglP(x.t)}.</p>${skTombol("skCatat", x, `Perbarui jadi ${A(x.q)} pcs`)}`,
-    resep: () => "<p>Buat pecah prosesnya dulu. Sesudah itu setoran ini bisa dicatat.</p>",
+    resep: () => "<p>Buat <a href='/p/pecah-proses.html'>pecah prosesnya</a> dulu. Sesudah itu setoran ini bisa dicatat.</p>",
     sudah: () => (x.lewat ? "<p>Memakai catatan dari AppSheet.</p>" : "") + batal
   }[x.s] || (() => `<p>${e(x.sebab)}.</p>${x.lama ? batal : ""}`))();
 }

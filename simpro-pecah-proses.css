@@ -1,0 +1,93 @@
+/* ============================================================
+   SIMPRO -- simpro-pecah-proses.css (26 Des 2026)
+   Yang khusus halaman Pecah Proses (simpro-pecah-proses.js), awalan pp-. Sisanya dari simpro-laporan-harian.css, yang dimuat lebih dulu di halaman ini.
+   ============================================================ */
+#pp-nav-logout:not(.hidden) ~ details.rjd-menu { display: block; }   /* pola #lh-nav-logout */
+#pp-google-btn { display: flex; justify-content: center; }
+#pp-app, #pp-isi { display: flex; flex-direction: column; gap: 12px; }
+#pp-app.hidden { display: none; }
+#pp-pil { display: contents; }
+.lh-app .pp-jd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.lh-app .pp-jd .lh-jdl { flex: 1 1 0; min-width: 0; width: auto; }
+.lh-app .pp-jd > div:last-child { flex: none; }
+.lh-app .pp-ut { flex: none; border-color: var(--navy); background: var(--navy); color: #fff; white-space: nowrap; }
+.lh-app .pp-ut:disabled, .lh-app .pp-kaki .lh-btn:disabled { opacity: .55; cursor: default; }
+.lh-app .lh-r small.pp-kun { color: var(--kuning); font-weight: 600; }
+.lh-app .pp-pesan { padding: 10px 14px; border: 1px solid var(--garis); border-radius: 12px; background: #fff; font-size: 13.5px; }
+.lh-app .pp-kcl { padding: 0 14px 11px; font-size: 13px; line-height: 19px; color: var(--lunak); }
+.lh-app .pp-kcl0 { font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .pp-perlu { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--tipis); }
+.lh-app .pp-perlu b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.lh-app .pp-perlu small { display: block; font-size: 13px; line-height: 18px; color: var(--lunak); overflow-wrap: anywhere; }
+.lh-app .pp-perlu .lh-btn { flex: none; }
+.lh-app .pp-dua { margin: 0; padding: 0; list-style: none; }
+.lh-app .pp-pr { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; margin: 0; padding: 7px 14px; border-top: 1px solid var(--tipis); font-size: 14px; line-height: 20px; }
+.lh-app .pp-pr > span:first-child { color: var(--lunak); font-variant-numeric: tabular-nums; }
+.lh-app .pp-pr > span { overflow-wrap: anywhere; }
+.lh-app .pp-pr i { font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lh-app .pp-kaki { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--garis); }
+.lh-app .pp-kaki .pp-kcl { flex: 1 1 0; padding: 0; }
+.lh-app .pp-kaki > :last-child:not(:only-child):not(.lh-pil) { margin-left: auto; }
+.lh-app #pp-fkaki > .lh-red { padding: 11px 14px; border-top: 1px solid var(--garis); font-size: 13.5px; }
+/* mengisi: kartunya tidak memotong isinya, supaya daftar saran boleh keluar dari tepinya */
+.lh-app .pp-form { overflow: visible; }
+.lh-app #pp-fkaki { position: sticky; bottom: 0; z-index: 3; border-radius: 0 0 14px 14px; background: #fff; }
+.lh-app .pp-form .pp-td { width: auto; border-width: 1px 0 0; border-radius: 0; }
+.lh-app .pp-td button { padding: 0 4px; }
+.lh-app .pp-td small { font-size: 12px; font-weight: 500; }
+.lh-app .pp-kpl { display: none; }
+.lh-app .pp-ub { position: relative; display: grid; grid-template-columns: 24px 20px minmax(0, 1fr) 68px 30px; gap: 5px; align-items: center; padding: 5px 6px 5px 4px; border-top: 1px solid var(--tipis); background: #fff; }
+.lh-app .pp-ub:has(.pp-srn) { z-index: 4; }
+.lh-app .pp-gr, .lh-app .pp-hp { display: grid; place-items: center; height: 38px; padding: 0; border: 0; border-radius: 8px; background: none; color: #6C7688; }
+.lh-app .pp-gr { cursor: grab; touch-action: none; }
+.lh-app .pp-seret { z-index: 5; background: var(--biru); box-shadow: 0 6px 20px rgba(15, 22, 35, .18); }
+.lh-app .pp-no { font-size: 13px; text-align: right; color: var(--lunak); font-variant-numeric: tabular-nums; }
+.lh-app .pp-is { width: 100%; height: 38px; margin: 0; padding: 0 9px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; font-size: 16px; }
+.lh-app .pp-is:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.lh-app .pp-is::placeholder { color: #6C727D; opacity: 1; }
+.lh-app .pp-dt { text-align: right; font-variant-numeric: tabular-nums; }
+.lh-app .pp-tf { display: none; font-size: 12.5px; color: var(--lunak); }
+.lh-app .pp-srn { position: absolute; top: 45px; left: 53px; right: 8px; padding: 6px; border: 1px solid var(--garis); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(15, 22, 35, .2); }
+.lh-app .pp-srn div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.lh-app .pp-srn em { font-style: normal; overflow-wrap: anywhere; }
+.lh-app .pp-srn span { flex: none; max-width: 50%; text-align: right; font-size: 12.5px; color: var(--lunak); }
+.lh-app .pp-srn .pp-sor { background: var(--biru); }
+.lh-app .pp-srn p { padding: 8px 10px; font-size: 12.5px; line-height: 18px; color: var(--kuning); overflow-wrap: anywhere; }
+.lh-app .pp-pd { display: grid; gap: 10px; padding: 12px 16px; }
+.lh-app .pp-ats { border-top: 1px solid var(--garis); }
+.lh-app .pp-pd textarea { width: 100%; margin: 0; padding: 10px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; color: inherit; font: 14px/20px Inter, sans-serif; font-size: 16px; resize: vertical; }
+.lh-app .pp-lb { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.lh-app .pp-lb input { font-weight: 400; }
+.lh-app .pp-ck { display: flex; gap: 10px; font-size: 14px; cursor: pointer; }
+.lh-app .pp-ck input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--navy); }
+.lh-app .pp-ck small { display: block; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .pp-rw { margin: 0; padding: 9px 14px 12px 30px; list-style: disc; font-size: 13.5px; line-height: 20px; }
+.lh-app .pp-rw li { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.lh-app .pp-rw b { font-weight: 600; }
+.lh-app table.pp-tb { table-layout: fixed; }
+.lh-app tbody tr[data-pp] { cursor: pointer; }
+.lh-app :is(.pp-tb tr, .pp-td button, [data-pp].lh-lagi):focus-visible { outline-offset: -2px; }
+@media (max-width: 999px) {
+  .lh-app .pp-srn div { display: block; }
+  .lh-app .pp-srn em, .lh-app .pp-srn div span { display: block; max-width: none; text-align: left; line-height: 19px; }
+  .lh-app .pp-tb :is(th, td):first-child { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--garis); }
+  .lh-app .pp-tb td:first-child { background: #fff; }
+}
+@media (hover: hover) {
+  .lh-app tbody tr[data-pp]:hover td, .lh-app .pp-srn div:hover { background: #F8F6F1; }
+  .lh-app .pp-gr:hover, .lh-app .pp-hp:hover { background: var(--krim2); color: var(--navy); }
+}
+@media (min-width: 1000px) {
+  .lh-app .pp-dua { columns: 2; column-gap: 0; border-top: 1px solid var(--garis); }
+  .lh-app .pp-pr { break-inside: avoid; border-top: 0; border-bottom: 1px solid var(--tipis); }
+  .lh-app .pp-kpl, .lh-app .pp-ub { grid-template-columns: 28px 26px minmax(0, 1fr) 110px 130px 34px; gap: 8px; padding: 5px 12px 5px 8px; }
+  .lh-app .pp-kpl { display: grid; padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--garis); background: var(--krim2); font-size: 12.5px; font-weight: 600; color: var(--lunak); }
+  .lh-app .pp-kpl span:nth-child(4) { text-align: right; }
+  .lh-app .pp-form { width: 100%; max-width: 940px; }
+  .lh-app .pp-tf { display: block; padding-left: 10px; }
+  .lh-app .pp-kpl span:nth-child(5) { padding-left: 10px; }
+  .lh-app .pp-is, .lh-app .pp-pd textarea { font-size: 14px; }
+  .lh-app .pp-is { height: 36px; }
+  .lh-app .pp-srn { left: 69px; right: auto; width: 480px; }
+  .lh-app .pp-kiri .lh-cari { max-width: none; }
+}
