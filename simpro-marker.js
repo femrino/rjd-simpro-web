@@ -90,7 +90,7 @@ function mkDaftar_(po, d, ringkas, santai) {
     const tampil = buka ? g.mk.slice().sort(function (a, b) { return (a.warisan ? 1 : 0) - (b.warisan ? 1 : 0); }) : utama.slice(0, batas), sisa = g.mk.length - tampil.length;
     const ket = g.mk.length ? [kain.length === 1 ? pdE_(kain[0]) : kain.length ? kain.length + " kain" : "", g.mk.length + " marker"].filter(Boolean).join(", ") : [pdE_(((g.it && g.it.jenisKain) || []).join(", ")), "belum ada marker"].filter(Boolean).join(", ");
     return '<div class="mk-brg"><div class="mk-brgh"><div><b>' + pdE_(g.nama) + '</b><small>' + ket + '</small></div>' + (boleh && g.it ? pdTombol_(g.mk.length ? "Tambah" : "Buat marker", "mkBaru", g.i + "|" + po, "pd-kc" + (g.mk.length || santai ? "" : " pd-ut")) : "") + '</div>' +
-      tampil.map(function (x) { return mkBaris_(po, x, kain.length > 1); }).join("") +
+      tampil.map(function (x) { return mkBaris_(po, x, kain.length > 1); }).join("") + mkWarnaTaut_(po, d, g) +
       (sisa > 0 || buka && g.mk.length > utama.slice(0, batas).length ? '<button class="mk-lg" data-pd="mkLihat" data-v="' + pdE_(kunci) + '" type="button">' + (buka ? "Ringkas" : sendiri.length && waris.length === sisa ? pdN_(sisa) + " marker dari order sebelumnya" : "Lihat " + pdN_(sisa) + " lainnya") + '</button>' : "") + '</div>';
   }).join("");
 }
@@ -431,11 +431,12 @@ function mkRinciKartu_(m) {
   const x = mkCari_(m.po, m.id), X = mkX_(m.po), g = { judul: x ? pdE_(x.kodeMarker || x.idMarker) : "Marker", siapa: mkSiapa_(m.po), bd: "pd-form", kls: "mk-md2", kakiKls: "fp-kaki" }, balik = m.dari ? pdTombol_("Kembali", "balik", "") : "";
   if (!x) return Object.assign(g, { isi: !X.d || X.jalan ? spMuatHtml_("Memuat marker...") : pdKosong_("Marker ini sudah tidak berlaku", "Sudah dibetulkan atau dibatalkan. Yang terbaru ada di daftar."), kaki: balik || pdTombol_("Tutup", "tutup", "") });
   const boleh = pdBoleh_("marker") && !x.warisan, foto = mkFoto_(x), plt = mkUrl_(x.urlFileMarker), dipakai = Number(x.dipakaiGelaran) || 0, r = Number(x.rencanaLapis) || 0, gl = Number(x.lapisDigelar) || 0, sz = fpUkuranUrut_(Object.keys(x.susunanSize || {})), n = sz.length, lm = x.namaSebelum || [];
+  const W = mkWarnaRinci_(m, x);
   const brk = function (judul, isi, kosong, v, gambar) { return '<div class="fp-brs"><span><b>' + judul + '</b>' + (isi || '<small>' + kosong + '</small>') + '</span>' + (boleh && !m.sibuk ? mkPilihBerkas_("Tambah", "r|" + v, gambar, "Tambah " + judul) : "") + '</div>'; };
   return Object.assign(g, { isi: '<div class="fp-sel3"><div>Per lapis<b>' + pdN_(mkPcs_(x.susunanSize)) + ' pcs</b></div><div>Panjang<b>' + mkM_(x.panjangMarker) + ' m</b></div><div>Lebar kain<b>' + (Number(x.lebarKain) ? mkRp_(mkCm_(x.lebarKain)) + ' cm' : '-') + '</b></div></div>' +
       '<div class="mk-pp mk-pp2" style="--k:' + (n <= 6 ? Math.max(n, 1) : 5) + ';--kl:' + Math.max(1, Math.min(n, 10)) + '">' + sz.map(function (s) { return '<div><span>' + pdE_(s) + '</span><b' + (Number(x.susunanSize[s]) ? '' : ' class="mk-nl"') + '>' + pdN_(x.susunanSize[s]) + '</b></div>'; }).join("") + '</div>' +
       '<div class="fp-wr"><div class="fp-brs"><span><b>Nama</b><small>' + pdE_(x.kodeMarker || "belum ada") + (lm.length ? ", dulu " + pdE_(lm[lm.length - 1]) : "") + '</small></span>' + (boleh && !m.sibuk ? '<button aria-label="Ganti nama marker" class="pd-btn pd-kc" data-pd="mkNama" data-v="' + pdE_(x.idMarker + "|" + m.po) + '" id="mk-nm" type="button">Ganti</button>' : "") + '</div>' +
-      '<div class="fp-brs"><span><b>' + (r ? "Rencana " + pdN_(r) + " lapis" : gl ? pdN_(gl) + " lapis sudah digelar" : "Lapis belum direncanakan") + '</b><small>' + (r ? (gl ? pdN_(gl) + " lapis sudah digelar, " : "") + pdN_(r * mkPcs_(x.susunanSize)) + " pcs kalau digelar semua" : gl ? pdN_(gl * mkPcs_(x.susunanSize)) + " pcs" : "Diisi lewat Betulkan.") + '</small></span></div>' +
+      '<div class="fp-brs"><span><b>' + (r ? "Rencana " + pdN_(r) + " lapis" : gl ? pdN_(gl) + " lapis sudah digelar" : "Lapis belum direncanakan") + '</b><small>' + (r ? (gl ? pdN_(gl) + " lapis sudah digelar, " : "") + pdN_(r * mkPcs_(x.susunanSize)) + " pcs kalau digelar semua" : gl ? pdN_(gl * mkPcs_(x.susunanSize)) + " pcs" : "Diisi lewat Betulkan.") + '</small>' + W[0] + '</span>' + W[1] + '</div>' +
       '<div class="fp-brs"><span><b>' + pdE_([pdT_(x.jenisKain), pdT_(x.komponen) || "semua panel"].filter(Boolean).join(", ")) + '</b><small>allowance ' + mkRp_(x.allowancePerLapis, 3) + ' m per lapis' + (x.catatan ? ", catatan: " + pdE_(x.catatan) : "") + '</small></span></div></div>' +
       '<div class="fp-wr">' + brk("Gambar layout", foto.length ? '<span class="fp-fts mk-fts">' + foto.map(function (f, i) { const id = rjdDriveFileId_(f.url); return id ? '<button class="fp-ft" data-pd="mkFoto" data-v="' + i + '" type="button"><img alt="' + pdE_(f.nama) + '" loading="lazy" onerror="this.parentNode.classList.add(\'fp-ft-g\')" src="https://drive.google.com/thumbnail?id=' + pdE_(id) + '&amp;sz=w200"><span>' + f.pendek + '</span></button>' : '<a class="fp-ft fp-ft-g"' + rjdHrefAman_(f.url) + ' rel="noopener" target="_blank"><span>' + f.pendek + '</span></a>'; }).join("") + '</span>' : "", "belum ada", "gb", true) +
       brk("File .plt", plt.length ? '<small class="mk-plt">' + plt.map(function (u, i) { return '<a class="fp-tt"' + rjdHrefAman_(u) + ' rel="noopener" target="_blank">File ' + (i + 1) + '</a>'; }).join(" ") + '</small>' : "", "belum ada", "plt", false) + '</div>' +
@@ -487,6 +488,87 @@ function mkBatal_(v) {
         mkTersimpan_(po); pdKabar_(pdT_(x.kodeMarker || id) + " dibatalkan."); return true;
       });
     } });
+}
+
+/* ============================================================
+ * 3b. LAPIS PER WARNA (26 Des 2026)
+ * ============================================================
+ * Rencana lapis satu marker berlaku untuk semua warna; bagiannya per warna dihitung simpro-gelar.js dan dipakai kartu "Rencana gelar" di Cutting. Di sini
+ * bagian itu dilihat dan, kalau perlu, diatur sendiri. Satu kartu per barang dan kain, bukan per marker: menggeser satu marker mengubah hasil semua ukuran.
+ * Yang disimpan hanya pembagian yang diatur orang; "Hitung otomatis lagi" mengosongkannya. */
+
+/** Kelompok marker yang lapisnya bisa dibagi: warnanya lebih dari satu, dan ada marker yang punya rencana. */
+function mkWarnaKel_(d, it) {
+  if (typeof grKelompok_ !== "function" || !it || !it.qtyWarna || (it.warna || []).length < 2) return [];
+  return grKelompok_(d, it).filter(function (g) { return g.marker.some(function (x) { return Number(x.rencanaLapis) > 0; }); });
+}
+function mkWarnaTaut_(po, d, g) {
+  return mkWarnaKel_(d, g.it).map(function (w, n, a) { return '<button class="mk-lg" data-pd="mkWarna" data-v="' + pdE_([g.i, n, po].join("|")) + '" type="button">Lapis per warna' + (a.length > 1 ? ", " + pdE_([w.kain, w.panel].filter(Boolean).join(", ")) : "") + '</button>'; }).join("");
+}
+/** Di rincian marker: [sudah berapa per warna, tautan ke kartunya]. Warna tunggal atau tanpa rencana tidak menambah apa pun. */
+function mkWarnaRinci_(m, x) {
+  const d = mkX_(m.po).d, a = (d && d.daftarItem) || [], i = a.findIndex(function (it) { return mkKunci_(it) === mkKunci_(x); }), K = Number(x.rencanaLapis) > 0 && i >= 0 ? mkWarnaKel_(d, a[i]) : [], n = K.findIndex(function (g) { return g.marker.indexOf(x) >= 0; });
+  if (n < 0) return ["", ""]; const P = grPerWarna_(K[n].marker, a[i])[x.idMarker] || {};
+  return ['<small class="mk-wrn">' + a[i].warna.map(function (w) { const s = grSudah_(x, w), r = P[w] || 0; return r || s ? '<i>' + pdE_(w) + ' ' + (s ? pdN_(s) + " dari " : "") + pdN_(r) + '</i>' : ""; }).filter(Boolean).join(", ") + '</small>', m.dari || m.sibuk ? "" : fpTaut_("Per warna", "mkWarna", [i, n, m.po].join("|"), "lapis marker ini")];
+}
+function mkWarnaData_(m) {
+  const d = mkX_(m.po).d, it = ((d && d.daftarItem) || []).filter(function (x) { return mkKunci_(x) === m.kb; })[0], g = it ? mkWarnaKel_(d, it).filter(function (x) { return mkNorm_(x.kain) === mkNorm_(m.kain) && mkNorm_(x.panel) === mkNorm_(m.panel); })[0] : null;
+  return g ? { it: it, g: g, w: it.warna, M: g.marker.filter(function (x) { return Number(x.rencanaLapis) > 0; }).sort(function (a, b) { return grPerLapis_(b) - grPerLapis_(a); }) } : null;
+}
+function mkWarnaKunci_(x, k) { return x.idMarker + "|" + k; }
+/** Mengisi kotaknya dari pembagian yang berlaku; auto = tanpa memandang yang diatur orang. Yang sudah diketik tidak disentuh, kecuali diminta (auto). */
+function mkWarnaIsi_(m, auto) {
+  const D = mkWarnaData_(m); if (!D) return; const P = grPerWarna_(auto ? D.g.marker.map(function (x) { return Object.assign({}, x, { rencanaWarna: null }); }) : D.g.marker, D.it);
+  D.M.forEach(function (x) { D.w.forEach(function (w, k) { const q = mkWarnaKunci_(x, k); if (auto || !m.kotor || m.isi[q] === undefined) m.isi[q] = String(P[x.idMarker][w] || 0); }); });
+}
+function mkWarnaJml_(m, D, x) { return fpJumlah_(D.w, function (w) { return fpAngka_(m, mkWarnaKunci_(x, D.w.indexOf(w))); }); }
+function mkWarna_(v) {
+  const p = pdT_(v).split("|"), po = p.slice(2).join("|"), d = mkX_(po).d, it = d && (d.daftarItem || [])[Number(p[0])], g = it && mkWarnaKel_(d, it)[Number(p[1])]; if (!g || PD_ML && PD_ML.sibuk) return;
+  const m = { j: "mkwarna", po: po, kb: mkKunci_(it), kain: g.kain, panel: g.panel, isi: {}, auto: "", sibuk: "", kotor: false, pesan: null }; mkWarnaIsi_(m); pdMlBuka_(m); mkMuat_(po);
+}
+function mkWarnaKartu_(m) {
+  const D = mkWarnaData_(m), boleh = pdBoleh_("marker"), g = { judul: "Lapis per warna", siapa: mkSiapa_(m.po), bd: "pd-form", kls: "mk-md2", kakiKls: "fp-kaki" };
+  if (!D) return Object.assign(g, { isi: pdKosong_("Rencananya sudah berubah", "Tutup kartu ini, lalu buka lagi dari daftar marker."), kaki: pdTombol_("Tutup", "tutup", "") });
+  return Object.assign(g, { siapa: g.siapa + ', ' + pdE_([mkNamaBarang_(D.it), D.g.kain, D.g.panel].filter(Boolean).join(", ")), isi: '<p class="pd-lun mk-kt" id="mk-w-ket"></p>' + D.M.map(function (x, i) {
+      return '<div class="fp-wr"><div class="fp-wrh"><div><b>' + pdE_(x.kodeMarker || x.idMarker) + '</b><span class="mk-pl">' + mkSusun_(x.susunanSize) + '</span></div><span class="mk-wj" id="mk-w-' + i + '"></span></div><div class="mk-wg">' + D.w.map(function (w, k) {
+        const s = grSudah_(x, w), q = mkWarnaKunci_(x, k), b = s ? '<small>sudah ' + pdN_(s) + '</small>' : D.w.some(function (y) { return grSudah_(x, y); }) ? "<small></small>" : "";   // baris kosong: kotaknya tetap sejajar
+        return boleh ? '<label class="mk-ag"><span>' + pdE_(w) + '</span><input aria-label="' + pdE_("Lapis " + w + ", " + (x.kodeMarker || x.idMarker)) + '" autocomplete="off" data-pd-qty="' + pdE_(q) + '" enterkeyhint="next" id="mk-w-' + i + '-' + k + '" inputmode="numeric" maxlength="4" placeholder="0" type="text" value="' + pdE_(m.isi[q]) + '"' + (m.sibuk ? " disabled" : "") + '>' + b + '</label>' : '<div class="mk-ag"><span>' + pdE_(w) + '</span><b>' + pdN_(m.isi[q]) + '</b>' + b + '</div>';
+      }).join("") + '</div></div>'; }).join("") +
+      fpBlok_("Hasilnya per warna", "", D.w.map(function (w, k) { return '<div class="fp-brs"><span><b>' + pdE_(w) + '</b><small id="mk-wh-' + k + '"></small></span></div>'; }).join("")),
+    kaki: boleh ? pdTombol_("Batal", "tutup", "") + pdTombolUtama_(m, "Simpan pembagian", "mkWarnaSimpan") : pdTombol_("Tutup", "tutup", "") });
+}
+function mkWarnaHitung_(m) {
+  const D = mkWarnaData_(m), k = document.getElementById("mk-w-ket"); if (!D || !k) return; const tulis = function (id, t) { const e = document.getElementById(id); if (e) pdTulis_(e, t); }, boleh = pdBoleh_("marker") && !m.sibuk;
+  D.M.forEach(function (x, i) { const r = Number(x.rencanaLapis), s = mkWarnaJml_(m, D, x) - r; tulis("mk-w-" + i, s ? '<span class="pd-kun">' + (s < 0 ? "kurang " : "lebih ") + pdN_(Math.abs(s)) + ' dari ' + pdN_(r) + '</span>' : pdN_(r) + ' lapis'); });
+  const tanpa = D.g.marker.filter(function (x) { return !(Number(x.rencanaLapis) > 0); }).length;
+  D.w.forEach(function (w, c) {
+    const o = D.it.qtyWarna[w] || {}, jadi = {}, beda = {}; D.g.marker.forEach(function (x) { const l = Number(x.rencanaLapis) > 0 ? fpAngka_(m, mkWarnaKunci_(x, c)) : grSudah_(x, w); Object.keys(x.susunanSize || {}).forEach(function (z) { jadi[z] = (jadi[z] || 0) + (Number(x.susunanSize[z]) || 0) * l; }); });
+    Object.keys(o).concat(Object.keys(jadi)).forEach(function (z) { const n = (jadi[z] || 0) - (Number(o[z]) || 0); if (n) beda[z] = n; });
+    const t = grBedaTeks_(beda, fpUkuranUrut_(Object.keys(beda)));
+    tulis("mk-wh-" + c, pdN_(mkPcs_(jadi)) + (t ? " pcs dari " + pdN_(mkPcs_(o)) + " pcs order: " + pdE_(t) : " pcs, pas dengan order"));
+  });
+  const atur = D.M.some(function (x) { return x.rencanaWarna; }), sendiri = m.auto ? m.auto !== JSON.stringify(m.isi) : atur || m.kotor;
+  tulis("mk-w-ket", (sendiri ? "Pembagiannya diatur sendiri." + (boleh ? " " + fpTaut_("Hitung otomatis lagi", "mkWarnaAuto", "") : "") : m.auto && atur ? "Kembali dibagi otomatis menurut jumlah order tiap warna. Simpan supaya berlaku." : "Dibagi otomatis menurut jumlah order tiap warna." + (boleh ? " Ubah kalau kainnya perlu dibagi lain." : "")) + (tanpa ? " " + tanpa + " marker belum punya rencana lapis, jadi hasilnya belum lengkap." : ""));
+}
+function mkWarnaAuto_() { const m = PD_ML; if (!m || m.j !== "mkwarna" || m.sibuk || !pdBoleh_("marker")) return; mkWarnaIsi_(m, true); m.auto = JSON.stringify(m.isi); m.kotor = true; m.pesan = null; pdMlGambar_(); }
+/** Semua marker di kelompok ini dikirim apa yang terlihat, satu per satu: sebagian dikunci dan sebagian dihitung akan menggeser yang dihitung setiap kali order berubah.
+ *  Tanpa ID Permintaan: dikirim dua kali hasilnya sama. */
+function mkWarnaSimpan_() {
+  const m = PD_ML, D = m && m.j === "mkwarna" && !m.sibuk && pdBoleh_("marker") ? mkWarnaData_(m) : null; if (!D) return; const auto = m.auto && m.auto === JSON.stringify(m.isi);
+  const i = D.M.findIndex(function (x) { return mkWarnaJml_(m, D, x) !== Number(x.rencanaLapis); });
+  if (i >= 0) { const x = D.M[i]; pdMlPesan_(pdT_(x.kodeMarker || x.idMarker) + " berjumlah " + pdN_(mkWarnaJml_(m, D, x)) + " lapis, padahal rencananya " + pdN_(x.rencanaLapis) + ". Samakan dulu.", true); const f = document.getElementById("mk-w-" + i + "-0"); if (f) f.focus(); return; }
+  const a = !m.kotor ? [] : D.M.map(function (x) {
+    const o = {}; D.w.forEach(function (w, k) { const n = fpAngka_(m, mkWarnaKunci_(x, k)); if (n) o[w] = n; }); const lama = grAturan_(x, D.w);
+    return auto ? (x.rencanaWarna ? { idMarker: x.idMarker, rencanaWarna: "" } : null) : lama && D.w.every(function (w) { return (lama[w] || 0) === (o[w] || 0); }) ? null : { idMarker: x.idMarker, rencanaWarna: o };
+  }).filter(Boolean);
+  if (!a.length) { pdMlTutup_(); return pdKabar_("Tidak ada yang berubah."); }
+  if (!pdSesi_()) return; m.sibuk = "Menyimpan..."; m.pesan = null; pdMlGambar_(); pdMlPesan_("");
+  const kirim = function (n) { return n >= a.length ? Promise.resolve(null) : pdKirim_("lengkapiMarker", a[n]).then(function (r) { return r.h ? kirim(n + 1) : { r: r, n: n }; }); };
+  kirim(0).then(function (g) {
+    m.sibuk = ""; if (g && !g.n && !g.r.putus) return pdMlGagal_(m, "Pembagian lapis belum tersimpan", pdT_(g.r.teks).replace(/ -- /g, ", "));
+    if (!g) { m.kotor = false; if (PD_ML === m) pdMlTutup_(); mkTersimpan_(m.po); return pdKabar_(auto ? "Lapis per warna dihitung otomatis lagi." : "Lapis per warna tersimpan."); }
+    mkTersimpan_(m.po); pdMlGagal_(m, "Pembagian lapis belum lengkap", (g.n ? pdN_(g.n) + " dari " + pdN_(a.length) + " marker tersimpan. " : "") + (g.r.putus ? "Jawaban server tidak sampai. Simpan sekali lagi, hasilnya tetap sama." : pdT_(g.r.teks).replace(/ -- /g, ", ")));
+  });
 }
 
 /* ============================================================
@@ -602,9 +684,11 @@ if (MK_ADA) (function () {
   PD_KARTU.marker.segar = function (m, apa, po, b) { if (apa !== "po" || b !== "marker" || po !== m.po) return; mkPasang_(m); if (!m.sibuk) pdMlGambar_(false, true); mkHitung_(m); };
   PD_KARTU.mkulang.segar = function (m, apa, po, b) { if (apa !== "po" || b !== "marker" || po !== m.po) return; mkUlangPasang_(m); if (!m.sibuk) pdMlGambar_(false, true); };
   PD_KARTU.mkrinci.segar = function (m, apa, po, b) { if (apa === "po" && b === "marker" && po === m.po) { if (m.dari) mkPasang_(m.dari); if (!m.sibuk) pdMlGambar_(false, true); } };
+  PD_KARTU.mkwarna = mkWarnaKartu_; PD_KARTU.mkwarna.hitung = mkWarnaHitung_;
+  PD_KARTU.mkwarna.segar = function (m, apa, po, b) { if (apa !== "po" || b !== "marker" || po !== m.po || m.sibuk) return; mkWarnaIsi_(m); if (!m.kotor) pdMlGambar_(); else pdMlGambar_(false, true); mkWarnaHitung_(m); };
   Object.assign(PD_AKSI, {
     mkBaru: function (v) { const a = belah(v); mkBuka_(a[1], Number(a[0])); },
-    mkRinci: mkRinci_, mkBetul: function (v) { const a = belah(v); mkBetulkan_(a[1], a[0]); }, mkBatal: mkBatal_, mkNama: mkNamaGanti_, mkUlang: mkUlang_, mkUlangBatal: mkUlangBatal_, mkSimpan: mkSimpan_, mkuSimpan: mkUlangSimpan_,
+    mkWarna: mkWarna_, mkWarnaAuto: mkWarnaAuto_, mkWarnaSimpan: mkWarnaSimpan_, mkRinci: mkRinci_, mkBetul: function (v) { const a = belah(v); mkBetulkan_(a[1], a[0]); }, mkBatal: mkBatal_, mkNama: mkNamaGanti_, mkUlang: mkUlang_, mkUlangBatal: mkUlangBatal_, mkSimpan: mkSimpan_, mkuSimpan: mkUlangSimpan_,
     mkLihat: function (k) { MK_S.lihat[k] = !MK_S.lihat[k]; gambarBelakang(); if (PD_ML && PD_ML.j === "marker") pdMlGambar_(); },
     mkLama: function (t) { MK_S.lama[t] = !MK_S.lama[t]; spSwitchTab(t); },
     mkUlangi: function () { const m = PD_ML, po = m ? m.po : pdT_(window.SP_PO_AKTIF); if (!po) return; mkMuat_(po, true); if (m) { m.galat = ""; pdMlGambar_(); } else gambarBelakang(); },

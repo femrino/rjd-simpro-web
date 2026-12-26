@@ -33,7 +33,7 @@ const $ = s => document.querySelector(s), L = () => innerWidth >= 1000;
 const ingat = { baca: k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? v : null; } catch (x) { return null; } }, tulis: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (x) { /* penyimpanan ditolak: hanya ingatannya yang hilang */ } } };
 
 /* S.k = kartu yang terbuka: { j: "roll" | "rinci" | "ukur" | "tempel" | "utuh", id, ... }. Untuk "roll": d = isian kartunya. */
-const S = { pilih: false, cari: "", menu: false, fil: "semua", penuh: false, bukaPenuh: false, kode: false, k: null, galat: "", salah: false, kemajuan: "", galatMuat: "", daftarSiap: false };
+const S = { pilih: false, cari: "", menu: false, fil: "semua", penuh: false, bukaPenuh: false, kode: false, k: null, galat: "", salah: false, kemajuan: "", galatMuat: "", daftarSiap: false, rgSemua: false, susul: null };
 let nomor = 0;
 
 /* ---------- satuan, marker, roll ---------- */
@@ -49,10 +49,50 @@ function nmPendek(id) {
   return (kembar ? n : p) + (b ? " (" + b + ")" : "");
 }
 const pakaiTeks = q => q.map(x => { const n = nmPendek(x.idMarker), k = nb(` × ${x.lapis}`); return n.length > 18 ? n + k : nb(n + k); }).join(", ");   // nama panjang boleh turun baris, jumlah lapisnya tidak lepas dari namanya
-function markerKartu() {   // urutan PO; kalau banyak, yang sudah pernah dipakai di kain dan warna ini didahulukan
-  const M = crMarkerCocok_(); if (M.length <= RINGKAS) return M;
+function markerKartu() {   // yang masih perlu digelar dulu, terpanjang di atas; tanpa rencana: urutan PO, dan kalau banyak, yang sudah pernah dipakai didahulukan
+  const M = crMarkerCocok_(), B = rencana().flatMap(r => r.baris);
+  if (B.some(b => b.rencana !== null)) { const g = m => { const b = B.find(x => x.m.idMarker === m.idMarker); return b && b.sisa > 0 ? 0 : b && b.rencana !== null || Number(m.rencanaLapis) > 0 ? 2 : 1; }; return M.map((m, i) => ({ m, i, g: g(m) })).sort((a, b) => a.g - b.g || (a.g ? 0 : per(b.m) - per(a.m)) || a.i - b.i).map(x => x.m); }
+  if (M.length <= RINGKAS) return M;
   const n = {}; roll().concat({ pemakaian: ((grup() || {}).endCut || {}).gelaran || [] }).forEach(r => (r.pemakaian || []).forEach(x => { n[x.idMarker] = 1; }));
   return M.filter(m => n[m.idMarker]).concat(M.filter(m => !n[m.idMarker]));
+}
+
+/* ---------- rencana gelar (26 Des 2026; hitungannya di simpro-gelar.js, dipakai juga oleh lembar gelar dan kartu marker) ----------
+ * Tanpa berkas itu, dengan gs lama, atau untuk order yang markernya tidak punya rencana lapis, semua di sini kosong dan layarnya seperti semula. */
+let rgIngat = null;
+/** Isian yang belum disimpan dihitung sudah digelar, supaya dua roll berturut-turut tidak disarankan menghabiskan lapis yang sama. kecuali = uid baris milik
+ *  kartu yang sedang dibuka. S.susul = yang baru tersimpan, dipakai sampai data server yang memuatnya tiba: tanpa itu sisanya sempat kembali ke angka lama. */
+function rencana(kecuali) {
+  const kw = crKwAktif_(), d = CR.konteks; if (!kw || !d || typeof grRencana_ !== "function") return [];
+  const T = {}, a = new Set(kecuali || []), u = S.susul && S.susul.d === d && S.susul.kw === CR.kw ? S.susul.b : [];
+  CR.baris.filter(b => !a.has(b.uid)).concat(u).forEach(b => { const n = String(b.lapis).trim(); if (b.idMarker && /^\d+$/.test(n) && Number(n)) T[b.idMarker] = (T[b.idMarker] || 0) + Number(n); });
+  const k = CR.kw + JSON.stringify(T); if (!rgIngat || rgIngat.d !== d || rgIngat.k !== k) rgIngat = { d, k, R: grRencana_(d, kw.kain, kw.warna, T) }; return rgIngat.R;
+}
+const rgDi = (id, asal) => rencana(asal).flatMap(r => r.baris).find(b => b.m.idMarker === id && b.rencana !== null) || null;
+/** Lapis yang sudah diketik di kartu ini, per marker. */
+const lapKartu = d => { const o = {}; d.lap.forEach(x => { const n = String(x.l).trim(); if (x.m && /^\d+$/.test(n) && Number(n)) o[x.m] = (o[x.m] || 0) + Number(n); }); return o; };
+const susunT = q => crSizeKolom_(q).map(z => nb(e(z) + (Number(q[z]) > 1 ? "×" + q[z] : ""))).join(" ");
+const kainRg = m => rb(Math.round((kg() ? m : m / CR_YD) * 10) / 10);   // roll timbangan: panjangnya tetap disebut dalam meter, beratnya baru diketahui dari gramasi
+const hasilRg = r => { const t = grBedaTeks_(r.beda, crSizeKolom_(Object.assign({}, r.order, r.jadi))); return r.tanpa ? `${r.tanpa} marker belum punya rencana lapis, jadi belum bisa dicocokkan dengan order.` : t ? `Kalau sesuai rencana jadi ${rb(r.pcs)} pcs dari ${rb(r.pcsOrder)} pcs order: ${e(t)}.` : `Kalau sesuai rencana jadi ${rb(r.pcs)} pcs, pas dengan order.`; };
+const tLembar = () => { const k = crKwAktif_() || {}; return "/p/cetak.html?jenis=rencanagelar&id=" + encodeURIComponent(CR.po) + "&kw=" + encodeURIComponent(k.kain + "|" + k.warna); };
+/** -> [kartunya, kalimat pengganti kalau markernya ada tapi belum satu pun direncanakan]. */
+function kartuRencana() {
+  const R = rencana(), n = sum(R.map(r => r.lapis)); if (!R.length) return ["", ""];
+  if (!n) return ["", `<p class="cu-tps cu-luar">Marker di sini belum punya rencana lapis. ${keluar("Isi di marker", tMarker(), "cu-tt cr-marker-btn")} supaya terlihat mana yang masih kurang.</p>`];
+  const B = R.flatMap(r => r.baris), P = B.filter(b => b.rencana !== null), sisa = P.filter(b => b.sisa > 0), lebih = P.filter(b => b.sisa < 0).length, tabel = tata() === "sisi" && 582 + 48 * Math.max(...R.map(r => crSizeKolom_(Object.assign({}, r.order, r.jadi)).length)) <= (($("#cu-app") || {}).clientWidth || innerWidth - 40) - 406, st = kg() ? "m" : "yd";
+  const kep = `<div class="cu-kj"><h2>Rencana gelar</h2><span>${rb(sum(R.map(r => r.sudah)))} dari ${rb(n)} lapis</span></div>`;
+  if (!sisa.length && !S.rgSemua) return [`<div class="cu-kartu cu-rgk">${kep}<p class="cu-tps">Semua marker sudah cukup menurut rencana${lebih ? `, ${lebih} di antaranya lebih` : ""}.</p><button type="button" class="cu-lagi" data-cu="rg">Lihat ${B.length} marker</button></div>`, ""];
+  const kata = b => b.rencana === null ? "<small>tanpa rencana</small>" : b.sisa > 0 ? `${rb(b.sisa)} <small>lapis lagi</small>` : b.sisa < 0 ? `<span class="cu-kun">lebih ${rb(-b.sisa)}</span>` : "<small>selesai</small>";
+  const brs = b => `<div class="cu-rg"><b>${e(nmPendek(b.m.idMarker))}</b><span class="cu-rgn">${kata(b)}</span><small>${susunT(b.m.susunanSize)}, ${nb(rb(per(b.m)) + " m")}</small><small>${b.rencana === null ? (b.sudah ? `sudah ${rb(b.sudah)}` : "") : `${rb(b.sudah)} dari ${rb(b.rencana)}`}</small></div>`;
+  const daftar = r => { const a = r.baris.filter(b => b.rencana === null || b.sisa), t = S.rgSemua ? r.baris : a.slice(0, RINGKAS), h = r.baris.length - t.length; return t.map(brs).join("") + (h || S.rgSemua && r.baris.length > Math.min(a.length, RINGKAS) ? `<button type="button" class="cu-lagi" data-cu="rg">${!h ? "Ringkas" : a.length <= RINGKAS ? `${h} marker selesai` : `Tampilkan ${h} marker lain`}</button>` : ""); };
+  const kisi = r => {
+    const semua = Object.assign({}, r.order, r.jadi); r.baris.forEach(b => Object.entries(b.m.susunanSize || {}).forEach(([z, q]) => { if (Number(q) && !semua[z]) semua[z] = 1; }));
+    const Z = crSizeKolom_(semua), sz = (o, k) => Z.map(z => `<td class="cu-an ${k && r.beda[z] && !r.tanpa ? "cu-kun" : ""}">${o[z] ? rb(o[z]) : ""}</td>`).join(""), w = (t, x) => `<th class="cu-an" style="width:${x}px">${t}</th>`;
+    return `<table><thead><tr><th>Marker</th>${Z.map(z => w(e(z), 48)).join("")}${w("Pcs", 60)}${w("Panjang", 78)}${w("Kain", 92)}${w("Rencana", 78)}${w("Sudah", 66)}${w("Lagi", 78)}</tr></thead><tbody>${r.baris.map(b => `<tr class="${b.rencana !== null && !b.sisa ? "cu-rgs" : ""}"><td class="cu-mkr">${e(nmPendek(b.m.idMarker))}</td>${sz(b.m.susunanSize || {})}<td class="cu-an">${rb(b.m.pcsPerLapis)}</td><td class="cu-an">${rb(per(b.m))} <small>m</small></td><td class="cu-an">${b.rencana ? kainRg(per(b.m) * b.rencana) + ` <small>${st}</small>` : ""}</td><td class="cu-an">${b.rencana === null ? "<small>belum ada</small>" : rb(b.rencana)}</td><td class="cu-an">${b.sudah ? rb(b.sudah) : ""}</td><td class="cu-an">${b.rencana === null ? "" : b.sisa > 0 ? `<b>${rb(b.sisa)}</b>` : b.sisa < 0 ? `<span class="cu-kun">lebih ${rb(-b.sisa)}</span>` : "<small>selesai</small>"}</td></tr>`).join("")}</tbody><tfoot>
+      <tr><td>Jadi</td>${sz(r.jadi, true)}<td class="cu-an">${rb(r.pcs)}</td><td></td><td class="cu-an">${kainRg(r.meter)} <small>${st}</small></td><td class="cu-an">${rb(r.lapis)}</td><td class="cu-an">${rb(sum(r.baris.map(b => b.sudah)))}</td><td class="cu-an">${rb(sum(r.baris.map(b => Math.max(0, b.sisa)))) }</td></tr>
+      <tr class="cu-rgo"><td>Order</td>${sz(r.order)}<td class="cu-an">${rb(r.pcsOrder)}</td><td colspan="5"></td></tr></tfoot></table>`; };
+  const satu = r => (R.length > 1 ? `<div class="cu-g cu-rgg"><b>${e(r.nama + (r.panel ? ", panel " + r.panel : ""))}</b><span>${rb(r.sudah)} dari ${rb(r.lapis)}</span></div>` : "") + (tabel ? kisi(r) : daftar(r)) + `<p class="cu-tps">${hasilRg(r)}</p>`;
+  return [`<div class="cu-kartu cu-rgk ${tabel ? "cu-tbl" : ""}">${kep}${R.map(satu).join("")}<div class="cu-kkt cu-kkd"><span>${sisa.length ? `Masih perlu ${rb(sum(sisa.map(b => b.sisa)))} lapis, ${kainRg(sum(sisa.map(b => b.sisa * per(b.m))))} ${st}` : `<button type="button" class="cu-tt" data-cu="rg">Ringkas</button>`}</span>${keluar("Cetak lembar gelar", tLembar(), "cu-tt")}</div></div>`, ""];
 }
 
 /* ---------- kartu <-> baris mesin lama ---------- */
@@ -122,6 +162,7 @@ function coba(d) {
   const ruang = d.ec ? o.kolam : o.pj - o.awal, satu = m => kg() ? per(m) * (o.gpm || 0) / 1000 : per(m) / CR_YD, M = crMarkerCocok_(), mm = id => M.find(m => m.idMarker === id);
   o.tinggal = r2(ruang - o.yd);
   o.muat = i => { const m = mm(d.lap[i].m); if (!m || !(satu(m) > 0)) return 0; const t = ruang - sum(d.lap.map((x, j) => j !== i && mm(x.m) && /^\d+$/.test(String(x.l).trim()) ? satu(mm(x.m)) * Number(x.l) : 0)); return t > 0 ? Math.floor(t / satu(m) + 1e-9) : 0; };
+  o.satu = satu; o.ruang = ruang - sum(d.lap.map(x => mm(x.m) && /^\d+$/.test(String(x.l).trim()) ? satu(mm(x.m)) * Number(x.l) : 0));   // bahan saran
   const s = crParse_(d.sisa); delete o.sel; delete o.t;
   if (!d.ec && d.sls && s >= 0) { o.sisa = kg() ? s : r2(s / CR_YD); if (o.pj > 0 && (o.yd || o.awal)) { o.sel = r2(o.sisa - o.tinggal); o.t = tanda(o.sel, o.pj); } }
   /* Roll yang sudah dipotong lalu ditutup tanpa potongan baru: bukan baris cutting (server mewajibkan marker), dikirim sendiri lewat simpanSisaRoll. */
@@ -146,7 +187,9 @@ function periksa(d, o) {
 function teguran(d, o) {
   if (o.t && o.t.k) return `Selisih ${mnt(o.sel)} ${sat()} (${r1(o.t.p)}%), di atas batas wajar ${WAJAR}%. Ukur ulang sisanya atau cek lapisnya.`;
   if (o.tinggal < -.01) return d.ec ? `Lebih ${rb(-o.tinggal)} ${sat()} dari kumpulan sisa.` : kg() ? `Melebihi berat roll ${rb(-o.tinggal)} kg. Cek lapisnya.` : `Melebihi panjang roll ${rb(-o.tinggal)} yd. Cek lapisnya.`;
-  return /plastik/.test(o.awas) ? "Beratnya di atas 40 kg. Plastik atau kertasnya ikut tertimbang?" : "";
+  if (/plastik/.test(o.awas)) return "Beratnya di atas 40 kg. Plastik atau kertasnya ikut tertimbang?";
+  const isi = lapKartu(d), l = Object.keys(isi).map(id => { const b = rgDi(id, d.asal); return { id, n: b ? isi[id] - Math.max(0, b.sisa) : 0 }; }).find(x => x.n > 0);
+  return l ? `${nmPendek(l.id)} lebih ${l.n} lapis dari rencana. Kalau memang perlu, lanjutkan saja.` : "";
 }
 
 /* ---------- kartu yang sedang diketik, diingat supaya tidak hilang kalau halamannya ditutup HP ---------- */
@@ -274,8 +317,8 @@ function halaman() {
   if (!CR.konteks || !CR.lap) return order() + (kabarGalat() || '<div class="cu-kartu cu-ksg">Memuat marker dan roll...</div>');
   const at = `<div class="cu-atas2">${order()}${crKwAktif_() || !(CR.kwDaftar || []).length ? warna() : ""}</div>` + kabarGalat(), segar = crEl_("cr-segarkan") ? '<p class="cu-tps cu-luar" role="status">Memperbarui angka...</p>' : "";
   if (!crKwAktif_()) return at + ((CR.kwDaftar || []).length ? `<div class="cu-sdr">${pilihWarna()}</div>` : "") + kakiHal();
-  const T = tunggu(), c = catat(T), t = kotakTunggu(T), b = bilah(T), n = neraca(), d = daftarRoll();
-  return at + segar + (L() ? tata() !== "sisi" ? `<div class="cu-ck cu-lega"><div>${c}${t}${b}${kartuUji()}</div><div>${n}</div></div>${d}` : `<div class="cu-ck"><div>${c}${t}${b}${n}${kartuUji()}</div><div>${d}</div></div>` : c + t + n + d + kartuUji() + b) + catatanLap() + kakiHal();
+  const T = tunggu(), [rg, belum] = kartuRencana(), c = catat(T) + belum, t = kotakTunggu(T), b = bilah(T), n = neraca(), d = daftarRoll();
+  return at + segar + (L() ? tata() !== "sisi" ? `<div class="cu-ck cu-lega"><div>${rg}${c}${t}${b}${kartuUji()}</div><div>${n}</div></div>${d}` : `<div class="cu-ck"><div>${c}${t}${b}${n}${kartuUji()}</div><div>${rg}${d}</div></div>` : rg + c + t + n + d + kartuUji() + b) + catatanLap() + kakiHal();
 }
 
 /* ---------- kartu melayang ---------- */
@@ -287,15 +330,22 @@ const H = {   // bagian kartu roll yang berubah selagi diketik; kotaknya sendiri
   st: o => { if (kg()) return o.pj > 0 ? `hitungan ${mnt(o.tinggal)} kg` : ""; const s = crParse_(S.k.d.sisa); return s >= 0 ? `= ${rb(r2(s / CR_YD))} yd` : o.pj > 0 && o.tinggal >= 0 ? `hitungan ${rb(r2(o.tinggal * CR_YD))} m` : ""; },
   ut: o => S.k.d.ec || S.k.d.tetap || S.k.d.lap.some(x => String(x.l).trim()) || kg() || o.ada || S.k.d.sls ? "" : taut("Daftarkan saja, belum dipotong", "daftar"),
   kt: o => o.ada && terbukaKah(o.ada) && !S.k.d.tetap ? `<p class="cu-pet">Roll ${e(o.ada.noRoll)} sudah terdaftar, masih ${rb(tinggalRoll(o.ada))} ${sat()}.</p>` : "",
+  /** Isi roll ini menurut rencana. Hanya kalimat, tidak mengisi kotaknya: yang dicatat harus yang benar-benar digelar. */
+  sr: o => {
+    const d = S.k.d, isi = lapKartu(d), B = d.ec || d.sls || !(o.pj > 0) ? [] : rencana(d.asal).flatMap(r => r.baris).filter(b => b.rencana !== null).map(b => Object.assign({}, b, { sisa: b.sisa - (isi[b.m.idMarker] || 0) }));
+    if (!B.length) return ""; if (B.every(b => b.sisa <= 0)) return "Lapisnya sudah cukup menurut rencana.";
+    const q = grSaran_(B, o.ruang, o.satu); return q.length ? `${Object.keys(isi).length ? "Masih muat" : "Saran"}: ${q.map(x => { const t = nmPendek(x.m.idMarker), k = nb(` × ${x.l}`); return `<b>${e(t.length > 18 ? t + k : nb(t + k))}</b>`; }).join(", lalu ")}` : "";
+  },
   ms: o => S.k.sibuk ? "Menyimpan..." : S.k.d.asal ? "Simpan ubahan" : o.tutup ? "Tutup roll" : "Masukkan"
 };
-const muatT = (o, i) => { const n = o.muat(i); return n ? `, muat ${n} lapis` : ""; };
+/** Sisa rencananya tidak memuat isian kartu ini, jadi angkanya diam selagi diketik. */
+const muatT = (o, i) => { const n = o.muat(i), b = rgDi(S.k.d.lap[i].m, S.k.d.asal); return (!b ? "" : b.sisa > 0 ? `, <em class="cu-rgl">${b.sisa} lapis lagi</em>` : b.sisa < 0 ? `, lebih ${-b.sisa} lapis` : ", sudah cukup") + (n ? `, ${nb(`muat ${n}${b ? "" : " lapis"}`)}` : ""); };
 function kRoll() {
   const d = S.k.d, o = coba(d), r = d.tetap ? o.ada : null, M = crMarkerCocok_(), mm = id => M.find(m => m.idMarker === id), U = kg() ? crUjiAktif_() : [], mati = S.k.sibuk ? "disabled" : "", lebih = d.lap.length > RINGKAS + 1 && !d.semua, tampil = (x, i) => !lebih || i < RINGKAS || String(x.l).trim() || x.pilih, st = sat();
   const atas = d.ec ? "" : r ? `<div class="cu-sel3"><div>${kg() ? "Berat" : "Panjang"}<b>${rb(A(r, "kirim"))} <small>${st}</small></b></div><div>Sudah dipakai<b>${rb(A(r, "aktual") || 0)} <small>${st}</small></b></div><div>Masih ada<b>${rb(tinggalRoll(r))} <small>${st}</small></b></div></div>`
     : `<div class="cu-dua">${fl("No roll", inp("f.no", d.no, { m: "text", lb: "No roll", ph: "di label roll", x: mati }))}${fl(kg() ? "Berat roll (kg)" : "Panjang roll (yd)", inp("f.pj", o.lanj ? rb(o.pj) : d.pj, { lb: kg() ? "Berat roll dalam kg" : "Panjang roll dalam yard", ph: kg() ? "ditimbang" : "di label roll", x: o.lanj ? "disabled" : mati }))}</div><div data-h="kt">${H.kt(o)}</div>${U.length > 1 && !o.lanj ? fl("Lot", `<select data-i="f.lot"><option value="">Pilih lot</option>${U.map(u => `<option value="${e(u.idUji)}" ${u.idUji === d.lot ? "selected" : ""}>${e(crUjiLabel_(u))}</option>`).join("")}</select>`) : ""}`;
   const brs = (x, i) => { const m = mm(x.m); return x.pilih ? `<div class="cu-brs"><div><select data-i="f.lap.${i}.m" aria-label="Marker"><option value="">Pilih marker</option>${M.map(y => `<option value="${e(y.idMarker)}" ${y.idMarker === x.m ? "selected" : ""}>${e(crMarkerNama_(y, M))}</option>`).join("")}</select></div>${inp(`f.lap.${i}.l`, x.l, { m: "numeric", lb: "Lapis", ph: "0", k: "cu-kcl" })}</div>` : m ? `<label class="cu-brs"><div><b>${e(crMarkerNama_(m, M))}</b><small>${m.pcsPerLapis} pcs per lapis${h("mt" + i, muatT(o, i))}</small></div>${inp(`f.lap.${i}.l`, x.l, { m: "numeric", lb: "Lapis " + crMarkerNama_(m, M), ph: "0", k: "cu-kcl", x: mati })}</label>` : ""; };
-  const isi = `${o.ragu ? '<p class="cu-pit">Jawaban server untuk isian ini tidak sampai, jadi mungkin sudah tercatat. Cek dulu di daftar roll. Kalau sudah ada, hapus isian ini; kalau belum, simpan lagi tanpa mengubahnya.</p>' : ""}${atas}<div class="cu-wr"><header><b>Lapis per marker</b><span>isi yang dipakai saja</span></header>${d.lap.map((x, i) => tampil(x, i) ? brs(x, i) : "").join("")}${lebih ? `<button type="button" class="cu-lagi" data-cu="semuaM">Tampilkan semua ${d.lap.length} marker</button>` : ""}</div>
+  const isi = `${o.ragu ? '<p class="cu-pit">Jawaban server untuk isian ini tidak sampai, jadi mungkin sudah tercatat. Cek dulu di daftar roll. Kalau sudah ada, hapus isian ini; kalau belum, simpan lagi tanpa mengubahnya.</p>' : ""}${atas}<div class="cu-wr"><header><b>Lapis per marker</b><span>isi yang dipakai saja</span></header><p class="cu-sr" data-h="sr">${H.sr(o)}</p>${d.lap.map((x, i) => tampil(x, i) ? brs(x, i) : "").join("")}${lebih ? `<button type="button" class="cu-lagi" data-cu="semuaM">Tampilkan semua ${d.lap.length} marker</button>` : ""}</div>
   ${d.ec ? "" : `<div><span class="cu-lbl">Rollnya sudah selesai?</span><div class="cu-seg"><button type="button" aria-pressed="${d.sls === false}" data-cu="sls" data-v="0" ${mati}>Belum</button><button type="button" aria-pressed="${d.sls === true}" data-cu="sls" data-v="1" ${mati}>Selesai</button></div>${d.sls ? `<label class="cu-ssr"><span>${kg() ? "Sisa ditimbang" : "Sisa diukur"}</span>${inp("f.sisa", d.sisa, { lb: kg() ? "Sisa roll dalam kg" : "Sisa roll dalam meter", ph: "0", x: mati })}<span>${kg() ? "kg" : "meter"}</span>${h("st", H.st(o))}</label>` : ""}</div>`}
   <div class="cu-sel3" data-h="an">${H.an(o)}</div>${d.btg ? fl("Tanggal potong", `<input type="date" data-i="f.tgl" value="${e(d.tgl)}" max="${crHariIni_()}">`) : `<div class="cu-tgr">Dipotong ${d.tgl === crHariIni_() ? "hari ini, " : ""}${tg(d.tgl)} ${taut("Ubah", "tgB")}${d.asal ? taut("Hapus isian", "hapus") : h("ut", H.ut(o))}</div>`}`;
   const baru = !d.asal && !d.ec && !d.tetap, n = tunggu().length;
@@ -373,10 +423,11 @@ function masukkan() {
 async function simpan() {
   if (crSibuk_()) return; const T = tunggu(), salah = T.filter(k => k.o.galat); if (!T.length) return;
   if (salah.length) { S.galat = `${namaK(salah[0])}: ${salah[0].o.galat}${salah.length > 1 ? ` Masih ada ${salah.length - 1} lagi yang belum lengkap.` : ""} Belum ada yang dikirim.`; cuGambar_(); const x = $("#cu-app .cu-tgu"); if (x) x.scrollIntoView({ block: "center" }); return; }
-  const semua = CR.baris.slice(), pcs = sum(T.map(k => k.o.pcs)); S.galat = ""; S.kemajuan = "Menyimpan..."; CR.drafInfo = null;
+  const semua = CR.baris.slice(), kon = CR.konteks, pcs = sum(T.map(k => k.o.pcs)); S.galat = ""; S.kemajuan = "Menyimpan..."; CR.drafInfo = null;
   const janji = crSimpanSemua(); cuGambar_(); await janji; S.kemajuan = "";
   const ok = semua.filter(b => b.status === "ok"), sisa = CR.baris.filter(b => b.status !== "ok"), awas = [...new Set(ok.map(b => (String(b.hasil).split(" -- PERHATIAN: ")[1] || "").trim()).filter(Boolean))];
   CR.pesan = null; CR.baris = sisa;   // yang sudah tersimpan keluar dari kotaknya; angkanya menyusul dari muat ulang neraca
+  if (ok.length) S.susul = { d: kon, kw: CR.kw, b: (S.susul && S.susul.d === kon && S.susul.kw === CR.kw ? S.susul.b : []).concat(ok) };
   if (sisa.length) S.galat = ok.length ? `${ok.length} gelaran tersimpan, ${sisa.length} belum. Simpan lagi untuk mengirim sisanya saja.` : "Belum ada yang tersimpan.";
   else { pesan(`${T.length} catatan tersimpan, ${rb(pcs)} pcs`); S.galat = awas.length ? "Tersimpan, tapi periksa: " + awas.join(" ") : ""; }
   cuGambar_();
@@ -410,7 +461,7 @@ function tutup(paksa) {
   tanpa();
 }
 function gantiWarna(v) {
-  if (v === CR.kw || crSibuk_()) return; CR.utuh = null; S.penuh = S.bukaPenuh = false; S.fil = "semua"; S.galat = ""; S.kode = false;
+  if (v === CR.kw || crSibuk_()) return; CR.utuh = null; S.penuh = S.bukaPenuh = S.rgSemua = false; S.fil = "semua"; S.galat = ""; S.kode = false;
   const a = ingat.baca(K_WARNA) || {}; delete a[CR.po]; if (v) a[CR.po] = v; const ks = Object.keys(a); if (ks.length > 60) delete a[ks[0]]; ingat.tulis(K_WARNA, a);
   const s = crEl_("cr-kw"); s.value = v; s.dispatchEvent(new Event("change"));   // penangan kotak lama yang mengganti keadaannya; gambarnya ikut lewat cuForm_ dan cuLaporan_
 }
@@ -421,7 +472,7 @@ function gantiRupa(lama) {
 }
 /* aksi yang mengembalikan false tidak menggambar ulang */
 const AK = {
-  menu: () => { S.menu = !S.menu; }, ganti: () => { if (crSibuk_()) return false; S.pilih = true; S.cari = ""; window.scrollTo(0, 0); }, batalGanti: () => { S.pilih = false; }, w: v => { gantiWarna(v); return false; }, fil: v => { S.fil = v; S.penuh = false; }, penuh: () => { S.penuh = true; }, bukaPenuh: () => { S.bukaPenuh = true; }, kode: () => { S.kode = true; }, galatT: () => { S.galat = ""; },
+  menu: () => { S.menu = !S.menu; }, ganti: () => { if (crSibuk_()) return false; S.pilih = true; S.cari = ""; window.scrollTo(0, 0); }, batalGanti: () => { S.pilih = false; }, w: v => { gantiWarna(v); return false; }, fil: v => { S.fil = v; S.penuh = false; }, penuh: () => { S.penuh = true; }, bukaPenuh: () => { S.bukaPenuh = true; }, rg: () => { S.rgSemua = !S.rgSemua; }, kode: () => { S.kode = true; }, galatT: () => { S.galat = ""; },
   po: v => { if (v === CR.po) { S.pilih = false; return; } if (crSibuk_()) return false; CR.utuh = null; crPoPilih_(v); return false; }, ulang: () => { if (!S.daftarSiap) { S.galatMuat = ""; crMuatDaftarPO_(); } else if (CR.konteks && CR.lap) { S.galatMuat = ""; crMuatPO_(false); } else { S.galatMuat = ""; crPilihPO_(CR.po); } },
   muat: () => { S.menu = false; if (!crSibuk_()) crMuatPO_(false); }, lama: () => { if (crSibuk_()) return false; gantiRupa(true); return false; }, baruR: () => { gantiRupa(false); return false; },
   satuan: v => { if (v === sat() || CR.drafLain || crSibuk_()) return false; const ya = () => { crDrafHapus_(); kartuLupa(); CR.satuanPilih[CR.kw] = v; CR.baris = []; CR.ujiForm = null; CR.utuh = null; crRenderForm_(); }; if (crAdaIsian_()) tanya("Ganti satuan?", "Isian yang belum disimpan akan dibuang, karena angkanya dalam satuan lain.", "Buang dan ganti", ya); else ya(); return false; },
@@ -498,7 +549,7 @@ window.cuForm_ = function () {
 window.cuLaporan_ = function () { crEl_("cr-laporan").innerHTML = ""; cuGambar_(true); };
 /** Kartu roll utuh mesin lama hanya digambar selagi dipinjam kartu "Daftarkan roll utuh". */
 window.cuUtuh_ = () => !!(S.k && S.k.j === "utuh" && $("#cu-utuh #cr-utuh"));
-window.cuPo_ = function () { S.pilih = false; S.k = null; S.menu = S.penuh = S.bukaPenuh = S.kode = false; S.fil = "semua"; S.galat = S.galatMuat = ""; if (CR.po) ingat.tulis(K_ORDER, { a: [CR.po].concat(((ingat.baca(K_ORDER) || {}).a || []).filter(x => x !== CR.po)).slice(0, 4) }); cuGambar_(); };
+window.cuPo_ = function () { S.pilih = false; S.k = null; S.menu = S.penuh = S.bukaPenuh = S.kode = S.rgSemua = false; S.fil = "semua"; S.galat = S.galatMuat = ""; if (CR.po) ingat.tulis(K_ORDER, { a: [CR.po].concat(((ingat.baca(K_ORDER) || {}).a || []).filter(x => x !== CR.po)).slice(0, 4) }); cuGambar_(); };
 window.cuDaftar_ = function () { S.daftarSiap = true; cuGambar_(true); };
 window.cuMuat_ = function (teks) { S.galatMuat = String(teks || "").replace(" Pilih PO di kotak di atas.", " Pilih order di bawah.").replace(/ (Muat ulang halaman untuk mencoba lagi|Pilih PO-nya lagi untuk mencoba)\.$/, ""); cuGambar_(true); };
 /** Kabar dari mesin lama: kemajuan simpan, koreksi, ukur sisa, uji gramasi. Kalimat akhir Simpan disusun simpan() sendiri. */

@@ -104,6 +104,17 @@
 #pd-ml .mk-pil > button { min-height: 38px; padding: 5px 13px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; font-size: 13.5px; line-height: 18px; font-weight: 600; color: var(--pd-navy); text-align: center; overflow-wrap: anywhere; }
 #pd-ml .mk-pil > button[aria-pressed="true"] { border-color: var(--pd-navy); background: var(--pd-navy); color: #fff; }
 
+/* ---------- lapis per warna ---------- */
+
+.mk-wg { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px 8px; padding: 9px 12px 12px; }
+.mk-wg > .mk-ag { display: flex; flex-direction: column; justify-content: flex-end; }
+.mk-wg > .mk-ag > span { overflow-wrap: anywhere; }
+.mk-wg > .mk-ag > b { font: 800 17px/24px Archivo, sans-serif; }
+:is(.pd-panel, #pd-ml) .mk-wg small { display: block; min-height: 19px; padding-top: 3px; font-size: 12.5px; line-height: 16px; color: var(--pd-lunak); }
+.mk-wj { flex: none; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mk-wrn { display: block; } .mk-wrn i { font-style: normal; white-space: nowrap; }
+#pd-ml .mk-kt .fp-tt { margin: 0; min-height: 22px; }
+
 @media (max-width: 359px) {
   .mk-is { padding-inline: 8px; }
   .mk-is > .fp-uk { gap: 4px; }

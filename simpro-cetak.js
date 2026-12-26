@@ -143,7 +143,9 @@ function ckFetchData(){
     // slip gaji (butuh gs >= @493): identitasnya ?periode= (+ &gajian= / &slip=), bukan ?id= -- lihat blok SLIP GAJI di akhir berkas.
     "slipgaji",
     // nota pembayaran subkon (21 Des 2026, butuh gs >= @535): ?id= nomor NSK-... atau ID draf.
-    "notasubkon"];
+    "notasubkon",
+    // lembar gelar (26 Des 2026): marker mana digelar berapa lapis per warna, untuk meja cutting. ?id= = ID Purchase Order, ?kw= kain|warna yang dipilih dulu.
+    "rencanagelar"];
   // "rekapline" identitasnya di ?line=, BUKAN ?id= -- dokumennya milik LINE,
   // bukan milik satu order. Jadi syarat CK_ID sengaja dilonggarkan khusus dia.
   const punyaIdentitas = CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
@@ -151,12 +153,12 @@ function ckFetchData(){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
+  const CK_ACTION_MAP = { rencanagelar: "getMarkerPO", sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   if(CK_JENIS === "spk" && CK_SPK_BANYAK.length){ ckFetchSPKBanyak_(); return; }
   fetch(CK_API_URL, {
     method: "POST",
-    body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "",
+    body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "", idPurchaseOrder: CK_JENIS === "rencanagelar" ? CK_ID : undefined,
       payload: CK_JENIS === "slipgaji" ? { periode: CK_SG_PERIODE, idGajian: CK_SG_GAJIAN, idSlip: CK_SG_SLIP } : undefined })
   })
   .then(function(r){ return r.json(); })
@@ -184,6 +186,7 @@ function ckFetchData(){
       else if(CK_JENIS === "packing") ckRenderPacking(data.data);
       else if(CK_JENIS === "slipgaji") ckRenderSlipGaji(data);   // rute ini menjawab medannya di tingkat atas, bukan di data.data
       else if(CK_JENIS === "notasubkon") ckRenderNotaSubkon(data.nota);
+      else if(CK_JENIS === "rencanagelar") ckRenderRencanaGelar(data);   // getMarkerPO: medannya di tingkat atas
       else { CK_SPK_DATA = data.data; ckRenderSPK(); }
     }catch(errRender){
       console.error("Gagal menggambar dokumen:", errRender);
@@ -1878,6 +1881,52 @@ function ckRenderLaporanCutting(d){
 
   document.getElementById("ck-isi").innerHTML = html;
   document.title = "Laporan Cutting " + (d.idPurchaseOrder || "") + " -- RJD Apparel";
+}
+
+/* ---------- LEMBAR GELAR (26 Des 2026) ----------
+ * Pegangan meja cutting: satu blok per barang, kain, dan warna. Angkanya dari simpro-gelar.js, sama dengan kartu "Rencana gelar" di Cutting per roll. Yang
+ * dicetak rencananya, bukan sisanya: lembarnya dipakai dari awal sampai habis, dan yang sudah digelar disebut di kolomnya sendiri. */
+let CK_RG_DATA = null, CK_RG_PILIH = null;
+function ckRgPilih(i){ CK_RG_PILIH = i; ckRenderRencanaGelar(CK_RG_DATA); }
+function ckRgUrut_(o){
+  const a = ((CK_RG_DATA && CK_RG_DATA.sizeTersedia) || []).concat(typeof LP_SIZE_ORDER_DIKENAL === "undefined" ? [] : LP_SIZE_ORDER_DIKENAL), p = function(z){ const i = a.indexOf(z); return i < 0 ? 999 : i; };
+  return Object.keys(o).filter(function(z){ return Number(o[z]); }).sort(function(x, y){ return p(x) - p(y) || x.localeCompare(y, "id", { numeric: true }); });
+}
+function ckRgSusun_(q){ return ckRgUrut_(q || {}).map(function(z){ return rjdEscapeHtml_(z) + (Number(q[z]) > 1 ? "&#215;" + q[z] : ""); }).join(" "); }
+function ckRgNama_(m){ return rjdEscapeHtml_(String(m.kodeMarker || m.idMarker || "").split(" - ")[0]); }
+/** Tumpukan dilihat dari samping, yang paling panjang di bawah. Rasio bertangga: tiap size mendapat ruasnya. Selain itu satu batang bertuliskan susunannya. */
+function ckRgTumpuk_(baris){
+  const a = baris.filter(function(b){ return b.rencana > 0; }).slice().reverse(), T = grTangga_(a.map(function(b){ return b.m; })), maks = Math.max.apply(null, a.map(function(b){ return grPerLapis_(b.m); }));
+  if(!a.length || !(maks > 0)) return "";
+  const persen = function(x){ return (x / maks * 100).toFixed(2) + "%"; };
+  return '<div class="ck-rg-tmp">' + a.map(function(b){
+    return '<div class="ck-rg-lap"><span><b>' + ckRgNama_(b.m) + '</b> ' + ckAngka_(b.rencana) + ' lapis</span><div>' + (T ? T.potong.slice(0, T.isi[b.m.idMarker]).map(function(x){ return '<i style="width:' + persen(x.p) + '">' + rjdEscapeHtml_(x.z) + (x.n > 1 ? "&#215;" + x.n : "") + '</i>'; }).join("")
+      : '<i style="width:' + persen(grPerLapis_(b.m)) + '">' + ckRgSusun_(b.m.susunanSize) + '</i>') + '</div></div>';
+  }).join("") + '</div><p class="ck-lc-catatan">Dilihat dari samping, yang paling panjang di bawah. Letak size hanya gambaran, ikuti markernya.</p>';
+}
+function ckRgBlokHtml_(r){
+  const semua = Object.assign({}, r.order, r.jadi); r.baris.forEach(function(b){ ckRgUrut_(b.m.susunanSize || {}).forEach(function(z){ if(!semua[z]) semua[z] = 1; }); });
+  const Z = ckRgUrut_(semua), adaSudah = r.baris.some(function(b){ return b.sudah; }), yd = function(m){ return ckAngka_(grSen_(m / 0.9144), 1); }, sz = function(o){ return Z.map(function(z){ return '<td class="num">' + (o[z] ? ckAngka_(o[z]) : "") + '</td>'; }).join(""); };
+  const beda = grBedaTeks_(r.beda, Z), kepala = '<h2>' + rjdEscapeHtml_(r.nama + (r.panel ? ", panel " + r.panel : "")) + '<span>' + rjdEscapeHtml_(r.kain + " " + r.warna) + '</span></h2>';
+  return '<div class="ck-rg">' + kepala + '<div class="ck-lc-wrap"><table class="ck-dok-tabel ck-lc-tabel ck-rg-tbl"><thead><tr><th>Marker</th>' + Z.map(function(z){ return '<th class="num ck-rg-sz">' + rjdEscapeHtml_(z) + '</th>'; }).join("") +
+    '<th class="num">Lapis</th>' + (adaSudah ? '<th class="num">Sudah</th>' : "") + '<th class="num">Panjang</th><th class="num">Kain</th><th class="ck-rg-tls">No roll dan lapisnya</th></tr></thead><tbody>' +
+    r.baris.map(function(b){ return '<tr><td><b>' + ckRgNama_(b.m) + '</b></td>' + sz(b.m.susunanSize || {}) + '<td class="num ck-rg-lp">' + (b.rencana === null ? "&#8212;" : ckAngka_(b.rencana)) + '</td>' + (adaSudah ? '<td class="num">' + (b.sudah ? ckAngka_(b.sudah) : "") + '</td>' : "") + '<td class="num">' + ckAngka_(grPerLapis_(b.m)) + ' m</td><td class="num">' + (b.rencana ? yd(grPerLapis_(b.m) * b.rencana) + ' yd' : "") + '</td><td></td></tr>'; }).join("") +
+    '</tbody><tfoot><tr class="ck-lc-kaki"><td>Jadi ' + ckAngka_(r.pcs) + ' pcs</td>' + sz(r.jadi) + '<td class="num">' + ckAngka_(r.lapis) + '</td>' + (adaSudah ? '<td class="num">' + ckAngka_(r.baris.reduce(function(t, b){ return t + b.sudah; }, 0)) + '</td>' : "") + '<td></td><td class="num">' + yd(r.meter) + ' yd</td><td></td></tr><tr><td>Order ' + ckAngka_(r.pcsOrder) + ' pcs</td>' + sz(r.order) + '<td colspan="' + (adaSudah ? 5 : 4) + '">' +
+    (r.tanpa ? r.tanpa + " marker belum punya rencana lapis" : beda ? rjdEscapeHtml_(beda) : "pas dengan order") + '</td></tr></tfoot></table></div>' + ckRgTumpuk_(r.baris) + '</div>';
+}
+function ckRenderRencanaGelar(d){
+  CK_RG_DATA = d; const kw = {}, urut = [], ada = typeof grRencana_ === "function" && grAda_(d);
+  if(ada) d.daftarItem.forEach(function(it){ grKelompok_(d, it).forEach(function(g){ (it.warna || []).forEach(function(w){
+    const r = grSatu_(d, it, g, w), k = grN_(g.kain) + "|" + grN_(w); if(!r || !r.lapis) return; if(!kw[k]) { kw[k] = { k: k, kain: g.kain, warna: w, r: [] }; urut.push(kw[k]); } kw[k].r.push(r); }); }); });
+  if(CK_RG_PILIH === null){ const m = (new URLSearchParams(location.search).get("kw") || "").split("|").map(function(x){ return typeof grN_ === "function" ? grN_(x) : x; }).join("|"); CK_RG_PILIH = urut.map(function(x){ return x.k; }).indexOf(m); }
+  const pilih = urut[CK_RG_PILIH] ? [urut[CK_RG_PILIH]] : urut, banyakKain = urut.some(function(x){ return grN_(x.kain) !== grN_(urut[0].kain); }), t = new Date(), dua = function(n){ return ("0" + n).slice(-2); };
+  const tombol = function(i, teks){ return '<button type="button" class="' + ((urut[CK_RG_PILIH] ? CK_RG_PILIH : -1) === i ? "aktif" : "") + '" onclick="ckRgPilih(' + i + ')">' + teks + '</button>'; };
+  const artikel = (d.daftarItem || []).map(function(x){ return String(x.artikel || "").trim(); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join(", ");
+  document.getElementById("ck-isi").innerHTML = (urut.length > 1 ? '<div class="ck-spk-pilih ck-no-print"><span class="lbl">Cetak</span>' + tombol(-1, "Semua warna") + urut.map(function(x, i){ return tombol(i, rjdEscapeHtml_((banyakKain ? x.kain + " " : "") + x.warna)); }).join("") + '</div>' : "") +
+    '<div class="ck-dok ck-rg-dok">' + ckHeaderHtml("LEMBAR GELAR", rjdEscapeHtml_(CK_ID), "Dicetak " + ckTglIndo_(t.getFullYear() + "-" + dua(t.getMonth() + 1) + "-" + dua(t.getDate())) + ", " + dua(t.getHours()) + "." + dua(t.getMinutes())) +
+    (artikel ? '<div class="ck-lc-meta"><div><span>Artikel</span><b>' + rjdEscapeHtml_(artikel) + '</b></div></div>' : "") +
+    (urut.length ? pilih.map(function(x){ return x.r.map(ckRgBlokHtml_).join(""); }).join("") : '<p class="ck-lc-kosong">' + (ada ? "Marker order ini belum punya rencana lapis. Isi dulu di halaman Produksi, bagian Marker, lalu buka lembar ini lagi." : "Rencana gelarnya belum bisa dihitung. Muat ulang halaman ini.") + '</p>') + '</div>';
+  document.title = "Lembar Gelar " + CK_ID + " -- RJD Apparel";
 }
 
 function ckRenderSuratJalanPotongan(d){
