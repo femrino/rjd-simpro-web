@@ -17,7 +17,7 @@
 
 /* ---------- kartu isian ---------- */
 .mn-app .dm-frm .mn-bd { gap: 14px; padding: 14px 16px 16px; } .mn-app .dm-bg { display: flex; flex-direction: column; gap: 12px; } .mn-app .dm-bg + .dm-bg { padding-top: 14px; border-top: 1px solid var(--garis); }
-.mn-app .dm-frm h3 { font: 800 15px/20px Archivo, sans-serif; } .mn-app .dm-frm header p { overflow-wrap: anywhere; } .mn-app #dm-mirip:empty, .mn-app #dm-cara:empty { display: none; } .mn-app #dm-cara .mn-fl { margin-top: 12px; } .mn-app .mn-md.dm-frm .mn-bd .mn-lbl { margin: 0 0 6px; }
+.mn-app .dm-frm h3 { font: 800 15px/20px Archivo, sans-serif; } .mn-app .dm-frm header p { overflow-wrap: anywhere; } .mn-app #dm-mirip:empty, .mn-app #dm-sama:empty, .mn-app #dm-cara:empty { display: none; } .mn-app #dm-cara .mn-fl { margin-top: 12px; } .mn-app .mn-md.dm-frm .mn-bd .mn-lbl { margin: 0 0 6px; }
 .mn-app .mn-fl > small { display: block; margin-top: 4px; font-size: 12.5px; line-height: 18px; color: #555E6C; } .mn-app .mn-fl :disabled { background: #F6F3EC; color: #555E6C; -webkit-text-fill-color: #555E6C; opacity: 1; }
 .mn-app .mn-plh .dm-peran { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 8px 12px; } .mn-app .dm-peran b { font-weight: 600; } .mn-app .dm-peran small { font-size: 12.5px; line-height: 17px; color: #555E6C; } .mn-app .dm-peran:disabled { opacity: .6; }
 .mn-app .dm-dua { grid-template-columns: 1fr 1fr; } .mn-app .dm-dua button, .mn-app .dm-tiga button { justify-content: center; } .mn-app .dm-tiga { grid-template-columns: repeat(3, 1fr); } .mn-app .mn-plh.dm-tiga button { padding: 0 6px; } .mn-app .dm-dl + .mn-ktr { margin-top: 8px; }

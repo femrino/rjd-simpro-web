@@ -304,12 +304,23 @@ function formStaf(f, K) {
     (f.peran === "produksi" ? `<div><span class="mn-lbl">Bagian</span><div class="dm-cips">${cip("bagian", "", "Semua bagian", f.semua)}${S.data.bagian.concat(f.bagian.filter(b => !S.data.bagian.includes(b))).map(b => cip("bagian", b, b, f.bagian.includes(b))).join("")}</div></div>` : "") +
     (sewing ? `<div><span class="mn-lbl">Line yang dipegang</span><div class="dm-cips">${cip("line", "", "Semua line", !f.line.length)}${line.map(l => cip("line", l.id, l.nama, f.line.includes(l.id))).join("")}${asing.map(id => cip("line", id, id, true)).join("")}</div></div>` : "");
 }
-function formLine(f) {
+const LOKASI_BARU = "Tulis persis seperti yang nanti dipakai di laporan harian.";
+/** Line subkon yang sudah ada: laporan, setoran, dan tarif lamanya menyimpan teks lama (nama-lama.js di server). */
+const rapat = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " "), samaTeks = (a, b) => rapat(a) === rapat(b), subkonLama = K => !!(K.x && K.x.jenis === "Subkon" && K.f.jenis === "Subkon");
+const gantiOrang = K => subkonLama(K) && K.x.kepala && K.f.kepala.trim() && !samaTeks(K.x.kepala, K.f.kepala);
+const kotakSama = K => gantiOrang(K) ? `<span class="mn-lbl">Orangnya sama dengan ${e(K.x.kepala)}?</span><div class="mn-plh dm-satu">${tekan("sama", "ya", "Ya, hanya ganti nama", "Laporan lama ikut memakai nama baru", K.f.sama === "ya")}${tekan("sama", "tidak", "Tidak, orangnya ganti", "Laporan lama tetap atas nama " + e(K.x.kepala), K.f.sama === "tidak")}</div>` : "";
+/** Yang terjadi pada tarif dan laporan di lokasi lama; "" = lokasinya tidak diganti. */
+function ketPindah(K) {
+  const x = K.x, f = K.f; if (!subkonLama(K) || !x.lokasi || !f.lokasi.trim() || samaTeks(x.lokasi, f.lokasi)) return "";
+  const bersama = x.tahan ? x.lokasi : S.data.line.some(l => l.id !== x.id && samaTeks(l.lokasi, f.lokasi)) ? f.lokasi.trim() : "", n = (S.data.subkon || []).filter(t => t.harga && samaTeks(t.bagian[0], x.lokasi)).length;
+  return bersama ? `${e(bersama)} juga dipakai line lain, jadi tarif dan laporan lama di ${e(x.lokasi)} tidak ikut pindah.` : `${n ? n + " tarif" : "Tarif"} dan laporan lama di ${e(x.lokasi)} ikut pindah ke nama lokasi ini.`;
+}
+function formLine(f, K) {
   const lok = S.data.lokasi.includes(f.lokasi) || !f.lokasi || f.lokasiBaru ? S.data.lokasi : S.data.lokasi.concat(f.lokasi);
   return fl("Nama line", inp("nama", f.nama)) + `<div><span class="mn-lbl">Jenis</span><div class="mn-plh dm-dua">${[["RJD", "Milik RJD"], ["Subkon", "Subkon"]].map(j => `<button type="button" data-dm="jenis" data-v="${j[0]}" aria-pressed="${f.jenis === j[0]}">${j[1]}</button>`).join("")}</div></div>` +
-    fl("Lokasi", pilihan("lokasi", f.lokasiBaru ? "+" : f.lokasi, [["", "Pilih lokasi"]].concat(lok.map(x => [x, x]), [["+", "Lokasi baru"]])), f.lokasiBaru ? "" : "Diambil dari laporan harian, supaya hasil jahitnya tersambung.") +
-    (f.lokasiBaru ? fl("Nama lokasi baru", inp("lokasi", f.lokasi), "Tulis persis seperti yang nanti dipakai di laporan harian.") : "") +
-    fl("Kepala line", inp("kepala", f.kepala)) + `<div class="mn-dua">${fl("Operator", inp("operator", f.operator, 'inputmode="numeric"'))}${fl("Kapasitas, pcs per hari", inp("kapasitas", f.kapasitas, 'inputmode="numeric"'))}</div>` +
+    fl("Lokasi", pilihan("lokasi", f.lokasiBaru ? "+" : f.lokasi, [["", "Pilih lokasi"]].concat(lok.map(x => [x, x]), [["+", "Lokasi baru"]])), f.lokasiBaru ? "" : ketPindah(K) || "Diambil dari laporan harian, supaya hasil jahitnya tersambung.") +
+    (f.lokasiBaru ? fl("Nama lokasi baru", inp("lokasi", f.lokasi), `<span id="dm-pindah">${ketPindah(K) || LOKASI_BARU}</span>`) : "") +
+    fl("Kepala line", inp("kepala", f.kepala)) + `<div id="dm-sama">${kotakSama(K)}</div>` + `<div class="mn-dua">${fl("Operator", inp("operator", f.operator, 'inputmode="numeric"'))}${fl("Kapasitas, pcs per hari", inp("kapasitas", f.kapasitas, 'inputmode="numeric"'))}</div>` +
     (hak().emailKepala ? fl("Email kepala line", inp("email", f.email, 'type="email" inputmode="email" placeholder="kosongkan kalau tidak perlu"'), "Orang ini bisa melihat upah semua operator di lokasi ini.") : "");
 }
 /** Klien yang namanya mirip dan belum dijawab "bukan". mirip dari server dipakai kalau daftarnya di sini sudah ketinggalan. */
@@ -399,7 +410,7 @@ const telepon = t => { const n = nomor(t); return n ? `${e(t)}<span class="dm-te
 const BAGIAN = {
   staf: x => [{ k: "akun", judul: "Akun", boleh: true, isi: baca([["Email Google", x.email]]) }, { k: "hak", judul: "Hak masuk", boleh: !x.saya, oleh: "Role dan status akun Anda sendiri terkunci, supaya tidak terkunci di luar.",
     isi: baca([["Role", namaPeran(x)], x.peran === "produksi" && ["Bagian", bagianTeks(x)], x.peran === "produksi" && (!x.bagian.length || x.bagian.includes("Sewing")) && ["Line", x.line.map(namaLine).join(", ") || "Semua line"]]) }],
-  line: x => [{ k: "isi", judul: "Line", boleh: true, isi: baca([["Jenis", x.jenis === "RJD" ? "Milik RJD" : "Subkon"], ["Lokasi", x.lokasi], ["Kepala line", x.kepala], ["Operator", x.operator && x.operator + " orang"], ["Kapasitas", x.kapasitas && ribu(x.kapasitas) + " pcs per hari"], hak().emailKepala && ["Email kepala", x.email]]) }],
+  line: x => [{ k: "isi", judul: "Line", boleh: true, isi: baca([["Jenis", x.jenis === "RJD" ? "Milik RJD" : "Subkon"], ["Lokasi", x.lokasi], ["Kepala line", x.kepala], x.lama && x.lama.kepala.concat(x.lama.lokasi).length && ["Nama lama", x.lama.kepala.concat(x.lama.lokasi).join(", ")], ["Operator", x.operator && x.operator + " orang"], ["Kapasitas", x.kapasitas && ribu(x.kapasitas) + " pcs per hari"], hak().emailKepala && ["Email kepala", x.email]]) }],
   klien: x => [{ k: "kontak", judul: "Kontak", boleh: hak().kontak, oleh: "Diubah oleh owner atau admin.", isi: baca([["Kontak", x.kontak], ["Telepon", x.telepon, telepon(x.telepon)], ["Alamat", x.alamat], ["Email portal", x.email.join(", "), x.email.length ? "" : '<span class="mn-lun">Belum ada, jadi belum bisa masuk Portal Klien</span>']]) },
     { k: "bayar", judul: "Pembayaran", boleh: hak().bayar, oleh: "Diubah oleh owner atau finance.", isi: baca([["Termin", x.termin && namaTermin(x.termin), x.termin ? "" : '<span class="mn-kun">Belum diisi</span>'], ["PPh dipotong", x.pph ? koma(x.pph) + "% dari " + (x.dasar === "subtotal" ? "subtotal" : "total tagihan") : "Tidak dipotong"], ["Batas piutang", x.batas ? "Rp " + ribu(x.batas) : "Tanpa batas"], ["Tempo paling lama", (x.hari || S.data.hariBawaan) + " hari"]]) }],
   termin: x => [{ k: "isi", judul: "Syarat", boleh: hak().termin, oleh: "Diubah oleh owner.", isi: baca([["Untuk", x.untuk === "Semua" ? "Semua order" : "Order " + x.untuk]].concat(angkaTermin(x), [["Kalimat di proforma", x.teks], x.klien.length && ["Klien", x.klien.join(", ")], x.order && ["Dipakai", x.order + " order"]])) }],
@@ -506,7 +517,7 @@ function dmPeriksa(K) {
     const d = lain.find(x => x.email === em); if (d) return "Email ini sudah dipakai " + d.nama + (d.aktif ? "." : ", yang nonaktif. Aktifkan lagi saja.");
     if (!f.peran) return "Pilih Role dulu."; if (f.peran === "produksi" && !f.semua && !f.bagian.length) return "Pilih bagiannya, atau Semua bagian.";
   }
-  if (m === "line") { if (!f.lokasi.trim()) return f.lokasiBaru ? "Nama lokasi baru belum diisi." : "Lokasi wajib dipilih."; if (!bulat(f.operator.trim())) return "Operator diisi angka bulat."; if (!bulat(f.kapasitas.trim())) return "Kapasitas diisi angka bulat."; if (f.email.trim() && !emailSah(f.email.trim())) return "Email kepala line belum lengkap."; }
+  if (m === "line") { if (!f.lokasi.trim()) return f.lokasiBaru ? "Nama lokasi baru belum diisi." : "Lokasi wajib dipilih."; if (!bulat(f.operator.trim())) return "Operator diisi angka bulat."; if (!bulat(f.kapasitas.trim())) return "Kapasitas diisi angka bulat."; if (f.email.trim() && !emailSah(f.email.trim())) return "Email kepala line belum lengkap."; if (gantiOrang(K) && !f.sama) return `Jawab dulu: orangnya sama dengan ${K.x.kepala}, atau ganti orang?`; }
   if (m === "klien") {
     if (mirip(K)) return "Jawab dulu: klien yang sama atau bukan?"; const em = f.email.map(x => x.trim().toLowerCase()).filter(Boolean), salah = em.find(x => !emailSah(x)); if (salah) return salah + " belum lengkap sebagai email.";
     const d = lain.find(x => x.email.some(y => em.includes(y))); if (d) return "Email itu sudah dipakai " + d.nama + (d.aktif ? "." : ", yang nonaktif."); if (!bulat(f.batas.trim()) || !bulat(f.hari.trim())) return "Batas piutang dan tempo diisi angka.";
@@ -568,7 +579,7 @@ function dmSimpan(yakin) {
   const K = S.kartu, m = K.m, f = K.f; if (S.sibuk) return; if (K.x && !berubah(K)) { K.psn = HARGA[m] && !K.x.harga ? HARGA[m] + " belum diisi." : "Belum ada yang diubah."; return; } K.psn = dmPeriksa(K); if (K.psn) return; if (HARGA[m]) { dmSimpanHarga(K); return; } if (UANG[m]) { dmSimpanUang(K); return; }
   const jadiOwner = m === "staf" && f.peran === "full" && (!K.x || K.x.peran !== "full"), id = K.x ? K.x.id : "", nama = f.nama.trim();
   if (jadiOwner && !yakin) { K.tanya = { judul: "Jadikan Owner?", isi: `<b>${e(nama)}</b> akan bisa membuka semuanya, termasuk gaji, laporan pajak, dan daftar staf ini.`, ya: "Ya, jadikan Owner", lakukan: () => dmSimpan(true) }; return; }
-  const p = { data: m, id, isi: muatanIsi(K) }; if (jadiOwner) p.yakinOwner = true; if (m === "staf" && f.peran === "produksi" && f.semua) p.semuaBagian = true; if (m === "klien" && !id) p.bukan = f.bukan;
+  const p = { data: m, id, isi: muatanIsi(K) }; if (jadiOwner) p.yakinOwner = true; if (m === "staf" && f.peran === "produksi" && f.semua) p.semuaBagian = true; if (m === "klien" && !id) p.bukan = f.bukan; if (m === "line" && gantiOrang(K)) p.sama = f.sama === "ya";
   dmKirimUbah("simpanDataMaster", "simpan", p, () => { if (!id) { S.cari = ""; S.mati = false; } kabar(nama + (id ? " tersimpan." : " ditambahkan.")); });
 }
 function status(yakin) {
@@ -601,7 +612,7 @@ const AK = {
   tutup: () => { const K = S.kartu; if (S.sibuk) return false; if (K.tanya) { delete K.tanya; return; } if (K.ubah && berubah(K) && JSON.stringify(K.f) !== K.dibuka) K.tanya = { judul: "Tutup tanpa menyimpan?", isi: "Yang sudah Anda isi akan hilang.", ya: "Ya, tutup", lakukan: () => { S.kartu = null; } }; else S.kartu = null; },
   luar: (v, t, ev) => { if (ev.target !== t || turun !== t) return false; return AK.tutup(); },   // menyeret pilihan teks keluar dari kartu bukan menutup kartunya
   satuan: v => { S.kartu.f.satuan = v; }, cara: v => { S.kartu.f.cara = v; }, untuk: v => { S.kartu.f.untuk = v; ikuti(S.kartu.f); }, pemicu: v => { S.kartu.f.pemicu = v; ikuti(S.kartu.f); },
-  peran: v => { S.kartu.f.peran = v; }, jenis: v => { S.kartu.f.jenis = v; }, bukan: v => { const K = S.kartu; if (K.m === "ejaan") K.f.bukan = v === "ya"; else K.f.bukan.push(v); },
+  peran: v => { S.kartu.f.peran = v; }, jenis: v => { S.kartu.f.jenis = v; }, sama: v => { S.kartu.f.sama = v; }, bukan: v => { const K = S.kartu; if (K.m === "ejaan") K.f.bukan = v === "ya"; else K.f.bukan.push(v); },
   muatuang: () => dmMuatUang(), grade: v => { S.kartu.f.grade = v; }, arah: v => { const f = S.kartu.f; f.arah = v; if (!S.data.tipe.some(t => t[0] === f.tipe && t[v === "Keluar" ? 2 : 3])) f.tipe = f.akun = ""; },
   tipe: v => { const f = S.kartu.f; f.tipe = v; if (!S.data.akunBuku.some(a => a[0] === f.akun && a[2] === v)) f.akun = ""; },
   emailtambah: () => { S.kartu.f.email.push(""); setTimeout(() => { const a = document.querySelectorAll(".dm-email input"); if (a.length) a[a.length - 1].focus(); }, 0); }, emailhapus: v => { const a = S.kartu.f.email; a.splice(+v, 1); if (!a.length) a.push(""); },
@@ -622,6 +633,7 @@ document.addEventListener("input", ev => {
   if (t.dataset.h) { const k = t.dataset.h, p = k.indexOf("|"), m = k.slice(0, p), x = S.data[m].find(y => y.id === k.slice(p + 1)); S.isi[k] = { v: t.value, u: ketikan(m, x).u }; S.psnIsi = ""; const w = t.closest(".dm-rp").classList; w.toggle("dm-ada", !!t.value); w.remove("dm-slh"); dmPasangIsi(dmEl_("dm-bar"), bar()); dmSamakan(); return; }
   const i = t.dataset.i, K = S.kartu; if (!i || !K || t.tagName === "SELECT") return; const p = i.split("."); if (p.length > 1) K.f[p[0]][+p[1]] = t.value; else K.f[i] = t.value;
   if (K.psn) { K.psn = ""; const z = $("#mn-lapis .mn-psn"); if (z) z.remove(); } if (i === "nama" && K.m === "klien" && !K.x) dmPasangIsi(dmEl_("dm-mirip"), kotakMirip(K));
+  if (K.m === "line") { if (i === "kepala") dmPasangIsi(dmEl_("dm-sama"), kotakSama(K)); if (i === "lokasi") dmPasangIsi(dmEl_("dm-pindah"), ketPindah(K) || LOKASI_BARU); }
   if (i === "harga") dmPasangIsi(dmEl_("dm-cara"), kotakCara(K)); if (i === "teks") K.f.ikut = !t.value.trim(); else if (K.m === "termin") { ikuti(K.f); const z = $('#mn-lapis [data-i="teks"]'); if (z && z.value !== K.f.teks) z.value = K.f.teks; }
 });
 document.addEventListener("change", ev => {
