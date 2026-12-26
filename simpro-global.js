@@ -3280,7 +3280,7 @@ var RJD_AREA_HALAMAN = {
  * MENAMBAH HALAMAN KE MENU = satu baris di sini (dan satu di RJD_CARI_TUJUAN). Namanya diambil dari sini, bukan dari template.
  * Menu staf yang tautannya kurang (Cutting per roll di semua halaman; Form Order, Portal Klien, dan Situs RJD di halaman SOP) dilengkapi.
  * Menu ringkas klien (Form Order, Portal Klien) tidak: cirinya tidak punya tautan Produksi.
- * Yang boleh dilihat siapa diputuskan rjdPasangMenuPeran_, bukan di sini.
+ * Yang boleh dilihat siapa diputuskan rjdPasangMenuPeran_, bukan di sini (yang boleh dibuka tetapi tidak ditawarkan: RJD_MENU_TANPA).
  * ============================================================ */
 var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
@@ -3288,6 +3288,12 @@ var RJD_MENU_SUSUNAN = [
   ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Laporan SPT"]]],
   ["Lainnya", [["/p/master.html", "Data Master"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
+/**
+ * Boleh dibuka peran ini, tetapi tidak ditawarkan di MENU (26 Des 2026, Femri: Portal Klien disembunyikan untuk admin). Dari menu halaman itu hanya
+ * membuka daftar "Pilih klien"; admin masuk lewat nama kliennya di Dashboard atau kotak Cari, langsung ke klien itu.
+ * BUKAN hak akses: satpam halaman, kotak Cari, dan server tidak membacanya. Menutup akses = RJD_AREA_HALAMAN dan akses-role.gs.
+ */
+var RJD_MENU_TANPA = { admin: ["/p/tracking.html"] };
 var RJD_MENU_PERAN = { full: "Owner", admin: "Admin", finance: "Finance", produksi: "Staf produksi" };
 var RJD_MENU_IKON = {
   "/p/dashboard.html": '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -3866,8 +3872,10 @@ function rjdPasangMenuPeran_(d) {
   // Aturannya sama dengan kotak Cari (rjdCariBoleh_): area menu, dan kalau tidak terdaftar di sana, area yang dituntut satpam halamannya.
   // Sampai 16 Des 2026 hanya yang pertama, jadi finance ditawari lima tautan yang pasti menolaknya (Orderan, Produksi, Jadwal, Pengiriman, SOP).
   // Yang boleh ditampilkan lagi: dulu ganti akun tanpa memuat ulang halaman meninggalkan menu akun sebelumnya.
+  var tanpa = RJD_MENU_TANPA[d.peran] || [];
   document.querySelectorAll(".rjd-menu-panel a").forEach(function (a) {
-    a.style.display = rjdAksesHalaman_(a.getAttribute("href"), area, d.lihat) ? "" : "none";
+    var h = a.getAttribute("href");
+    a.style.display = rjdAksesHalaman_(h, area, d.lihat) && tanpa.indexOf(h) === -1 ? "" : "none";
   });
 
   // Ditandai di <body> supaya CSS/JS halaman bisa ikut menyesuaikan tanpa
@@ -6854,6 +6862,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
   ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, daily report, dailyreport, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order, tabel laporan", [], {"l": 1}],
   ["laporan-kehadiran", "/p/laporan-harian.html", "Laporan Harian \u203A Kehadiran", "absensi, absen, presensi, siapa masuk, tidak masuk, bolos, terlambat, jam masuk, jam pulang, lupa absen, kehadiran karyawan, rekap absen", [["f", "lhBukaTab", "hadir"]], {"l": 1}],
+  ["laporan-produktivitas", "/p/laporan-harian.html", "Laporan Harian \u203A Produktivitas", "produktivitas, efisiensi, persen kerja, kinerja operator, kinerja line, output per jam, jam kerja jadi barang, line turun, waktu proses meragukan", [["f", "lhBukaTab", "prod"]], {"l": 1}],
   ["hal-pecah-proses", "/p/pecah-proses.html", "Pecah Proses", "daftar proses, urutan proses, proses jahit, operation breakdown, cycle time, waktu proses, detik per proses, smv, archive pecah proses, appsheet, belum punya pecah proses, salin pecah proses", []],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],

@@ -3,8 +3,9 @@
  * Butuh gs >= @549 (laporan-harian.js: getLaporanHarian, getLaporanPerOrder). Mengisi lewat AppSheet (tampil sesudah salinan malamnya), atau lewat
  * simpro-isi-laporan.js untuk lokasi yang sudah pindah ke SIMPRO (tampil seketika).
  *
- * Empat tab: Per hari (siapa melapor apa, siapa belum), Kehadiran (absensi AppSheet disandingkan dengan laporannya, butuh gs dengan kehadiran.js), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
- * adanya, seperti daftar di AppSheet). Tiga tab pertama punya tombol "Lihat di tabel" yang membuka tab Tabel dengan saringannya sudah terisi.
+ * Lima tab: Per hari (siapa melapor apa, siapa belum), Kehadiran (absensi AppSheet disandingkan dengan laporannya, butuh gs dengan kehadiran.js), Produktivitas (dari jam kerja tiap line, berapa yang
+ * jadi barang; butuh gs dengan produktivitas.js; staf hanya sampai tingkat line, disaring server), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
+ * adanya, seperti daftar di AppSheet). Empat tab pertama punya tombol "Lihat di tabel" yang membuka tab Tabel dengan saringannya sudah terisi.
  *
  * BARISNYA DISIMPAN PER TANGGAL (HARI_). Yang diminta ke server hanya tanggal yang belum pernah dimuat, jadi pindah hari dan pindah tab tidak menunggu lagi.
  * Tanggal yang sudah dimuat tetapi kosong juga dicatat: "tidak ada laporan" dan "belum dimuat" dua hal yang berbeda, dan yang kedua tidak pernah ditampilkan
@@ -112,8 +113,8 @@ const jam = b => b.m === null ? "" : ("0" + Math.floor((b.m % 1440 + 1440) % 144
 const kapan = b => { const j = jam(b), h = b.m === null ? 0 : Math.floor(b.m / 1440); return h ? `${j}, ${tg(geser(b.t, h))}` : j; };
 
 /* ---------- keadaan ---------- */
-/* hv, ht, hp, hu + ha = tampilan, hari, periode, dan urutan di tab Kehadiran; hb = daftar yang sedang dibuka; hm = permintaan absensi yang berjalan; hg = sebab gagalnya. tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
-const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0, hv: "hari", ht: "", hp: "", hu: "n", ha: 1, hb: "", hm: 0, hg: "" });
+/* pv, pw, pt = tampilan, minggu (tanggal hari pertamanya), dan hari di tab Produktivitas; pl = line yang orangnya dibuka; pb, pn = daftar yang perlu dilihat; pm, pg, ps = sedang diminta, sebab gagalnya, minta dihitung ulang. hv, ht, hp, hu + ha = tampilan, hari, periode, dan urutan di tab Kehadiran; hb = daftar yang sedang dibuka; hm = permintaan absensi yang berjalan; hg = sebab gagalnya. tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
+const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0, hv: "hari", ht: "", hp: "", hu: "n", ha: 1, hb: "", hm: 0, hg: "", pv: "minggu", pw: "", pt: "", pl: "", pb: "", pn: 0, pm: 0, pg: "", ps: 0 });
 let S = AWAL(), HARI_ = {}, AKTIF = {}, LIBUR = {}, KURANG = {}, jejak = false, terkunci = false;   // HARI_[tanggal] = barisnya ([] = sudah dimuat, kosong); KURANG = tanggal yang tidak terbaca semua
 const BARIS = {}; let nomor = 0, versi = 0, terurut = { k: "", r: [] };   // versi naik tiap datanya berubah; terurut = isi rentang yang sudah diurutkan
 const nPO = id => { const i = String(id).indexOf("/"); return !id ? "Tanpa order" : i === -1 ? id : id.slice(i + 1) || id; }, sama = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -138,7 +139,7 @@ function butuh(dari, sampai) {
 const lengkap = (a, b) => deret(a, b > S.hariIni ? S.hariIni : b).every(t => HARI_[t]);
 /** Pertama kali dan tombol Perbarui: semuanya dari awal, pilihan orangnya (tab, saringan, tanggal) dipertahankan. */
 function muatAwal() {
-  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = S.hg = ""; S.hm = 0; HJ_ = {}; S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
+  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = S.hg = S.pg = ""; S.hm = S.pm = 0; HJ_ = {}; if (PD_) { S.ps = 1; if (S.tab === "prod") muatProd(); else PD_ = null; } S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
   lhKirim_("getLaporanHarian", {}).then(d => {
     if (sesi !== S.sesi) return; HARI_ = {}; HD_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; Object.keys(BARIS).forEach(k => delete BARIS[k]); S.akhir = S.isi = ""; S.master = true; S.waktu = Date.now(); if (S.md && S.md[0] !== "proses") S.md = null; S.buka = ""; lhTerima(d);
     if (!S.tgl) S.tgl = S.akhir || S.hariIni; if (!S.rg) S.rg = S.akhir || "14";
@@ -268,6 +269,106 @@ function kartuHadir(v) {
 }
 const kabarHadir = () => { const d = HD_[S.hp]; return d && d.akhir ? `Absensi sampai ${hr(d.akhir)} pukul ${jm(d.jam)}, disalin dari AppSheet sekali sehari` : "Disalin dari AppSheet sekali sehari"; };
 
+/* ---------- tab Produktivitas: dari jam kerja tiap line, berapa yang jadi barang ---------- */
+/* PD_ = jawaban getProduktivitas (produktivitas.js), delapan minggu sekaligus. Yang menghitung server; di sini hanya dijumlahkan per hari atau per minggu dan digambar. Angka line dipakai untuk semua
+   peran; PD_.orang hanya dikirim ke pemilik, admin, dan finance (PD_.rinciOrang), jadi staf produksi tidak punya apa pun untuk dibuka di tingkat orang. null di angka line = isinya kurang dari
+   tiga orang, disembunyikan server dari staf. Warna: biru = jadi barang, kuning = belum dilaporkan, garis miring = ada proses yang belum diukur, krem = sisanya. */
+let PD_ = null; const MGG = /^W\d{4}-\d\d-\d\d$/;
+function muatProd() {
+  if (S.pm || S.pg) return; const sesi = S.sesi, segar = S.ps; S.pm = 1;
+  lhKirim_("getProduktivitas", segar ? { segar: 1 } : {}).then(d => { if (sesi !== S.sesi) return; PD_ = susunProd(d); S.ps = 0; if (S.md && /^pd/.test(S.md[0])) S.md = null; }, g => { if (sesi !== S.sesi) return; if (PD_) { S.basi = g.message; S.ps = 0; } else S.pg = g.message; })
+    .then(() => { if (sesi !== S.sesi) return; S.pm = 0; lhGambar(); });
+}
+function susunProd(d) {
+  d.orang = d.orang || []; d.orang.forEach(o => { let n = 0; o.d = [...o.s].map(c => c === "m" || c === "u" ? o.m[n++] : null); });
+  d.kerja = d.hari.map((t, i) => i).filter(i => d.line.some(l => l.h[i])); d.mg = d.minggu.map(([a, z]) => deret(d.hari[a], d.hari[z]).map((t, i) => a + i)); d.hm = {}; d.mg.forEach((m, w) => m.forEach(i => { d.hm[i] = w; }));
+  d.urut = d.line.map((l, i) => i).sort((a, b) => setara(d.line[a].n, d.line[b].n)); d.nb = i => i < 0 || !d.barang[i] ? "" : d.barang[i][2] || d.barang[i][1]; return d;
+}
+const pdM = () => { const d = PD_, w = S.pv === "hari" ? d.hm[d.hari.indexOf(S.pt)] : d.mg.findIndex(m => d.hari[m[0]] === S.pw); return w < 0 || w === undefined ? d.mg.length - 1 : w; }, pdI = () => Math.max(0, PD_.hari.indexOf(S.pt)), pdHari = () => S.pv === "hari";
+/** Minggu dan hari yang dibuka pertama kali: minggu terakhir yang sudah berisi tiga hari kerja. Senin pagi yang tampil masih minggu lalu, bukan persen dari satu hari. */
+function pdBuka() { const d = PD_, ker = w => d.mg[w].filter(i => d.kerja.includes(i)); if (!d.kerja.length) return; if (!d.hari.includes(S.pt)) S.pt = d.hari[d.kerja[d.kerja.length - 1]]; if (d.mg.some(m => d.hari[m[0]] === S.pw)) return; let w = d.mg.length - 1; while (w > 0 && ker(w).length < 3) w--; S.pw = d.hari[d.mg[ker(w).length < 3 ? d.mg.length - 1 : w][0]]; }
+const jamL = x => { x = Math.round(x); return x < 60 ? x + " menit" : Math.floor(x / 60) + " jam" + (x % 60 ? " " + x % 60 + " menit" : ""); }, ps = x => x === null || x === undefined ? "–" : Math.round(x * 100) + "%", rtg = (a, z) => a === z ? hr(a) : a.slice(0, 7) === z.slice(0, 7) ? `${+a.slice(8)} – ${tg(z)}` : `${tg(a)} – ${tg(z)}`, rwM = w => { const m = PD_.mg[w]; return rtg(PD_.hari[m[0]], PD_.hari[m[m.length - 1]]); };
+
+/* satu bentuk untuk line, orang, dan semuanya: { hadir, mn menit jadi barang, b hari belum lapor, u sisa menit di hari yang ada proses belum diukur, x tidak masuk, o orang, r persen } */
+const pdJadi = s => { s.r = s.hadir && !s.tutup ? s.mn / (s.hadir * PD_.jam) : null; return s; };
+const pdL = (l, w) => { const x = PD_.line[l].w[w]; return pdJadi(!x ? { hadir: 0, mn: 0, b: 0, u: 0, o: 0, br: 0 } : { hadir: x[3], mn: x[4], b: x[5], u: x[6], o: x[0], br: x[1], tutup: x[4] === null }); }, pdLH = (l, i) => { const x = PD_.line[l].h[i]; return pdJadi(!x ? { hadir: 0, mn: 0, b: 0, u: 0, o: 0 } : { hadir: x[0], mn: x[1], b: x[2], u: x[3], o: x[0], tutup: x[1] === null }); };
+const pdTambah = a => pdJadi(a.filter(s => !s.tutup).reduce((t, s) => { ["hadir", "mn", "b", "u", "o"].forEach(k => { t[k] += s[k]; }); return t; }, { hadir: 0, mn: 0, b: 0, u: 0, o: 0 }));
+const pdSemua = (w, i) => pdTambah(PD_.line.map((l, n) => i === undefined ? pdL(n, w) : pdLH(n, i)));
+function pdO(o, T) { const s = { hadir: 0, mn: 0, b: 0, u: 0, x: 0, o: 1 }; T.forEach(i => { const c = o.s[i]; if (c === "x") s.x++; if (!"mub".includes(c)) return; s.hadir++; if (c === "b") s.b++; else { s.mn += o.d[i]; if (c === "u") s.u += Math.max(0, PD_.jam - o.d[i]); } }); return pdJadi(s); }
+const pdSblm = w => PD_.mg.slice(Math.max(0, w - 4), w).flat();
+/** Biasanya = empat minggu sebelumnya, hanya hari yang dilaporkan dan semua prosesnya terukur: lupa lapor tidak terbaca melambat. n = berapa hari paling sedikit. */
+const pdRata = (o, T, n) => { const a = T.filter(i => o.s[i] === "m"); return a.length < n ? null : a.reduce((s, i) => s + o.d[i], 0) / a.length / PD_.jam; };
+const pdBaru = (o, w) => o.b !== -1 && w >= o.b, pdLbl = (o, w) => pdBaru(o, w) ? `<span class="pd-br">baru ${w - o.b + 1} minggu</span>` : "";
+/** Pembanding: mingguan = minggu sebelumnya, harian = rata-rata empat minggu sebelumnya. */
+const pdLaluL = (l, w) => { if (!w) return null; if (!pdHari()) return pdL(l, w - 1).r; const s = pdTambah([1, 2, 3, 4].filter(n => w - n >= 0).map(n => pdL(l, w - n))); return s.r; };
+const pdBanding = (r, l) => l === null || r === null ? "" : `<span class="${!pdHari() && l - r > .08 ? "lh-kun" : ""}">${pdHari() ? "biasanya" : "minggu lalu"} ${ps(l)}</span>`;
+
+/* ---------- satu hari kerja dibagi empat bagian ---------- */
+const BAGPD = [["j", "jadi barang"], ["b", "belum dilaporkan"], ["u", "ada proses yang belum diukur"], ["s", "sisanya, sebabnya tidak tercatat"]];
+function pdBagi(s) { const n = s.hadir || 1, J = PD_.jam, j = s.mn / n, b = s.b * J / n, u = s.u / n; return { j: j, b: b, u: u, s: Math.max(0, J - j - b - u) }; }
+function pdBatang(s, lbr) {
+  if (s.tutup || !s.hadir) return ""; const g = pdBagi(s), t = BAGPD.filter(([k]) => g[k] >= 1), J = t.reduce((a, [k]) => a + g[k], 0);
+  return `<div class="pd-jam${lbr ? " pd-t" : ""}" role="img" aria-label="${t.map(([k, n]) => jamL(g[k]) + " " + n).join(", ")}">${t.map(([k, n]) => `<u class="${k}" style="flex:${(g[k] / J).toFixed(4)} 1 0" data-tt="${jamL(g[k])} sehari\n${n}">${lbr && g[k] / J * lbr > 118 && k !== "u" ? `<span>${jamL(g[k])}</span>` : ""}</u>`).join("")}</div>`;
+}
+const PDLEG = `<div class="pd-leg">${BAGPD.map(([k, n]) => `<span><u class="${k}"></u>${n}</span>`).join("")}</div>`;
+/** Kolom kecil: delapan minggu, atau dua belas hari kerja sampai hari yang dibuka. Penuh = 60%, supaya yang rendah pun terbaca. */
+function pdKolom(l) {
+  const d = PD_, H = pdHari(), n = d.kerja.indexOf(pdI()), z = Math.max(n, Math.min(11, d.kerja.length - 1)), a = H ? d.kerja.slice(Math.max(0, z - 11), z + 1) : d.mg.map((m, w) => w), nm = x => H ? hr(d.hari[x]) : rwM(x), kini = H ? pdI() : pdM(), v = x => H ? d.hari[x] : d.hari[d.mg[x][0]], r = a.map(x => H ? pdLH(l, x) : pdL(l, x)), isi = s => s.tutup ? "tidak ditampilkan" : !s.hadir ? "tidak ada yang masuk" : ps(s.r);
+  if (r.every(s => s.r === null)) return "";   // seluruhnya disembunyikan server: jangan menggambar kolom kosong yang terbaca nol
+  return `<div class="pd-kol">${a.map((x, i) => `<button type="button" data-lh="pke" data-v="${v(x)}" aria-pressed="${x === kini}" aria-label="${nm(x)}, ${isi(r[i])}" data-tt="${isi(r[i])}\n${nm(x)}"><u style="height:${Math.min(100, (r[i].r || 0) / .6 * 100).toFixed(1)}%"></u></button>`).join("")}</div><div class="pd-sb"><span>${tg(v(a[0]))}</span><span>${tg(v(a[a.length - 1]))}</span></div>`;
+}
+
+/* ---------- yang perlu dilihat ---------- */
+const PDRAGU = ["mungkin terlalu lama", "mungkin terlalu singkat", "belum diukur"], pdDetik = x => x[3] > 0 ? A(x[3]) + " detik" : "";
+/** Line yang turun terus: paling sedikit dua minggu berturut-turut, jatuhnya lebih dari 8 persen, dan juga turun kalau hari yang belum dilaporkan tidak ikut dihitung. */
+function pdTurun(w) {
+  return PD_.urut.map(l => {
+    const r = i => i < 0 ? null : pdL(l, i).r, lp = i => { const s = pdL(l, i); return s.hadir > s.b ? s.mn / ((s.hadir - s.b) * PD_.jam) : null; }; let k = 0; while (r(w - k) !== null && r(w - k - 1) !== null && r(w - k) < r(w - k - 1) - .005) k++;
+    const g = [...Array(k)].map((_, i) => w - k + 1 + i).filter(i => PD_.line[l].w[i][2] !== PD_.line[l].w[i - 1][2]).pop(); return { l: l, k: k, g: g, d: r(w - k), s: r(w), lp: lp(w - k) - lp(w) };
+  }).filter(x => x.k >= 2 && x.d - x.s > .08 && x.lp > .08);
+}
+function pdPerlu(tetap) {
+  const d = PD_, w = pdM(), T = d.mg[w], L = pdTurun(w), O = d.orang.map((o, n) => ({ o: o, n: n, b: pdRata(o, pdSblm(w), 6), s: pdRata(o, T, 3) })).filter(x => !pdBaru(x.o, w) && x.b !== null && x.s !== null && x.b - x.s > .12).sort((a, b) => (b.b - b.s) - (a.b - a.s));
+  const R = d.ragu.map((x, n) => [x, n]).filter(x => x[0].q[w] > 0).sort((a, b) => b[0].q[w] - a[0].q[w]), P = S.pn ? R : R.slice(0, 6);
+  const G = [["l", L.length, "line turun terus", L.map(x => `<button type="button" data-lh="pline" data-v="${x.l}"><b>${e(d.line[x.l].n)}</b><span>${ps(x.d)} jadi ${ps(x.s)}</span><small>${x.k} minggu berturut-turut${x.g ? `, ganti ke ${e(d.nb(d.line[x.l].w[x.g][2]))} ${tg(d.hari[d.mg[x.g][0]])}` : ""}</small></button>`).join(""), "Dibaca per minggu, dan tetap turun walau hari yang belum dilaporkan tidak ikut dihitung."],
+    ["o", O.length, "orang turun jauh dari biasanya", O.map(x => `<button type="button" data-lh="pmd" data-v="${x.n}"><b>${e(x.o.n)}</b><span>${ps(x.b)} jadi ${ps(x.s)}</span><small>${e(x.o.l[w] < 0 ? "" : d.line[x.o.l[w]].n)}</small></button>`).join(""), "Dibanding empat minggu sebelumnya. Hari yang belum dilaporkan tidak ikut, dan orang baru tidak dinilai."],
+    ["w", R.length, "waktu proses meragukan", P.map(([x, n]) => { const y = d.proses[x.p]; return `<button type="button" data-lh="pmp" data-v="${n}"><b>${e(y[2])}</b><span>${pdDetik(y)}</span><small>${e(d.nb(y[0]))}, ${PDRAGU[x.j]}</small></button>`; }).join("") + (P.length < R.length ? `<button type="button" class="pd-smua" data-lh="psemua">Tampilkan ${R.length - P.length} lagi</button>` : ""), `Yang dikerjakan ${rwM(w)}. Selama waktunya belum dibetulkan, persen ${d.rinciOrang ? "orang dan line" : "line"} yang mengerjakannya ikut salah.`]].filter(g => g[1]);
+  return !G.length ? "" : `<div class="lh-kartu" id="pd-perlu">${G.map(([k, n, j, h, p]) => { const on = tetap || S.pb === k, kpl = `<b class="lh-kun">${n} ${j}</b>`; return `<div>${tetap ? `<div class="lh-r">${kpl}</div>` : `<button type="button" class="lh-r" data-lh="pbuka" data-v="${k}" aria-expanded="${on}">${kpl}<i></i>${ik("bawah")}</button>`}${on ? `<div class="pd-pl" data-c="${k}">${h}<p>${p}</p></div>` : ""}</div>`; }).join("")}</div>`;
+}
+
+function tabProd() {
+  const d = PD_, L = lebar(), H = pdHari(); if (!d) return `<div class="lh-kartu">${S.pg ? gagal(S.pg, "ulangprod") : tunggu("Menghitung delapan minggu terakhir, bisa sampai satu menit")}</div>`;
+  if (!d.kerja.length) return `<div class="lh-kartu">${kosong("Belum ada yang bisa dihitung", "Laporan dan absensi delapan minggu terakhir belum ada.")}</div>`;
+  const w = pdM(), i = pdI(), T = H ? [i] : d.mg[w], nm = H ? hr(d.hari[i]) : rwM(w), ke = n => H ? d.kerja[d.kerja.indexOf(i) + n] : d.mg[w + n], sisi = (n, t, k) => `<button type="button" data-lh="pgeser" data-v="${n}" aria-label="${H ? "Hari" : "Minggu"} ${t}" ${ke(n) === undefined ? "disabled" : ""}>${ik(k)}</button>`;
+  const alat = `<div class="lh-alat"><div class="lhk-sg" role="group" aria-label="Tampilan">${[["hari", "Harian"], ["minggu", "Mingguan"]].map(([k, t]) => `<button type="button" data-lh="pv" data-v="${k}" aria-pressed="${S.pv === k}">${t}</button>`).join("")}</div><div class="lh-tgl pd-nav">${sisi(-1, "sebelumnya", "kiri")}<button type="button" data-lh="pop" data-v="${H ? "pt" : "pw"}" aria-haspopup="true">${H && L ? hrp(d.hari[i]) : nm}</button>${sisi(1, "berikutnya", "kanan")}</div></div>`;
+  const kiri = pdPerlu(L), M = H ? pdSemua(w, i) : pdSemua(w), dua = L && kiri, lbr = L ? (Math.min(innerWidth, 1400) - 78) * (dua ? .6 : 1) : innerWidth - 62;
+  const isi = d.urut.map(l => {
+    const s = H ? pdLH(l, i) : pdL(l, w); if (!s.hadir) return ""; const nl = d.line[l].n, on = d.rinciOrang && S.pl === nl, x = d.line[l].w[w], br = x ? x[1] : 0, org = !d.rinciOrang ? [] : d.orang.map((o, n) => ({ o: o, n: n, s: pdO(o, T) })).filter(y => y.o.l[w] === l && y.s.hadir).sort((a, b) => a.s.r - b.s.r || setara(a.o.n, b.o.n));
+    return `<div class="pd-l" id="pd-l${l}"><h3>${e(nl)}</h3><b class="pd-besar">${ps(s.r)}</b><small>${[`${s.o} orang${!H && br ? `, ${br} baru` : ""}`, e(d.nb(x ? x[2] : -1))].filter(Boolean).join(", ")}</small><small>${s.tutup ? "tidak ditampilkan" : pdBanding(s.r, pdLaluL(l, w))}</small>${pdKolom(l)}${pdBatang(s)}${d.rinciOrang ? `<button type="button" class="pd-tk" data-lh="pln" data-v="${e(nl)}" aria-expanded="${on}">${on ? "Tutup" : `Lihat ${org.length} orang`} ${ik("bawah")}</button>` : ""}</div>` +
+      (on ? `<div class="pd-o">${org.map(({ o, n, s }) => { const lalu = H ? pdBaru(o, w) ? null : pdRata(o, pdSblm(w), 6) : w ? pdO(o, d.mg[w - 1]).r : null; return `<button type="button" class="lh-r" data-lh="pmd" data-v="${n}"><b>${e(o.n)} ${pdLbl(o, w)}</b><i>${H && s.b ? "–" : ps(s.r)}</i><small>${s.b ? `<span class="lh-kun">${H ? "" : s.b + " hari "}belum lapor</span>` : pdBanding(s.r, lalu)}</small>${pdBatang(s)}</button>`; }).join("")}</div>` : "");
+  }).join("");
+  const tutup = !d.rinciOrang && d.line.some(l => l.w[w] && l.w[w][4] === null), ket = `<div class="lh-ket">Persennya = pcs di laporan dikali waktu prosesnya di Pecah Proses, dibagi jam kerja. Satu hari masuk dihitung ${jamL(d.jam)}${d.rinciOrang ? ", sama seperti Simulasi gaji" : ""}. Waktu prosesnya belum memuat kelonggaran, jadi 100% bukan sasaran. Yang dihitung hanya operator jahit: kepala line, cutting, finishing, dan subkon tidak ikut.${tutup ? " Persen line atau hari yang isinya kurang dari 3 orang tidak ditampilkan." : ""}</div>${d.kurang ? `<div class="lh-ket lh-kun">Arsipnya terlalu panjang untuk dibaca sampai habis, jadi sebelum ${tg(d.kurang)} tidak dihitung.</div>` : ""}`;
+  return alat + `<div class="${dua ? "lh-dk" : L ? "" : "lh-dk"}">${kiri ? `<div class="lh-kiri">${kiri}</div>` : ""}<div class="lh-kartu" id="pd-isi"><div class="lh-kj"><h2>${M.hadir ? `Dari ${jamL(d.jam)} kerja, ${jamL(M.mn / M.hadir)} jadi barang` : "Tidak ada yang bisa dihitung"}</h2><span>${M.o} orang, ${nm}</span></div><div class="pd-atas">${pdBatang(M, lbr)}${PDLEG}</div>${isi}${ket}</div></div>`;
+}
+const kabarProd = () => !PD_ ? "Dihitung dari laporan, absensi, dan Pecah Proses" : `Laporan dan absensi sampai ${PD_.sampai ? hr(PD_.sampai) : "belum ada"}, dihitung ${PD_.waktu.slice(0, 10) === S.hariIni ? "" : hr(PD_.waktu.slice(0, 10)) + " "}pukul ${PD_.waktu.slice(11).replace(":", ".")}`;
+
+/** Kartu satu orang dan satu proses: [judul, keterangan, isi]. */
+function kartuProd() {
+  const d = PD_, n = +S.md[1]; if (!d) return null; const x = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`, w = pdM();
+  if (S.md[0] === "pdp") {
+    const r = d.ragu[n]; if (!r) return null; const p = d.proses[r.p], kos = r.j === 2, pr = document.body.dataset.peran, q = r.q.reduce((a, b) => a + b, 0), org = `${r.o} orang`;
+    const kata = kos ? `${p[3] === -1 ? "Proses ini tidak ada di Pecah Proses barangnya" : "Waktunya belum diukur di Pecah Proses"}, jadi ${A(q)} pcs yang dikerjakan ${org} dalam delapan minggu ini belum terhitung sama sekali.` : `Waktunya tercatat ${pdDetik(p)}. ${r.r === undefined ? `Dari ${r.n} laporan harian ${org} yang hari itu hanya mengerjakan proses ini, hasilnya jauh ${r.j ? "di bawah" : "di atas"} hari-hari mereka yang biasa.` : `Di hari mengerjakan proses ini saja, orang ${r.j ? "hanya " : ""}mencapai rata-rata ${ps(r.r)}, padahal biasanya ${ps(r.u)}.`} Waktu yang tercatat mungkin terlalu ${r.j ? "singkat" : "lama"}.`;
+    return [p[2], d.nb(p[0]), `<div class="pd-bd"><p class="pd-ur">${kata}</p>${r.s ? `<table><thead><tr><th scope="col">${kos ? "Yang mengerjakan" : "Hari yang dipakai menilai"}</th><th scope="col" class="lh-k">Pcs</th>${kos ? "" : '<th scope="col" class="lh-k">Hasil</th>'}</tr></thead><tbody>${r.s.map(s => `<tr><td>${e(d.orang[s[0]].n)}<small>${hr(d.hari[s[1]])}</small></td><td class="lh-k">${A(s[2])}</td>${kos ? "" : `<td class="lh-k">${ps(s[3])}</td>`}</tr>`).join("")}</tbody></table>${r.n > r.s.length ? `<div class="lh-ket">${r.s.length} terbaru dari ${r.n} laporan harian, ${org}.</div>` : ""}` : ""}${pr === "full" || pr === "admin" || pr === "produksi" ? `<a class="lh-lagi pd-ke" href="/p/pecah-proses.html">${pr === "produksi" ? "Buka" : "Betulkan di"} Pecah Proses</a>` : ""}</div>`];
+  }
+  const o = d.orang[n]; if (!o) return null; const T = d.mg[w], s = pdO(o, T), b = pdBaru(o, w) ? null : pdRata(o, pdSblm(w), 6), W = d.mg.slice(Math.max(0, w - 3), w + 1), mx = Math.max(.6, ...W.flat().map(i => (o.d[i] || 0) / d.jam)), nm = o.r || o.n, k = o.l[w] < 0 ? "" : d.line[o.l[w]].n, kini = rwM(w), kj = []; for (let i = 0, r = d.rinci[n][w] || []; i < r.length; i += 2) kj.push([d.proses[r[i]], r[i + 1]]); const mnt = y => y[0][3] > 0 ? y[1] * y[0][3] / 60 : 0;
+  const kol = W.map((m, no) => m.filter(i => hariKe(d.hari[i]) || o.d[i] !== null).map((i, q) => { const c = o.s[i], kl = no && !q ? "w" : "", t = hr(d.hari[i]); return c === "m" || c === "u" ? `<i class="${kl}" data-tt="${ps(o.d[i] / d.jam)}, ${jamL(o.d[i])}\n${t}${c === "u" ? "\nAda proses yang belum diukur" : ""}"><u class="${m === T ? "k" : "r"}" style="height:${Math.min(100, o.d[i] / d.jam / mx * 100).toFixed(1)}%"></u></i>` : c === "b" || c === "x" ? `<i class="${kl}" data-tt="${c === "b" ? "Masuk, belum lapor" : "Tidak masuk"}\n${t}"><u class="${c}"></u></i>` : c === "g" ? `<i class="${kl}" data-tt="Masuk, laporannya tertulis di hari lain minggu itu\n${t}"></i>` : `<i class="${kl}"></i>`; }).join("")).join("");
+  return [o.n, [k, pdBaru(o, w) ? `baru ${w - o.b + 1} minggu` : ""].filter(Boolean).join(", "), `<div class="pd-bd"><dl class="lh-dl">${x(kini, s.hadir ? `<b>${ps(s.r)}</b>, ${jamL(s.mn / s.hadir)} sehari` : "Tidak masuk")}${x("Biasanya", b === null ? "Belum cukup data" : `${ps(b)}, dari 4 minggu sebelumnya`)}${x("Masuk", s.hadir + " hari" + (s.x ? ", tidak masuk " + s.x : ""))}${x("Belum dilaporkan", s.b ? `<span class="lh-kun">${s.b} hari</span>` : "Tidak ada")}</dl><div class="pd-kol" role="img" aria-label="Persen tiap hari, empat minggu sampai ${kini}">${kol}</div><div class="pd-sb"><span>${tg(d.hari[W[0][0]])}</span><span>${tg(d.hari[T[T.length - 1]])}</span></div><div class="pd-leg"><span><u class="j"></u>${kini}</span><span><u class="r"></u>sebelumnya</span><span><u class="b"></u>belum lapor</span><span><u class="x"></u>tidak masuk</span></div><table><thead><tr><th scope="col">Dikerjakan ${kini}</th><th scope="col" class="lh-k">Pcs</th><th scope="col" class="lh-k">Jadi barang</th></tr></thead><tbody>${kj.sort((a, c) => mnt(c) - mnt(a) || c[1] - a[1]).map(y => `<tr><td>${e(y[0][2])}<small>${e(d.nb(y[0][0]))}</small></td><td class="lh-k">${A(y[1])}</td><td class="lh-k">${y[0][3] > 0 ? jamL(mnt(y)) : '<span class="lh-kun">belum diukur</span>'}</td></tr>`).join("") || '<tr><td colspan="3">Belum ada laporan.</td></tr>'}</tbody></table>${keTabel({ q: nm, pas: { n: nm }, rg: "W" + d.hari[T[0]] })}</div>`];
+}
+/* keterangan kecil saat ditunjuk; di layar sentuh isinya sudah ada di kartunya */
+function pdTip(el, x, y) { let t = lhEl_("pd-tt"); if (!el) { if (t) t.hidden = true; return; } if (!t) { t = document.createElement("div"); t.id = "pd-tt"; t.className = "pd-tt"; t.setAttribute("aria-hidden", "true"); document.body.appendChild(t); } t.textContent = el.dataset.tt; t.hidden = false; t.style.left = Math.max(8, Math.min(x - t.offsetWidth / 2, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = (y - t.offsetHeight - 14 < 8 ? y + 18 : y - t.offsetHeight - 14) + "px"; }
+document.addEventListener("pointermove", ev => { if (ev.pointerType !== "touch") pdTip(ev.target.closest ? ev.target.closest(".lh-app [data-tt]") : null, ev.clientX, ev.clientY); });
+document.addEventListener("focusin", ev => { const t = ev.target.closest && ev.target.closest(".lh-app [data-tt]"); if (t && t.matches(":focus-visible")) { const r = t.getBoundingClientRect(); pdTip(t, r.left + r.width / 2, r.top); } else pdTip(null); });
+
 /* ---------- tab Per order ---------- */
 const barisPO = (P, L) => `<button type="button" class="lh-r${L && S.od === P.id ? " lh-pilih" : ""}" data-lh="od" data-v="${e(P.id)}"><b>${e(nPO(P.id))}</b><i class="${P.merah ? "lh-red" : ""}">${P.merah ? P.merah + " proses kurang dicatat" : ""}</i><small>${e(P.kl)}</small><small>${P.kirim ? `terkirim ${A(P.kirim)} dari ${A(P.pt)}` : `${P.dasar === "order" ? "pesanan" : "potongan"} ${A(P.pt)}`}</small></button>`;
 const barisPr = (x, p, v) => `<button type="button" class="lh-r" data-lh="pr" data-v="${v}"><b>${e(p.pr)}</b><i>${A(p.n)}</i><span class="lh-btg"><u class="${p.kurang ? "lh-m" : ""}" style="width:${x.pt ? Math.min(100, p.n / x.pt * 100).toFixed(1) : p.n ? 100 : 0}%"></u></span>${p.kurang ? `<small class="lh-red">Paling sedikit ${A(p.kurang)} pcs belum dicatat</small>` : x.pt && p.n > x.pt && !p.jenis ? `<small class="lh-kun">${A(p.n - x.pt)} pcs lebih dari ${x.dasar}</small>` : !p.n && p.d ? `<small>${e(p.d)}</small>` : ""}</button>`;
@@ -298,8 +399,8 @@ const KOLOM_LT = ["t", "n", "l", "d", "po", "st", "pr", "w", "sz", "out", "ol", 
 /* kelompok: nama di tombol, kunci, judul barisnya, kolom yang tidak perlu diulang di dalamnya */
 const KELOMPOK = { "": ["Tanpa kelompok"], n: ["Per orang", b => b.n, k => k, ["n"]], po: ["Per order", b => b.po, nPO, ["po"]], pr: ["Per proses", b => nPO(b.po) + ", " + b.pr, k => k, ["po", "pr"]], l: ["Per lokasi", b => b.l, k => k || "Tanpa lokasi", ["l"]], t: ["Per tanggal", b => b.t, hrp, ["t"]] };
 const beda = (a, b) => typeof a === "number" ? a - b : setara(String(a), String(b));
-const RG = { 7: "7 hari terakhir", 14: "2 minggu terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir" }, namaBulan = v => BLP[v.slice(5) - 1] + " " + v.slice(0, 4), namaRg = () => RG[S.rg] || (BLN.test(S.rg) ? namaBulan(S.rg) : PERI.test(S.rg) ? namaPer(S.rg.slice(1)) : hr(S.rg));
-const rentang = () => RG[S.rg] ? [geser(S.hariIni, 1 - S.rg), S.hariIni] : BLN.test(S.rg) ? [S.rg + "-01", geser(new Date(Date.UTC(+S.rg.slice(0, 4), +S.rg.slice(5), 1)).toISOString().slice(0, 10), -1)] : PERI.test(S.rg) ? jendela(S.rg.slice(1)) : [S.rg, S.rg];
+const RG = { 7: "7 hari terakhir", 14: "2 minggu terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir" }, namaBulan = v => BLP[v.slice(5) - 1] + " " + v.slice(0, 4), namaRg = () => RG[S.rg] || (BLN.test(S.rg) ? namaBulan(S.rg) : PERI.test(S.rg) ? namaPer(S.rg.slice(1)) : MGG.test(S.rg) ? rtg(...rentang()) : hr(S.rg));
+const rentang = () => RG[S.rg] ? [geser(S.hariIni, 1 - S.rg), S.hariIni] : BLN.test(S.rg) ? [S.rg + "-01", geser(new Date(Date.UTC(+S.rg.slice(0, 4), +S.rg.slice(5), 1)).toISOString().slice(0, 10), -1)] : PERI.test(S.rg) ? jendela(S.rg.slice(1)) : MGG.test(S.rg) ? [S.rg.slice(1), geser(S.rg.slice(1), 6)] : [S.rg, S.rg];
 const dalamRentang = () => { const [a, b] = rentang(); return deret(a, b > S.hariIni ? S.hariIni : b).flatMap(t => HARI_[t] || []); };
 const saring = r => { const k = S.q.toLowerCase().split(/\s+/).filter(Boolean); return r.filter(b => (!S.lok || b.l === S.lok) && (!S.dv || b.d === S.dv) && (!S.po || b.po === S.po) && (!S.pas || Object.keys(S.pas).every(x => sama(x === "nm" ? b.st || b.ar : b[x], S.pas[x]))) && k.every(x => b.cari.includes(x))); };
 /* 3 bulan = belasan ribu catatan: diurutkan sekali, lalu mengetik di kotak cari hanya menyaring (dulu 0,5 detik per huruf di HP) */
@@ -323,6 +424,7 @@ function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.
 function kartuMd() {
   if (!S.md) return ""; let j, k, isi;
   if (S.md[0] === "hadir") { const x = kartuHadir(S.md[1]); if (!x) return ""; [j, k, isi] = x; }
+  else if (/^pd/.test(S.md[0])) { const x = kartuProd(); if (!x) return ""; [j, k, isi] = x; }
   else if (S.md[0] === "baris") {
     const b = BARIS[S.md[1]]; if (!b) return ""; const d = (t, v, l) => v ? `<div${l ? ' class="lh-lbr"' : ""}><dt>${t}</dt><dd>${e(v)}</dd></div>` : ""; j = b.pr || "Tanpa nama proses"; k = b.n + ", " + hrp(b.t);
     isi = `<dl class="lh-dl">${d("Output", A(b.out) + " pcs")}${d("Warna, ukuran", [b.w, b.sz].filter(Boolean).join(", "))}${d("Order", b.po || "Tanpa order", 1)}${d("Brand", b.br)}${d("Artikel", b.ar)}${d("Style", b.st, 1)}${d("Lokasi", b.l)}${d("Divisi", b.d)}${d("Diisi oleh", oleh(b) || b.n + " (sendiri)")}${d("Jam diisi", kapan(b) || "Tidak tercatat")}${d("Catatan", b.cat || "Tidak ada", 1)}</dl>`;
@@ -335,9 +437,10 @@ function kartuMd() {
 function pilihan(k) {
   const hari = Object.keys(HARI_).sort().reverse().filter(t => HARI_[t].length || (!LIBUR[t] && t <= S.akhir)), unik = f => [...new Set((S.tab === "hari" ? HARI_[S.tgl] || [] : dalamRentang()).map(f).filter(Boolean))].sort(setara), bulan = [...Array(12)].map((_, i) => new Date(Date.UTC(+S.hariIni.slice(0, 4), S.hariIni.slice(5, 7) - 1 - i, 1)).toISOString().slice(0, 7));
   const pakai = (a, v) => v && !a.includes(v) ? [v].concat(a) : a;   // yang sedang dipilih selalu ada di daftarnya
-  return { tgl: () => hari.slice(0, 31).map(t => [t, hr(t), HARI_[t].length ? HARI_[t].length + " catatan" : "kosong"]), rg: () => Object.keys(RG).map(v => [v, RG[v]]).concat(ISO.test(S.rg) || PERI.test(S.rg) ? [[S.rg, namaRg()]] : [], bulan.map(v => [v, namaBulan(v)])), grp: () => Object.keys(KELOMPOK).map(v => [v, KELOMPOK[v][0]]),
+  return { tgl: () => hari.slice(0, 31).map(t => [t, hr(t), HARI_[t].length ? HARI_[t].length + " catatan" : "kosong"]), rg: () => Object.keys(RG).map(v => [v, RG[v]]).concat(ISO.test(S.rg) || PERI.test(S.rg) || MGG.test(S.rg) ? [[S.rg, namaRg()]] : [], bulan.map(v => [v, namaBulan(v)])), grp: () => Object.keys(KELOMPOK).map(v => [v, KELOMPOK[v][0]]),
     ht: () => { const d = HD_[S.hp]; return d.hari.map((t, i) => [t, hr(t), d.orang.filter(o => masuk(o.s[i])).length, i]).filter(x => x[2] || !d.li[x[3]]).reverse().map(x => [x[0], x[1], x[2] ? x[2] + " masuk" : x[0] > d.akhir ? "belum disalin" : "kosong"]); },
     hp: () => { const kini = perDari(S.hariIni); return [...Array(12)].map((_, i) => new Date(Date.UTC(+kini.slice(0, 4), kini.slice(5) - 1 - i, 1)).toISOString().slice(0, 7)).filter(p => p >= "2025-05").map(p => [p, namaPer(p), p === kini ? "berjalan" : ""]); },
+    pw: () => PD_.mg.map((m, w) => [PD_.hari[m[0]], rwM(w), ps(pdSemua(w).r)]).reverse(), pt: () => PD_.kerja.slice().reverse().map(i => [PD_.hari[i], hr(PD_.hari[i]), ps(pdSemua(0, i).r)]),
     hu: () => Object.keys(HURUT).filter(k => k !== "tl" || (HD_[S.hp] || {}).telat).map(k => [k, HURUT[k][0]]),
     lok: () => { if (S.tab !== "hadir") return [["", "Semua lokasi"]].concat(pakai(unik(b => b.l), S.lok).map(v => [v, v])); const a = (HD_[S.hp] || { orang: [] }).orang; return [["", "Semua lokasi"]].concat(pakai([...new Set(a.map(o => o.l).filter(Boolean))].sort(setara), S.lok).map(v => [v, v, a.filter(o => o.l === v).length + " orang"])); }, dv: () => [["", "Semua divisi"]].concat(pakai(unik(b => b.d), S.dv).map(v => [v, v])), po: () => [["", "Semua order"]].concat(pakai(unik(b => b.po), S.po).reverse().map(v => [v, nPO(v), v.includes("/") ? v.split("/")[0] : ""])) }[k]();
 }
@@ -349,7 +452,7 @@ function kartuPop() {
 /* ---------- menggambar ---------- */
 const pasang = (el, h) => { if (el && el.__lh !== h) { el.innerHTML = h; el.__lh = h; } };
 const kotakCari = () => `<label class="lh-cari">${ik("cari")}<input id="lh-q" type="search" enterkeyhint="search" autocomplete="off" value="${e(S.q)}" placeholder="Cari nama, order, atau proses" aria-label="Cari nama, order, atau proses"></label>`;
-const kabar = () => !S.hariIni ? "" : (S.tab === "hadir" ? kabarHadir() : S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat || S.hm ? "disabled" : ""}>${S.muat || S.orderMuat || S.hm ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
+const kabar = () => !S.hariIni ? "" : (S.tab === "hadir" ? kabarHadir() : S.tab === "prod" ? kabarProd() : S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat || S.hm || S.pm ? "disabled" : ""}>${S.muat || S.orderMuat || S.hm || S.pm ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
 function lhGambar() {
   const app = lhEl_("lh-app"); if (!app) return; const gs = $(".lh-gsr"), gx = gs ? gs.scrollLeft : 0;
   // kerangka yang tetap: kotak carinya tidak pernah digambar ulang selama diketik, jadi papan ketik HP tidak menutup
@@ -362,11 +465,12 @@ function lhGambar() {
     const ada = Object.values(HD_)[0]; if (!S.hp) ada ? S.hp = ada.awal ? perDari(ada.awal) : ada.periode : muatHadir("");
     if (S.hp && !HD_[S.hp]) muatHadir(S.hp); else if (S.hp && (!S.ht || perDari(S.ht) !== S.hp)) S.ht = hariBuka(HD_[S.hp]);
   }
-  pasang(lhEl_("lh-kabar"), kabar());
+  if (S.hariIni && S.tab === "prod") { if (PD_) pdBuka(); else muatProd(); }
+  pdTip(null); pasang(lhEl_("lh-kabar"), kabar());
   if (!S.hariIni) { pasang(lhEl_("lh-tabs"), ""); lhEl_("lh-alat").hidden = true; pasang(lhEl_("lh-isi"), `<div class="lh-kartu">${S.galat ? gagal(S.galat, "perbarui") : tunggu("Memuat laporan dua minggu terakhir")}</div>`); pasang(lhEl_("lh-lapis"), ""); return; }
-  pasang(lhEl_("lh-tabs"), `<div class="lh-tbs" role="tablist">${[["hari", "Per hari"], ["hadir", "Kehadiran"], ["order", "Per order"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-lh="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
+  pasang(lhEl_("lh-tabs"), `<div class="lh-tbs" role="tablist">${[["hari", "Per hari"], ["hadir", "Kehadiran"], ["prod", "Produktivitas"], ["order", "Per order"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-lh="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
   const T = S.tab === "tabel"; lhEl_("lh-alat").hidden = !T; if (T) { if (!lhEl_("lh-q")) lhEl_("lh-cari-t").innerHTML = kotakCari(); const q = lhEl_("lh-q"); if (q.value.trim() !== S.q) q.value = S.q; pasang(lhEl_("lh-pil"), alatTabel()); }
-  pasang(lhEl_("lh-isi"), { hari: tabHari, hadir: tabHadir, order: tabOrder, tabel: tabTabel }[S.tab]());
+  pasang(lhEl_("lh-isi"), { hari: tabHari, hadir: tabHadir, prod: tabProd, order: tabOrder, tabel: tabTabel }[S.tab]());
   const g2 = $(".lh-gsr"); if (g2) { if (g2.scrollLeft !== gx) g2.scrollLeft = gx; tepi(); }
   gambarLapis();
   // satu entri riwayat peramban selama ada yang terbuka: tombol Kembali di HP menutup kartu atau ordernya, bukan meninggalkan halaman
@@ -385,19 +489,23 @@ let asal = null;   // yang ditekan sebelum kartunya terbuka: fokus kembali ke sa
 const SARING = { q: "", pas: null, lok: "", po: "", dv: "", n: 40 };
 const AK = {
   hv: v => { S.hv = v; S.hb = ""; }, hgeser: v => { const t = hadirTetangga(+v); if (!t) return; S.ht = t; S.hp = perDari(t); S.hb = S.hg = ""; }, hbuka: v => { S.hb = S.hb === v ? "" : v; }, hmd: v => { S.md = ["hadir", v]; }, hurut: v => { S.ha = S.hu === v ? -S.ha : v === "n" ? 1 : -1; S.hu = v; }, ulanghadir: () => { S.hg = ""; },
-  tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
+  /* pindah tampilan tetap di waktu yang sama: harian membuka hari kerja terakhir minggunya, mingguan membuka minggu harinya */
+  pv: v => { if (v === S.pv) return; const w = pdM(); if (v === "hari") { const a = PD_.mg[w].filter(i => PD_.kerja.includes(i)); if (a.length) S.pt = PD_.hari[a[a.length - 1]]; } else S.pw = PD_.hari[PD_.mg[w][0]]; S.pv = v; S.pn = 0; }, pke: v => { S[pdHari() ? "pt" : "pw"] = v; S.pn = 0; },
+  pgeser: v => { const i = pdHari() ? PD_.kerja[PD_.kerja.indexOf(pdI()) + +v] : (PD_.mg[pdM() + +v] || [])[0]; if (i === undefined) return; S[pdHari() ? "pt" : "pw"] = PD_.hari[i]; S.pn = 0; }, pbuka: v => { S.pb = S.pb === v ? "" : v; }, psemua: () => { S.pn = 1; }, pln: v => { S.pl = S.pl === v ? "" : v; },
+  pline: v => { if (PD_.rinciOrang) S.pl = PD_.line[v].n; setTimeout(() => { const l = lhEl_("pd-l" + v); if (l) l.scrollIntoView({ block: "start" }); }, 0); }, pmd: v => { S.md = ["pdo", v]; }, pmp: v => { S.md = ["pdp", v]; }, ulangprod: () => { S.pg = ""; },
+  tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.pg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
   geser: v => { const t = hariTetangga(S.tgl, +v); if (!t) return; S.tgl = t; S.galat = S.hg = S.hb = ""; S.bl = 0; if (!lebar()) S.buka = ""; }, orang: v => { S.buka = !lebar() && S.buka === v ? "" : v; }, bl: () => { S.bl = !S.bl; },
   od: v => { S.od = v; if (!lebar()) scrollTo(0, 0); }, rinci: v => { S.md = ["baris", v]; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
   urut: v => { S.ua = S.uk === v ? -S.ua : v === "out" || v === "t" ? -1 : 1; S.uk = v; S.n = 40; }, bersih: () => { Object.assign(S, SARING); }, lagi: () => { S.n += 40; },
   ketabel: v => { Object.assign(S, SARING, { uk: "t", ua: -1, grp: "", md: null, tab: "tabel", galat: "" }, JSON.parse(v)); scrollTo(0, 0); },
-  pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { const k = S.pop.k; S[k] = v; if (k === "hu") S.ha = v === "n" ? 1 : -1; if (k === "ht") S.hp = perDari(v); S.n = 40; S.galat = S.hg = S.hb = ""; if (S.tab === "hari") { S.bl = 0; if (!lebar()) S.buka = ""; } S.pop = null; }
+  pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { const k = S.pop.k; S[k] = v; if (k === "hu") S.ha = v === "n" ? 1 : -1; if (k === "ht") S.hp = perDari(v); S.n = 40; S.pn = 0; S.galat = S.hg = S.hb = ""; if (S.tab === "hari") { S.bl = 0; if (!lebar()) S.buka = ""; } S.pop = null; }
 };
 const diSini = t => !!(t && t.closest && t.closest(".lh-app"));
 document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-lh]") : null, di = diSini(ev.target), pop = S.pop; if (ev.target.closest && ev.target.closest(".lh-lain")) return;
   if (!t || !di || t.disabled) { if (pop) { S.pop = null; gambarLapis(); } return; }
   const a = t.dataset.lh, v = t.dataset.v; if (a !== "set") S.pop = null; if (a === "pop" && pop && pop.k === v) { gambarLapis(); return; }
-  if (a === "rinci" || a === "pr" || a === "hmd") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
+  if (a === "rinci" || a === "pr" || a === "hmd" || a === "pmd" || a === "pmp") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
   lhGambar(); if (!document.contains(t) && !S.md) fokus((a === "tutup" || a === "luar") && asal ? asal : [a, v]);
 });
 document.addEventListener("input", ev => { if (ev.target.id !== "lh-q") return; S.q = ev.target.value.trim(); S.pas = null; S.n = 40; pasang(lhEl_("lh-pil"), alatTabel()); pasang(lhEl_("lh-isi"), tabTabel()); tepi(); });
@@ -419,7 +527,7 @@ function lhBukaTab(v) { S.md = null; AK.tab(v); if (S.hariIni) lhGambar(); scrol
 window.lhBukaTab = lhBukaTab; window.lhTabKini_ = () => S.tab;
 window.lhBuka_ = () => { if (!S.hariIni) muatAwal(); else lhGambar(); };
 /** Keluar: data orang sebelumnya tidak boleh tertinggal di layar maupun di ingatan halaman, dan jawaban yang masih di jalan tidak dipakai. */
-window.lhKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; HARI_ = {}; HD_ = {}; HJ_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; terurut = { k: "", r: [] }; Object.keys(BARIS).forEach(k => delete BARIS[k]); document.body.style.overflow = ""; terkunci = false; const w = lhEl_("lh-lapis"); w.innerHTML = w.__lh = ""; lhEl_("lh-app").innerHTML = ""; };
+window.lhKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; HARI_ = {}; HD_ = {}; HJ_ = {}; PD_ = null; pdTip(null); AKTIF = {}; LIBUR = {}; KURANG = {}; terurut = { k: "", r: [] }; Object.keys(BARIS).forEach(k => delete BARIS[k]); document.body.style.overflow = ""; terkunci = false; const w = lhEl_("lh-lapis"); w.innerHTML = w.__lh = ""; lhEl_("lh-app").innerHTML = ""; };
 })();
 
 (function () {

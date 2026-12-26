@@ -254,3 +254,98 @@
   .lh-app .lhk-tgl { flex: 0 0 300px; }
   .lh-app .lhk-strip { gap: 3px; }
 }
+
+/* ---------- tab Produktivitas (26 Des 2026; dari pratinjau/laporan-harian/kerja/prod.css, pilihan A). Awalan pd-; warna: --pd jadi barang, --pdk belum dilaporkan ---------- */
+.lh-app { --pd: #3E62A0; --pd2: #B7C5DE; --pdk: #D39A2E; }
+.lh-app .lh-tbs { grid-auto-columns: auto; }
+.lh-app .pd-nav { flex-basis: 210px; }
+.lh-app .pd-besar { font: 800 26px/30px Archivo, sans-serif; letter-spacing: -.015em; }
+.lh-app .pd-jam { display: flex; gap: 2px; height: 10px; }
+.lh-app .pd-jam.pd-t { height: 28px; }
+.lh-app .pd-jam u { display: flex; align-items: center; min-width: 3px; border-radius: 4px; background: #E6E0D2; text-decoration: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: #4B5362; }
+.lh-app .pd-jam u span { padding: 0 9px; }
+.lh-app .pd-jam .j, .lh-app .pd-leg .j { background: var(--pd); color: #fff; }
+.lh-app .pd-jam .b, .lh-app .pd-leg .b { background: var(--pdk); color: #2A1C02; }
+.lh-app .pd-jam .u, .lh-app .pd-leg .u { background: repeating-linear-gradient(135deg, var(--pd) 0 2px, #DCE4F1 2px 6px); }
+.lh-app .pd-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .pd-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.lh-app .pd-leg u { flex: none; width: 11px; height: 11px; border-radius: 3px; background: #E6E0D2; }
+.lh-app .pd-leg .r { background: var(--pd2); }
+.lh-app .pd-leg .x { background: var(--bata); }
+.lh-app .pd-atas { display: grid; gap: 10px; padding: 2px 14px 14px; }
+.lh-app .pd-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 14px 14px 12px; border-top: 1px solid var(--garis); scroll-margin-top: 76px; }
+.lh-app .pd-l h3 { margin: 0; font: 800 16.5px/24px Archivo, sans-serif; color: var(--navy); }
+.lh-app .pd-l > .pd-besar { text-align: right; }
+.lh-app .pd-l small { font-size: 13px; line-height: 18px; color: var(--lunak); }
+.lh-app .pd-l small:nth-of-type(2) { text-align: right; }
+.lh-app .pd-l > :is(.pd-kol, .pd-jam, .pd-tk) { grid-column: 1 / -1; }
+.lh-app .pd-l > .pd-kol { margin-top: 10px; }
+.lh-app .pd-l > .pd-jam { margin-top: 12px; }
+.lh-app .pd-tk { display: flex; align-items: center; gap: 5px; justify-self: start; min-height: 36px; margin-bottom: -6px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; }
+.lh-app .pd-tk svg { color: #7A8499; }
+.lh-app .pd-tk[aria-expanded=true] svg { transform: rotate(180deg); }
+/* kolom kecil: minggu atau hari */
+.lh-app .pd-kol { display: flex; align-items: flex-end; height: 58px; border-bottom: 1px solid #CFC8B8; }
+.lh-app .pd-kol button, .lh-app .pd-kol > i { flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0 2px; border: 0; background: none; }
+.lh-app .pd-kol button:focus-visible { outline-offset: -2px; }
+.lh-app .pd-kol u { width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--pd2); text-decoration: none; }
+.lh-app .pd-kol [aria-pressed=true] u, .lh-app .pd-kol u.k { background: var(--pd); }
+.lh-app .pd-kol u.b { height: 12px; background: var(--pdk); }
+.lh-app .pd-kol u.x { height: 5px; border-radius: 2px 2px 0 0; background: var(--bata); }
+.lh-app .pd-sb { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 12px; line-height: 17px; color: var(--lunak); font-variant-numeric: tabular-nums; }
+/* orang di dalam satu line */
+.lh-app .pd-o { background: #FBFCFE; border-top: 1px solid var(--garis); }
+.lh-app .pd-o .lh-r { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 14px; }
+.lh-app .pd-o .lh-r:first-child { border-top: 0; }
+.lh-app .pd-o .pd-jam { grid-column: 1 / -1; margin: 5px 0 3px; height: 8px; }
+.lh-app .pd-o .lh-r small:empty { display: none; }
+.lh-app .pd-br { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 99px; background: #EAEEF6; font-size: 12px; line-height: 18px; font-weight: 600; color: #33476B; white-space: nowrap; }
+/* yang perlu dilihat */
+.lh-app #pd-perlu > div + div { border-top: 1px solid var(--tipis); }
+.lh-app #pd-perlu .lh-r { border-top: 0; }
+.lh-app .pd-pl { display: grid; gap: 9px; padding: 2px 14px 13px; }
+.lh-app .pd-pl button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 0; border: 0; background: none; font-size: 13.5px; line-height: 19px; }
+.lh-app .pd-pl button b { font-weight: 600; overflow-wrap: anywhere; }
+.lh-app .pd-pl button span { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lh-app .pd-pl button small { grid-column: 1 / -1; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .pd-pl p { font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .pd-pl .pd-smua { display: block; padding: 3px 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #A9B0BC; }
+/* kartu satu orang dan satu proses */
+.lh-app .pd-bd .pd-kol { margin: 4px 16px 0; height: 74px; }
+.lh-app .pd-bd .pd-kol > i { padding: 0 1px; }
+.lh-app .pd-bd .pd-kol > i.w { margin-left: 7px; }
+.lh-app .pd-bd .pd-sb { padding: 3px 16px 8px; }
+.lh-app .pd-bd .pd-leg { padding: 0 16px 14px; }
+.lh-app .pd-bd td small { display: block; font-size: 12.5px; line-height: 17px; color: var(--lunak); }
+.lh-app .pd-bd td.lh-k { vertical-align: top; }
+.lh-app .pd-bd td:last-child, .lh-app .pd-bd th:last-child { padding-right: 16px; }
+.lh-app .pd-ur { padding: 13px 16px; font-size: 13.5px; line-height: 20px; }
+.lh-app a.pd-ke { box-sizing: border-box; color: var(--navy); text-decoration: none; }
+.pd-tt { position: fixed; z-index: 200; max-width: 230px; padding: 7px 10px; border-radius: 8px; background: #172134; color: #fff; font: 12.5px/18px Inter, sans-serif; pointer-events: none; white-space: pre-line; box-shadow: 0 6px 18px rgba(15, 22, 35, .28); }
+.pd-tt[hidden] { display: none; }
+@media (hover: hover) {
+  .lh-app .pd-kol button:not([aria-pressed=true]):hover u { background: #8FA5CB; }
+  .lh-app .pd-pl button:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #A9B0BC; }
+}
+@media (max-width: 999px) { .lh-app .lh-tbs button { padding: 0 5px; font-size: 12.5px; } }
+@media (max-width: 360px) {
+  .lh-app .lh-tbs button { padding: 0 2px; font-size: 11.5px; letter-spacing: -.02em; }
+  .lh-app .pd-bd table:not(.lh-tb) th { white-space: normal; }
+  .lh-app .pd-bd :is(td, th) { padding-left: 6px; padding-right: 6px; }
+}
+@media (min-width: 1000px) {
+  .lh-app .lh-tbs { width: 640px; grid-auto-columns: 1fr; }
+  .lh-app .pd-nav { flex: 0 0 300px; }
+  .lh-app .pd-l { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 118px; column-gap: 20px; }
+  .lh-app .pd-l h3 { grid-column: 1; }
+  .lh-app .pd-l > .pd-besar { grid-column: 3; grid-row: 1; }
+  .lh-app .pd-l small:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+  .lh-app .pd-l small:nth-of-type(2) { grid-column: 3; grid-row: 2; }
+  .lh-app .pd-l > .pd-kol { grid-column: 2; grid-row: 1 / span 2; align-self: end; margin: 0; height: 48px; }
+  .lh-app .pd-l > .pd-sb { grid-column: 2; grid-row: 3; }
+  .lh-app .pd-l > .pd-jam { margin-top: 6px; }
+  .lh-app .pd-o .lh-r { grid-template-columns: 225px minmax(0, 1fr) 46px 128px; align-items: center; column-gap: 16px; }
+  .lh-app .pd-o .pd-jam { grid-column: 2; grid-row: 1; margin: 0; }
+  .lh-app .pd-o .lh-r i { grid-column: 3; }
+  .lh-app .pd-o .lh-r small { grid-column: 4; text-align: right; }
+}
