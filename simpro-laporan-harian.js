@@ -4,7 +4,8 @@
  * simpro-isi-laporan.js untuk lokasi yang sudah pindah ke SIMPRO (tampil seketika).
  *
  * Lima tab: Per hari (siapa melapor apa, siapa belum), Kehadiran (absensi AppSheet disandingkan dengan laporannya, butuh gs dengan kehadiran.js), Produktivitas (dari jam kerja tiap line, berapa yang
- * jadi barang; butuh gs dengan produktivitas.js; staf hanya sampai tingkat line, disaring server), Per order (tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
+ * jadi barang; butuh gs dengan produktivitas.js; staf hanya sampai tingkat line, disaring server), Per order (kira-kira selesai kapan dan apa yang tersisa, per order atau per
+ * line, butuh gs dengan sisa-kerja.js; di bawahnya tiap proses order berjalan dibanding potongan dan yang sudah dikirim), Tabel (kolom arsip apa
  * adanya, seperti daftar di AppSheet). Empat tab pertama punya tombol "Lihat di tabel" yang membuka tab Tabel dengan saringannya sudah terisi.
  *
  * BARISNYA DISIMPAN PER TANGGAL (HARI_). Yang diminta ke server hanya tanggal yang belum pernah dimuat, jadi pindah hari dan pindah tab tidak menunggu lagi.
@@ -113,8 +114,8 @@ const jam = b => b.m === null ? "" : ("0" + Math.floor((b.m % 1440 + 1440) % 144
 const kapan = b => { const j = jam(b), h = b.m === null ? 0 : Math.floor(b.m / 1440); return h ? `${j}, ${tg(geser(b.t, h))}` : j; };
 
 /* ---------- keadaan ---------- */
-/* pv, pw, pt = tampilan, minggu (tanggal hari pertamanya), dan hari di tab Produktivitas; pl = line yang orangnya dibuka; pb, pn = daftar yang perlu dilihat; pm, pg, ps = sedang diminta, sebab gagalnya, minta dihitung ulang. hv, ht, hp, hu + ha = tampilan, hari, periode, dan urutan di tab Kehadiran; hb = daftar yang sedang dibuka; hm = permintaan absensi yang berjalan; hg = sebab gagalnya. tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
-const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0, hv: "hari", ht: "", hp: "", hu: "n", ha: 1, hb: "", hm: 0, hg: "", pv: "minggu", pw: "", pt: "", pl: "", pb: "", pn: 0, pm: 0, pg: "", ps: 0 });
+/* ov = tampilan tab Per order (po, ln); oas = tampilan asal order yang dibuka dari Per line; oda = ordernya dipilihkan halaman, bukan orangnya; osm = semua proses tersisa; sk = jawaban getSisaKerja, skm, skg, skb = sedang diminta, sebab gagalnya, minta dihitung ulang. pv, pw, pt = tampilan, minggu (tanggal hari pertamanya), dan hari di tab Produktivitas; pl = line yang orangnya dibuka; pb, pn = daftar yang perlu dilihat; pm, pg, ps = sedang diminta, sebab gagalnya, minta dihitung ulang. hv, ht, hp, hu + ha = tampilan, hari, periode, dan urutan di tab Kehadiran; hb = daftar yang sedang dibuka; hm = permintaan absensi yang berjalan; hg = sebab gagalnya. tgl = hari di tab Per hari; pas = saringan persis dari tombol "Lihat di tabel" (Sri bukan Sri Rahayu), dilepas begitu kotak carinya diketik; basi = Perbarui gagal, yang tampil isi lama; rg = rentang di tab Tabel ("7", "14", "30", "90", "2026-11", atau satu tanggal); od = order terbuka; md = kartu; pop = pilihan melayang; n = baris tabel yang digambar */
+const AWAL = () => ({ hariIni: "", akhir: "", isi: "", master: true, tab: "hari", tgl: "", rg: "", lok: "", dv: "", po: "", q: "", pas: null, grp: "", uk: "t", ua: -1, buka: "", bl: 0, od: "", md: null, pop: null, n: 40, muat: 0, galat: "", basi: "", order: null, orderMuat: false, orderSegar: false, orderGalat: "", waktu: 0, sesi: 0, hv: "hari", ht: "", hp: "", hu: "n", ha: 1, hb: "", hm: 0, hg: "", pv: "minggu", pw: "", pt: "", pl: "", pb: "", pn: 0, pm: 0, pg: "", ps: 0, ov: "po", oas: "", oda: 0, osm: 0, sk: null, skm: 0, skg: "", skb: 0 });
 let S = AWAL(), HARI_ = {}, AKTIF = {}, LIBUR = {}, KURANG = {}, jejak = false, terkunci = false;   // HARI_[tanggal] = barisnya ([] = sudah dimuat, kosong); KURANG = tanggal yang tidak terbaca semua
 const BARIS = {}; let nomor = 0, versi = 0, terurut = { k: "", r: [] };   // versi naik tiap datanya berubah; terurut = isi rentang yang sudah diurutkan
 const nPO = id => { const i = String(id).indexOf("/"); return !id ? "Tanpa order" : i === -1 ? id : id.slice(i + 1) || id; }, sama = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -139,7 +140,7 @@ function butuh(dari, sampai) {
 const lengkap = (a, b) => deret(a, b > S.hariIni ? S.hariIni : b).every(t => HARI_[t]);
 /** Pertama kali dan tombol Perbarui: semuanya dari awal, pilihan orangnya (tab, saringan, tanggal) dipertahankan. */
 function muatAwal() {
-  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = S.hg = S.pg = ""; S.hm = S.pm = 0; HJ_ = {}; if (PD_) { S.ps = 1; if (S.tab === "prod") muatProd(); else PD_ = null; } S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
+  const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = S.hg = S.pg = S.skg = ""; S.hm = S.pm = S.skm = 0; HJ_ = {}; if (S.tab === "order") S.skb = 1; else S.sk = null; if (PD_) { S.ps = 1; if (S.tab === "prod") muatProd(); else PD_ = null; } S.orderMuat = false; if (S.order) { S.orderSegar = true; if (S.tab === "order") muatOrder(); else S.order = null; } lhGambar();
   lhKirim_("getLaporanHarian", {}).then(d => {
     if (sesi !== S.sesi) return; HARI_ = {}; HD_ = {}; AKTIF = {}; LIBUR = {}; KURANG = {}; Object.keys(BARIS).forEach(k => delete BARIS[k]); S.akhir = S.isi = ""; S.master = true; S.waktu = Date.now(); if (S.md && S.md[0] !== "proses") S.md = null; S.buka = ""; lhTerima(d);
     if (!S.tgl) S.tgl = S.akhir || S.hariIni; if (!S.rg) S.rg = S.akhir || "14";
@@ -372,20 +373,138 @@ document.addEventListener("focusin", ev => { const t = ev.target.closest && ev.t
 /* ---------- tab Per order ---------- */
 const barisPO = (P, L) => `<button type="button" class="lh-r${L && S.od === P.id ? " lh-pilih" : ""}" data-lh="od" data-v="${e(P.id)}"><b>${e(nPO(P.id))}</b><i class="${P.merah ? "lh-red" : ""}">${P.merah ? P.merah + " proses kurang dicatat" : ""}</i><small>${e(P.kl)}</small><small>${P.kirim ? `terkirim ${A(P.kirim)} dari ${A(P.pt)}` : `${P.dasar === "order" ? "pesanan" : "potongan"} ${A(P.pt)}`}</small></button>`;
 const barisPr = (x, p, v) => `<button type="button" class="lh-r" data-lh="pr" data-v="${v}"><b>${e(p.pr)}</b><i>${A(p.n)}</i><span class="lh-btg"><u class="${p.kurang ? "lh-m" : ""}" style="width:${x.pt ? Math.min(100, p.n / x.pt * 100).toFixed(1) : p.n ? 100 : 0}%"></u></span>${p.kurang ? `<small class="lh-red">Paling sedikit ${A(p.kurang)} pcs belum dicatat</small>` : x.pt && p.n > x.pt && !p.jenis ? `<small class="lh-kun">${A(p.n - x.pt)} pcs lebih dari ${x.dasar}</small>` : !p.n && p.d ? `<small>${e(p.d)}</small>` : ""}</button>`;
-function kartuPO(P) {
+function kartuPO(P, bawah) {   // bawah = di bawah kartu sisa kerja, yang sudah menyebut nama ordernya
   const NOL = "Belum pernah dicatat", io = S.order.a.indexOf(P), banyak = P.item.length > 1, dasar = P.dasar === "order" ? "jumlah pesanan" : "potongan";
   /* yang tanpa catatan sama sekali dikumpulkan di bawah dan tidak pernah merah */
   const isi = P.item.map((x, ix) => kel(x.pr.map((p, ip) => [p, ip]).sort((a, b) => !a[0].n - !b[0].n), y => y[0].n ? y[0].d || "Tanpa divisi" : NOL).map(([d, l]) => `<div class="lh-g"><b>${e(d + (banyak ? ", " + x.nm : ""))}</b><span>${d === NOL ? l.length + " proses" : "tercatat"}</span></div>` + l.map(([p, ip]) => barisPr(Object.assign({ dasar: dasar }, x), p, [io, ix, ip].join())).join("")).join("")).join("");
   const ket = [P.dinilai ? "Merah berarti tercatat lebih sedikit daripada yang sudah dikirim, jadi pasti ada yang belum dilaporkan." + (P.item.some(x => x.pr.some(p => !p.n)) ? " Proses yang belum pernah dicatat tidak ikut dinilai." : "") : "Order ini belum bisa dinilai kurang atau tidaknya: " + (P.tgl ? "mulainya lebih lama daripada bagian arsip yang dibaca." : "tanggal pesanannya kosong."), `Garisnya dibandingkan dengan ${P.dasar === "order" ? "jumlah pesanan, karena hasil potongnya belum dicatat" : "jumlah potongan"}.`, P.luar ? `${A(P.luar)} pcs dijahit subkon. Yang belum ada laporannya sudah dikurangkan, jadi merah hanya untuk line sendiri.` : "", ...P.item.filter(x => x.lain).map(x => `Nama style di potongan ${e(x.lain)}, di laporan dan surat jalan ${e(x.nm)}. Di sini keduanya dihitung satu.`)].filter(Boolean).join(" ");
-  return `<div class="lh-kartu" id="lh-po"><div class="lh-kj"><h2>${e(nPO(P.id))}</h2><span>${P.dasar === "order" ? "pesanan" : "potongan"} ${A(P.pt)}${P.kirim ? ", terkirim " + A(P.kirim) : ""}</span></div>${isi || kosong("Belum ada proses", "Resep prosesnya belum dibuat dan belum ada laporannya.")}<div class="lh-ket">${ket}</div></div>`;
+  return `<div class="lh-kartu" id="lh-po"><div class="lh-kj"><h2>${bawah ? "Catatan tiap proses" : e(nPO(P.id))}</h2><span>${P.dasar === "order" ? "pesanan" : "potongan"} ${A(P.pt)}${P.kirim ? ", terkirim " + A(P.kirim) : ""}</span></div>${isi || kosong("Belum ada proses", "Resep prosesnya belum dibuat dan belum ada laporannya.")}<div class="lh-ket">${ket}</div></div>`;
 }
+/* ---------- tab Per order: sisa kerja (27 Des 2026; A per order dan B per line, keputusan Femri: "keduanya dibutuhkan") ----------
+   S.sk = jawaban getSisaKerja (sisa-kerja.js di gs; artinya tiap medan ada di kepala skHitung_). Dua tampilannya membaca jawaban yang sama dan halaman ini tidak
+   pernah menghitung tanggal sendiri, jadi tanggal di A dan di B tidak mungkin berbeda. Nama klien dan barang datang dari getLaporanPerOrder.
+   Server memerlukan hitungan tab Produktivitas, jadi tab itu ikut dimuat bersamaan dengan daftar ordernya: menunggunya sekali, bukan dua kali berurutan.
+   Selama belum ada, atau kalau gagal, daftar order dan catatan tiap prosesnya tetap tampil seperti sebelum ada perkiraan ini. */
+function muatSisa() {
+  if (S.skm || S.skg || !S.order || S.orderMuat || !S.order.a.length || (S.sk && !S.skb)) return;
+  if (!PD_ && !S.pg) { muatProd(); return; } if (S.pm) return;   // keduanya memanggil lhGambar begitu selesai, dan dari sana sampai ke sini lagi
+  const sesi = S.sesi; S.skm = 1;
+  lhKirim_("getSisaKerja", {}).then(d => { if (sesi !== S.sesi) return; S.sk = d; S.skb = 0; }, g => { if (sesi !== S.sesi) return; if (S.sk) { S.basi = g.message; S.skb = 0; } else S.skg = g.message; })
+    .then(() => { if (sesi !== S.sesi) return; S.skm = 0; lhGambar(); });
+}
+/* tanggal di sini hampir semuanya ke depan: tahunnya baru disebut kalau jauh, supaya Januari tidak terus-menerus bertuliskan tahun */
+const tgd = t => Math.abs(ms(t) - ms(S.hariIni)) < 300 * 864e5 ? `${+t.slice(8)} ${BL[t.slice(5, 7) - 1]}` : tg(t), hrd = t => `${NH[hariKe(t)]} ${tgd(t)}`;
+const skO = id => (S.sk && S.sk.order[id]) || null, skL = n => S.sk.line.find(l => sama(l.n, n)), gabung = a => a.length > 1 ? a.slice(0, -1).join(", ") + " dan " + a[a.length - 1] : a[0] || "", bolehKe = id => { const t = typeof rjdCariAmbil_ === "function" && rjdCariAmbil_(id); return !!t && rjdCariBoleh_(t, rjdCariPeran_()); };
+const pcsO = o => o.pt || o.ps, garis = r => `<span class="lh-btg"><u style="width:${(Math.max(0, Math.min(1, r || 0)) * 100).toFixed(1)}%"></u></span>`, jahitPs = o => o.j < 1 ? Math.min(99, Math.round(o.j * 100)) : 100, kiraan = o => (o.q.length ? "paling cepat " : "") + hrd(o.t);
+/* pekerjaan satu line di satu order: sudah selesai, atau berhenti karena tidak ada dasarnya */
+const lnSelesai = (o, x) => !x.t && !x.buta && (o.s === "jalan" || !(x.sub ? x.q : x.jam)), lnMacet = o => o.ln.filter(x => !x.t && !lnSelesai(o, x)).map(x => x.n), adaResep = P => P.item.some(x => x.pr.some(p => /^sewing$/i.test(p.d || "")));
+/* sebab tidak diberi tanggal: pendek untuk daftar, lengkap untuk rinciannya */
+const TANPA = {
+  belum: ["Belum dibagi ke line", o => `${A(pcsO(o))} pcs, belum dibagi ke line`, o => o.pt ? "" : "Kainnya belum dipotong, jadi hitungannya memakai jumlah pesanan."],
+  proses: ["Belum bisa dikira", (o, P) => `${A(pcsO(o))} pcs, ${adaResep(P) ? "waktu prosesnya belum diukur" : "prosesnya belum diisi"}`, (o, P) => adaResep(P) ? "Waktu proses jahitnya belum ada yang diukur, jadi sisa kerjanya belum bisa dihitung." : "Prosesnya belum diisi di Pecah Proses, jadi sisa kerjanya belum bisa dihitung."],
+  kosong: ["Belum bisa dikira", () => "jumlah pesanannya belum ada", () => "Jumlah pesanan dan hasil potongnya belum ada, jadi belum ada yang bisa dihitung."],
+  hasil: ["Belum bisa dikira", o => `${gabung(lnMacet(o))} belum punya hasil kerja`, o => `${e(gabung(lnMacet(o)))} belum punya hasil kerja empat minggu terakhir, jadi lamanya belum bisa dihitung.`],
+  subkon: ["Belum bisa dikira", o => `${gabung(lnMacet(o))} belum pernah menyetor`, o => `${e(gabung(lnMacet(o)))} belum pernah menyetor, jadi kecepatannya belum diketahui.`],
+  luar: ["Tidak dijahit di RJD", () => "tidak dijahit di RJD", () => "Lingkup jasa order ini tanpa jahit, jadi tidak masuk antrean line."],
+  lama: ["Lebih dari setahun lagi", () => "lebih dari setahun lagi", () => "Dengan hasil line yang sekarang, order ini belum selesai dalam setahun. Periksa pembagian line atau waktu prosesnya."],
+  tutup: ["Sudah terkirim, tinggal ditutup", o => `Terkirim ${A(o.kr)} dari ${A(skPokok(o))}`, o => `Terkirim ${A(o.kr)} dari ${A(skPokok(o))} pcs, tetapi statusnya masih Produksi. Selama belum ditutup, order ini ikut memenuhi daftar order berjalan.`]
+};
+const skPokok = o => Math.min(o.T || Infinity, o.ps || Infinity);
+/** Order dalam urutan layarnya: [yang diberi tanggal menurut tanggalnya, yang tidak, yang tinggal ditutup]. */
+function kelompokSisa() {
+  const a = S.order.a, k = P => (skO(P.id) || {}).s; return [a.filter(P => k(P) === "jalan").sort((x, y) => { const p = skO(x.id), q = skO(y.id); return p.t < q.t ? -1 : p.t > q.t ? 1 : q.w - p.w; }), a.filter(P => k(P) !== "jalan" && k(P) !== "tutup"), a.filter(P => k(P) === "tutup")];
+}
+/* yang tanpa tanggal kirim tidak ditandai satu per satu (bisa hampir semuanya), melainkan dihitung sekali di bawah daftarnya */
+const batasKirim = o => o.dl ? `<small>kirim ${tgd(o.dl)}</small>` : "", tanpaKirim = () => { const a = S.order.a.map(P => skO(P.id)).filter(o => o && o.s !== "tutup"), n = a.filter(o => !o.dl).length; return !n ? "" : `Tanggal kirim ${n === a.length ? "semua order ini" : `${n} dari ${a.length} order`} belum diisi, jadi lewat atau tidaknya belum bisa dikatakan.`; };
+function barisSisa(P) {
+  const o = skO(P.id), J = o && o.s === "jalan", kurang = P.merah ? `<small class="lh-kun">${P.merah} proses kurang dicatat</small>` : "";
+  return `<button type="button" class="lh-r${lebar() && S.od === P.id ? " lh-pilih" : ""}" data-lh="od" data-v="${e(P.id)}"><b>${e(nPO(P.id))}</b><i>${J ? kiraan(o) : ""}</i>${o && o.ln.length && o.s !== "tutup" ? garis(o.j) : ""}<small>${!o ? "belum ikut dihitung, tekan Perbarui" : J ? `Jahit ${jahitPs(o)}%, ${e(gabung(o.ln.map(x => x.n)))}` : e(TANPA[o.s][1](o, P))}</small>${!o || o.s === "tutup" ? "" : batasKirim(o)}${o && o.w > 0 ? `<small class="lh-red">Lewat ${o.w} hari kerja dari tanggal kirim</small>` : ""}${kurang}</button>`;
+}
+function daftarSisa() {
+  const [J, B, T] = kelompokSisa(), g = (j, k, l) => l.length ? `<div class="lh-g"><b>${j}</b><span>${k}</span></div>` + l.map(barisSisa).join("") : "";
+  return `<div class="lh-kartu lhs-k" id="lh-daftar"><div class="lh-kj"><h2>${J.length ? J.length + " order sedang dikerjakan" : "Order berjalan"}</h2><span>${J.length ? "kira-kira selesai" : ""}</span></div>${J.map(barisSisa).join("")}${g("Belum bisa dikira", B.length + " order", B)}${g("Sudah terkirim", "tinggal ditutup", T)}${tanpaKirim() ? `<div class="lh-ket">${tanpaKirim()}</div>` : ""}</div>`;
+}
+/* kalimat tanggal kirim di kepala rincian */
+const kataKirim = o => o.s === "tutup" ? "" : o.w > 0 ? `<span class="lh-red">Lewat ${o.w} hari kerja dari tanggal kirim ${tgd(o.dl)}.</span>` : !o.dl ? '<span class="lh-kun">Tanggal kirimnya belum diisi.</span>' : o.t ? `Tanggal kirim ${tgd(o.dl)}, ${o.w ? `masih ada ${-o.w} hari kerja` : "pas di harinya"}.` : o.dl < S.hariIni ? `<span class="lh-red">Tanggal kirimnya ${tgd(o.dl)}, sudah lewat.</span>` : `Tanggal kirim ${tgd(o.dl)}.`;
+function barisLn(o, x) {
+  const l = x.sub ? null : skL(x.n), beres = lnSelesai(o, x), bagi = o.ln.length > 1 && !x.sub ? [A(x.p) + " pcs"] : [];
+  const kata = beres ? [`${A(x.p)} pcs${x.sub ? ", semuanya sudah kembali" : ""}`] : x.sub ? [`${A(x.q)} dari ${A(x.p)} pcs belum disetor`, x.laju ? `biasanya ${A(x.laju)} pcs sehari` : "belum pernah menyetor"]
+    : x.buta ? [A(x.p) + " pcs", "waktu prosesnya belum ada"] : bagi.concat(l && l.o ? [`${l.o} orang`].concat(l.p === null ? [] : ["hasil " + ps(l.p)]) : [], !x.t && o.s === "hasil" ? ["belum ada hasil kerja empat minggu terakhir"] : [], x.tunggu ? [`menunggu ${e(nPO(x.tunggu))} selesai`] : []);
+  return `<div class="lh-r"><b>${e(x.n)}${x.sub ? ", subkon" : ""}</b><i>${x.t ? hrd(x.t) : beres ? "selesai" : ""}</i><small>${kata.join(", ")}</small>${x.hk ? `<small>${x.hk} hari kerja</small>` : ""}</div>`;
+}
+function rinciSisa(P, o) {
+  const J = o.s === "jalan", barang = gabung([...new Set(P.item.map(x => x.nm).filter(Boolean))]), n = o.pt ? `${A(o.pt)} pcs dipotong` : o.ps ? `${A(o.ps)} pcs dipesan` : "", tahap = (t, a, b, r) => `<div><small>${t}</small>${garis(r)}<b>${a}</b><small>${b}</small></div>`, dituju = (id, h) => bolehKe(id) ? h : "";
+  let isi = `<div class="lhs-tgl"><h2>${J ? `${o.q.length ? "Paling cepat selesai" : "Kira-kira selesai"} ${hrd(o.t)}` : TANPA[o.s][0]}</h2><p><b>${e(nPO(P.id))}</b>${P.kl ? ", " + e(P.kl) : ""}. ${[e(barang), n].filter(Boolean).join(", ")}. ${kataKirim(o)}</p></div>`;
+  if (o.s !== "tutup" && o.s !== "kosong" && (o.ln.length || o.s === "luar")) isi += `<div class="lhs-th">${tahap("Potong", o.pt ? A(o.pt) + " pcs" : "belum", o.ps ? "pesanan " + A(o.ps) : "", o.ps ? o.pt / o.ps : 1)}${o.s === "luar" ? "" : tahap("Jahit", jahitPs(o) + "%", A(o.st) + " pcs disetor", o.j)}${tahap("Finishing", A(o.h) + " pcs", o.kr ? A(o.kr) + " terkirim" : "belum ada yang dikirim", o.T ? o.h / o.T : 0)}</div>`;
+  if (o.s === "belum" && o.pl && o.pl.length) isi += `<div class="lh-g"><b>Kalau dikerjakan satu line saja</b><span>lama jahitnya</span></div>` + o.pl.map(([l, h, t]) => `<div class="lh-r"><b>${e(l)}</b><i>${h} hari kerja</i><small>${t ? "kosong sesudah " + hrd(t) : "tidak ada antrean"}</small><small>${(skL(l) || {}).o || 0} orang</small></div>`).join("");
+  if (o.ln.length && o.s !== "tutup" && o.s !== "luar") isi += `<div class="lh-g"><b>Yang menjahit</b><span>jahitnya selesai</span></div>` + o.ln.map(x => barisLn(o, x)).join("") + (o.u ? `<div class="lh-r"><b>Belum dibagi ke line</b><i>${A(o.u)} pcs</i><small class="lh-kun">Belum ikut dihitung</small></div>` : "");
+  if (o.pr.length && o.s !== "tutup" && o.s !== "luar") {
+    /* yang paling lama di atas; yang waktunya belum diukur di bawah, karena lamanya memang tidak diketahui */
+    const a = o.pr.map(p => ({ p: p[0], nm: p[1], sisa: p[2] - p[3], jadi: p[3], pcs: p[2], dt: p[4], st: p[5], mn: (p[2] - p[3]) * p[4] / 60 })).sort((x, y) => !x.dt - !y.dt || y.mn - x.mn), ada = a.filter(x => x.dt), tampil = S.osm ? a : ada.slice(0, 5).concat(a.filter(x => !x.dt).slice(0, 3)), io = S.order.a.indexOf(P);
+    const ke = x => { const ix = P.item.findIndex(y => !x.nm || y.nm === x.nm), ip = ix < 0 ? -1 : P.item[ix].pr.findIndex(p => sama(p.pr, x.p) && /^sewing$/i.test(p.d || "")); return ip < 0 ? "" : [io, ix, ip].join(); };
+    isi += `<div class="lh-g"><b>Proses jahit yang tersisa</b><span>${o.jam >= 1 ? A(Math.round(o.jam)) + " jam waktu proses" : ""}</span></div>` + tampil.map(x => { const v = ke(x), t = v ? "button" : "div"; return `<${t}${v ? ` type="button" data-lh="prs" data-v="${v}"` : ""} class="lh-r"><b>${e(x.p)}${x.nm ? ", " + e(x.nm) : ""}</b><i>${A(x.sisa)} pcs lagi</i>${garis(x.pcs ? x.jadi / x.pcs : 0)}<small>${A(x.jadi)} dari ${A(x.pcs)} pcs${x.st ? ", dihitung dari setoran" : ""}</small>${x.dt ? `<small>${x.mn >= 60 ? A(Math.round(x.mn / 60)) + " jam" : Math.max(1, Math.round(x.mn)) + " menit"}</small>` : '<small class="lh-kun">Waktunya belum diukur, jadi belum ikut dihitung</small>'}</${t}>`; }).join("");
+    if (a.length > tampil.length || S.osm) isi += `<button type="button" class="lh-lagi" data-lh="osm">${S.osm ? "Yang paling lama saja" : `Tampilkan semua ${a.length} proses`}</button>`;
+  }
+  const cepat = o.q.map(q => ({ bagi: `${A(o.u)} pcs belum dibagi ke line`, ukur: "ada proses yang waktunya belum diukur", potong: o.pt ? `baru ${A(o.pt)} dari ${A(o.ps)} pcs yang dipotong` : "kainnya belum dipotong", finishing: "laju finishingnya belum diketahui" }[q])).filter(Boolean);
+  const jahit = o.ln.map(x => x.t).sort().pop() || "";   // jaraknya jauh dari tanggal selesai = antre finishing; tanpa keterangan ini dua tanggal di kartu yang sama terbaca bertentangan
+  const ket = [J ? "" : TANPA[o.s][2](o, P), J && cepat.length ? `Disebut paling cepat karena ${gabung(cepat)}.` : o.s === "belum" && o.q.includes("ukur") ? "Ada proses yang waktunya belum diukur, jadi jahitnya bisa lebih lama daripada ini." : "", o.tb ? "Pembagiannya belum dicatat di Bagi ke Line, jadi line-nya diambil dari laporan harian." : "",
+    J && o.ln.length && o.ln.every(x => lnSelesai(o, x)) && !o.u ? "Jahitnya sudah selesai, tinggal finishing." : J && jahit && ms(o.t) - ms(jahit) > 4 * 864e5 ? `Jahitnya selesai ${tgd(jahit)}, sesudah itu antre finishing bersama order lain.` : "", J ? `Perkiraan ini memakai hasil tiap line empat minggu terakhir${S.sk.fin ? ` dan laju finishing ${A(S.sk.fin)} pcs sehari` : ""}. Hari yang waktu prosesnya belum diukur tidak ikut dinilai. Barang yang sudah disetor atau dikirim dihitung selesai, walaupun laporannya kurang. Minggu dan libur tidak dihitung. Line mengerjakan yang tanggal kirimnya paling dekat lebih dulu.` : ""].filter(Boolean).join(" ");
+  if (ket) isi += `<div class="lh-ket">${ket}</div>`;
+  if (o.s === "tutup") isi += dituju("hal-orderlist", `<button type="button" class="lhs-is" data-lh="oorder" data-v="${e(P.id)}">Buka ordernya</button>`);
+  if (o.s === "proses") isi += dituju("hal-pecah-proses", '<a class="lhs-is" href="/p/pecah-proses.html">Isi Pecah Proses</a>');
+  return `<div class="lh-kartu lhs-k" id="lh-sisa">${isi}</div>`;
+}
+
+/* ---------- tampilan Per line: antrean tiap line di garis hari kerja ---------- */
+function barisLine(l, N) {
+  const X = S.sk.sumbu, q = l.q.map(([id, a, z, t]) => ({ id: id, a: a, z: z, t: t, telat: (skO(id) || {}).w > 0 })), kosong = !q.length && !l.bt.length, kata = x => `${e(nPO(x.id))}${x.t ? `, jahit selesai ${hrd(x.t)}` : ""}`, dalam = x => x.a !== null && x.z !== null && x.a < N;
+  const batang = q.filter(dalam).map(x => `<button type="button" class="${x.telat ? "lhs-t" : ""}" data-lh="oke" data-v="${e(x.id)}" style="left:${(x.a / N * 100).toFixed(2)}%;width:${((Math.min(N, x.z) - x.a) / N * 100).toFixed(2)}%" aria-label="${kata(x)}${x.telat ? ", lewat dari tanggal kirim" : ""}" title="${kata(x)}"><span>${e(nPO(x.id))}</span></button>`).join("");
+  return `<div class="lhs-l"><h3>${e(l.n)}</h3><b class="${kosong || (l.t && l.hk && l.hk < 6 && !l.bt.length) ? "lh-kun" : ""}">${l.t ? hrd(l.t) : kosong ? "kosong" : ""}</b><small>${[l.o ? `${l.o} orang` : "belum ada hasil kerja empat minggu terakhir", l.o && l.p !== null ? "hasil " + ps(l.p) : ""].filter(Boolean).join(", ")}</small><small>${l.t && l.hk ? l.hk + " hari kerja" : kosong ? "tidak ada antrean" : !l.t && q.length ? "belum bisa dihitung" : ""}</small>`
+    + (batang ? `<div class="lhs-gr" style="--n:${N}">${batang}</div><div class="lhs-hr">${[0, 1, 2].map(i => `<span>${X[i * N / 3] ? tgd(X[i * N / 3]) : ""}</span>`).join("")}</div>` : "")
+    /* nama yang tidak muat di batangnya (muatNama) dan order yang gilirannya di luar garis ditulis di bawahnya */
+    + (q.length ? `<div class="lhs-nm">${q.map(x => `<button type="button" class="${x.telat ? "lh-red" : ""}${dalam(x) ? "" : " lhs-lr"}" data-lh="oke" data-v="${e(x.id)}">${kata(x)}</button>`).join("")}</div>` : "")
+    + (l.bt.length ? `<small class="lh-kun">${e(gabung(l.bt.map(nPO)))} belum ikut dihitung, waktu prosesnya belum ada</small>` : "") + "</div>";
+}
+function tabLine() {
+  const L = S.sk.line, isi = L.filter(l => l.o), bebas = isi.filter(l => !l.q.length && !l.bt.length), awal = isi.filter(l => l.t && !l.bt.length)[0], N = Math.max(6, Math.min(18, Math.ceil(S.sk.sumbu.length / 3) * 3)), semua = S.order.a.map(P => [P, skO(P.id)]).filter(x => x[1]);
+  const judul = bebas.length ? `${e(gabung(bebas.map(l => l.n)))} tidak punya antrean` : awal ? `${e(awal.n)} paling cepat kehabisan kerjaan` : "Antrean tiap line", telat = L.some(l => l.q.some(x => (skO(x[0]) || {}).w > 0));
+  const utama = `<div class="lh-kartu" id="lh-line"><div class="lh-kj"><h2>${judul}</h2><span>cukup sampai</span></div>${L.length ? L.map(l => barisLine(l, N)).join("") : kosong("Belum ada line yang bisa dihitung", "Hasil kerja line empat minggu terakhir belum ada.")}<div class="lh-ket">${telat ? "Merah: ordernya diperkirakan lewat dari tanggal kirim. " : ""}Panjangnya dihitung dari sisa proses jahit dan hasil line empat minggu terakhir. Yang tanggal kirimnya paling dekat dikerjakan dulu, yang tanpa tanggal sesudahnya. Ketuk satu order untuk melihat rinciannya.</div></div>`;
+  const bagi = semua.filter(([, o]) => o.s !== "tutup" && o.s !== "luar" && o.s !== "kosong" && o.u > 0), sub = semua.flatMap(([P, o]) => o.s === "tutup" || o.s === "luar" ? [] : o.ln.filter(x => x.sub && !lnSelesai(o, x)).map(x => [P, o, x]));
+  const samping = `<div class="lh-kartu" id="lh-bagi"><div class="lh-kj"><h2>Belum dibagi ke line</h2><span>${bagi.length ? bagi.length + " order" : ""}</span></div>${bagi.length ? bagi.map(([P, o]) => `<button type="button" class="lh-r" data-lh="oke" data-v="${e(P.id)}"><b>${e(nPO(P.id))}</b><i>${A(o.u)} pcs</i><small>${o.s === "proses" ? e(TANPA.proses[1](o, P).split(", ")[1]) : o.ln.length ? `dari ${A(o.T)} pcs` : o.pt ? "sudah dipotong" : "belum dipotong"}</small>${batasKirim(o)}</button>`).join("") : '<div class="lh-ket">Semua order yang dijahit sudah dibagi.</div>'}</div>`
+    + (sub.length ? `<div class="lh-kartu" id="lh-subkon"><div class="lh-kj"><h2>Di subkon</h2><span>jahitnya selesai</span></div>${sub.map(([P, , x]) => `<button type="button" class="lh-r" data-lh="oke" data-v="${e(P.id)}"><b>${e(x.n)}</b><i>${x.t ? hrd(x.t) : ""}</i><small>${e(nPO(P.id))}, ${A(x.q)} dari ${A(x.p)} pcs belum disetor</small>${x.laju ? "" : '<small class="lh-kun">Belum pernah menyetor, jadi belum bisa dikira</small>'}</button>`).join("")}</div>` : "");
+  return lebar() ? `<div class="lh-dk"><div class="lh-kiri">${samping}</div>${utama}</div>` : utama + samping;
+}
+/* nama order yang tidak muat di batangnya dipindah ke bawah garis: tidak ada yang terpotong, dan tetap ada yang cukup besar untuk diketuk */
+function muatNama() {
+  document.querySelectorAll(".lh-app .lhs-l").forEach(l => {
+    const nm = l.querySelector(".lhs-nm"); if (!nm) return;
+    l.querySelectorAll(".lhs-gr button").forEach(b => { b.classList.remove("lhs-smp"); const t = b.firstElementChild, sempit = t.scrollWidth > t.clientWidth; b.classList.toggle("lhs-smp", sempit); [...nm.children].forEach(k => { if (k.dataset.v === b.dataset.v) k.hidden = !sempit; }); });
+    nm.hidden = ![...nm.children].some(k => !k.hidden);
+  });
+}
+
+/* ---------- tab Per order: kerangkanya ---------- */
 function tabOrder() {
-  if (!S.order) { return `<div class="lh-kartu">${S.orderGalat ? gagal(S.orderGalat, "ulangorder") : tunggu("Menghitung semua order berjalan")}</div>`; }
-  const L = lebar(), a = S.order.a; if (!a.length) return `<div class="lh-kartu">${kosong("Tidak ada order berjalan", "Yang tampil di sini order berstatus Produksi.")}</div>`;
-  if (L && !a.some(P => P.id === S.od)) S.od = a[0].id; const P = a.find(x => x.id === S.od);
-  const daftar = `<div class="lh-kartu" id="lh-daftar"><div class="lh-kj"><h2>Order berjalan</h2><span>${a.length} order, dihitung pukul ${S.order.waktu.slice(11).replace(":", ".")}</span></div>${a.map(x => barisPO(x, L)).join("")}</div>`;
-  return L ? `<div class="lh-dk"><div class="lh-kiri">${daftar}</div>${kartuPO(P)}</div>` : P ? `<button type="button" class="lh-bal" data-lh="od" data-v="">${ik("kiri")} Semua order</button>${kartuPO(P)}` : daftar;
+  if (!S.order) return `<div class="lh-kartu">${S.orderGalat ? gagal(S.orderGalat, "ulangorder") : tunggu("Menghitung semua order berjalan")}</div>`;
+  const L = lebar(), a = S.order.a, siap = !!S.sk; if (!a.length) return `<div class="lh-kartu">${kosong("Tidak ada order berjalan", "Yang tampil di sini order berstatus Produksi.")}</div>`;
+  if (L && (S.oda || !a.some(P => P.id === S.od))) { S.od = (siap ? kelompokSisa().flat() : a)[0].id; S.oda = 1; }   // yang dipilihkan ikut berpindah begitu urutannya berubah; yang dipilih orangnya tidak
+  const P = S.ov === "po" ? a.find(x => x.id === S.od) : null, o = P && skO(P.id), rinci = P ? (o ? rinciSisa(P, o) : "") + kartuPO(P, !!o) : "";
+  if (P && !L) return `<button type="button" class="lh-bal" data-lh="od" data-v="">${ik("kiri")} ${S.oas ? "Per line" : "Semua order"}</button>${rinci}`;
+  const atas = `<div class="lh-alat"><div class="lhk-sg" role="group" aria-label="Tampilan">${[["po", "Per order"], ["ln", "Per line"]].map(([k, t]) => `<button type="button" data-lh="ov" data-v="${k}" aria-pressed="${S.ov === k}">${t}</button>`).join("")}</div></div>`;
+  if (S.ov === "ln") return atas + (siap ? tabLine() : `<div class="lh-kartu">${S.skg ? gagal(S.skg, "ulangsisa") : tunggu("Menghitung antrean tiap line")}</div>`);
+  const kabar = siap ? "" : S.skg ? `<div class="lh-ket" role="alert"><span class="lh-red">Perkiraan selesainya belum bisa dihitung.</span> ${e(S.skg)} <button type="button" class="lh-tt" data-lh="ulangsisa">Coba lagi</button></div>` : '<div class="lh-ket" role="status">Menghitung perkiraan selesai</div>';
+  const daftar = siap ? daftarSisa() : `<div class="lh-kartu" id="lh-daftar"><div class="lh-kj"><h2>Order berjalan</h2><span>${a.length} order</span></div>${kabar}${a.map(x => barisPO(x, L)).join("")}</div>`;
+  return atas + (L ? `<div class="lh-dk"><div class="lh-kiri">${daftar}</div><div class="lh-kiri">${rinci}</div></div>` : daftar);
 }
+/** Menutup order di HP: kembali ke tampilan tempat order itu dibuka. */
+function tutupOrder() { S.od = ""; if (S.oas) S.ov = S.oas; S.oas = ""; }
+/** Dari kotak Cari: true = terbuka, false = datanya belum tiba (dicoba lagi), teks = sebab tidak bisa. */
+function lhBukaOrder_(id) {
+  if (!S.hariIni || S.tab !== "order") return false; if (!S.order) return S.orderGalat ? "Daftar order belum bisa dimuat. " + S.orderGalat : false;
+  const P = S.order.a.find(x => String(x.id) === String(id)); if (!P) return "Order " + nPO(id) + " tidak ada di daftar order berjalan.";
+  S.md = null; S.ov = "po"; S.oas = ""; S.oda = S.osm = 0; S.od = P.id; lhGambar(); scrollTo(0, 0); return true;
+}
+window.lhBukaOrder_ = lhBukaOrder_;
 
 /* ---------- tab Tabel: kolom arsip apa adanya, seperti daftar di AppSheet ---------- */
 const UKR = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "All Size"], letakUkr = s => { const i = UKR.indexOf(s); return i === -1 ? 100 + (parseInt(s, 10) || 0) : i; };
@@ -452,14 +571,14 @@ function kartuPop() {
 /* ---------- menggambar ---------- */
 const pasang = (el, h) => { if (el && el.__lh !== h) { el.innerHTML = h; el.__lh = h; } };
 const kotakCari = () => `<label class="lh-cari">${ik("cari")}<input id="lh-q" type="search" enterkeyhint="search" autocomplete="off" value="${e(S.q)}" placeholder="Cari nama, order, atau proses" aria-label="Cari nama, order, atau proses"></label>`;
-const kabar = () => !S.hariIni ? "" : (S.tab === "hadir" ? kabarHadir() : S.tab === "prod" ? kabarProd() : S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat || S.hm || S.pm ? "disabled" : ""}>${S.muat || S.orderMuat || S.hm || S.pm ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
+const kabar = () => !S.hariIni ? "" : (S.tab === "hadir" ? kabarHadir() : S.tab === "prod" ? kabarProd() : S.isi ? `Isian sampai ${hr(S.isi.slice(0, 10))} pukul ${S.isi.slice(11).replace(":", ".")}, disalin dari AppSheet tiap malam${S.tab === "order" && S.order ? ", dihitung pukul " + S.order.waktu.slice(11).replace(":", ".") : ""}` : "Disalin dari AppSheet tiap malam") + ` <button type="button" class="lh-tt" data-lh="perbarui" ${S.muat || S.orderMuat || S.hm || S.pm || S.skm ? "disabled" : ""}>${S.muat || S.orderMuat || S.hm || S.pm || S.skm ? "Memuat..." : "Perbarui"}</button>` + (S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : "");
 function lhGambar() {
   const app = lhEl_("lh-app"); if (!app) return; const gs = $(".lh-gsr"), gx = gs ? gs.scrollLeft : 0;
   // kerangka yang tetap: kotak carinya tidak pernah digambar ulang selama diketik, jadi papan ketik HP tidak menutup
   if (!lhEl_("lh-isi")) app.innerHTML = '<div class="lh-jdl"><h1>Laporan Harian</h1><p id="lh-kabar"></p><div class="il-staf"><button type="button" class="il-pil" data-il="bukaStaf">Isi laporan</button><button type="button" class="il-pil" data-il="bukaPin">PIN operator</button></div></div><div id="lh-tabs"></div><div class="lh-alat" id="lh-alat"><div id="lh-cari-t"></div><div id="lh-pil"></div></div><div id="lh-isi" class="lh-isi"></div>';
   // yang belum ada diminta dulu, baru digambar: tulisannya langsung "Memuat". Per hari butuh seminggu sebelumnya (belum lapor); sekali minta tiga minggu, supaya mundur sehari-sehari tidak menunggu tiap kali
   if (S.hariIni && !S.galat) { if (S.tab === "hari" && !lengkap(geser(S.tgl, -7), S.tgl)) butuh(geser(S.tgl, -20), S.tgl); else if (S.tab === "tabel") butuh(...rentang()); }
-  if (S.hariIni && S.tab === "order" && !S.order && !S.orderMuat && !S.orderGalat) muatOrder();
+  if (S.hariIni && S.tab === "order") { if (!S.order && !S.orderMuat && !S.orderGalat) muatOrder(); if (!PD_ && !S.orderGalat) muatProd(); muatSisa(); }
   if (S.hariIni && S.tab === "hari" && lengkap(S.tgl, S.tgl) && !LIBUR[S.tgl]) muatHadir(perDari(S.tgl));
   if (S.hariIni && S.tab === "hadir") {
     const ada = Object.values(HD_)[0]; if (!S.hp) ada ? S.hp = ada.awal ? perDari(ada.awal) : ada.periode : muatHadir("");
@@ -472,11 +591,12 @@ function lhGambar() {
   const T = S.tab === "tabel"; lhEl_("lh-alat").hidden = !T; if (T) { if (!lhEl_("lh-q")) lhEl_("lh-cari-t").innerHTML = kotakCari(); const q = lhEl_("lh-q"); if (q.value.trim() !== S.q) q.value = S.q; pasang(lhEl_("lh-pil"), alatTabel()); }
   pasang(lhEl_("lh-isi"), { hari: tabHari, hadir: tabHadir, prod: tabProd, order: tabOrder, tabel: tabTabel }[S.tab]());
   const g2 = $(".lh-gsr"); if (g2) { if (g2.scrollLeft !== gx) g2.scrollLeft = gx; tepi(); }
+  muatNama();
   gambarLapis();
   // satu entri riwayat peramban selama ada yang terbuka: tombol Kembali di HP menutup kartu atau ordernya, bukan meninggalkan halaman
   if (!jejak && adaTerbuka()) try { history.pushState({ lhLaporan: 1 }, ""); jejak = true; } catch (x) { /* Kembali meninggalkan halaman */ }
 }
-const adaTerbuka = () => !!S.md || (S.tab === "order" && !!S.od && !lebar());
+const adaTerbuka = () => !!S.md || (S.tab === "order" && S.ov === "po" && !!S.od && !lebar());
 function gambarLapis() {
   const w = lhEl_("lh-lapis"), ada = $("#lh-lapis .lh-md"), h = kartuMd(); if (S.md && !h) S.md = null; pasang(w, h + kartuPop()); const p = $(".lh-pop");
   if (p) { p.style.left = Math.max(12, Math.min(S.pop.x, innerWidth - p.offsetWidth - 12)) + "px"; const muat = innerHeight - S.pop.y - 12; p.style.maxHeight = Math.max(160, Math.min(340, muat)) + "px"; if (muat < 160) p.style.top = Math.max(12, innerHeight - 172) + "px"; }
@@ -493,9 +613,10 @@ const AK = {
   pv: v => { if (v === S.pv) return; const w = pdM(); if (v === "hari") { const a = PD_.mg[w].filter(i => PD_.kerja.includes(i)); if (a.length) S.pt = PD_.hari[a[a.length - 1]]; } else S.pw = PD_.hari[PD_.mg[w][0]]; S.pv = v; S.pn = 0; }, pke: v => { S[pdHari() ? "pt" : "pw"] = v; S.pn = 0; },
   pgeser: v => { const i = pdHari() ? PD_.kerja[PD_.kerja.indexOf(pdI()) + +v] : (PD_.mg[pdM() + +v] || [])[0]; if (i === undefined) return; S[pdHari() ? "pt" : "pw"] = PD_.hari[i]; S.pn = 0; }, pbuka: v => { S.pb = S.pb === v ? "" : v; }, psemua: () => { S.pn = 1; }, pln: v => { S.pl = S.pl === v ? "" : v; },
   pline: v => { if (PD_.rinciOrang) S.pl = PD_.line[v].n; setTimeout(() => { const l = lhEl_("pd-l" + v); if (l) l.scrollIntoView({ block: "start" }); }, 0); }, pmd: v => { S.md = ["pdo", v]; }, pmp: v => { S.md = ["pdp", v]; }, ulangprod: () => { S.pg = ""; },
-  tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.pg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
+  tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.pg = S.skg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
   geser: v => { const t = hariTetangga(S.tgl, +v); if (!t) return; S.tgl = t; S.galat = S.hg = S.hb = ""; S.bl = 0; if (!lebar()) S.buka = ""; }, orang: v => { S.buka = !lebar() && S.buka === v ? "" : v; }, bl: () => { S.bl = !S.bl; },
-  od: v => { S.od = v; if (!lebar()) scrollTo(0, 0); }, rinci: v => { S.md = ["baris", v]; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
+  od: v => { if (v) { S.od = v; S.oas = ""; } else tutupOrder(); S.oda = S.osm = 0; if (!lebar()) scrollTo(0, 0); }, ov: v => { S.ov = v; S.oas = ""; S.osm = 0; if (!lebar()) S.od = ""; }, oke: v => { S.oas = lebar() ? "" : "ln"; S.ov = "po"; S.od = v; S.oda = S.osm = 0; scrollTo(0, 0); },
+  osm: () => { S.osm = S.osm ? 0 : 1; }, prs: v => { S.md = ["proses", v]; }, ulangsisa: () => { S.skg = S.pg = ""; }, oorder: v => { const t = rjdCariDataTujuan_({ d: "po", x: "orderan", n: v, m: "" }); if (t) rjdCariKe_(t); return false; }, rinci: v => { S.md = ["baris", v]; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
   urut: v => { S.ua = S.uk === v ? -S.ua : v === "out" || v === "t" ? -1 : 1; S.uk = v; S.n = 40; }, bersih: () => { Object.assign(S, SARING); }, lagi: () => { S.n += 40; },
   ketabel: v => { Object.assign(S, SARING, { uk: "t", ua: -1, grp: "", md: null, tab: "tabel", galat: "" }, JSON.parse(v)); scrollTo(0, 0); },
   pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { const k = S.pop.k; S[k] = v; if (k === "hu") S.ha = v === "n" ? 1 : -1; if (k === "ht") S.hp = perDari(v); S.n = 40; S.pn = 0; S.galat = S.hg = S.hb = ""; if (S.tab === "hari") { S.bl = 0; if (!lebar()) S.buka = ""; } S.pop = null; }
@@ -505,7 +626,7 @@ document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-lh]") : null, di = diSini(ev.target), pop = S.pop; if (ev.target.closest && ev.target.closest(".lh-lain")) return;
   if (!t || !di || t.disabled) { if (pop) { S.pop = null; gambarLapis(); } return; }
   const a = t.dataset.lh, v = t.dataset.v; if (a !== "set") S.pop = null; if (a === "pop" && pop && pop.k === v) { gambarLapis(); return; }
-  if (a === "rinci" || a === "pr" || a === "hmd" || a === "pmd" || a === "pmp") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
+  if (a === "rinci" || a === "pr" || a === "prs" || a === "hmd" || a === "pmd" || a === "pmp") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
   lhGambar(); if (!document.contains(t) && !S.md) fokus((a === "tutup" || a === "luar") && asal ? asal : [a, v]);
 });
 document.addEventListener("input", ev => { if (ev.target.id !== "lh-q") return; S.q = ev.target.value.trim(); S.pas = null; S.n = 40; pasang(lhEl_("lh-pil"), alatTabel()); pasang(lhEl_("lh-isi"), tabTabel()); tepi(); });
@@ -515,9 +636,9 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "Escape" && (S.md || S.pop) && !(window.RJD_CARI && window.RJD_CARI.buka)) { const kartu = !S.pop; if (S.pop) S.pop = null; else S.md = null; lhGambar(); if (kartu) fokus(asal); return; }
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.tagName === "TR" && diSini(ev.target)) { ev.preventDefault(); ev.target.click(); }
 });
-addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.md) { S.md = null; lhGambar(); } else if (adaTerbuka()) { S.od = ""; lhGambar(); } else history.back(); });
+addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.md) { S.md = null; lhGambar(); } else if (adaTerbuka()) { tutupOrder(); lhGambar(); } else history.back(); });
 addEventListener("scroll", ev => { if (ev.target && ev.target.classList && ev.target.classList.contains("lh-gsr")) tepi(); if (S.pop && Math.abs(scrollY - S.pop.s) > 40) { S.pop = null; gambarLapis(); } }, { passive: true, capture: true });
-let lb = lebar(); addEventListener("resize", () => { tepi(); if (lebar() !== lb) { lb = lebar(); S.pop = null; if (S.hariIni) lhGambar(); } });
+let lb = lebar(); addEventListener("resize", () => { tepi(); muatNama(); if (lebar() !== lb) { lb = lebar(); S.pop = null; if (S.hariIni) lhGambar(); } });
 /* dibuka lagi sesudah berjam-jam (mis. besok paginya): isinya dimuat ulang, karena salinan malamnya sudah masuk */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hariIni && LH_ID_TOKEN && !S.muat && !S.md && Date.now() - S.waktu > 36e5) muatAwal(); });
 
