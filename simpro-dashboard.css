@@ -933,60 +933,7 @@ body {
 }
 .tk-header .nav-cta:hover { opacity: .85; }
 
-/* ---- Tab Jadwal Produksi ---- */
-.jp-intro { font-size: 12.5px; color: var(--ink-soft); margin-bottom: 16px; }
-.jp-warning { background: #FCF3E3; border: 1px solid #EBCFA0; border-radius: 12px; padding: 12px 16px; font-size: 12.5px; color: #8A5D1F; margin-bottom: 16px; line-height: 1.6; }
-.jp-warning code { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; background: rgba(0,0,0,.05); padding: 1px 5px; border-radius: 4px; }
-.jp-blok { margin-bottom: 26px; }
-.jp-judul { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 14.5px; color: var(--navy); margin-bottom: 4px; }
-.jp-sub { font-size: 12px; color: var(--ink-soft); margin-bottom: 12px; }
-.jp-loading { font-size: 13px; color: var(--ink-soft); padding: 16px; }
-
-/* papan beban */
-.jp-divisi { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow-sm); }
-/* v290 (AUDIT BE-8/8b): beban di luar horizon & PO dengan selesai > qty */
-.jp-luar-horizon { font-size: 12px; color: var(--ink-soft); margin-top: 6px; }
-.jp-kelebihan { font-size: 12.5px; color: var(--thread); background: rgba(196, 60, 60, 0.06); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
-.jp-divisi-nama { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 13px; color: var(--navy); margin-bottom: 10px; }
-.jp-minggu-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.jp-minggu { text-align: center; }
-.jp-bar-wrap { height: 70px; display: flex; align-items: flex-end; background: var(--cream); border-radius: 6px; overflow: hidden; }
-.jp-bar { width: 100%; border-radius: 6px 6px 0 0; transition: height .3s ease; }
-.jp-lega { background: #A8CBB0; }
-.jp-padat { background: #EBCFA0; }
-.jp-lebih { background: #E8A49C; }
-.jp-minggu-pct { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 10.5px; color: var(--navy); margin-top: 4px; }
-.jp-minggu-lbl { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--ink-soft); }
-
-/* daftar order */
-.jp-filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.jp-order { background: var(--white); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 12px; margin-bottom: 8px; box-shadow: var(--shadow-sm); }
-.jp-order.jp-st-terlambat { border-left-color: #C0554A; }
-.jp-order.jp-st-mepet { border-left-color: #D9941E; }
-.jp-order.jp-st-aman { border-left-color: #2D8A5F; }
-.jp-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 16px; cursor: pointer; }
-.jp-order-po { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--thread); font-weight: 600; }
-.jp-prioritas { font-size: 10px; background: var(--navy); color: var(--cream); padding: 2px 8px; border-radius: 9999px; margin-left: 8px; }
-.jp-order-meta { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
-.jp-order-tgl { text-align: right; white-space: nowrap; }
-.jp-est { font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 13px; color: var(--navy); }
-.jp-akurasi { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 10px; color: var(--ink-soft); margin-left: 4px; }
-.jp-deadline { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
-.jp-badge { display: inline-block; margin-top: 5px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 3px 10px; border-radius: 9999px; }
-.jp-badge.jp-st-terlambat { background: #FDECEA; color: #8f2c22; }
-.jp-badge.jp-st-mepet { background: #FCF3E3; color: #8A5D1F; }
-.jp-badge.jp-st-aman { background: #E3EFE6; color: #2C6B3F; }
-.jp-badge.jp-st-tanpa-deadline { background: var(--cream-deep); color: var(--ink-soft); }
-.jp-timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding: 0 16px 14px; }
-.jp-tl-item { background: var(--cream); border: 1px solid var(--line-soft); border-radius: 10px; padding: 9px 11px; font-size: 11.5px; }
-.jp-tl-item b { display: block; color: var(--navy); font-size: 12px; }
-.jp-tl-item span { display: block; font-family: 'IBM Plex Mono', monospace; color: var(--terra); margin-top: 2px; }
-.jp-tl-item small { display: block; color: var(--ink-soft); margin-top: 2px; }
-.jp-tl-done { color: var(--ink-soft); font-style: italic; }
-.jp-asumsi { background: var(--cream-deep); border-radius: 12px; padding: 14px 16px; font-size: 11.5px; color: var(--ink-soft); line-height: 1.7; }
-.jp-asumsi b { color: var(--navy); }
-@media (max-width: 760px) { .jp-minggu-row { grid-template-columns: repeat(4, 1fr); } }
-
+/* NISAN: gaya laporan Estimasi selesai (jp-*) dihapus bersama layarnya, 27 Des 2026. */
 
 /* ---------- form profil ---------- */
 .lp-profil-label input, .lp-profil-label textarea { border-radius: 10px; transition: border-color .18s ease; }

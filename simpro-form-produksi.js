@@ -324,13 +324,14 @@ function fpOmKaki_(f, D) {
   return '<div class="fp-tot"><div><b class="pd-num">' + pdN_(D.pcs) + ' pcs</b><br><span class="pd-num">' + (D.nilai ? fpRp_(D.nilai) : "harga belum diisi") + '</span></div>' + kirim("setuju", "Setujui order", "fpOmSetuju", "", "pd-ut", f.baru) + '</div>';
 }
 function fpOmHasil_(f) {
-  const tg = function (x) { return pdTgl_(x) || pdE_(x) || "-"; };
   const h = f.hasil, j = h.janji, b = (j && j.bahan) || {}, kurang = b.kurang || [], catatan = ((j && j.catatan) || []).filter(function (t) { return !/^\d+ bahan kurang;/.test(t); }), u = encodeURIComponent(f.g.idOrderRequest), cetak = function (jenis, teks) { return '<a class="pd-btn" href="/p/cetak.html?jenis=' + jenis + '&amp;id=' + u + '" target="_blank" rel="noopener">' + teks + '</a>'; };
   return fpSelesai_("Jadi PO " + pdE_(h.po), pdN_(h.pcs) + " pcs, " + (h.nilai ? fpRp_(h.nilai) : "harga menyusul") + (h.nilai && h.kosong ? " (" + h.kosong + " warna harganya menyusul)" : "") + ". Pengajuan ini pindah ke tab Order.", cetak("spk", "Cetak SPK") + cetak("konfirmasiorder", "Cetak konfirmasi")) +
     (h.kredit ? '<p class="pd-cttn pd-kotak">Batas kredit diabaikan: ' + pdE_(h.kredit) + '</p>' : "") +
-    (j ? fpBlok_("Perkiraan selesai", j.sanggup === true ? '<span>sanggup</span>' : j.sanggup === false ? '<span class="pd-mrh">tidak sanggup</span>' : "", '<dl class="fp-dd">' + fpDd_("Produksi", tg(j.estimasiProduksi) + (j.akurasi ? ' <small>' + pdE_(j.akurasi) + '</small>' : "")) +
-      fpDd_("Bahan", b.lengkap ? "lengkap" : kurang.length + " kurang, tiba " + tg(b.tanggalBahanTiba) + (b.geserHariKerja ? ", geser " + pdE_(b.geserHariKerja) + " hari kerja" : "") + kurang.slice(0, 5).map(function (k) { return '<small class="fp-li">' + pdE_([k.nama, k.kekurangan, k.satuan].filter(Boolean).join(" ")) + '</small>'; }).join("") + (kurang.length > 5 ? '<small class="fp-li">dan ' + (kurang.length - 5) + ' lagi</small>' : "")) +
-      fpDd_("Janji selesai", tg(j.janjiSelesai)) + fpDd_("Deadline", tg(j.deadline)) + '</dl>' + (catatan.length ? '<p class="fp-kos">' + catatan.map(pdE_).join("<br>") + '</p>' : "")) : h.janjiGalat ? '<p class="fp-kos">Perkiraan selesai tidak terhitung: ' + pdE_(h.janjiGalat) + '</p>' : "");
+    (j ? fpBlok_("Perkiraan selesai", j.sanggup === true ? '<span>masih sempat</span>' : j.sanggup === false ? '<span class="pd-mrh">lewat tanggal kirim</span>' : "", '<dl class="fp-dd">' +
+      fpDd_("Selesai", j.janjiSelesai ? (j.akurasi ? "paling cepat " : "") + pdE_(spJanjiTgl_(j.janjiSelesai)) + (b.geserHariKerja ? '<small class="fp-li">tanpa menunggu bahan ' + pdE_(spJanjiTgl_(j.estimasiProduksi)) + '</small>' : "") : "belum bisa dikira") +
+      fpDd_("Bahan", b.lengkap ? "lengkap" : kurang.length + " kurang, tiba " + (pdE_(spJanjiTgl_(b.tanggalBahanTiba)) || "belum diketahui") + kurang.slice(0, 5).map(function (k) { return '<small class="fp-li">' + pdE_([k.nama, k.kekurangan, k.satuan].filter(Boolean).join(" ")) + '</small>'; }).join("") + (kurang.length > 5 ? '<small class="fp-li">dan ' + (kurang.length - 5) + ' lagi</small>' : "")) +
+      fpDd_("Tanggal kirim", pdE_(spJanjiTgl_(j.deadline)) || "belum diisi") + '</dl>' + (catatan.length ? '<p class="fp-kos">' + catatan.map(function (c) { return pdE_(spJanjiKalimat_(c)); }).join("<br>") + '</p>' : ""))
+      : fpBlok_("Perkiraan selesai", "", h.janjiGalat ? '<p class="fp-kos">Belum bisa dihitung. ' + pdE_(h.janjiGalat) + ' ' + fpBtn_("Coba lagi", "fpOmJanji") + '</p>' : '<p class="fp-kos" role="status">Menghitung perkiraan selesai. Boleh ditutup, ordernya sudah jadi.</p>'));
 }
 
 /* ---------- "Ubah": form order yang sama, dengan kotak harga ---------- */
@@ -467,6 +468,11 @@ function fpOmSetuju_(cara) {
     });
   }).catch(function (e) { fpOmGagal_(f, judul, "Ada yang gagal di halaman ini: " + ((e && e.message) || e) + ". Muat ulang halaman, lalu lihat apakah pengajuannya sudah jadi PO."); });
 }
+/** Perkiraan selesai PO yang baru jadi. Diminta sesudah hasilnya tampil: hitungannya bisa setengah menit dan ordernya tidak menunggu itu. */
+function fpOmJanji_(f) {
+  const h = f.hasil; h.janjiGalat = "";
+  spMrpKirim_("getJanjiLeadTime", { idPurchaseOrder: h.po }).then(function (j) { h.janji = j; }, function (e) { h.janjiGalat = spJanjiSebab_(e); }).then(function () { if (fpOm_() === f && f.hasil === h) fpOmGambar_(); });
+}
 /** Dipanggil omApproveKirim_ begitu server menjawab PO-nya, juga lewat kartu batas kredit. true = hasilnya sudah ditampilkan di sini. */
 function fpOmJadi_(id, data) {
   if (!FP_ADA) return false;
@@ -475,6 +481,7 @@ function fpOmJadi_(id, data) {
   const D = fpOmData_(f);
   f.hasil = { po: po, pcs: D.pcs, nilai: D.nilai, kosong: D.kosong.length, kredit: pdT_(data.kreditDiabaikan), janji: data.janji || null, janjiGalat: pdT_(data.janjiGalat) };
   f.mode = "jadi"; f.sibuk = ""; f.di = ""; f.tanya = ""; f.lain = false; f.pesan = null; f.ov.__ofr.awal = ofrSidik_(f.ov);
+  if (!f.hasil.janji) fpOmJanji_(f);
   fpOmGambar_(); f.ov.querySelector(".fp-bd").scrollTop = 0; f.ov.querySelector(".fp-md").focus({ preventScroll: true });
   return true;
 }
@@ -526,7 +533,7 @@ function fpOmLanjutId_(f) { const a = pdData_("ajuan").baris.filter(function (x)
 function fpOmTutup_() { const f = fpOm_(); if (f && f.sibuk) { omTutupModalProofing(); return; } ofrTutupTanya_("om-proofing-overlay", omTutupModalProofing); }
 
 Object.assign(FP_AKSI, {
-  fpOmTutup: fpOmTutup_, fpOmUbah: fpOmUbah_, fpOmBatalUbah: fpOmBatalUbah_, fpOmSimpanUbah: fpOmSimpanUbah_, fpOmSimpanHarga: fpOmSimpanHarga_, fpOmSetuju: fpOmSetuju_, fpOmTerima: fpOmTerima_, fpOmBetulkan: fpOmBetulkan_,
+  fpOmTutup: fpOmTutup_, fpOmJanji: function () { const f = fpOm_(); if (f && f.hasil) { fpOmJanji_(f); fpOmGambar_(); } }, fpOmUbah: fpOmUbah_, fpOmBatalUbah: fpOmBatalUbah_, fpOmSimpanUbah: fpOmSimpanUbah_, fpOmSimpanHarga: fpOmSimpanHarga_, fpOmSetuju: fpOmSetuju_, fpOmTerima: fpOmTerima_, fpOmBetulkan: fpOmBetulkan_,
   fpOmCocok: function () { const f = fpOm_(); if (!f || f.sibuk || !f.baru) return; fpOmCocokMuat_(f); fpOmGambar_(); },
   fpOmCari: function (v) { const f = fpOm_(); if (!f || f.sibuk) return; Object.assign(f.cocok, { cari: v ? "" : null, pilih: "", portal: false }); f.pesan = null; fpOmGambar_(); const t = document.getElementById("fp-om-cari"); if (t) t.focus(); },
   fpOmLain: function () { const f = fpOm_(); if (!f || f.sibuk) return; f.lain = !f.lain; fpOmGambar_(); const b = f.ov.querySelector('[data-pd="fpOmLain"]'); if (b) b.focus({ preventScroll: true }); },

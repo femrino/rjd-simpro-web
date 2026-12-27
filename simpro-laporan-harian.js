@@ -422,7 +422,14 @@ function barisSisa(P) {
 }
 function daftarSisa() {
   const [J, B, T] = kelompokSisa(), g = (j, k, l) => l.length ? `<div class="lh-g"><b>${j}</b><span>${k}</span></div>` + l.map(barisSisa).join("") : "";
-  return `<div class="lh-kartu lhs-k" id="lh-daftar"><div class="lh-kj"><h2>${J.length ? J.length + " order sedang dikerjakan" : "Order berjalan"}</h2><span>${J.length ? "kira-kira selesai" : ""}</span></div>${J.map(barisSisa).join("")}${g("Belum bisa dikira", B.length + " order", B)}${g("Sudah terkirim", "tinggal ditutup", T)}${tanpaKirim() ? `<div class="lh-ket">${tanpaKirim()}</div>` : ""}</div>`;
+  return `<div class="lh-kartu lhs-k" id="lh-daftar"><div class="lh-kj"><h2>${J.length ? J.length + " order sedang dikerjakan" : "Order berjalan"}</h2><span>${J.length ? "kira-kira selesai" : ""}</span></div>${J.map(barisSisa).join("")}${g("Belum bisa dikira", B.length + " order", B)}${g("Sudah terkirim", "tinggal ditutup", T)}${tanpaKirim() ? `<div class="lh-ket">${tanpaKirim()}</div>` : ""}</div>${kartuCalon()}`;
+}
+/* order yang belum mulai produksi (S.sk.calon): tidak ada di getLaporanPerOrder, jadi tanpa rincian; server menghitung tiap order seolah giliran berikutnya */
+function kartuCalon() {
+  const C = (S.sk.calon || []).slice().sort((x, y) => !x.t - !y.t || (x.t < y.t ? -1 : x.t > y.t ? 1 : x.id < y.id ? -1 : 1)); if (!C.length) return "";
+  const sebab = { luar: "tidak dijahit di RJD", kosong: "jumlah pesanannya belum ada", proses: "waktu prosesnya belum ada", hasil: "belum ada line yang bisa dihitung" };
+  const baris = c => `<div class="lh-r"><b>${e(nPO(c.id))}</b><i>${c.t ? "paling cepat " + hrd(c.t) : ""}</i><small>${[c.ps ? A(c.ps) + " pcs" : "", c.t ? `${c.hk} hari kerja di ${e(c.n)}` : sebab[c.s]].filter(Boolean).join(", ")}</small>${batasKirim(c)}${c.w > 0 ? `<small class="lh-red">Lewat ${c.w} hari kerja dari tanggal kirim</small>` : ""}${c.t && c.ks ? '<small class="lh-kun">Ada proses yang waktunya belum ada</small>' : ""}${c.t && c.bt.length ? `<small class="lh-kun">Antrean ${e(c.n)} belum termasuk ${e(gabung(c.bt.map(nPO)))}</small>` : ""}</div>`;
+  return `<div class="lh-kartu lhs-k" id="lh-calon"><div class="lh-kj"><h2>Belum mulai produksi</h2><span>${C.length} order</span></div>${C.map(baris).join("")}<div class="lh-ket">${C.some(c => c.t) ? "Tiap order dihitung sendiri: dijahit satu line sesudah antreannya, di line yang paling cepat selesai. Order lain di daftar ini, waktu potong, dan kedatangan bahan belum termasuk." : "Tanggalnya bisa dikira sesudah waktu proses jahitnya diisi di Pecah Proses."}</div></div>`;
 }
 /* kalimat tanggal kirim di kepala rincian */
 const kataKirim = o => o.s === "tutup" ? "" : o.w > 0 ? `<span class="lh-red">Lewat ${o.w} hari kerja dari tanggal kirim ${tgd(o.dl)}.</span>` : !o.dl ? '<span class="lh-kun">Tanggal kirimnya belum diisi.</span>' : o.t ? `Tanggal kirim ${tgd(o.dl)}, ${o.w ? `masih ada ${-o.w} hari kerja` : "pas di harinya"}.` : o.dl < S.hariIni ? `<span class="lh-red">Tanggal kirimnya ${tgd(o.dl)}, sudah lewat.</span>` : `Tanggal kirim ${tgd(o.dl)}.`;

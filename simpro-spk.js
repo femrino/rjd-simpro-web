@@ -3497,7 +3497,7 @@ function spPastikanPanelOrderMasuk_() {
  * Muat/segarkan daftar Orderan Masuk.
  *
  * `paksa` mengikuti pola yang sudah dipakai di halaman ini (spMuatSemuaMarker_)
- * dan di dashboard (jpMuatData): tanpa paksa, pemuatan kedua dan seterusnya
+ * dan dulu di dashboard (jpMuatData, sudah dihapus): tanpa paksa, pemuatan kedua dan seterusnya
  * dilewati. Alasannya bukan hemat-hematan -- sejak v340 fungsi ini dipanggil
  * dari DUA tempat: sekali saat peran datang (supaya lencana tab fase punya
  * angka tanpa orang membuka subtabnya) dan sekali tiap subtabnya dibuka. Tanpa
@@ -13261,9 +13261,31 @@ function spMuatMRP_(paksa) {
   const urut = ++SP_MRP_URUT, po = SP_MRP_PO;
   SP_MRP_STATUS = "memuat"; spMrpRender_();
   spMrpKirim_("getKebutuhanBahan", po ? { idPurchaseOrder: po } : {})
-    .then(function (d) { if (urut !== SP_MRP_URUT) return; SP_MRP = d; SP_MRP_STATUS = ""; spMrpRender_(); })
+    .then(function (d) { if (urut !== SP_MRP_URUT) return; SP_MRP = d; SP_MRP_STATUS = ""; if (d.segar && !d.janji) spMrpJanjiMuat_(); spMrpRender_(); })
     .catch(function (e) { if (urut !== SP_MRP_URUT) return; SP_MRP_STATUS = /Failed to fetch|NetworkError|jaringan/i.test(String(e && e.message || e)) ? "Kebutuhan bahan tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : "Gagal memuat: " + String(e && e.message || e); spMrpRender_(); });
 }
+/* Perkiraan selesai satu PO (getJanjiLeadTime) diminta SESUDAH kebutuhan bahannya tampil: hitungannya bisa setengah menit, bahannya tidak perlu ikut menunggu.
+   d.janji = jawabannya, d.jg = sebab gagal, keduanya kosong = sedang dihitung. Hanya kotaknya yang diganti, supaya pilihan PO yang sedang dibuka tidak tertutup. */
+function spMrpJanjiMuat_() {
+  const d = SP_MRP; if (!d || !d.segar) return; d.jg = "";
+  const lalu = function () { if (SP_MRP !== d) return; const el = document.getElementById("sp-mrp-janji"); if (el) el.outerHTML = spMrpJanji_(d); };
+  spMrpKirim_("getJanjiLeadTime", { idPurchaseOrder: d.idPurchaseOrder }).then(function (j) { d.janji = j; }, function (e) { d.jg = spJanjiSebab_(e); }).then(lalu); lalu();
+}
+function spJanjiSebab_(e) { const s = String((e && e.message) || e); return /Failed to fetch|NetworkError|jaringan/i.test(s) ? "Sambungan ke server terputus." : s; }
+/** "2027-01-06" -> "6 Januari 2027"; kosong = "". Dipakai juga form pengajuan (simpro-form-produksi.js). */
+function spJanjiTgl_(t) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(t || "")); return m ? Number(m[3]) + " " + ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][m[2] - 1] + " " + m[1] : ""; }
+function spMrpJanji_(d) {
+  const E = spBeliE_, j = d.janji, bungkus = function (h) { return '<div class="sp-mrp-janji" id="sp-mrp-janji">' + h + '</div>'; };
+  if (d.jg) return bungkus('<span class="rjd-beli-galat">Perkiraan selesainya belum bisa dihitung.</span> ' + E(d.jg) + ' <button type="button" class="sp-btn" onclick="spMrpJanjiMuat_()">Coba lagi</button>');
+  if (!j) return bungkus('<span class="sp-mrp-sub">Menghitung perkiraan selesai</span>');
+  const b = j.bahan || {}, kurang = b.kurang || [], t = j.janjiSelesai, sanggup = j.sanggup === true ? '<span class="sp-mrp-sanggup">masih sempat</span>' : j.sanggup === false ? '<span class="sp-mrp-tidak">lewat tanggal kirim</span>' : "";
+  return bungkus('<div class="rjd-beli-ringkas"><div>' + (t && j.akurasi ? 'Paling cepat selesai' : 'Kira-kira selesai') + '<b id="sp-mrp-janji-tanggal">' + E(spJanjiTgl_(t) || "belum bisa dikira") + '</b>' + (b.geserHariKerja ? '<span class="sp-mrp-sub">tanpa menunggu bahan ' + E(spJanjiTgl_(j.estimasiProduksi)) + '</span>' : '') + '</div>' +
+    '<div>Bahan<b>' + (b.lengkap ? 'lengkap' : kurang.length + ' kurang') + '</b>' + (b.lengkap ? '' : '<span class="sp-mrp-sub">tiba ' + E(spJanjiTgl_(b.tanggalBahanTiba) || "belum diketahui") + '</span>') + '</div>' +
+    '<div>Tanggal kirim<b>' + E(spJanjiTgl_(j.deadline) || "belum diisi") + '</b>' + sanggup + '</div></div>' +
+    ((j.catatan || []).length ? '<ul class="sp-mrp-catatan">' + j.catatan.map(function (c) { return '<li>' + E(spJanjiKalimat_(c)) + '</li>'; }).join("") + '</ul>' : ''));
+}
+/** Tanggal di dalam kalimat catatan server ditulis seperti tanggal lainnya. */
+function spJanjiKalimat_(c) { return String(c).replace(/\b\d{4}-\d\d-\d\d\b/g, spJanjiTgl_); }
 function spMrpPilihPO_(id) { SP_MRP_PO = String(id || ""); SP_MRP = null; spMuatMRP_(true); }
 function spMrpPesan_(teks, galat) {
   SP_MRP_PESAN = teks ? { teks: teks, galat: !!galat } : null;
@@ -13305,14 +13327,7 @@ function spMrpRender_() {
   const d = SP_MRP, baris = (d.baris || []).map(spMrpNormal_), kurang = baris.filter(function (b) { return b.status === "Kurang"; }).length;
   const ringkas = '<div class="rjd-beli-ringkas" id="sp-mrp-ringkas"><div>' + (d.segar ? 'PO' : 'PO di cache') + '<b>' + E(d.segar ? d.idPurchaseOrder : ((d.ringkas || {}).po || 0)) + '</b></div><div>Baris<b>' + baris.length + '</b></div><div class="' + (kurang ? 'rjd-beli-awas' : '') + '">Kurang<b>' + kurang + '</b></div>' +
     (d.segar ? '<div>Dihitung<b>segar dari sumber</b></div>' : '<div>Diperbarui<b>' + E(d.diperbarui || (d.adaCache ? "-" : "belum pernah -- tekan Hitung ulang semua")) + '</b></div>') + '</div>';
-  let janji = "";
-  if (d.segar && d.janji) {
-    const j = d.janji, sanggup = j.sanggup === null ? '' : (j.sanggup ? '<span class="sp-mrp-sanggup">SANGGUP</span>' : '<span class="sp-mrp-tidak">TIDAK SANGGUP</span>');
-    janji = '<div class="sp-mrp-janji" id="sp-mrp-janji"><div class="rjd-beli-ringkas"><div>Estimasi produksi<b>' + E(j.estimasiProduksi || "-") + '</b><span class="sp-mrp-sub">' + E(j.akurasi) + '</span></div>' +
-      '<div>Bahan<b>' + (j.bahan.lengkap ? 'lengkap' : j.bahan.kurang.length + ' kurang, tiba ' + E(j.bahan.tanggalBahanTiba || "?")) + '</b>' + (j.bahan.geserHariKerja ? '<span class="sp-mrp-sub rjd-beli-awas">geser ' + j.bahan.geserHariKerja + ' hari kerja</span>' : '') + '</div>' +
-      '<div>JANJI selesai<b id="sp-mrp-janji-tanggal">' + E(j.janjiSelesai || "-") + '</b></div><div>Deadline<b>' + E(j.deadline || "-") + '</b>' + sanggup + '</div></div>' +
-      ((j.catatan || []).length ? '<ul class="sp-mrp-catatan">' + j.catatan.map(function (c) { return '<li>' + E(c) + '</li>'; }).join("") + '</ul>' : '') + '</div>';
-  }
+  const janji = d.segar ? spMrpJanji_(d) : "";
   const catatanPO = d.segar && (d.catatan || []).length ? '<div class="rjd-beli-awas sp-mrp-catatan-po" id="sp-mrp-catatan-po">' + d.catatan.map(E).join("; ") + '</div>' : '';
   const tabel = baris.length ? '<div class="rjd-beli-tabelwrap"><table class="rjd-beli-tabel sp-mrp-tabel" id="sp-mrp-tabel"><thead><tr>' + (d.segar ? '' : '<th>PO</th>') + '<th>Jenis</th><th>Item</th><th>Kode</th><th>Butuh</th><th>Tersedia</th><th>Dipesan</th><th>Kurang</th><th>Butuh tgl</th><th>Saran beli</th><th>Status</th><th>PB</th></tr></thead><tbody>' +
     baris.map(function (b) {

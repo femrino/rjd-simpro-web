@@ -71,20 +71,18 @@ function dbLogout(){
 }
 
 /* v496 -- ANIMASI MASUK seluruh isi halaman (rjdMasuk_ di simpro-global.js; langkah 4 roadmap animasi sesudah v493 / v494 / v495).
- * KAPAN: halaman dibuka (render PERTAMA, dari snapshot atau dari server -- sekali saja), tab bagian DIGANTI lewat klik atau pintasan,
- *        dan sekali lagi saat jadwal produksi tiba kalau tab Jadwal dibuka sebelum datanya ada.
+ * KAPAN: halaman dibuka (render PERTAMA, dari snapshot atau dari server -- sekali saja), tab bagian DIGANTI lewat klik atau pintasan.
  * TIDAK: tombol Refresh (data diganti di tempat), data segar yang menyusul snapshot, saringan / dropdown / sub-tab di dalam panel,
  *        tab yang sama ditekan lagi.
  * Blok = anak langsung #db-results (sapaan, kartu empat angka, deret tab), panel tab dibuka satu tingkat. Batang grafik dan isi daftar di
  * laporan rinci sudah beranimasi sendiri dari CSS halaman ini, jadi tidak diberi atribut. Sejak rupa baru (15 Des 2026) empat angkanya satu
  * kartu, jadi ikut sebagai blok; dulu empat kartu lepas dengan animasinya sendiri (dbCardIn) dan wadahnya dilewati. */
-var DB_MASUK_PERTAMA = true, DB_MASUK_JADWAL = false;
+var DB_MASUK_PERTAMA = true;
 function dbMasukTampak_(el){ return el.nodeType === 1 && el.getClientRects().length > 0; }
 function dbMasukPanel_(){
   if (typeof rjdMasuk_ !== "function") return;
   var p = Array.prototype.filter.call(document.querySelectorAll("#db-app .lp-section-panel"), dbMasukTampak_)[0];
   if (!p) return;
-  DB_MASUK_JADWAL = p.dataset.panel === "jadwal" && !JP_DATA;   // jadwal dihitung server: bloknya masuk sekali lagi saat datanya tiba
   var blok = Array.prototype.filter.call(p.children, dbMasukTampak_);
   if (blok.length) rjdMasuk_(blok, { akar: "blok" });
 }
@@ -447,166 +445,10 @@ function dbRenderAgingPiutang(data){
   dbRenderAgingList(window.DB_AGING.daftarPiutang, dbAgingActiveFilter);
 }
 
-/* ============ TAB JADWAL PRODUKSI ============
-   Menampilkan hasil penjadwalan-produksi.gs: papan beban divisi + estimasi
-   selesai per order dengan timeline tiap tahap.
-   Data diambil SEKALI per pembukaan tab (bukan tiap render dashboard), karena
-   perhitungannya berat -- lihat dbSwitchTab. */
-var JP_DATA = null;
-var JP_FILTER = "semua";
-
-function jpMuatData(paksa){
-  if(JP_DATA && !paksa){ jpRender(); return; }
-  document.getElementById("jp-beban").innerHTML = '<p class="jp-loading">Menghitung jadwal produksi...</p>';
-  document.getElementById("jp-daftar").innerHTML = "";
-
-  fetch(DB_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ idToken: DB_ID_TOKEN, action: "getPenjadwalanProduksi" })
-  })
-  .then(function(r){ return r.json(); })
-  .then(function(data){
-    if(data.error){
-      document.getElementById("jp-beban").innerHTML =
-        '<p class="jp-loading" style="color:#8f2c22">' + data.error + '</p>';
-      return;
-    }
-    JP_DATA = data;
-    jpRender();
-    if (DB_MASUK_JADWAL) { DB_MASUK_JADWAL = false; dbMasukPanel_(); }   // v496
-  })
-  .catch(function(){
-    document.getElementById("jp-beban").innerHTML =
-      '<p class="jp-loading" style="color:#8f2c22">Gagal memuat jadwal produksi.</p>';
-  });
-}
-
-function jpRender(){
-  if(!JP_DATA) return;
-  jpRenderPeringatan();
-  jpRenderBeban();
-  jpRenderDaftar();
-  jpRenderAsumsi();
-}
-
-/* Peringatan kesiapan data. Ditampilkan JELAS di atas -- selama kapasitas
-   belum diisi, semua angka di halaman ini masih turunan data historis yang
-   sudah terbukti meleset. Lebih baik terang-terangan daripada dipercaya
-   mentah-mentah lalu dijanjikan ke klien. */
-function jpRenderPeringatan(){
-  var el = document.getElementById("jp-warning");
-  var kap = JP_DATA.kapasitas || {};
-  var jumlahManual = Object.keys(kap).length;
-  if(jumlahManual > 0){ el.classList.add("hidden"); return; }
-  el.innerHTML = '<b>Kapasitas divisi belum diisi.</b> Angka di halaman ini masih diturunkan ' +
-    'dari data historis dan bisa meleset jauh. Isi sheet <b>SD Kapasitas Divisi</b> ' +
-    '(jalankan <code>buatSheetKapasitasDivisi()</code> di Apps Script), lalu muat ulang.';
-  el.classList.remove("hidden");
-}
-
-function jpRenderBeban(){
-  var beban = JP_DATA.beban || {};
-  var luar = JP_DATA.bebanLuarHorizon || {};   // v290 (AUDIT BE-8, butuh gs >= @324)
-  var html = "";
-  Object.keys(beban).forEach(function(divisi){
-    var minggu = beban[divisi];
-    var lh = luar[divisi];
-    html += '<div class="jp-divisi">' +
-      '<div class="jp-divisi-nama">' + divisi + '</div>' +
-      '<div class="jp-minggu-row">' +
-        minggu.map(function(m){
-          var kelas = m.status === "kelebihan" ? "jp-lebih" : (m.status === "padat" ? "jp-padat" : "jp-lega");
-          var tinggi = Math.min(100, m.utilisasi);
-          // v290 (AUDIT BE-8): penyebut = hari kerja x slot paralel (kapasitasHari dari gs >= @324);
-          // payload lama tanpa kapasitasHari tetap memakai hariKerjaTersedia.
-          var penyebut = (m.kapasitasHari > 0) ? (m.kapasitasHari + ' hari-slot (' + m.hariKerjaTersedia + ' hk × ' + m.maksParalel + ' paralel)') : (m.hariKerjaTersedia + ' hari kerja');
-          return '<div class="jp-minggu" title="Minggu ' + m.mingguKe + ' (' + m.mulai + ')&#10;' +
-                 m.hariKerjaTerpakai + ' dari ' + penyebut + '&#10;' +
-                 m.jumlahOrder + ' order">' +
-            '<div class="jp-bar-wrap"><div class="jp-bar ' + kelas + '" style="height:' + tinggi + '%"></div></div>' +
-            '<div class="jp-minggu-pct">' + m.utilisasi + '%</div>' +
-            '<div class="jp-minggu-lbl">M' + m.mingguKe + '</div>' +
-          '</div>';
-        }).join("") +
-      '</div>' +
-      // v290 (AUDIT BE-8): beban yang selesai sesudah horizon dulu hilang tanpa jejak.
-      (lh && lh.hariKerja > 0 ? '<div class="jp-luar-horizon">+ ' + lh.hariKerja + ' hari kerja sesudah minggu ' + (lh.sesudahMinggu || minggu.length) +
-        ' (' + lh.jumlahOrder + ' order' + (lh.order && lh.order.length ? ': ' + lh.order.map(function(o){ return o.po; }).join(', ') : '') + ')</div>' : '') +
-    '</div>';
-  });
-  // v290 (AUDIT BE-8b): PO yang laporan selesainya melebihi qty -- dulu dihaluskan jadi "selesai".
-  var kelebihan = JP_DATA.kelebihan || [];
-  if(kelebihan.length){
-    html += '<div class="jp-kelebihan"><b>' + kelebihan.length + ' PO × divisi dengan laporan selesai MELEBIHI qty</b> (baris hantu / perbaikan dicatat sebagai output baru?): ' +
-      kelebihan.map(function(k){ return k.idPurchaseOrder + ' ' + k.divisi + ' +' + k.kelebihan + ' pcs'; }).join('; ') + '</div>';
-  }
-  document.getElementById("jp-beban").innerHTML = html ||
-    '<p class="jp-loading">Belum ada data beban.</p>';
-}
-
-function jpSetFilter(f){
-  JP_FILTER = f;
-  document.querySelectorAll("#jp-filter .lp-toggle").forEach(function(b){
-    b.classList.toggle("active", b.dataset.filter === f);
-  });
-  jpRenderDaftar();
-}
-
-function jpRenderDaftar(){
-  var list = (JP_DATA.estimasi || []).filter(function(r){
-    if(JP_FILTER === "semua") return true;
-    return r.status === JP_FILTER;
-  });
-  if(!list.length){
-    document.getElementById("jp-daftar").innerHTML = '<p class="jp-loading">Tidak ada order pada filter ini.</p>';
-    return;
-  }
-  document.getElementById("jp-daftar").innerHTML = list.map(function(r, i){
-    var kelasStatus = "jp-st-" + r.status;
-    var labelAkurasi = r.akurasi === "presisi" ? "" :
-      '<span class="jp-akurasi" title="Sebagian divisi memakai perkiraan historis, bukan cycle time">&#8776; perkiraan</span>';
-    var timeline = (r.timeline || []).map(function(t){
-      if(t.status === "selesai") return '<div class="jp-tl-item jp-tl-done">' + t.divisi + ' &#183; selesai</div>';
-      return '<div class="jp-tl-item"><b>' + t.divisi + '</b><span>' + t.tanggalSelesai + '</span>' +
-        '<small>' + t.sisaPcs + ' pcs &#183; ' + t.hariKerja + ' hari</small></div>';
-    }).join("");
-    return '<div class="jp-order ' + kelasStatus + '">' +
-      '<div class="jp-order-head" onclick="jpToggleDetail(' + i + ')">' +
-        '<div>' +
-          '<span class="jp-order-po">' + r.idPurchaseOrder + '</span>' +
-          (r.prioritas ? '<span class="jp-prioritas">prioritas ' + r.prioritas + '</span>' : '') +
-          '<div class="jp-order-meta">' + r.qty + ' pcs &#183; ' + (r.idKlien || "-") +
-            (r.tahapSaatIni ? ' &#183; tahap: ' + r.tahapSaatIni : '') + '</div>' +
-        '</div>' +
-        '<div class="jp-order-tgl">' +
-          '<div class="jp-est">' + r.tanggalEstimasi + ' ' + labelAkurasi + '</div>' +
-          '<div class="jp-deadline">deadline: ' + (r.deadline || "-") + '</div>' +
-          '<span class="jp-badge ' + kelasStatus + '">' + r.status + '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="jp-timeline hidden" id="jp-tl-' + i + '">' + timeline + '</div>' +
-    '</div>';
-  }).join("");
-}
-
-function jpToggleDetail(i){
-  var el = document.getElementById("jp-tl-" + i);
-  if(el) el.classList.toggle("hidden");
-}
-
-function jpRenderAsumsi(){
-  var kap = JP_DATA.kapasitas || {};
-  var baris = Object.keys(kap).map(function(dv){
-    var k = kap[dv];
-    var isi = k.kapasitasManualPcs > 0
-      ? k.kapasitasManualPcs + " pcs/hari (manual)"
-      : k.jumlahOperator + " orang";
-    return dv + ": " + isi + ", maks " + k.maksParalel + " order paralel";
-  });
-  document.getElementById("jp-asumsi").innerHTML =
-    '<b>Dasar perhitungan</b><br/>Hari kerja Senin&#8211;Sabtu &#183; urutan antrian: prioritas manual, lalu deadline terdekat.' +
-    (baris.length ? '<br/>' + baris.join('<br/>') : '');
-}
+/* NISAN: laporan "Estimasi selesai" (papan beban divisi + tanggal tiap order, jp*) DIHAPUS (27 Des 2026). Hitungannya kapasitas divisi kasar; di data asli
+   order yang sudah terkirim penuh diberi tanggal setahun lagi. Menunya sekarang membuka Laporan Harian > Per order (dbKePerOrder_), yang menghitung dari
+   laporan, setoran, dan hasil line yang sebenarnya; jangan menggambar tanggal selesai kedua di sini. Panel "jadwal" di template Blogger ikut terbuang
+   sendiri oleh dbSusunRupa_ karena tidak ada di DB_SUB. */
 
 /* ============================================================
  * NISAN: section Order Masuk DIHAPUS dari dashboard (v340)
@@ -1028,12 +870,11 @@ var DB_REFRESHING = false; // cegah klik dobel numpuk request bareng
  * dilempar ke layar error penuh -- itu cuma buat kasus token beneran ditolak backend.
  *
  * Tab, laporan rinci, lipatan, dan "Lihat N lagi" yang sedang terbuka tetap: keadaannya disimpan di luar render (DB_TAB, DB_BUKA, DB_SEMUA,
- * dbKontrolActiveSubtab, dbAgingActiveFilter). dbSwitchTab dipanggil lagi supaya Estimasi selesai dihitung ulang kalau sedang dibuka.
+ * dbKontrolActiveSubtab, dbAgingActiveFilter).
  */
 function dbRefreshData(){
   if(DB_REFRESHING) return;
   DB_REFRESHING = true;
-  JP_DATA = null; // paksa hitung ulang jadwal produksi setelah Refresh
 
   const btn = document.getElementById("db-nav-refresh");
   const icon = document.getElementById("db-refresh-icon");
@@ -1058,7 +899,7 @@ function dbRefreshData(){
       return;
     }
     dbRender(data);
-    dbSwitchTab(dbTabAktif_()); // Estimasi selesai ikut dihitung ulang (JP_DATA dikosongkan di atas)
+    dbSwitchTab(dbTabAktif_());
     // Tanpa dua baris ini bilah "data tersimpan" tetap terpasang di atas angka yang sudah baru.
     if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_("dashboard", data);
     if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("db-results");
@@ -1295,7 +1136,8 @@ function dbFormatRupiahRingkas(n){
  * HP dan laptop memakai susunan yang berbeda (lipatan / dua kolom, alur / papan), jadi digambar ulang saat lebarnya melewati DB_LEBAR. */
 const DB_LEBAR = window.matchMedia("(min-width: 1000px)");
 const DB_TAB_UTAMA = { urusan: "Urusan", perjalanan: "Perjalanan order", laporan: "Laporan" };
-const DB_SUB = { aging: "Daftar tagihan", omset: "Omset", kinerja: "Kinerja tim", jadwal: "Estimasi selesai", kontrol: "Kontrol data" };
+const DB_SUB = { aging: "Daftar tagihan", omset: "Omset", kinerja: "Kinerja tim", kontrol: "Kontrol data" };
+const DB_KE_LAPORAN = { jadwal: "Estimasi selesai" };   // baris menu yang membuka Laporan Harian > Per order; kotak Cari juga masih memanggil dbGoToTab("jadwal")
 const DB_SUB_KET = { omset: "Order, invoice, dan produksi per bulan", kinerja: "Hasil kerja per operator", jadwal: "Perkiraan tanggal tiap order", kontrol: "Order yang catatannya bolong" };
 const DB_UMUR = [["0-14", "Sampai 14 hari"], ["15-30", "15 sampai 30 hari"], ["31-60", "31 sampai 60 hari"], ["60+", "Lebih dari 60 hari"]];
 const DB_HARI_TAGIH = 14;       // masa tunggu yang wajar; sama dengan THRESHOLD_HARI_PELUNASAN dan ember pertama AGING_BUCKETS di server
@@ -1574,7 +1416,7 @@ function dbRenderLaporan_(d){
   });
   const klien = '<div class="dbu-kartu dbu-blok" id="db-klien"><div class="dbu-blok-kepala"><h2>Piutang per klien</h2><span>' + d.klien.length + ' klien aktif</span></div>' + (baris.length ? dbDaftar_("klien", baris, DB_MAKS_BARIS) : '<p class="dbu-kosong-teks">Belum ada klien aktif.</p>') + '</div>';
   const menu = '<div class="dbu-kartu" id="db-menu">' + Object.keys(DB_SUB_KET).map(function(k){
-    return dbMenu_(k, DB_SUB[k] + (k === "kontrol" ? '<span class="db-tab-badge" id="db-tab-badge-kontrol" style="display:none"></span>' : ''), DB_SUB_KET[k], "dbGoToTab(\'" + k + "\')");
+    return dbMenu_(k, (DB_SUB[k] || DB_KE_LAPORAN[k]) + (k === "kontrol" ? '<span class="db-tab-badge" id="db-tab-badge-kontrol" style="display:none"></span>' : ''), DB_SUB_KET[k], "dbGoToTab(\'" + k + "\')");
   }).join("") + '</div>';
   document.getElementById("db-panel-laporan").innerHTML = umur + klien + menu;
 }
@@ -1601,8 +1443,6 @@ function dbSwitchTab(nama){
   document.querySelectorAll("#db-app .lp-section-panel").forEach(function(panel){ panel.style.display = panel.dataset.panel === nama ? "" : "none"; });
   const kepala = document.getElementById("db-sub-kepala");
   if(kepala){ kepala.classList.toggle("hidden", !DB_SUB[nama]); document.getElementById("db-sub-judul").textContent = DB_SUB[nama] || ""; }
-  // Estimasi selesai berat dihitung di server: dimuat SAAT DIBUKA saja, lalu disimpan di JP_DATA sampai Refresh.
-  if(nama === "jadwal" && typeof jpMuatData === "function") jpMuatData(false);
 }
 function dbKlikTab_(nama){
   const lama_ = dbTabAktif_();
@@ -1612,7 +1452,12 @@ function dbKlikTab_(nama){
   dbMasukPanel_();   // v496
 }
 /** Pintasan: buka tab atau laporan rinci, lalu naik ke awal isinya. Dipakai empat angka, menu Laporan, dan kotak Cari. */
+function dbKePerOrder_(){
+  const t = typeof rjdCariAmbil_ === "function" && rjdCariAmbil_("laporan-order");
+  if(t) rjdCariKe_(t); else location.href = "/p/laporan-harian.html";
+}
 function dbGoToTab(nama){
+  if(DB_KE_LAPORAN[nama]) return dbKePerOrder_();
   const lama_ = dbTabAktif_();
   dbSwitchTab(nama);
   dbKeAwalIsi_(true);
