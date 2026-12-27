@@ -39,6 +39,17 @@ function khShow(id){
 // NISAN v243: khTampilkanError dihapus -- nol pemanggil di JS maupun template Blogger.
 
 
+/* NAMA HALAMAN (27 Des 2026, keputusan Femri): "Kalkulator Harga" jadi "Harga & Penawaran" dan pindah ke kelompok Order di menu, karena kalkulator cuma satu
+   bagiannya: di bawahnya ada Penawaran, Harga klien, dan Kredit klien. Judul kotak masuk, tulisan kecil di atas judul halaman, dan kalimat di bawahnya milik
+   template Blogger, jadi diganti dari sini tanpa tempel template. Nama di menu: RJD_MENU_SUSUNAN; di kotak Cari: RJD_CARI_TUJUAN (simpro-global.js). */
+function khNamai_() {
+  document.querySelectorAll(".kh-login-title, #kh-isi > .kh-eyebrow").forEach(function (el) { el.textContent = "Harga & Penawaran"; });   // ">": kartu Penjualan punya .kh-eyebrow sendiri
+  const p = document.querySelector("#kh-isi > .kh-subjudul");   // yang lama menjanjikan angka menang per tingkat harga; tampilannya belum ada
+  if (p) p.textContent = "Isi data pekerjaannya, lalu tekan Hitung Harga. Penawaran yang disimpan bisa dilanjutkan di bagian Penjualan di bawah, sampai jadi order.";
+}
+khNamai_();
+if (typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(khNamai_);
+
 /* ============================================================
  * SESI & KELUAR (v222)
  * ============================================================

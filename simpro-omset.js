@@ -19,6 +19,17 @@ const LO_BULAN_NAMA = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
 let LO_ID_TOKEN = null;
 let LO_DATA_MENTAH = null;
 
+/* NAMA HALAMAN (27 Des 2026, keputusan Femri): "Laporan SPT" jadi "Omset & HPP", karena laporan SPT cuma satu dari empat tabnya; tab "Kalkulator Harga" jadi
+   "Simulasi Harga", karena nama lamanya sama dengan halaman /p/kalkulator-harga.html yang isinya lain. Tulisannya milik template Blogger, jadi diganti
+   dari sini tanpa tempel template. Nama di menu: RJD_MENU_SUSUNAN; di kotak Cari: RJD_CARI_TUJUAN (simpro-global.js).
+   SENGAJA tetap "Laporan Omset": kepala cetakan dan nama berkas PDF-nya (loRenderLaporan) -- itu nama dokumen untuk konsultan pajak, bukan nama halaman. */
+function loNamai_() {
+  const isi = [[".lo-eyebrow", "Internal &#183; Keuangan"], [".lo-page-title", "Omset <em>&amp; HPP</em>"], [".lo-login-title", "Omset &amp; HPP"], ["#lo-tab-kalk", "Simulasi Harga"]];
+  isi.forEach(function (x) { const el = document.querySelector(x[0]); if (el) el.innerHTML = x[1]; });
+}
+loNamai_();   // berkas ini biasanya tiba sesudah markupnya ada: langsung, supaya nama lama tidak sempat terbaca
+if (typeof rjdSaatDomSiap_ === "function") rjdSaatDomSiap_(loNamai_);
+
 function loShow(id){
   ["lo-login-box","lo-loading","lo-error","lo-isi"].forEach(function(x){
     document.getElementById(x).classList.add("hidden");
@@ -605,7 +616,7 @@ function loRenderHPPOrder() {
 }
 
 /* ============================================================
- * TAB KALKULATOR HARGA
+ * TAB SIMULASI HARGA (sampai 27 Des 2026 bernama Kalkulator Harga)
  * ============================================================
  * Dipakai SAAT menetapkan harga, bukan sesudahnya. Semua tab lain menilai
  * order yang sudah jalan -- berguna untuk belajar, tapi kerugiannya sudah

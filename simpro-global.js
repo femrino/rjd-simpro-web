@@ -3283,10 +3283,10 @@ var RJD_AREA_HALAMAN = {
  * Yang boleh dilihat siapa diputuskan rjdPasangMenuPeran_, bukan di sini (yang boleh dibuka tetapi tidak ditawarkan: RJD_MENU_TANPA).
  * ============================================================ */
 var RJD_MENU_SUSUNAN = [
-  ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
+  ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/kalkulator-harga.html", "Harga & Penawaran"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/laporan-harian.html", "Laporan Harian"], ["/p/pecah-proses.html", "Pecah Proses"], ["/p/mesin.html", "Mesin"]]],
-  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Laporan SPT"]]],
-  ["Lainnya", [["/p/master.html", "Data Master"], ["/p/kalkulator-harga.html", "Kalkulator Harga"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
+  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Omset & HPP"]]],
+  ["Lainnya", [["/p/master.html", "Data Master"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 /**
  * Boleh dibuka peran ini, tetapi tidak ditawarkan di MENU (26 Des 2026, Femri: Portal Klien disembunyikan untuk admin). Dari menu halaman itu hanya
@@ -3400,13 +3400,16 @@ function rjdMenuLaci_(laci, panel) {
 /** Kelompok yang habis disembunyikan, barisnya dilonggarkan kalau halamannya sedikit, dan nama akunnya diisi. Membaca keadaan akhir, jadi aman diulang. */
 function rjdRapikanMenu_() {
   document.querySelectorAll(".rjd-menu-susun").forEach(function (panel) {
-    var jumlah = 0;
+    var jumlah = 0, baris = 0;
     panel.querySelectorAll(".rjd-menu-kelompok").forEach(function (k) {
       var n = Array.prototype.filter.call(k.querySelectorAll("a"), function (a) { return a.style.display !== "none"; }).length;
-      k.style.display = n ? "" : "none"; jumlah += n;
+      k.style.display = n ? "" : "none"; jumlah += n; baris += k.querySelector(".rjd-menu-dua") ? Math.ceil(n / 2) : n;   // "Lainnya" berdua-dua
     });
     panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);
     panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 15);   // finance 14 halaman sejak bisa melihat produksi (26 Des 2026)
+    // Finance 13 baris sejak Harga & Penawaran pindah ke Order (27 Des 2026): tiga halaman di "Lainnya" tetap dua baris. Paling sedikit 12, supaya menu
+    // yang lebih pendek (staf produksi) tingginya tetap.
+    panel.style.setProperty("--jumlah-baris", String(Math.max(12, baris)));
     rjdMenuAkun_(panel);
   });
 }
@@ -3448,7 +3451,7 @@ function rjdMenuAkun_(panel) {
  * berbeda: daftar menu tidak kenal JM/SOP/CK/KS/KH, daftar penjaga tidak kenal
  * UP. Akibat yang ketahuan 3 Sep 2026: di /p/sop.html rjdApiUrlMenu_ null ->
  * jalur "belum ada token" -> ditandai publik dengan SEMUA area -> menu penuh
- * (Invoice, Buku Kas, Laporan SPT) untuk peran mana pun. Jadwal/Kas/Kalkulator
+ * (Invoice, Buku Kas, Omset & HPP) untuk peran mana pun. Jadwal/Kas/Kalkulator
  * punya lubang yang sama tapi selamat karena terdaftar di RJD_JAGA_HALAMAN --
  * satpamnya yang memasang menu.
  *
@@ -3526,7 +3529,7 @@ function rjdTerapkanPeranKeMenu() {
   // ---------- JS HALAMAN BELUM TIBA (12 Des 2026) ----------
   // Alamat API tinggal di JS halamannya, dan berkas ini bisa jalan lebih dulu: kalau ia sudah tersimpan di browser, DOMContentLoaded datang
   // saat JS halaman baru mulai diunduh (terukur di situs hidup: 3 dari 15 pemuatan). Dulu keadaan itu jatuh ke jalur "belum ada token" di
-  // bawah, jadi staf yang SUDAH masuk ditandai "publik" (Upah, Form Order, Portal Klien) atau tidak ditandai sama sekali (Laporan SPT:
+  // bawah, jadi staf yang SUDAH masuk ditandai "publik" (Upah, Form Order, Portal Klien) atau tidak ditandai sama sekali (Omset & HPP:
   // sebagian tautan menunya tetap tersembunyi sampai dimuat ulang). Sekarang ditunggu simpro:siap -- urutan yang sama dengan kalau berkas
   // ini tiba belakangan. JS halaman yang gagal diunduh tetap memancarkan simpro:siap, jadi ini tidak pernah menunggu selamanya.
   if (!api && token && window.SIMPRO_VERSI && !window.SIMPRO_VERSI.siap) {
@@ -3542,7 +3545,7 @@ function rjdTerapkanPeranKeMenu() {
     // melepas penyembunyian CSS, jadi SELURUH menu staff muncul. Setelah login,
     // fungsi ini tidak pernah dipanggil lagi, sehingga menu penuh itu bertahan
     // sampai halaman diganti. Gejalanya: staff peran Produksi melihat menu
-    // lengkap (Dashboard, Invoice, Laporan SPT) di login pertama, lalu menunya
+    // lengkap (Dashboard, Invoice, Omset & HPP) di login pertama, lalu menunya
     // "benar sendiri" begitu pindah halaman.
     //
     // Sekarang: di halaman staff yang dijaga, JANGAN ditandai sama sekali.
@@ -6896,10 +6899,10 @@ var RJD_CARI_TUJUAN = [
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
-  ["hal-omset", "/p/laporan-omset.html", "Laporan SPT", "omset, pajak, pph, spt tahunan", []],
+  ["hal-omset", "/p/laporan-omset.html", "Omset & HPP", "laporan omset, laporan spt, pajak, pph, spt tahunan", []],
   ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
   ["hal-upah", "/p/upah.html", "Upah & Gaji", "upah borongan, gajian, slip, penggajian, payroll", []],
-  ["hal-kalkulator", "/p/kalkulator-harga.html", "Kalkulator Harga", "harga jual, hpp, penawaran", []],
+  ["hal-kalkulator", "/p/kalkulator-harga.html", "Harga & Penawaran", "kalkulator harga, harga jual, hpp", []],
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
   ["produksi-kerja", "/p/produksi.html", "Produksi \u203A Pekerjaan", "antrean, menunggu dikerjakan, tugas, belum dikerjakan", [["f", "spSwitchTab", "pdkerja"]]],
@@ -7014,23 +7017,23 @@ var RJD_CARI_TUJUAN = [
   ["pengiriman-daftar", "/p/pengiriman.html", "Pengiriman \u203A Status Kirim", "daftar pengiriman, surat jalan, resi, sudah dikirim, sj, cetak surat jalan, batalkan surat jalan, sisa kirim, belum dikirim", [["f", "krSwitchTab", "daftar"]], {"l": 1}],
   ["pengiriman-buat", "/p/pengiriman.html", "Pengiriman \u203A Buat Surat Jalan", "sj baru, kirim barang, kurir, sj", [["f", "krSwitchTab", "buat"]], {"b": "gudang"}],
   ["pengiriman-umum", "/p/pengiriman.html", "Pengiriman \u203A Surat Jalan Umum", "kirim kain, kirim potongan, kirim aksesoris, konveksi lain, sablon, bordir, retur supplier, barang kembali, tanpa invoice, sju", [["f", "krSwitchTab", "umum"]], {"l": 1}],
-  ["omset-spt", "/p/laporan-omset.html", "Laporan SPT \u203A Laporan SPT", "omset pajak, pph final, export csv, cetak laporan, excel, ekspor", [["f", "loGantiTab", "spt"]]],
-  ["omset-hpp", "/p/laporan-omset.html", "Laporan SPT \u203A HPP & Harga", "harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
-  ["omset-kalk", "/p/laporan-omset.html", "Laporan SPT \u203A Kalkulator Harga", "simulasi harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
-  ["omset-oo", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi", "omset per menit, smv, lokasi divisi, subkon", [["f", "loGantiTab", "oo"]]],
-  ["omset-oo-lokasi", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Lokasi & divisi", "omset lokasi & divisi", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "lokasi"]]],
-  ["omset-oo-orang", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per orang", "omset per orang", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "orang"]]],
-  ["omset-oo-style", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Per style", "omset per style", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "style"]]],
-  ["omset-oo-mutu", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Mutu data", "omset mutu data", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "mutu"]]],
-  ["omset-oo-subkon", "/p/laporan-omset.html", "Laporan SPT \u203A Omset per Operasi \u203A Subkon", "omset subkon", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "subkon"]]],
+  ["omset-spt", "/p/laporan-omset.html", "Omset & HPP \u203A Laporan SPT", "omset pajak, pph final, export csv, cetak laporan, excel, ekspor", [["f", "loGantiTab", "spt"]]],
+  ["omset-hpp", "/p/laporan-omset.html", "Omset & HPP \u203A HPP & Harga", "=hpp, harga pokok, harga minimum, margin artikel", [["f", "loGantiTab", "hpp"]]],
+  ["omset-kalk", "/p/laporan-omset.html", "Omset & HPP \u203A Simulasi Harga", "kalkulator harga, biaya tetap, upah borongan bulanan", [["f", "loGantiTab", "kalk"]]],
+  ["omset-oo", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi", "omset per menit, smv, lokasi divisi, subkon", [["f", "loGantiTab", "oo"]]],
+  ["omset-oo-lokasi", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi \u203A Lokasi & divisi", "omset lokasi & divisi", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "lokasi"]]],
+  ["omset-oo-orang", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi \u203A Per orang", "omset per orang", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "orang"]]],
+  ["omset-oo-style", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi \u203A Per style", "omset per style", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "style"]]],
+  ["omset-oo-mutu", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi \u203A Mutu data", "omset mutu data", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "mutu"]]],
+  ["omset-oo-subkon", "/p/laporan-omset.html", "Omset & HPP \u203A Omset per Operasi \u203A Subkon", "omset subkon", [["f", "loGantiTab", "oo"], ["f", "loOoGantiSub", "subkon"]]],
   ["jadwal-harian", "/p/jadwal.html", "Jadwal Produksi \u203A Hari ini", "jadwal per hari, harian, pekerjaan hari ini, jadwal mingguan", [["f", "jmGantiMode", "harian"]]],
   ["jadwal-artikel", "/p/jadwal.html", "Jadwal Produksi \u203A Order", "jadwal per artikel, matriks, jadwal po, garis waktu", [["f", "jmGantiMode", "artikel"]]],
   ["jadwal-tahap", "/p/jadwal.html", "Jadwal Produksi \u203A Bagian", "jadwal per tahap, per line, beban line, tabrakan", [["f", "jmGantiMode", "tahap"]]],
   ["jadwal-bulan", "/p/jadwal.html", "Jadwal Produksi \u203A Kalender", "kalender bulan, libur, lembur, tanggal merah, hari kerja", [["f", "jmGantiMode", "bulan"]]],
-  ["kalkulator-form", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Kalkulator", "hitung harga, harga jual, margin, overhead, upah", [["g", ".kh-grid"]]],
-  ["kalkulator-penjualan-penawaran", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Penawaran", "quote, qt, harga tawar, konversi order, quotation", [["f", "pjTab", "penawaran"], ["g", "#pj-wadah"]]],
-  ["kalkulator-penjualan-harga", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Harga klien", "harga khusus, berlaku sejak", [["f", "pjTab", "harga"], ["g", "#pj-wadah"]]],
-  ["kalkulator-penjualan-kredit", "/p/kalkulator-harga.html", "Kalkulator Harga \u203A Penjualan \u203A Kredit klien", "batas kredit, piutang klien, cek kredit", [["f", "pjTab", "kredit"], ["g", "#pj-wadah"]]],
+  ["kalkulator-form", "/p/kalkulator-harga.html", "Harga & Penawaran \u203A Kalkulator", "hitung harga, harga jual, margin, overhead, upah", [["g", ".kh-grid"]]],
+  ["kalkulator-penjualan-penawaran", "/p/kalkulator-harga.html", "Harga & Penawaran \u203A Penjualan \u203A Penawaran", "=penawaran, quote, qt, harga tawar, konversi order, quotation", [["f", "pjTab", "penawaran"], ["g", "#pj-wadah"]]],
+  ["kalkulator-penjualan-harga", "/p/kalkulator-harga.html", "Harga & Penawaran \u203A Penjualan \u203A Harga klien", "harga khusus, berlaku sejak", [["f", "pjTab", "harga"], ["g", "#pj-wadah"]]],
+  ["kalkulator-penjualan-kredit", "/p/kalkulator-harga.html", "Harga & Penawaran \u203A Penjualan \u203A Kredit klien", "batas kredit, piutang klien, cek kredit", [["f", "pjTab", "kredit"], ["g", "#pj-wadah"]]],
   ["sop-polamarker", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Pola & Marker", "sop pola & marker, aturan pola & marker", [["g", "section#sop-polamarker"]]],
   ["sop-sampel", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Sampel", "sop sampel, aturan sampel", [["g", "section#sop-sampel"]]],
   ["sop-cutting", "/p/sop.html", "SOP Produksi \u203A Per fase \u203A Cutting", "sop cutting, aturan cutting", [["g", "section#sop-cutting"]]],
@@ -7127,7 +7130,7 @@ function rjdCariStaf_() {
 function rjdCariBolehPakai_() { return rjdCariStaf_() && !document.body.hasAttribute("data-cari-keluar"); }
 /** Dijalankan sesudah tiap klik: tombol Keluar baru ditekan? (Keluar = db_session dihapus, satu pola di semua halaman staf.) Penanda peran di
  *  body baru hilang saat halaman dimuat ulang, jadi dicatat sendiri; server menjawab peran lagi (masuk kembali) -> dilepas, rjdCariPasang_.
- *  Kotak masuk halaman BUKAN patokan: Portal Klien, Form Order dan Laporan SPT menampilkannya juga untuk staf yang sesinya masih hidup. */
+ *  Kotak masuk halaman BUKAN patokan: Portal Klien, Form Order dan Omset & HPP menampilkannya juga untuk staf yang sesinya masih hidup. */
 function rjdCariPantauSesi_() {
   var ada; try { ada = localStorage.getItem("db_session") !== null; } catch (e) { return; }
   if (RJD_CARI.sesi && !ada) { document.body.setAttribute("data-cari-keluar", ""); rjdCariTutup_(); }
@@ -7200,7 +7203,8 @@ function rjdCariGantiSemat_(id) {
  * jalur / kata kunci ("jual" di dalam "Penjualan"). Seri diputus kedalaman (halaman dulu, lalu tab).
  * Kekecualian: SINGKATAN satu-dua huruf (po, dp, sj) yang persis sebuah kata kunci didahulukan -- tanpa itu "po" menaruh Portal Klien
  * dan Pola di atas Orderan. SENGAJA tidak untuk kata panjang: dicoba, 67 dari 499 kata berpindah dan kebanyakan memburuk ("margin",
- * "spk", "upah" jatuh ke tujuan yang cuma menyebutnya sebagai kata kunci, bukan yang bernama itu).
+ * "spk", "upah" jatuh ke tujuan yang cuma menyebutnya sebagai kata kunci, bukan yang bernama itu). Satu kata yang lebih panjang bisa
+ * didahulukan sendiri dengan "=" di depan kata kuncinya: "=hpp" membuka tab HPP & Harga, bukan halaman Omset & HPP yang terbuka di tab SPT.
  * Kalau tidak ada yang memuat semua kata ("lihat sisa kasbon karyawan", "input hasil potong"), yang dikembalikan tujuan dengan
  * kata cocok TERBANYAK dan mendekati = true -- orang mengetik kalimat, bukan nama menu. Di jalur itu hanya kata berhuruf >= 3
  * yang mengawali sebuah kata yang dihitung, supaya "di" / "ke" tidak mencocokkan apa saja.
@@ -7209,7 +7213,7 @@ function rjdCariSaring_(ketik, daftar) {
   var frasa = rjdCariNorm_(ketik), kata = frasa.split(" ").filter(function (x) { return x; }), lengkap = [], sebagian = [];
   daftar.forEach(function (t, urut) {
     var ruas = t.label.split(" \u203A "), daun = " " + rjdCariNorm_(ruas[ruas.length - 1]), jalur = " " + rjdCariNorm_(t.label), kunci = " " + rjdCariNorm_(t.kunci);
-    var nilai = 0, kena = 0, awal = 0, persis = frasa.length < 3 && t.kunci.split(",").some(function (k) { return rjdCariNorm_(k) === frasa; });
+    var nilai = 0, kena = 0, awal = 0, persis = t.kunci.split(",").some(function (k) { return rjdCariNorm_(k) === frasa && (frasa.length < 3 || k.trim().charAt(0) === "="); });
     kata.forEach(function (k) {
       var n = daun.indexOf(" " + k) !== -1 ? 0 : daun.indexOf(k) !== -1 ? 1 : jalur.indexOf(" " + k) !== -1 ? 2 : kunci.indexOf(" " + k) !== -1 ? 3 :
         jalur.indexOf(k) !== -1 ? 4 : kunci.indexOf(k) !== -1 ? 5 : -1;
