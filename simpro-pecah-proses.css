@@ -13,6 +13,12 @@
 .lh-app .pp-ut { flex: none; border-color: var(--navy); background: var(--navy); color: #fff; white-space: nowrap; }
 .lh-app .pp-ut:disabled, .lh-app .pp-kaki .lh-btn:disabled { opacity: .55; cursor: default; }
 .lh-app .lh-r small.pp-kun { color: var(--kuning); font-weight: 600; }
+.lh-app .pp-tangan { margin-top: 8px; color: var(--teks, #1b2438); font-weight: 400; }
+.lh-app .pp-tangan p { margin: 0 0 4px; }
+.lh-app .pp-tangan ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; scrollbar-width: none; }
+.lh-app .pp-tangan ul::-webkit-scrollbar { display: none; }
+.lh-app .pp-tangan li { padding: 7px 0; border-top: 1px solid var(--garis); overflow-wrap: anywhere; }
+.lh-app .pp-tangan small { display: block; opacity: .75; }
 .lh-app .pp-pesan { padding: 10px 14px; border: 1px solid var(--garis); border-radius: 12px; background: #fff; font-size: 13.5px; }
 .lh-app .pp-kcl { padding: 0 14px 11px; font-size: 13px; line-height: 19px; color: var(--lunak); }
 .lh-app .pp-kcl0 { font-size: 12.5px; line-height: 18px; color: var(--lunak); }

@@ -99,8 +99,8 @@ const ukur = ct => ct !== "" && ct > 1, menit = r => (r.reduce((a, x) => a + (uk
 const kunci = (b, a, s) => [b, a, s].map(N).join("|"), kunciBaru = () => "pp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), besar = d => String(d).charAt(0).toUpperCase() + String(d).slice(1);
 
 /* ---------- keadaan ----------
-   D = isi server: D.b[kunci] = { k, br, ar, st, r: barisnya, t: tanggal terakhir, po: order berjalan yang memakainya }.  S.buka = barang yang dibuka; S.f = isian yang sedang diubah; S.md = kartu; S.pop = pilihan melayang; S.as = kiriman ke AppSheet: "", kirim, sampai, gagal, mati */
-const AWAL = () => ({ siap: false, muat: 0, galat: "", basi: "", tab: "barang", q: "", buka: "", rinci: {}, n: 40, nt: 60, fb: "", fd: "", fw: "", f: null, md: null, pop: null, kabar: "", kabarG: false, as: "", asG: "", waktu: 0, sesi: 0 });
+   D = isi server: D.b[kunci] = { k, br, ar, st, r: barisnya, t: tanggal terakhir, po: order berjalan yang memakainya }.  S.buka = barang yang dibuka; S.f = isian yang sedang diubah; S.md = kartu; S.pop = pilihan melayang; S.as = kiriman ke AppSheet: "", kirim, sampai, gagal, mati; S.asT = proses lama yang ditolak AppSheet, dibetulkan orang di sana */
+const AWAL = () => ({ siap: false, muat: 0, galat: "", basi: "", tab: "barang", q: "", buka: "", rinci: {}, n: 40, nt: 60, fb: "", fd: "", fw: "", f: null, md: null, pop: null, kabar: "", kabarG: false, as: "", asG: "", asT: [], asN: 0, waktu: 0, sesi: 0 });
 let S = AWAL(), D = { b: {}, a: [], perlu: [], divisi: [] }, NAMA = null, jejak = false, terkunci = false, uid = 0;
 
 /* ---------- server ---------- */
@@ -118,7 +118,7 @@ const urutD2 = d => { const i = ["sewing", "finishing", "cutting", "interlining"
 const kelD = r => { const m = new Map(); r.forEach(x => { const k = N(x.d); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m.values()]; };
 function ppMuatAwal_() {
   const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = ""; ppGambar_();
-  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); if (S.as !== "kirim") { const a = d.appsheet || {}; S.as = a.antre ? "gagal" : ""; S.asG = a.g || ""; } S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
+  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); if (S.as !== "kirim") { const a = d.appsheet || {}; S.as = a.antre ? "gagal" : ""; S.asG = a.g || ""; S.asT = a.tangan || []; S.asN = a.tanganN || 0; } S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
 }
 
 /* ---------- potongan kecil ---------- */
@@ -235,10 +235,13 @@ function ppTerapkan_() {
 /** Ke AppSheet database. Gagal tidak membatalkan simpanannya: server mengulang tiap jam, dan tandanya tampil terus di halaman sampai terkirim. */
 let asKe = 0;
 function ppKirimAs_() {
-  const ke = ++asKe, s = S; s.as = "kirim"; s.asG = ""; ppGambar_();
-  ppKirim_("kirimPecahAppSheet", {}).then(d => [!d.pasang ? "mati" : d.sampai ? "sampai" : "gagal", d.sebab], g => ["gagal", g.message]).then(([a, g]) => { if (ke !== asKe || S !== s) return; s.as = a; s.asG = g || ""; if (s.siap) ppGambar_(); });
+  const ke = ++asKe, s = S; s.as = "kirim"; s.asG = ""; s.asT = []; s.asN = 0; ppGambar_();
+  ppKirim_("kirimPecahAppSheet", {}).then(d => [!d.pasang ? "mati" : d.sampai ? "sampai" : "gagal", d.sebab, d], g => ["gagal", g.message, {}]).then(([a, g, d]) => { if (ke !== asKe || S !== s) return; s.as = a; s.asG = g || ""; s.asT = d.tangan || []; s.asN = d.tanganN || 0; if (s.siap) ppGambar_(); });
 }
-const isiAs = () => ({ kirim: "Sedang dikirim ke AppSheet.", sampai: "Sudah sampai di AppSheet. Di HP operator muncul sesudah aplikasinya sync.", mati: "Belum dikirim ke AppSheet: sambungannya belum dipasang.", gagal: `Ada perubahan yang belum sampai ke AppSheet.${S.asG ? " " + e(S.asG) : ""} Dikirim ulang sendiri tiap jam. <button type="button" class="lh-tt" data-pp="kirimas">Kirim sekarang</button>` })[S.as] || "";
+/** Proses lama tidak bisa diubah AppSheet dari luar (pecah-appsheet.js, ppaKirim_), jadi disebut satu per satu lengkap dengan ID-nya untuk dibetulkan di databasenya. */
+const nilaiAs = (k, v) => k === "Cycle Time" ? angka(+v) + " detik" : v, tanganAs = () => !S.asT.length ? "" : `<div class="pp-tangan"><p>Betulkan langsung di AppSheet: Data, DB Pecah Proses, View data source. Cocokkan ID-nya dulu.</p><ul>${S.asT.map(([j, st, dv, p, id, u]) =>
+  `<li><b>${e(p)}</b><small>${e(st)}, ${e(besar(dv))}, ID ${e(id)}</small>${j === "hapus" ? "Hapus barisnya" : u.map(([k, a, b]) => `${e(k)} ${e(nilaiAs(k, a))} jadi <b>${e(nilaiAs(k, b))}</b>`).join(", ")}</li>`).join("")}</ul>${S.asN > S.asT.length ? `<p>Masih ada ${S.asN - S.asT.length} lagi. Muncul sesudah yang ini dibetulkan.</p>` : ""}</div>`;
+const isiAs = () => ({ kirim: "Sedang dikirim ke AppSheet.", sampai: "Sudah sampai di AppSheet. Di HP operator muncul sesudah aplikasinya sync.", mati: "Belum dikirim ke AppSheet: sambungannya belum dipasang.", gagal: `Ada perubahan yang belum sampai ke AppSheet.${S.asG ? " " + e(S.asG) : ""} ${S.asT.length ? "Sesudah dibetulkan, tekan Kirim sekarang." : "Dikirim ulang sendiri tiap jam."} <button type="button" class="lh-tt" data-pp="kirimas">Kirim sekarang</button>${tanganAs()}` })[S.as] || "";
 
 /* ---------- kartu ---------- */
 const kepalaMd = (j, k) => `<header><div><h2>${e(j)}</h2>${k ? `<p>${e(k)}</p>` : ""}</div><button type="button" class="lh-ttp" data-pp="tutup" aria-label="Tutup">${ik("tutup", 18)}</button></header>`, bungkus = (j, k, isi) => `<div class="lh-ov" data-pp="luar"><section class="lh-md" role="dialog" aria-modal="true" aria-label="${e(j)}">${kepalaMd(j, k)}${isi}</section></div>`;
@@ -270,7 +273,7 @@ const salinan = (b, ikut) => b.r.map(x => ({ d: x.d, p: x.p, ct: ikut ? tulisCt(
 const pasang = (el, h) => { if (el && el.__pp !== h) { el.innerHTML = h; el.__pp = h; } };
 function ppGambar_() {
   const app = ppEl_("pp-app"); if (!app) return;
-  if (!ppEl_("pp-isi")) app.innerHTML = '<div class="pp-jd" id="pp-jd"><div class="lh-jdl"><h1>Pecah Proses</h1><p id="pp-kabar"></p></div><div id="pp-buat"></div></div><div id="pp-tabs"></div><p id="pp-pesan" role="status" hidden></p><p id="pp-as" role="status" hidden></p><div class="lh-alat" id="pp-alat"><label class="lh-cari">' + ik("cari") + '<input id="pp-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari brand, artikel, atau style"></label><div id="pp-pil"></div></div><div id="pp-isi"></div>';
+  if (!ppEl_("pp-isi")) app.innerHTML = '<div class="pp-jd" id="pp-jd"><div class="lh-jdl"><h1>Pecah Proses</h1><p id="pp-kabar"></p></div><div id="pp-buat"></div></div><div id="pp-tabs"></div><p id="pp-pesan" role="status" hidden></p><div id="pp-as" role="status" hidden></div><div class="lh-alat" id="pp-alat"><label class="lh-cari">' + ik("cari") + '<input id="pp-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari brand, artikel, atau style"></label><div id="pp-pil"></div></div><div id="pp-isi"></div>';
   const F = !!S.f, T = S.tab === "tabel", rin = !T && !lebar() && !!D.b[S.buka];
   ppEl_("pp-jd").hidden = F; ppEl_("pp-tabs").hidden = F || rin || !S.siap; ppEl_("pp-alat").hidden = F || rin || !S.siap;
   pasang(ppEl_("pp-kabar"), `Daftar proses dan waktunya untuk tiap barang <button type="button" class="lh-tt" data-pp="perbarui" ${S.muat ? "disabled" : ""}>${S.muat ? "Memuat..." : "Perbarui"}</button>${S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : ""}`);
