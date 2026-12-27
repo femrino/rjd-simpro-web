@@ -234,9 +234,10 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
    @media (max-width: 600px), dan <= 600 px memang bersih. Di atasnya tabel ini TIDAK punya
    penggulir (overflow:hidden itu untuk sudut bulat), jadi jawabannya bukan nowrap: word-break
    normal cukup, karena kolom-kolomnya muat utuh sejak 609 px.
-   AMBANG GULIR TABEL 640 px, BUKAN 600 (27 Des 2026): diukur dengan huruf asli, total miliaran di
-   601-639 px membuat tabel PPh menjorok sampai 34 px dan halamannya ikut bergeser. Header & kartu
-   login tetap berambang 600, jadi pitanya dua. Penjaga: uji/jalan120. */
+   SISA YANG DITERIMA, TERUKUR: di 601-608 px tabel pertama (lebar minimum 561 px dengan total
+   miliaran) menjorok <= 8 px ke padding #lo-app -- tanpa luber halaman, tanpa terpotong. Itu
+   menggantikan angka yang terbelah di lebar yang sama; menyeragamkan pitanya berarti memindah
+   ambang 600 yang juga mengatur header & kartu login. Penjaga: uji/jalan120. */
 .lo-tabel th, .lo-tabel td { word-break: normal; }
 .lo-tabel tbody tr { transition: background .15s; animation: loItemIn 0.35s ease-out backwards; }
 .lo-tabel tbody tr:hover { background: var(--cream); }
@@ -293,11 +294,9 @@ h1,h2,h3,h4,h5,h6 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif
   .lo-page-title { font-size: 21px; }
   .lo-page-head { align-items: flex-start; }
   .lo-login-card { padding: 36px 22px; margin: 24px auto; }
-  .lo-nav-cta { padding: 7px 13px; font-size: 12px; }
-}
-@media (max-width: 640px) {
   .lo-tabel { font-size: 12px; display: block; overflow-x: auto; }
   .lo-tabel th, .lo-tabel td { padding: 9px 10px; white-space: nowrap; }
+  .lo-nav-cta { padding: 7px 13px; font-size: 12px; }
 }
 
 /* ============ CETAK ============ */
