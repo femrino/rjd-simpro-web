@@ -5360,7 +5360,8 @@ function dbRenderEditPO(d){
         '<label>Style<input class="dbep-style" type="text" value="' + rjdEscapeHtml_(it.style || "") + '"/></label>' +
       '</div>' +
       '<div class="of-komposisi-hint">Mengubah Brand/Artikel/Style memperbarui semua baris item ini, ' +
-        'termasuk Detail PO. Nomor tagihan &amp; surat jalan tidak terpengaruh.</div>' +
+        'termasuk Detail PO. Data artikel dan pecah prosesnya disalin ke nama baru; laporan harian yang sudah masuk tetap memakai nama lama. ' +
+        'Nomor tagihan &amp; surat jalan tidak terpengaruh.</div>' +
       '<label style="display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin:14px 0 6px">Ukuran</label>' +
       sizeAktifHtml +
       '<div class="of-komposisi-hint dbep-size-hint">Memeriksa keterikatan ukuran...</div>' +
@@ -5692,6 +5693,10 @@ function dbHitungTotalBarisPO(inp){
  *   artikelDilewati    isian panel TIDAK tersimpan (beserta sebab)            -> awas
  *   artikelTanpaMaster nama diganti, tapi tidak ada data artikel di nama lama -> awas (cutting tanpa kain)
  * gs lama tidak mengirim medannya: teks "" dan awas "", jadi status & jeda tutup identik dengan sebelumnya.
+ * 27 Des 2026 (butuh gs >= @568), pecah proses barang yang namanya diganti:
+ *   pecahDisalin       [{nama, jumlah}] disalin ke nama baru, yang lama tetap ada
+ *   pecahSudahAda      nama baru sudah punya pecah proses sendiri, tidak ditimpa
+ *   pecahGagal         sebabnya; ordernya sendiri sudah tersimpan             -> awas
  */
 function dbEditPOCatatanArtikel_(d){
   const daftar = function(x){
@@ -5707,7 +5712,28 @@ function dbEditPOCatatanArtikel_(d){
   if (tanpa.length) awas.push("Item berikut belum punya data artikel (komposisi kain), jadi kainnya belum muncul di halaman cutting:\n- " +
     tanpa.join("\n- ") + "\nBuka Edit PO lagi dan isi Komposisi Kain di panel 'Berlaku untuk ARTIKEL'.");
   if (awas.length) teks += " PERHATIAN: ada data artikel yang belum tersimpan.";
+  const pecah = Array.isArray(d && d.pecahDisalin) ? d.pecahDisalin : [], pecahAda = daftar(d && d.pecahSudahAda), pecahGagal = daftar([d && d.pecahGagal])[0];
+  if (pecah.length) teks += " Pecah proses ikut disalin ke nama baru: " + pecah.map(function(x){ return x.nama + " (" + x.jumlah + " proses)"; }).join(", ") + ".";
+  if (pecahAda.length) teks += " Sudah punya pecah proses sendiri, jadi tidak disalin dari nama lama: " + pecahAda.join(", ") + ".";
+  if (pecahGagal) {
+    teks += " PERHATIAN: pecah prosesnya belum ikut ke nama baru.";
+    awas.push("Ordernya sudah tersimpan, tetapi pecah prosesnya belum ikut ke nama baru: " + pecahGagal +
+      "\nBuka halaman Pecah Proses, tekan Buat di nama barunya, lalu Salin dari barang lain.");
+  }
   return { teks: teks, awas: awas.join("\n\n") };
+}
+
+/**
+ * 27 Des 2026: sesudah nama barang diganti, daftar proses di form laporan SIMPRO disusun ulang dan salinan pecah prosesnya dikirim ke AppSheet database.
+ * Tidak ditunggu dan gagalnya diam: ordernya sudah tersimpan, dan server mengulang keduanya sendiri (AppSheet tiap jam, daftar proses tiap pukul 06.00).
+ */
+function dbEditPOPecahMenyusul_(d){
+  const kirim = function(aksi){
+    fetch(rjdEditPOCfg_().apiUrl, { method: "POST", body: JSON.stringify({ idToken: rjdEditPOCfg_().idToken(), action: aksi, payload: {} }) })
+      .catch(function(e){ console.warn(aksi + " menyusul:", e); });
+  };
+  if (d && d.pecahDisalin && d.identitasBerubah) kirim("terapkanPecahProses");
+  if (d && d.pecahDisalin && d.pecahDisalin.length) kirim("kirimPecahAppSheet");
 }
 
 async function dbSimpanEditPO(){
@@ -5806,7 +5832,8 @@ async function dbSimpanEditPO(){
         "\n  menjadi: " + x.artikel + " / " + (x.style || "-");
     }).join("\n\n");
     if (!confirm("Identitas item akan diubah:\n\n" + rincian +
-        "\n\nSemua baris item ini ikut berubah, termasuk Detail PO. Lanjutkan?")) {
+        "\n\nSemua baris item ini ikut berubah, termasuk Detail PO. Pecah prosesnya disalin ke nama baru. " +
+        "Laporan harian yang sudah masuk tetap memakai nama lama. Lanjutkan?")) {
       return;
     }
   }
@@ -5980,6 +6007,7 @@ async function dbSimpanEditPO(){
         : "Tersimpan." + (lebih.length ? " Tercatat dikirim/ditagih melebihi pesanan: " + lebih.join(", ") + "." : "")) + artikelKabar.teks;
       // Daftar halaman dimuat ulang (lewat sambungan halaman) supaya angka & deadline di tabel ikut segar.
       rjdEditPOSesudahSimpan_();
+      dbEditPOPecahMenyusul_(d);
       // 20 Nov 2026: data artikel yang TIDAK tersimpan / item tanpa data artikel = peringatan yang harus terbaca, bukan kalimat yang
       // ikut hilang bersama modal 2,6 detik kemudian -> alert. Kabar biasa (disalin, didaftarkan) cukup di status, dengan jeda baca.
       if (artikelKabar.awas) alert(artikelKabar.awas);
