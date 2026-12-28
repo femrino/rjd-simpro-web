@@ -115,6 +115,65 @@
 .mk-wrn { display: block; } .mk-wrn i { font-style: normal; white-space: nowrap; }
 #pd-ml .mk-kt .fp-tt { margin: 0; min-height: 22px; }
 
+/* ---------- papan per warna dan saran rasio (28 Des 2026) ---------- */
+
+/* satu kisi untuk semua baris: lebar kolom nama warna mengikuti kata terpanjangnya, jadi tidak ada kata yang terpotong */
+.mk-pw { display: grid; grid-template-columns: fit-content(104px) repeat(var(--k), minmax(0, 1fr)); border: 1px solid var(--pd-garis); border-radius: 12px; background: #fff; overflow: hidden; font-variant-numeric: tabular-nums; }
+#pd-ml.mk-md .mk-pw.mk-pwt { position: sticky; top: -14px; z-index: 3; box-shadow: 0 6px 14px rgba(15, 22, 35, .07); }
+.mk-pw > div { display: contents; }
+.mk-pw > div > * { display: grid; align-content: center; padding: 2px 0; border-top: 1px solid var(--pd-tipis); text-align: center; font-size: 13px; line-height: 19px; white-space: nowrap; }
+.mk-pw > div > b { padding: 3px 6px 3px 12px; text-align: left; font-weight: 600; line-height: 17px; white-space: normal; }
+.mk-pw > div > :last-child { padding-right: 6px; }
+.mk-pw > div:first-child > * { border-top: 0; padding-block: 6px; background: var(--pd-biru); color: #4B5463; line-height: 17px; }
+.mk-pw > div:first-child > b { font-weight: 400; }
+.mk-pw > div:first-child > span > b { display: block; font: 800 16px/20px Archivo, sans-serif; color: var(--pd-navy); }
+.mk-pw em { font-style: normal; }
+.mk-pw em:not([class]) { font-weight: 700; color: var(--pd-navy); }
+.mk-pw > p { grid-column: 1 / -1; margin: 0; padding: 5px 12px 6px; border-top: 1px solid var(--pd-tipis); font-size: 12.5px; line-height: 17px; color: var(--pd-lunak); }
+.mk-pw.mk-pws > div > span { font-size: 11.5px; letter-spacing: -.2px; }
+.mk-pw.mk-pws > div:first-child > span > b { font: 700 12px/18px Inter, sans-serif; letter-spacing: -.2px; }
+
+.mk-srp { display: grid; gap: 7px; padding: 11px 12px 12px; }
+.mk-srp > span { font-size: 13px; line-height: 18px; font-weight: 500; color: #4B5463; }
+.mk-srp > span i { font-style: normal; font-weight: 400; color: var(--pd-lunak); }
+.mk-srh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--pd-tipis); }
+.mk-srh > div > b { font-size: 14.5px; font-weight: 600; }
+.mk-srh > div > i { margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #E3EFE7; font-style: normal; font-size: 12px; font-weight: 600; color: #2C6E49; white-space: nowrap; }
+#pd-ml .mk-srh small { display: block; font-size: 13px; line-height: 18px; }
+.mk-srh > ul { grid-column: 1 / -1; margin: 4px 0 0; padding: 0; list-style: none; }
+.mk-srh li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.mk-srh li > span:last-child { flex: none; color: var(--pd-lunak); }
+.mk-srk { margin: 0; padding: 9px 12px; border-top: 1px solid var(--pd-tipis); font-size: 13px; line-height: 19px; color: var(--pd-lunak); }
+.mk-sra { background: #FDF6E7; color: var(--pd-kuning); }
+.mk-srt { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
+#pd-ml .mk-srt .fp-tt { margin: 0; }
+.mk-sr .fp-brs > .pd-btn { flex: none; }
+.mk-lw { display: block; grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--pd-tipis); font-size: 13px; line-height: 20px; color: var(--pd-lunak); }
+.mk-lw b { font-weight: 600; color: var(--pd-navy); white-space: nowrap; }
+.mk-lw:empty { display: none; }
+@media (max-width: 999px) {
+  .mk-pw.mk-pwl { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); padding-inline: 4px; }   /* lebih dari enam size: nama warnanya di barisnya sendiri */
+  .mk-pw.mk-pwl > div:not(:first-child) > b { grid-column: 1 / -1; padding: 5px 8px 0; }
+  .mk-pw.mk-pwl > div:not(:first-child) > span { border-top: 0; }
+  .mk-pw.mk-pwl > div:first-child > b { display: none; }
+  .mk-pw.mk-pwl > div > :last-child { padding-right: 0; }
+}
+@media (max-width: 359px) {   /* HP terkecil: lima dan enam size juga begitu, dan papannya tidak menempel karena sudah terlalu tinggi */
+  #pd-ml.mk-md .mk-pw.mk-pwm, #pd-ml.mk-md .mk-pw.mk-pwl { position: static; }
+  .mk-pw.mk-pwm { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); padding-inline: 4px; }
+  .mk-pw.mk-pwm > div:not(:first-child) > b { grid-column: 1 / -1; padding: 5px 8px 0; }
+  .mk-pw.mk-pwm > div:not(:first-child) > span { border-top: 0; }
+  .mk-pw.mk-pwm > div:first-child > b { display: none; }
+  .mk-pw.mk-pwm > div > :last-child { padding-right: 0; }
+  .mk-pw.mk-pwl > div > span { font-size: 11.5px; letter-spacing: -.2px; }
+  .mk-pw.mk-pwl > div:first-child > span > b { font: 700 12px/18px Inter, sans-serif; letter-spacing: -.2px; }
+}
+@media (min-width: 1000px) {
+  .mk-pw { grid-template-columns: fit-content(190px) repeat(var(--k), minmax(0, 1fr)); }
+  .mk-srh > ul { max-width: 460px; }
+  .mk-srp > .pd-seg { max-width: 420px; }
+}
+
 @media (max-width: 359px) {
   .mk-is { padding-inline: 8px; }
   .mk-is > .fp-uk { gap: 4px; }
@@ -135,6 +194,7 @@
   .mk-md .mk-b .mk-pl > span { display: block; }
   .mk-md .mk-is { grid-template-columns: minmax(0, 1fr) 84px 112px; align-items: start; gap: 12px; padding: 8px 12px 11px; }
   .mk-md .mk-is > .fp-uk { grid-column: auto; }
+  .mk-md .mk-lw { padding-top: 6px; }
   .mk-md .mk-ag { text-align: center; }
   .mk-md .mk-ag > div { min-height: 18px; padding-top: 2px; font-size: 12.5px; }
   .mk-md .mk-ag > div > span + span:not(:empty) { margin-left: auto; }

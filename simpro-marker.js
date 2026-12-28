@@ -18,6 +18,7 @@
  *    tersimpan keluar dari kartu, sisanya tinggal dan bisa disimpan lagi tanpa tercatat dua kali.
  *  - Membetulkan: hanya nama, lapis, catatan, atau lampiran -> lengkapiMarker (ID tetap, gelaran tidak tersentuh). Selain itu -> revisi, yang
  *    lama ditandai sudah diganti. Nama saja: tombol Ganti di rincian marker (mkNamaGanti_, 17 Des 2026).
+ *  - Warnanya lebih dari satu = kurang dan lebih dilihat PER WARNA, dan rasionya bisa disarankan dari order (bagian 3c, 28 Des 2026).
  *  - Allowance kosong dikirim 0. Server mengisi 0,02 kalau kosong, dan 62 dari 63 marker sejak November memakai 0.
  *  - Lebar di bawah 10 dibaca meter (1,44 = 144 cm), dan itu disebut di samping kotaknya.
  *
@@ -168,10 +169,11 @@ function mkDapat_(m, g, s, size, kec) {
 function mkPesan_(g, size) { return Number((g.it.qtySize || {})[size]) || 0; }
 /** Lapis terbanyak yang belum melebihi order di satu size pun. */
 function mkPas_(m, g, s, b) {
+  if (mkPerWarna_(g)) return mkPasWarna_(m, g, s, b);
   const a = mkSize_(m, g).filter(function (z) { return mkQ_(m, b, z); }).map(function (z) { return Math.floor((mkPesan_(g, z) - mkDapat_(m, g, s, z, b)) / mkQ_(m, b, z)); });
   const n = a.length ? Math.min.apply(null, a) : 0; return n > 0 ? Math.min(n, MK_LAPIS) : 0;
 }
-function mkKain_(m) { return fpJumlah_(mkAntre_(m), function (x) { return ((mkDes_(x.b.p) || 0) + (mkDes_(x.s.alw) || 0)) * mkL_(m, x.b); }); }
+function mkKain_(m) { return fpJumlah_(mkAntre_(m), function (x) { const p = mkDes_(x.b.p); return p > 0 ? (p + (mkDes_(x.s.alw) || 0)) * mkL_(m, x.b) : 0; }); }   // tanpa panjang belum ada kain yang bisa disebut, juga bukan allowance-nya saja
 /** id kotak -> nama markernya. Yang diketik dipakai apa adanya; sisanya "<Style> Rasio N", melanjutkan nomor terbesar di order ini. */
 function mkNama_(m) {
   const pakai = {}, hasil = {}, ada = ((m.d && m.d.marker) || []).filter(function (x) { return !(m.ubah && x.idMarker === m.ubah.idMarker); }).map(function (x) { return mkNorm_(x.kodeMarker); }).concat((m.jadi || []).map(function (x) { return mkNorm_(x.nama); }));
@@ -196,19 +198,21 @@ function mkAngka_(m, kode, nama) {
     case "nm": return pdE_(nama[a[1]]);
     case "P": { const p = mkDes_(b.p); return n ? pdN_(n) + ' pcs per lapis' + (p > 0 ? '<i>, </i><span>' + mkM_(p / n) + ' m per pcs</span>' : "") : "isi jumlah pola per size"; }
     case "H": { const t = n * mkL_(m, b); return t ? "= " + pdN_(t) + " pcs" : ""; }
-    case "I": { const p = mkPas_(m, g, s, b); return p && p !== mkL_(m, b) ? fpTaut_("isi " + pdN_(p), "mkPas", b.id, "lapis " + nama[b.id]) : ""; }
+    case "C": case "R": case "W": return mkPerWarna_(g) ? mkAngkaWarna_(m, g, s, a, b) : "";
+    case "U": return (s.b.some(function (x) { return !(mkDes_(x.p) > 0); }) ? "Tinggal isi panjangnya." : "Panjangnya sudah terisi.") + (mkUtuh_(m, g, s) ? "" : " Rasio atau lapisnya sudah diubah" + (mkPerWarna_(g) ? ", jadi lapis per warna dibagi otomatis." : "."));
+    case "I": { if (b.w && mkUtuh_(m, g, s)) return ""; const p = mkPas_(m, g, s, b); return p && p !== mkL_(m, b) ? fpTaut_("isi " + pdN_(p), "mkPas", b.id, "lapis " + nama[b.id]) : ""; }
     case "K": { const z = mkSize_(m, g)[a[1]], k = mkPesan_(g, z) - mkDapat_(m, g, s, z); return k > 0 ? '<em class="pd-kun">kurang ' + pdN_(k) + '</em>' : k < 0 ? '<em>lebih ' + pdN_(-k) + '</em>' : '<em class="mk-pas">pas</em>'; }
     case "L": { const l = mkDes_(s.lebar); return l > 0 && l < 10 ? "dibaca " + mkRp_(mkCm_(s.lebar)) + " cm" : ""; }
     case "G": { const x = m.g[a[1]], y = m.s[x.k], t = y ? y.b.filter(function (c) { return mkTerisi_(m, x, c); }).length : 0; return t ? " <i>" + t + "</i>" : ""; }
     case "N": { const t = mkAntre_(m).length; return m.ubah ? "Perbaikan" : t ? t + " marker" : "Belum diisi"; }
-    case "T": { const t = mkKain_(m); return t ? "kain " + mkRp_(t, 1) + " m" : "lapis belum diisi"; }
+    case "T": { const t = mkKain_(m); return t ? "kain " + mkRp_(t, 1) + " m" : mkAntre_(m).some(function (x) { return mkL_(m, x.b); }) ? "panjang belum diisi" : "lapis belum diisi"; }
     case "S": { const t = mkAntre_(m).length; return m.sibuk ? pdE_(m.sibuk) : m.ubah ? "Simpan perbaikan" : t > 1 ? "Simpan " + t + " marker" : "Simpan"; }
   }
   return "";
 }
 function mkHitung_(m) {
   if (!m.d || !m.g.length || !document.querySelector("#pd-ml [data-mk-h]")) return;
-  const nama = mkNama_(m);
+  const nama = mkNama_(m); m.hw = null;
   document.querySelectorAll("#pd-ml [data-mk-h]").forEach(function (x) { const t = mkAngka_(m, x.getAttribute("data-mk-h"), nama); if (x.__mk !== t) { x.innerHTML = t; x.__mk = t; } });
   const bd = document.querySelector("#pd-ml .pd-ml-bd"); if (bd) bd.inert = !!m.sibuk;   // selagi mengirim isinya tidak bisa diubah: yang dikirim sudah disusun
   mkDrafSimpan_(m);
@@ -230,7 +234,7 @@ function mkBlokHtml_(m, g, s, b) {
   return '<div class="fp-wr mk-b" id="mk-b-' + id + '"><div class="fp-wrh"><div><b>' + judul + '</b>' + mkH_("P." + id, "mk-pl") + '</div><button aria-expanded="' + b.buka + '" aria-label="Nama, gambar, dan catatan ' + pdE_(nama) + '" class="mk-ttk" data-pd="mkLain" data-v="' + id + '" id="mk-t-' + id + '" type="button">' + pdIkon_("lain", 18, 3) + '</button></div>' +
     '<div class="mk-is">' + fpKisi_(id, a.map(function (z) { return { s: z }; }), m.isi, nama) +
     '<label class="mk-ag"><span>Panjang (m)</span><input aria-label="Panjang ' + pdE_(nama) + ' dalam meter" autocomplete="off" data-mk="' + id + '|p" enterkeyhint="next" id="mk-x-' + id + '|p" inputmode="decimal" maxlength="7" placeholder="0" type="text" value="' + pdE_(b.p) + '"></label>' +
-    '<div class="mk-ag"><label><span>Lapis</span><input aria-label="Rencana lapis ' + pdE_(nama) + '" autocomplete="off" data-pd-qty="' + id + '|#" enterkeyhint="next" id="mk-l-' + id + '" inputmode="numeric" maxlength="4" placeholder="0" type="text" value="' + pdE_(m.isi[id + "|#"]) + '"></label><div>' + mkH_("H." + id) + mkH_("I." + id) + '</div></div></div>' +
+    '<div class="mk-ag"><label><span>Lapis</span><input aria-label="Rencana lapis ' + pdE_(nama) + '" autocomplete="off" data-pd-qty="' + id + '|#" enterkeyhint="next" id="mk-l-' + id + '" inputmode="numeric" maxlength="4" placeholder="0" type="text" value="' + pdE_(m.isi[id + "|#"]) + '"></label><div>' + mkH_("H." + id) + mkH_("I." + id) + '</div></div>' + mkH_("W." + id, "mk-lw") + '</div>' +
     (b.buka ? '<div class="mk-lb"><div class="mk-dua">' + mkFl_("Nama marker", id + "|n", b.n, { ph: m.ubah ? "" : nama, maks: 80 }) + mkFl_("Catatan", id + "|c", b.c, { ph: "boleh kosong", maks: 300 }) + '</div><div class="mk-bk">' + mkPilihBerkas_("Gambar layout", id + "|gb", true, "Gambar layout " + nama) + mkPilihBerkas_("File .plt", id + "|plt", false, "File plt " + nama) +
       (!m.ubah && s.b.length > 1 ? '<span>' + fpTaut_("Hapus", "mkBuang", id, nama) + '</span>' : "") + '</div>' + mkNamaBerkas_(b.gb, id + "|gb") + mkNamaBerkas_(b.plt, id + "|plt") + '</div>' : b.gb.length + b.plt.length ? '<p class="mk-ad">' + (b.gb.length + b.plt.length) + ' berkas ikut disimpan</p>' : "") + '</div>';
 }
@@ -240,7 +244,7 @@ function mkKainHtml_(m, g, s) {
 }
 /** Jumlah order per size, dan selisihnya dengan semua marker sejenis. */
 function mkPapan_(m, g) {
-  const a = mkSize_(m, g), n = a.length; if (!fpJumlah_(a, function (z) { return mkPesan_(g, z); })) return "";
+  const a = mkSize_(m, g), n = a.length; if (!fpJumlah_(a, function (z) { return mkPesan_(g, z); })) return ""; if (mkPerWarna_(g)) return mkPapanWarna_(m, g);
   return '<div class="mk-pp' + (n > 6 ? " mk-pp2" : "") + '" style="--k:' + (n <= 6 ? n : 5) + ';--kl:' + (n <= 10 ? n : Math.ceil(n / 2)) + '">' + a.map(function (z, i) { return '<div><span>' + pdE_(z) + '</span><b>' + pdN_(mkPesan_(g, z)) + '</b>' + mkH_("K." + i) + '</div>'; }).join("") + '</div>';
 }
 /** Yang sudah tersimpan untuk barang dan kain ini. */
@@ -261,7 +265,7 @@ function mkKartu_(m) {
   return isi(atas + (m.pulih ? '<div class="pd-galat pd-pulih"><span><b>Melanjutkan isian yang tadi.</b> Ini belum tersimpan.' + (m.berkas ? " Gambar dan file-nya perlu dipilih lagi." : "") + '</span>' + pdTombol_("Kosongkan", "mkKosong", "", "pd-kc") + '</div>' : "") +
     (m.g.length > 1 && !m.ubah ? '<div aria-label="Barang dan kain" class="pd-seg pd-segl mk-tab" role="group">' + m.g.map(function (x, i) {
       return '<button aria-pressed="' + (x === g) + '" data-pd="mkPilih" data-v="' + i + '" id="mk-g-' + i + '" type="button">' + pdE_(banyak ? x.nama : x.kain) + mkH_("G." + i, "mk-cc") + '<small>' + (banyak && kain && x.kain ? pdE_(x.kain) : pdN_(mkPcs_(x.it.qtySize)) + " pcs") + '</small></button>';
-    }).join("") + '</div>' : "") + (!mkSize_(m, g).length ? '<div class="fp-wr">' + pdKosong_("Size barang ini belum diisi", "Lengkapi size-nya lewat Edit PO, lalu buat markernya.") + '</div>' : mkKainHtml_(m, g, s) + (m.ubah ? "" : mkSudah_(m, g, s)) + mkPapan_(m, g) + s.b.map(function (b) { return mkBlokHtml_(m, g, s, b); }).join("") +
+    }).join("") + '</div>' : "") + (!mkSize_(m, g).length ? '<div class="fp-wr">' + pdKosong_("Size barang ini belum diisi", "Lengkapi size-nya lewat Edit PO, lalu buat markernya.") + '</div>' : mkKainHtml_(m, g, s) + (m.ubah ? "" : mkSudah_(m, g, s)) + mkSaranHtml_(m, g, s) + mkPapan_(m, g) + s.b.map(function (b) { return mkBlokHtml_(m, g, s, b); }).join("") +
     (m.ubah ? '<p class="pd-lun mk-kt">Kalau size, panjang, atau kainnya berubah, marker lama tidak hilang: hanya ditandai sudah diganti.</p>' : pdTombol_(pdIkon_("tambah", 16) + "Marker lagi", "mkTambah", "", "mk-pjg"))),
   { kakiKls: "fp-tot", kaki: '<div>' + mkH_("N", "mk-bsr") + mkH_("T") + '</div><button class="pd-btn pd-ut" data-pd="mkSimpan" type="button"' + (m.sibuk ? " disabled" : "") + '>' + mkH_("S") + '</button>' });
 }
@@ -271,7 +275,7 @@ function mkKartu_(m) {
 function mkKunciDraf_(po) { return "fp_draf_marker_" + po; }
 function mkDrafSimpan_(m) {
   if (m.ubah) return;
-  const a = mkAntre_(m), s = {}; a.forEach(function (x) { s[x.g.k] = Object.assign({}, x.s, { b: x.s.b.map(function (b) { return Object.assign({}, b, { gb: [], plt: [] }); }) }); });
+  const a = mkAntre_(m), s = {}; a.forEach(function (x) { s[x.g.k] = Object.assign({}, x.s, { sr: null, pakai: null, b: x.s.b.map(function (b) { return Object.assign({}, b, { gb: [], plt: [] }); }) }); });
   try { if (a.length) sessionStorage.setItem(mkKunciDraf_(m.po), JSON.stringify({ t: Date.now(), s: s, isi: m.isi, k: mkG_(m).k, berkas: a.some(function (x) { return x.b.gb.length + x.b.plt.length; }) })); else sessionStorage.removeItem(mkKunciDraf_(m.po)); } catch (e) { /* mode privat: draf hanya di memori */ }
 }
 function mkDrafPulih_(m) {
@@ -360,10 +364,10 @@ function mkTolak_(m, x) { if (x.g) m.a = Math.max(0, m.g.indexOf(x.g)); m.pesan 
 /** Berkas -> base64 di saat dikirim, satu marker pada satu waktu: sepuluh lampiran sekaligus menghabiskan memori HP. */
 function mkBaca_(gb, plt) { return Promise.all([ofBacaBanyakFileSebagaiBase64_(gb), ofBacaBanyakFileSebagaiBase64_(plt)]); }
 function mkMuatan_(m, x) {
-  const it = x.g.it, u = m.ubah;
+  const it = x.g.it, u = m.ubah, w = mkUtuh_(m, x.g, x.s) && x.b.w ? x.b.w.l : null;
   return Object.assign({ idPermintaan: x.b.kunci, idPurchaseOrder: m.po, brand: it.brand, artikel: it.artikel, style: it.style, kodeMarker: pdT_(x.b.n), jenisKain: pdT_(x.s.kain), komponen: pdT_(x.s.panel), lebarKain: mkCm_(x.s.lebar) || "",
     panjangMarker: mkDes_(x.b.p), allowancePerLapis: mkDes_(x.s.alw) || 0, satuanPanjang: "m", susunanSize: mkIsi_(m, x.g, x.b), rencanaLapis: mkL_(m, x.b) || "", catatan: pdT_(x.b.c), status: "Final" },
-    u ? { idMarkerAsal: u.idMarker, urlLayout: u.urlLayout || "", urlFileMarker: u.urlFileMarker || "", status: u.status || "Final" } : {});
+    u ? { idMarkerAsal: u.idMarker, urlLayout: u.urlLayout || "", urlFileMarker: u.urlFileMarker || "", status: u.status || "Final" } : w ? { rencanaWarna: w } : {});
 }
 function mkSimpan_() {
   const m = mkAktif_(); if (!m) return;
@@ -396,7 +400,7 @@ function mkKirim_(m, aksi, a, i) {
   }, function (e) { return { teks: (e && e.message) || "Berkasnya tidak terbaca." }; }).then(function (r) {
     if (r.h) {
       m.gantung = false; m.jadi.push({ nama: x.b.n, beda: r.h.beda || [], gagal: Number(r.h.lampiranGagal) || 0 });
-      if (!m.ubah) { x.s.b.splice(x.s.b.indexOf(x.b), 1); Object.keys(m.isi).forEach(function (k) { if (k.indexOf(x.b.id + "|") === 0) delete m.isi[k]; }); if (!x.s.b.length) x.s.b.push(mkBlok_()); }
+      if (!m.ubah) { x.s.b.splice(x.s.b.indexOf(x.b), 1); Object.keys(m.isi).forEach(function (k) { if (k.indexOf(x.b.id + "|") === 0) delete m.isi[k]; }); if (!x.s.b.length) x.s.b.push(mkBlok_()); x.s.pakai = x.s.sr = null; }   // sebagian saran sudah tersimpan: tidak ada lagi yang bisa diurungkan utuh
       mkX_(m.po).basi = true; return mkKirim_(m, aksi, a, i + 1);
     }
     const n = m.jadi.length; m.sibuk = ""; m.gantung = !!r.putus; if (r.putus) x.b.ragu = true;   // mungkin sudah tersimpan: namanya tidak ditolak karena bertemu dirinya sendiri
@@ -572,6 +576,227 @@ function mkWarnaSimpan_() {
 }
 
 /* ============================================================
+ * 3c. PER WARNA DAN SARAN RASIO (28 Des 2026, "ya, bangun di form Marker yang asli")
+ * ============================================================
+ * Satu rasio berlaku untuk semua warna; yang berbeda hanya lapisnya per warna. Karena itu kurang dan lebih dilihat per warna: jumlah semua warna bisa tampak
+ * pas padahal satu warna kurang dan warna lain lebih. Barang satu warna, atau yang jumlah per warnanya tidak lengkap, memakai papan jumlah yang lama.
+ *
+ * "Sarankan rasio" menghitung dari yang MASIH kurang: marker tersimpan sudah dikurangkan. Yang diisinya rasio dan lapis; panjang tetap diisi orang.
+ * Lapis per warnanya ikut dikirim (rencanaWarna) dan hanya berlaku selama rasio dan lapis semua kotaknya belum diubah (b.w.t). Satu saja berubah = semuanya
+ * dibagi otomatis lagi oleh simpro-gelar.js.
+ * s.maks = pcs terbanyak per lapis; s.sr = saran yang sedang dibuka { h: null selama menghitung, k: kebutuhan yang dihitung };
+ * s.pakai = isian sebelum saran dipakai { b, isi }, untuk Urungkan. Dua yang terakhir tidak ikut draf. */
+
+const MK_SR_MAKS = [4, 6, 8, 10, 12], MK_SR_AWAL = 8;
+
+/** Bisa dilihat per warna: warnanya lebih dari satu, dan jumlah per warnanya menjelaskan seluruh jumlah ordernya (baris order tanpa warna = tidak). */
+function mkPerWarna_(g) {
+  const it = g.it, W = it.warna || [], Q = it.qtyWarna; if (typeof grPerWarna_ !== "function" || !Q || W.length < 2) return false;
+  return Object.keys(it.qtySize || {}).every(function (z) { return fpJumlah_(W, function (w) { return (Q[w] || {})[z]; }) === mkPesan_(g, z); });
+}
+function mkTanda_(m, g, b) { return JSON.stringify([mkIsi_(m, g, b), mkL_(m, b)]); }
+/** Pembagian dari saran masih berlaku? Kotak yang sudah tersimpan keluar dari daftar tanpa menggugurkan sisanya. */
+function mkUtuh_(m, g, s) { return !m.ubah && s.b.some(function (b) { return b.w; }) && s.b.every(function (b) { return b.w ? b.w.t === mkTanda_(m, g, b) : !mkPcs_(mkIsi_(m, g, b)) && !mkL_(m, b); }); }
+/**
+ * Lapis dan potongan per warna dari marker tersimpan ditambah yang sedang diisi. kec = kotak yang tidak ikut, true = semua kotak tidak ikut.
+ * -> { P: { id: { warna: lapis } }, jadi: [{ size: pcs }] per warna }. Marker tersimpan memakai rencananya, atau yang sudah digelar kalau lebih banyak.
+ */
+function mkBagi_(m, g, s, kec) {
+  const W = g.it.warna, utuh = mkUtuh_(m, g, s), jadi = W.map(function () { return {}; });
+  const a = mkSejenis_(m, g, s).concat(kec === true ? [] : s.b.filter(function (b) { return b !== kec && mkL_(m, b); }).map(function (b) {
+    return { idMarker: b.id, rencanaLapis: mkL_(m, b), rencanaWarna: m.ubah ? m.ubah.rencanaWarna : utuh && b.w ? b.w.l : null, susunanSize: mkIsi_(m, g, b) };
+  }).filter(function (x) { return mkPcs_(x.susunanSize); })), P = grPerWarna_(a, g.it);
+  a.forEach(function (x) {
+    W.forEach(function (w, i) { const l = Math.max((P[x.idMarker] || {})[w] || 0, grSudah_(x, w)); if (l) Object.keys(x.susunanSize || {}).forEach(function (z) { jadi[i][z] = (jadi[i][z] || 0) + (Number(x.susunanSize[z]) || 0) * l; }); });
+  });
+  return { P: P, jadi: jadi };
+}
+/** Hitungan kartu yang tampil; mkHitung_ mengosongkannya setiap kali ada yang diketik. */
+function mkHw_(m) { return m.hw || (m.hw = mkBagi_(m, mkG_(m), mkI_(m))); }
+function mkPesanWarna_(g, w, z) { return Number((g.it.qtyWarna[w] || {})[z]) || 0; }
+/** Lapis terbanyak yang belum melebihi order satu warna pun: yang muat di tiap warna, dijumlah. */
+function mkPasWarna_(m, g, s, b) {
+  const q = mkIsi_(m, g, b), Z = Object.keys(q), J = Z.length ? mkBagi_(m, g, s, b).jadi : [];
+  return Math.min(MK_LAPIS, fpJumlah_(J, function (j) { const w = g.it.warna[J.indexOf(j)]; return Math.max(0, Math.min.apply(null, Z.map(function (z) { return Math.floor((mkPesanWarna_(g, w, z) - (j[z] || 0)) / q[z]); }))); }));
+}
+/** Yang masih perlu dipotong sesudah marker tersimpan: [{ size: pcs }] per warna. null = sudah cukup, atau tidak bisa dihitung per warna. */
+function mkButuh_(m, g, s) {
+  const W = g.it.warna || [], Z = mkSize_(m, g), per = mkPerWarna_(g); if (!per && W.length > 1) return null;
+  const J = per ? mkBagi_(m, g, s, true).jadi : [], sisa = function (f) { const o = {}; Z.forEach(function (z) { o[z] = Math.max(0, f(z)); }); return o; };
+  const a = per ? W.map(function (w, i) { return sisa(function (z) { return mkPesanWarna_(g, w, z) - (J[i][z] || 0); }); })
+    : [sisa(function (z) { return mkPesan_(g, z) - fpJumlah_(mkSejenis_(m, g, s), function (x) { return (Number((x.susunanSize || {})[z]) || 0) * mkLapis_(x); }); })];
+  return a.some(mkPcs_) ? a : null;
+}
+
+/* ---------- rupa ---------- */
+
+/** Papan per warna: tiap warna satu baris, tiap size satu kolom. Lebih dari empat warna tidak menempel di atas: papannya sendiri sudah setinggi layar HP. */
+function mkPapanWarna_(m, g) {
+  const Z = mkSize_(m, g), W = g.it.warna, n = Z.length, besar = Z.some(function (z) { return mkPesan_(g, z) > 999; }), lebar = n > 6 || n > 4 && Z.some(function (z) { return pdT_(z).length > 4; });   // size "11-12" butuh kolom lebih lebar
+  return '<div class="mk-pw' + (W.length < 5 ? " mk-pwt" : "") + (lebar ? " mk-pwl" : n > 4 ? " mk-pwm" : "") + (n > 8 || besar ? " mk-pws" : "") + '" style="--k:' + n + '"><div><b>Order</b>' + Z.map(function (z) { return '<span>' + pdE_(z) + '<b>' + pdN_(mkPesan_(g, z)) + '</b></span>'; }).join("") + '</div>' +
+    W.map(function (w, i) { return '<div><b>' + pdE_(w) + '</b>' + Z.map(function (_, k) { return mkH_("C." + i + "." + k); }).join("") + '</div>'; }).join("") + '<p>' + mkH_("R") + '</p></div>';
+}
+function mkSelisihWarna_(m, g, i, z) { return (mkHw_(m).jadi[i][z] || 0) - mkPesanWarna_(g, g.it.warna[i], z); }
+function mkAngkaWarna_(m, g, s, a, b) {
+  const W = g.it.warna, Z = mkSize_(m, g);
+  if (a[0] === "C") { const x = mkSelisihWarna_(m, g, a[1], Z[a[2]]); return x < 0 ? '<em class="pd-kun">&#8722;' + pdN_(-x) + '</em>' : x ? '<em>+' + pdN_(x) + '</em>' : mkPesanWarna_(g, W[a[1]], Z[a[2]]) ? '<em class="mk-pas">pas</em>' : ""; }
+  if (a[0] === "R") {
+    let kr = 0, lb = 0; W.forEach(function (_, i) { Z.forEach(function (z) { const x = mkSelisihWarna_(m, g, i, z); if (x < 0) kr -= x; else lb += x; }); });
+    return !kr && !lb ? "Semua warna pas." : (kr ? "Masih kurang " + pdN_(kr) + " pcs" : "Tidak ada yang kurang") + (lb ? ", lebih " + pdN_(lb) + " pcs." : ".");
+  }
+  const P = mkHw_(m).P[b.id]; return P ? "Lapis per warna: " + W.filter(function (w) { return P[w]; }).map(function (w) { return '<b>' + pdE_(w) + ' ' + pdN_(P[w]) + '</b>'; }).join(", ") : "";
+}
+function mkSrLebih_(g, r) {
+  const W = g.it.warna || []; if (!r.lebih) return W.length > 1 ? "pas di semua warna dan size" : "pas di semua size";
+  return "lebih " + pdN_(r.lebih) + " pcs" + (r.rinci.length < 4 ? ": " + r.rinci.map(function (x) { return pdE_((W.length > 1 ? W[x[0]] + " " : "") + x[1]) + " " + pdN_(x[2]); }).join(", ") : "");
+}
+/** Tab lain barang ini yang kebutuhannya sama dan belum diisi: kain motif biasanya memakai rasio kain polosnya. */
+function mkSrKembar_(m, g, s) {
+  const k = JSON.stringify(mkButuh_(m, g, s)); return m.g.map(function (x, i) { return [x, i]; }).filter(function (y) { const x = y[0]; if (x === g || x.i !== g.i) return false; const t = mkI_(m, x); return !t.b.some(function (b) { return mkTerisi_(m, x, b); }) && JSON.stringify(mkButuh_(m, x, t)) === k; });
+}
+function mkSaranHtml_(m, g, s) {
+  if (m.ubah || m.gantung) return ""; const butuh = mkButuh_(m, g, s), n = s.b.filter(function (b) { return mkTerisi_(m, g, b); }).length, kotak = function (isi) { return '<div class="fp-wr mk-sr" id="mk-sr">' + isi + '</div>'; };
+  if (s.pakai && !s.sr) return kotak('<div class="fp-brs"><span><b>Diisi dari saran</b><small>' + mkH_("U") + '</small><span class="mk-srt">' + fpTaut_("Urungkan", "mkSrUrung", "", "saran rasio") + (butuh ? fpTaut_("Saran lain", "mkSaran", "") : "") +
+    mkSrKembar_(m, g, s).map(function (y) { return fpTaut_("Isi juga " + pdE_(y[0].kain), "mkSrSalin", y[1]); }).join("") + '</span></span></div>');
+  if (!butuh) return "";
+  if (!s.sr) return kotak('<div class="fp-brs"><span><b>Rasio dari order</b><small>Dihitung supaya tiap ' + ((g.it.warna || []).length > 1 ? "warna" : "size") + ' cukup</small></span>' + pdTombol_("Sarankan rasio", "mkSaran", "", "pd-kc") + '</div>');
+  const h = s.sr.h, Z = mkSize_(m, g);
+  return kotak('<div class="fp-wrh"><b>Saran rasio</b>' + fpTaut_("Tutup", "mkSrTutup", "", "saran rasio") + '</div><div class="mk-srp"><span id="mk-sr-l">Paling banyak per lapis <i>(menurut panjang meja gelar)</i></span><div aria-labelledby="mk-sr-l" class="pd-seg" role="group">' +
+      MK_SR_MAKS.map(function (p) { return '<button aria-pressed="' + (p === (s.maks || MK_SR_AWAL)) + '" data-pd="mkSrMaks" data-v="' + p + '" id="mk-sr-' + p + '" type="button">' + p + ' pcs</button>'; }).join("") + '</div></div>' +
+    (!h ? '<p class="mk-srk" role="status">Menghitung...</p>' : h.map(function (r, i) {
+      return '<div class="mk-srh"><div><b>' + r.m.length + ' marker</b>' + (r.saran && h.length > 1 ? '<i>disarankan</i>' : "") + '<small>' + pdN_(r.lapis) + ' lapis, ' + mkSrLebih_(g, r) + '</small></div>' + pdTombol_("Pakai", "mkSrPakai", i, "pd-kc" + (r.saran ? " pd-ut" : "")) +
+        '<ul>' + r.m.map(function (x) { return '<li><span class="mk-sz">' + Z.filter(function (z) { return x.q[z]; }).map(function (z) { return '<u>' + pdE_(z) + ' ' + x.q[z] + '</u>'; }).join(" ") + '</span><span>' + pdN_(x.n) + ' lapis</span></li>'; }).join("") + '</ul></div>';
+    }).join("") + (n ? '<p class="mk-srk mk-sra">Isian ' + n + ' marker yang sekarang akan diganti. Bisa diurungkan.</p>' : "")));
+}
+
+/* ---------- memakai ---------- */
+
+/** Dihitung sepotong-sepotong: kartunya tetap bisa dipakai selama menunggu. Hitungan yang sudah diganti atau ditutup berhenti sendiri. */
+function mkSrCari_(m) {
+  const g = mkG_(m), s = mkI_(m), W = mkButuh_(m, g, s); if (!W) { s.sr = null; return; }
+  const J = srPotongan_(W, mkSize_(m, g), s.maks || MK_SR_AWAL), sr = s.sr = { h: null, k: JSON.stringify(W) }; let i = 0;
+  const lanjut = function () {
+    if (s.sr !== sr) return; const t = performance.now(); while (i < J.kerja.length && performance.now() - t < 24) J.kerja[i++]();
+    if (i < J.kerja.length) { setTimeout(lanjut, 0); return; }
+    sr.h = J.hasil(); if (PD_ML === m && !m.sibuk && mkI_(m) === s) pdMlGambar_();
+  };
+  setTimeout(lanjut, 0);
+}
+function mkSrBuang_(m, a) { a.forEach(function (b) { Object.keys(m.isi).forEach(function (k) { if (k.indexOf(b.id + "|") === 0) delete m.isi[k]; }); }); }
+/** a = [{ q: { size: pola }, n: lapis, l: { warna: lapis } | null }]. Yang diganti disimpan untuk Urungkan; saran yang belum disentuh tidak dianggap isian orang. */
+function mkSrIsi_(m, g, s, a) {
+  const murni = s.pakai && mkUtuh_(m, g, s) && s.b.every(function (b) { return !pdT_(b.p) && !pdT_(b.n) && !pdT_(b.c) && !b.gb.length && !b.plt.length; });
+  if (!murni) { const isi = {}; s.b.forEach(function (b) { Object.keys(m.isi).forEach(function (k) { if (k.indexOf(b.id + "|") === 0) isi[k] = m.isi[k]; }); }); s.pakai = { b: s.b, isi: isi }; }
+  mkSrBuang_(m, s.b); s.sr = null;
+  s.b = a.map(function (x) { const b = mkBlok_(); Object.keys(x.q).forEach(function (z) { m.isi[b.id + "|" + z] = String(x.q[z]); }); m.isi[b.id + "|#"] = String(x.n); b.w = { t: mkTanda_(m, g, b), l: x.l }; return b; });
+}
+function mkSrPakai_(m, v) {
+  const g = mkG_(m), s = mkI_(m), r = s.sr && s.sr.h && s.sr.h[Number(v)], per = mkPerWarna_(g); if (!r || m.ubah || m.gantung) return;
+  if (s.sr.k !== JSON.stringify(mkButuh_(m, g, s))) { mkSrCari_(m); m.pesan = { t: s.sr ? "Jumlah yang dibutuhkan baru saja berubah, jadi sarannya dihitung ulang." : "Marker yang tersimpan sekarang sudah cukup, jadi tidak perlu saran lagi.", galat: true }; return; }
+  mkSrIsi_(m, g, s, r.m.map(function (x) { const l = {}; if (per) g.it.warna.forEach(function (w, i) { if (x.w[i]) l[w] = x.w[i]; }); return { q: x.q, n: x.n, l: per ? l : null }; }));
+}
+function mkSrUrung_(m) { const s = mkI_(m), p = s.pakai; if (!p || m.gantung) return; mkSrBuang_(m, s.b); s.b = p.b; Object.assign(m.isi, p.isi); s.pakai = s.sr = null; }
+/** Isi yang sekarang terlihat disalin ke kain lain barang yang sama; panjangnya tidak, karena lebar kainnya bisa lain. */
+function mkSrSalin_(m, v) {
+  const g = mkG_(m), s = mkI_(m), y = mkSrKembar_(m, g, s).filter(function (x) { return x[1] === Number(v); })[0], utuh = mkUtuh_(m, g, s); if (!y || m.gantung) return;
+  mkSrIsi_(m, y[0], mkI_(m, y[0]), s.b.map(function (b) { return { q: mkIsi_(m, g, b), n: mkL_(m, b), l: utuh && b.w ? b.w.l : null, ada: mkPcs_(mkIsi_(m, g, b)) }; }).filter(function (x) { return x.ada; }));
+  if (!utuh) mkI_(m, y[0]).b.forEach(function (b) { b.w = null; });
+  mkI_(m, y[0]).maks = s.maks; m.a = y[1]; m.sdh = false;
+}
+/** Sesudah ketukannya, bagian saran yang terlihat: isi di bawahnya baru saja berganti. */
+function mkSrAksi_(f, lihat) {
+  const u = mkUbah_(f, lihat); return function (v) { u(v); const e = document.getElementById("mk-sr"), bd = document.querySelector("#pd-ml .pd-ml-bd"); if (e && bd) bd.scrollTop += e.getBoundingClientRect().top - bd.getBoundingClientRect().top - 12; };
+}
+
+/* ---------- menghitung saran ----------
+ * W = [{ size: pcs yang masih perlu dipotong }] per warna, Z = [size], P = pcs terbanyak per lapis.
+ * Jawaban: [{ m: [{ q: { size: pola }, w: [lapis per warna], n: jumlah lapis }], lebih, rinci: [[warna ke-, size, pcs]], lapis, saran }], yang disarankan dulu.
+ * Tidak pernah ada yang kurang dan tidak pernah lebih dari P pcs per lapis; kelebihannya sekecil mungkin, lalu lapisnya sesedikit mungkin.
+ * Hasilnya sama setiap kali dihitung: acaknya berbenih, dan yang membatasi jumlah langkah, bukan waktu. Diuji sendiri oleh uji/uji-saran-rasio.js. */
+
+const SR_MARKER = 5, SR_HARGA_MARKER = 3, SR_HARGA_LAPIS = 0.05, SR_CUKUP = 2, SR_WAJAR = 0.08, SR_LAPIS = 1000;   // satu marker tambahan dianggap sepadan dengan 3 pcs lebih
+function srJml_(a) { return a.reduce(function (t, x) { return t + x; }, 0); }
+/** Semua kemungkinan isi satu size di K marker. */
+function srSusunan_(K, P) {
+  const q = Math.min(P, [0, 12, 8, 4, 3, 2][K]), a = [];
+  (function isi(c) { if (c.length === K) { a.push(c); return; } for (let i = 0; i <= q; i++) isi(c.concat(i)); })([]);
+  return a.sort(function (x, y) { return srJml_(x) - srJml_(y); });
+}
+/** Satu titik mulai untuk K marker: lapis per warna dicari, isi tiap size-nya selalu yang terbaik untuk lapis itu. benih menentukan acaknya. */
+function srCoba_(O, K, P, C, benih, langkah) {
+  const nW = O.length, nZ = O[0].length, nC = C.length; let sd = benih;
+  const acak = function () { sd = (Math.imul(sd, 1103515245) + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+  const jml = O.map(srJml_), besar = Math.max.apply(null, jml), hukum = benih % 2 ? 6 : Math.max(6, besar * 0.2);   // melewati P: separuh percobaan longgar (hasilnya lebih rapat), separuh ketat (selalu ketemu yang sah)
+  const T = new Float64Array(nW * nC), pilih = new Int32Array(nZ), isi = new Array(K);
+  const kolom = function (L, w) { for (let c = 0; c < nC; c++) { let t = 0; for (let m = 0; m < K; m++) t += C[c][m] * L[m][w]; T[w * nC + c] = t; } };
+  const nilai = function (L) {
+    let t = 0, kurang = 0; isi.fill(0);
+    for (let z = 0; z < nZ; z++) {
+      let b = Infinity, bk = 0, bc = 0;
+      for (let c = 0; c < nC; c++) { let s = 0, k = 0; for (let w = 0; w < nW && s < b; w++) { const x = T[w * nC + c] - O[w][z]; if (x < 0) { s -= x * 5; k -= x; } else s += x; } if (s < b) { b = s; bk = k; bc = c; } }
+      t += b; kurang += bk; pilih[z] = bc; for (let m = 0; m < K; m++) isi[m] += C[bc][m];
+    }
+    let l = 0; for (let m = 0; m < K; m++) { let n = 0; for (let w = 0; w < nW; w++) n += L[m][w]; l += n; if (isi[m] > P) { t += (isi[m] - P) * hukum; kurang++; } if (n > SR_LAPIS) { t += (n - SR_LAPIS) * 5; kurang++; } }
+    return { t: t + l * SR_HARGA_LAPIS, sah: kurang === 0 };
+  };
+  const salin = function (L) { return L.map(function (x) { return x.slice(); }); }, simpan = function (u, L) { return { t: u.t, L: salin(L), q: Array.from(pilih, function (c) { return C[c]; }) }; };
+  let L = Array.from({ length: K }, function () { const f = (0.15 + acak() * 0.85) * Math.max(1, besar / P) / Math.max(1, K - 1); return jml.map(function (j) { return Math.max(0, Math.round(f * j / besar + (acak() - 0.5) * 2)); }); });
+  for (let w = 0; w < nW; w++) kolom(L, w);
+  let v = nilai(L), suhu = Math.max(4, besar / 12), baik = null; const suhu0 = suhu, turun = Math.pow(0.12 / suhu, 1 / langkah), lompat = benih % 3 ? besar / P / 5 : 0;   // order besar: langkahnya lebar dulu, mengecil bersama suhunya
+  for (let i = 0; i < langkah; i++) {
+    const m = Math.floor(acak() * K), d = (acak() < 0.5 ? 1 : -1) * (1 + Math.floor(acak() * lompat * suhu / suhu0)), r = acak(), ubah = [], lama = salin(L);
+    if (r < 0.22) for (let w = 0; w < nW; w++) { L[m][w] = Math.max(0, L[m][w] + d); ubah.push(w); }
+    else { const w = Math.floor(acak() * nW), n = K > 1 && r < 0.5 ? Math.floor(acak() * K) : m; L[m][w] = Math.max(0, L[m][w] + d * (r > 0.9 ? 2 : 1)); if (n !== m) L[n][w] = Math.max(0, L[n][w] - d); ubah.push(w); }
+    ubah.forEach(function (w) { kolom(L, w); });
+    const u = nilai(L);
+    if (u.t <= v.t || acak() < Math.exp((v.t - u.t) / suhu)) { v = u; if (u.sah && (!baik || u.t < baik.t - 1e-9)) baik = simpan(u, L); }
+    else { L = lama; ubah.forEach(function (w) { kolom(L, w); }); }
+    suhu *= turun;
+  }
+  if (!baik) return null;
+  /* yang terbaik dirapikan: selama ada satu perubahan kecil yang membuatnya lebih murah dan tetap sah */
+  L = salin(baik.L); for (let w = 0; w < nW; w++) kolom(L, w); v = nilai(L);
+  for (let maju = true, putar = 0; maju && putar < 6; putar++) {
+    maju = false;
+    for (let m = 0; m < K; m++) for (let w = 0; w < nW; w++) for (let n = 0; n < K; n++) for (let d = -1; d < 2; d += 2) {
+      const a = L[m][w], b = L[n][w]; if (a + d < 0 || n !== m && b - d < 0) continue;
+      L[m][w] = a + d; if (n !== m) L[n][w] = b - d; kolom(L, w); const u = nilai(L);
+      if (u.sah && u.t < v.t - 1e-9) { v = u; maju = true; baik = simpan(u, L); } else { L[m][w] = a; L[n][w] = b; kolom(L, w); }
+    }
+  }
+  return baik;
+}
+/** Susunan yang selalu sah: size yang jumlahnya berdekatan dikumpulkan, satu pola per size. Dipakai kalau pencariannya tidak ketemu. */
+function srDasar_(O, P) {
+  const nZ = O[0].length, jml = O[0].map(function (_, z) { return srJml_(O.map(function (o) { return o[z]; })); }), urut = jml.map(function (_, z) { return z; }).filter(function (z) { return jml[z]; }).sort(function (a, b) { return jml[b] - jml[a]; }), K = Math.ceil(urut.length / P), q = Array.from({ length: nZ }, function () { return new Array(K).fill(0); });
+  urut.forEach(function (z, i) { q[z][Math.floor(i / P)] = 1; });
+  return { L: Array.from({ length: K }, function (_, m) { return O.map(function (o) { return Math.max.apply(null, o.map(function (n, z) { return q[z][m] ? n : 0; })); }); }), q: q };
+}
+/** Hasil satu jumlah marker -> bentuk yang dipakai layar. Rasio yang sama digabung jadi satu marker. */
+function srRapikan_(b, O, Z) {
+  const m = b.L.map(function (l, i) { const q = {}; Z.forEach(function (z, k) { if (b.q[k][i]) q[z] = b.q[k][i]; }); return { q: q, w: l.slice(), n: srJml_(l) }; }).filter(function (x) { return x.n && Object.keys(x.q).length; }).reduce(function (a, x) {
+    const k = a.filter(function (y) { return JSON.stringify(y.q) === JSON.stringify(x.q); })[0]; if (k) { k.n += x.n; k.w = k.w.map(function (n, i) { return n + x.w[i]; }); } else a.push(x); return a;
+  }, []), rinci = [];
+  O.forEach(function (o, w) { Z.forEach(function (z, k) { const x = m.reduce(function (t, y) { return t + (y.q[z] || 0) * y.w[w]; }, 0) - o[k]; if (x) rinci.push([w, z, x]); }); });
+  m.sort(function (x, y) { return y.n - x.n; });
+  return { m: m, lebih: srJml_(rinci.map(function (x) { return x[2]; })), rinci: rinci, lapis: srJml_(m.map(function (x) { return x.n; })) };
+}
+/** -> { kerja: [f], hasil: f }. Tiap f() sepotong kecil, supaya layarnya tidak membeku; sesudah semuanya, hasil() memberi jawabannya. */
+function srPotongan_(W, Z, P) {
+  const O = W.map(function (w) { return Z.map(function (z) { return Math.max(0, Number(w[z]) || 0); }); }), ada = O.some(srJml_), a = [], per = {};
+  const cukup = function (K) { for (let k = 1; k < K; k++) if (per[k] && srRapikan_(per[k], O, Z).lebih <= SR_CUKUP) return true; return false; };   // sudah pas: marker tambahan tidak dihitung
+  const satu = function (K, C, i) { return function () { if (cukup(K)) return; const b = srCoba_(O, K, P, C, 2 * (7919 * K + 104729 * i) + i % 2, [0, 400, 900, 1100, 1100, 900][K]); if (b && (!per[K] || b.t < per[K].t - 1e-9)) per[K] = b; }; };
+  if (ada) for (let K = 1; K <= SR_MARKER; K++) { const C = srSusunan_(K, P); for (let i = 0; i < [0, 2, 8, 24, 10, 6][K]; i++) a.push(satu(K, C, i)); }
+  return { kerja: a, hasil: function () {
+    if (!ada) return []; if (!Object.keys(per).length) per[0] = srDasar_(O, P);
+    const h = []; Object.keys(per).map(Number).sort(function (x, y) { return x - y; }).forEach(function (K) { const r = srRapikan_(per[K], O, Z), l = h[h.length - 1]; if (!l || r.lebih < l.lebih) { if (l && r.m.length <= l.m.length) h.pop(); h.push(r); } });   // marker lebih banyak hanya kalau kelebihannya turun
+    const nilai = function (r) { return r.lebih + SR_HARGA_MARKER * r.m.length + SR_HARGA_LAPIS * r.lapis; }; let s = 0; h.forEach(function (r, i) { if (nilai(r) < nilai(h[s])) s = i; });
+    h[s].saran = true; const utama = h[s], total = srJml_(O.map(srJml_));
+    return h.slice(Math.max(0, s - 1), s + 2).filter(function (r) { return r.saran || r.lebih <= total * SR_WAJAR && (r.m.length < utama.m.length || utama.lebih - r.lebih >= SR_HARGA_MARKER); }).sort(function (x, y) { return (y.saran ? 1 : 0) - (x.saran ? 1 : 0); });   // tetangganya hanya kalau kelebihannya masih wajar
+  } };
+}
+
+/* ============================================================
  * 4. POTONG ULANG DAN PANEL KLIEN
  * ============================================================
  * Satu baris SD Gelaran tanpa marker (simpanGelaran, jenis "Re-cut" atau "Panel Klien"): kainnya terhitung, bajunya tidak. Panel klien mendapat surat
@@ -695,8 +920,10 @@ if (MK_ADA) (function () {
     mkPilih: mkUbah_(function (m, i) { m.a = Number(i); m.sdh = false; }, true), mkKain: mkUbah_(function (m) { mkI_(m).bb = true; return "mk-x-g|lebar"; }, true), mkSdh: mkUbah_(function (m) { m.sdh = !m.sdh; }, true),
     mkLain: mkUbah_(function (m, id) { const b = mkDi_(m, id); if (b) b.buka = !b.buka; }, true),
     mkTambah: mkUbah_(function (m) { const b = mkBlok_(); mkI_(m).b.push(b); return "fp-k-" + b.id + "-0"; }, true),
-    mkBuang: mkUbah_(function (m, id) { const s = mkI_(m); s.b = s.b.filter(function (b) { return b.id !== id; }); if (!s.b.length) s.b.push(mkBlok_()); Object.keys(m.isi).forEach(function (k) { if (k.indexOf(id + "|") === 0) delete m.isi[k]; }); }),
+    mkBuang: mkUbah_(function (m, id) { const s = mkI_(m); s.b = s.b.filter(function (b) { return b.id !== id; }); s.b.forEach(function (b) { b.w = null; }); if (!s.b.length) s.b.push(mkBlok_()); Object.keys(m.isi).forEach(function (k) { if (k.indexOf(id + "|") === 0) delete m.isi[k]; }); }),
     mkPas: mkUbah_(function (m, id) { const b = mkDi_(m, id), n = b ? mkPas_(m, mkG_(m), mkI_(m), b) : 0; if (n) m.isi[id + "|#"] = String(n); }),
+    mkSaran: mkSrAksi_(function (m) { if (m.ubah || m.gantung) return; mkSrCari_(m); return "mk-sr-" + (mkI_(m).maks || MK_SR_AWAL); }, true), mkSrMaks: mkUbah_(function (m, v) { if (m.ubah || m.gantung || MK_SR_MAKS.indexOf(Number(v)) === -1) return; mkI_(m).maks = Number(v); mkSrCari_(m); return "mk-sr-" + v; }, true),
+    mkSrTutup: mkSrAksi_(function (m) { mkI_(m).sr = null; }, true), mkSrPakai: mkSrAksi_(mkSrPakai_), mkSrUrung: mkSrAksi_(mkSrUrung_), mkSrSalin: mkSrAksi_(mkSrSalin_),
     mkLepas: mkUbah_(function (m, v) { const a = belah(v), b = mkDi_(m, a[0]); if (b) b[a[1]] = []; }),
     mkKosong: mkUbah_(function (m) { m.s = {}; m.isi = {}; m.jadi = []; m.pulih = m.gantung = m.berkas = false; m.a = 0; mkDrafSimpan_(m); m.kotor = false; }, true),
     mkFoto: function (i) { const m = PD_ML, x = m && m.j === "mkrinci" ? mkCari_(m.po, m.id) : null, f = x ? mkFoto_(x) : []; if (f[i]) fpFotoBuka_(f, Number(i)); },
