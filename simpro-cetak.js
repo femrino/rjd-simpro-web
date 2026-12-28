@@ -356,18 +356,29 @@ function ckMatriksInvoice_(items){
  */
 function ckSetTeks_(v){ return String(v === null || v === undefined ? "" : v).trim(); }
 
-/** FUNGSI MURNI. pakaiHarga: invoice (true) / surat jalan (false). Kembali { blok, sisa, catatan }. */
+/** { idSet: set } untuk set yang bisa dipakai (berID, minimal dua anggota). */
+function ckSetPeta_(daftarSet){
+  const peta = {};
+  (Array.isArray(daftarSet) ? daftarSet : []).forEach(function(s){
+    if(s && s.id && Array.isArray(s.anggota) && s.anggota.length >= 2) peta[s.id] = s;
+  });
+  return peta;
+}
+/** Item ini anggota ke berapa dari set-nya; -1 = bukan anggota set yang dikenal. */
+function ckSetAnggotaKe_(it, petaSet){
+  const s = it && it.setId ? petaSet[it.setId] : null, ai = it ? Number(it.setAnggota) : NaN;
+  return s && ai >= 0 && ai < s.anggota.length && Math.floor(ai) === ai ? ai : -1;
+}
+
+/** FUNGSI MURNI. pakaiHarga: invoice & proforma (true) / surat jalan (false). Kembali { blok, sisa, catatan }. */
 function ckSetGabung_(items, daftarSet, pakaiHarga){
   const urutSize = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","All Size"];
-  const petaSet = {};
-  (Array.isArray(daftarSet) ? daftarSet : []).forEach(function(s){
-    if(s && s.id && Array.isArray(s.anggota) && s.anggota.length >= 2) petaSet[s.id] = s;
-  });
+  const petaSet = ckSetPeta_(daftarSet);
   const sisa = [], perSet = {}, urutSet = [], blok = [], catatan = [];
   (items || []).forEach(function(it){
-    const s = it && it.setId ? petaSet[it.setId] : null;
-    const ai = it ? Number(it.setAnggota) : NaN;
-    if(!s || !(ai >= 0 && ai < s.anggota.length) || Math.floor(ai) !== ai){ sisa.push(it); return; }
+    const ai = ckSetAnggotaKe_(it, petaSet);
+    if(ai === -1){ sisa.push(it); return; }
+    const s = petaSet[it.setId];
     if(!perSet[s.id]){ perSet[s.id] = s.anggota.map(function(){ return []; }); urutSet.push(s.id); }
     perSet[s.id][ai].push(it);
   });
@@ -418,7 +429,7 @@ function ckSetGabung_(items, daftarSet, pakaiHarga){
         const hargaSet = hargaAng.reduce(function(x, y){ return x + y; }, 0);
         const kunci = String(hargaSet);   // per HARGA SET, bukan pecahan -- pecahannya tidak dicetak (v392)
         if(!perHarga[kunci]){
-          perHarga[kunci] = { nama: s.nama, anggota: s.anggota,
+          perHarga[kunci] = { id: s.id, nama: s.nama, anggota: s.anggota,
             harga: hargaSet, baris: [], size: {}, sel: {}, sub: {},
             totalSet: 0, totalSub: 0, jumlahAnggota: s.anggota.length, catatan: [] };
           urutHarga.push(kunci);
@@ -468,26 +479,32 @@ function ckSetGabung_(items, daftarSet, pakaiHarga){
   return { blok: blok, sisa: sisa, catatan: catatan };
 }
 
-/** "1 set = CNX / MCONX A33: Dress Relarm 15 + Outer Relarm 15" (HTML, sudah di-escape). Tanpa harga anggota (v392). */
-function ckSetIsi_(b){
-  const a = b.anggota || [];
+/** Nama tiap anggota (teks polos): style saja kalau brand & artikelnya sama semua, selain itu nama lengkapnya. */
+function ckSetNamaAnggota_(a){
   const induk = a.length > 0 && a.every(function(x){
     return ckSetTeks_(x.brand) === ckSetTeks_(a[0].brand) && ckSetTeks_(x.artikel) === ckSetTeks_(a[0].artikel);
   });
-  const bagian = a.map(function(x){
-    const n = induk ? (ckSetTeks_(x.style) || "-")
+  return { induk: induk, nama: a.map(function(x){
+    return induk ? (ckSetTeks_(x.style) || "-")
       : (ckSetTeks_(x.deskripsi) || [x.brand, x.artikel, x.style].map(ckSetTeks_).filter(Boolean).join(" / "));
-    return rjdEscapeHtml_(n);   // harga anggota sengaja tidak dicetak (v392)
-  });
-  const kepala = induk ? [a[0].brand, a[0].artikel].map(ckSetTeks_).filter(Boolean).join(" / ") : "";
+  }) };
+}
+
+/** "1 set = CNX / MCONX A33: Dress Relarm 15 + Outer Relarm 15" (HTML, sudah di-escape). Tanpa harga anggota (v392).
+ *  tanpaInduk: brand & artikelnya tidak diulang (surat jalan yang judul bloknya sudah artikel itu). */
+function ckSetIsi_(b, tanpaInduk){
+  const a = b.anggota || [], n = ckSetNamaAnggota_(a);
+  const bagian = n.nama.map(rjdEscapeHtml_);   // harga anggota sengaja tidak dicetak (v392)
+  const kepala = n.induk && !tanpaInduk ? [a[0].brand, a[0].artikel].map(ckSetTeks_).filter(Boolean).join(" / ") : "";
   return "1 set = " + (kepala ? rjdEscapeHtml_(kepala) + ": " : "") + bagian.join(" + ");
 }
 
-/** Satu blok set -- kerangka yang sama dengan blok produk (ck-sj-blok / ck-sj-matriks), kolom jumlahnya "Set". */
-function ckSetBlokHtml_(b, pakaiHarga){
+/** Satu blok set di INVOICE -- kerangka yang sama dengan blok produk (ck-sj-blok / ck-sj-matriks), kolom jumlahnya "Set".
+ *  Surat jalan memakainya juga sampai v595 (tanpa harga); sejak itu isinya satu tabel: ckSjSetHtml_. */
+function ckSetBlokHtml_(b){
   const kepala = '<tr><th class="ck-sj-warna">Warna</th>' +
     b.size.map(function(sz){ return '<th class="num">' + rjdEscapeHtml_(sz) + '</th>'; }).join("") +
-    '<th class="num ck-sj-total">Set</th>' + (pakaiHarga ? '<th class="num ck-inv-sub">Subtotal</th>' : '') + '</tr>';
+    '<th class="num ck-sj-total">Set</th><th class="num ck-inv-sub">Subtotal</th></tr>';
   const baris = b.baris.map(function(w){
     let qw = 0;
     const sel = b.size.map(function(sz){
@@ -497,7 +514,7 @@ function ckSetBlokHtml_(b, pakaiHarga){
     }).join("");
     return '<tr><td class="ck-sj-warna">' + rjdEscapeHtml_(w) + '</td>' + sel +
       '<td class="num ck-sj-total">' + qw + '</td>' +
-      (pakaiHarga ? '<td class="num ck-inv-sub">' + formatRupiah(b.sub[w] || 0) + '</td>' : '') + '</tr>';
+      '<td class="num ck-inv-sub">' + formatRupiah(b.sub[w] || 0) + '</td></tr>';
   }).join("");
   const kaki = '<tr class="ck-sj-kaki"><td class="ck-sj-warna">Total</td>' +
     b.size.map(function(sz){
@@ -506,24 +523,110 @@ function ckSetBlokHtml_(b, pakaiHarga){
       return '<td class="num">' + t + '</td>';
     }).join("") +
     '<td class="num ck-sj-total">' + b.totalSet + '</td>' +
-    (pakaiHarga ? '<td class="num ck-inv-sub">' + formatRupiah(b.totalSub) + '</td>' : '') + '</tr>';
+    '<td class="num ck-inv-sub">' + formatRupiah(b.totalSub) + '</td></tr>';
   return '<div class="ck-sj-blok ck-set-blok">' +
     '<div class="ck-sj-judul">' + rjdEscapeHtml_(b.nama) +
-      '<span>' + (pakaiHarga ? formatRupiah(b.harga) + ' / set' : b.totalSet + ' set') + '</span></div>' +
+      '<span>' + formatRupiah(b.harga) + ' / set</span></div>' +
     '<div class="ck-set-isi">' + ckSetIsi_(b) + '</div>' +
     // @PF-25: pembungkus penggulir .ck-sj-gulir (lihat simpro-cetak.css) -- tanpa itu angka terbelah di HP.
     '<div class="ck-sj-gulir"><table class="ck-dok-tabel ck-sj-matriks">' +
       '<thead>' + kepala + '</thead><tbody>' + baris + kaki + '</tbody></table></div>' +
-    (!pakaiHarga && b.catatan.length
-      ? '<div class="ck-sj-catatan">' + b.catatan.map(rjdEscapeHtml_).join(" &#183; ") + '</div>' : '') +
   '</div>';
 }
 
-/** Ekor baris "Total Dikirim": berapa set di dalam pcs itu -- 1 set = 2 pcs, dan klien menghitung set. */
-function ckSetTotalSJ_(gab){
-  let set = 0, pcs = 0;
-  gab.blok.forEach(function(b){ set += b.totalSet; pcs += b.totalSet * b.jumlahAnggota; });
-  return set ? ' &#183; termasuk ' + set + ' set (' + pcs + ' pcs)' : '';
+/* ---------- SURAT JALAN BER-SET: SATU TABEL (28 Des 2026, keputusan Femri "Ya, bangun seperti ini") ----------
+ * Dulu blok set di atas, sisanya di blok per produk: Tunic M 130 pcs tertulis 72 di satu tabel dan 58 di tabel lain, dan penerima harus
+ * menjumlahkannya sendiri (SJ-2612.367). Kesembilan surat jalan 261120/MCONX A31 berisi barang yang tidak berpasangan, karena Tunic dan
+ * Celana dikirim di hari berbeda. Kini isi satu set = SATU tabel, dalam salah satu dari dua bentuk:
+ *   "pcs"  tiap barang apa adanya (yang dihitung di karung); jumlah set disebut satu kalimat di bawahnya
+ *   "set"  baris "Set lengkap", lalu "<anggota> saja" untuk yang tidak berpasangan di kiriman ini
+ * Bawaannya "set" hanya kalau SEMUA barang ber-set berpasangan, selain itu "pcs". Sakelarnya tidak tercetak; ?bentuk=pcs|set mengunci pilihan.
+ * Tanpa satu pun set lengkap: tidak ada sakelar, tabelnya "pcs". Pasangannya tetap dari ckSetGabung_, aturan yang sama dengan invoice.
+ * NISAN: ckSetTotalSJ_ (ekor "termasuk N set (M pcs)") dan kotak "Catatan set" di surat jalan dihapus; kalimat di bawah tabel menggantikannya. */
+let CK_SJ_BENTUK = (function(){ const v = ckGetQueryParam("bentuk"); return v === "pcs" || v === "set" ? v : ""; })();   // "" = otomatis
+let CK_SJ_DATA = null;
+function ckSjPilihBentuk(v){
+  CK_SJ_BENTUK = v === "set" ? "set" : "pcs";
+  try { const u = new URL(window.location.href); u.searchParams.set("bentuk", CK_SJ_BENTUK); history.replaceState(null, "", u.toString()); } catch (e) { /* alamat tetap */ }
+  if (CK_SJ_DATA) ckRenderSuratJalan(CK_SJ_DATA);
+}
+function ckSjPilihBentukHtml_(bentuk){
+  const t = function(v, label){ return '<button type="button" class="' + (bentuk === v ? "aktif" : "") + '" aria-pressed="' + (bentuk === v) + '" onclick="ckSjPilihBentuk(\'' + v + '\')">' + label + '</button>'; };
+  return '<div class="ck-spk-pilih ck-no-print ck-sj-pilih"><span class="lbl">Tampilkan</span>' + t("pcs", "Per pcs") + t("set", "Per set") + '</div>';
+}
+
+/** FUNGSI MURNI. Isi surat jalan yang ber-set, per set menurut urutan munculnya: { set: [{ id, nama, anggota, isi, lepas, blok, ... }], lain: [item bukan set] }.
+ *  isi & lepas = [per anggota: { warna: [], sel: { "warna||size": qty }, total }]; lepas = yang tidak berpasangan. */
+function ckSjSusunSet_(items, daftarSet, gab){
+  const peta = ckSetPeta_(daftarSet), per = {}, urut = [], lain = [];
+  const kosong = function(s){ return s.anggota.map(function(){ return { warna: [], sel: {}, total: 0 }; }); };
+  const tambah = function(x, it){
+    const w = ckSetTeks_(it.warna) || "-", k = w + "||" + (ckSetTeks_(it.size) || "-"), q = Number(it.jumlah) || 0;
+    if (x.warna.indexOf(w) === -1) x.warna.push(w);
+    x.sel[k] = (x.sel[k] || 0) + q; x.total += q;
+  };
+  (items || []).forEach(function(it){
+    const ai = ckSetAnggotaKe_(it, peta);
+    if (ai === -1) { lain.push(it); return; }
+    const s = peta[it.setId];
+    if (!per[s.id]) { per[s.id] = { id: s.id, nama: s.nama, anggota: s.anggota, isi: kosong(s), lepas: kosong(s), blok: null, size: {}, total: 0, catatan: [] }; urut.push(s.id); }
+    const p = per[s.id];
+    tambah(p.isi[ai], it);
+    p.size[ckSetTeks_(it.size) || "-"] = true; p.total += Number(it.jumlah) || 0;
+    if (it.catatan && p.catatan.indexOf(it.catatan) === -1) p.catatan.push(it.catatan);
+  });
+  gab.sisa.forEach(function(it){ const ai = ckSetAnggotaKe_(it, peta); if (ai !== -1) tambah(per[it.setId].lepas[ai], it); });
+  gab.blok.forEach(function(b){ per[b.id].blok = b; });   // tanpa harga: satu set = paling banyak satu blok
+  const baku = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","All Size"];
+  return { lain: lain, set: urut.map(function(id){
+    const p = per[id];
+    p.size = baku.filter(function(z){ return p.size[z]; }).concat(Object.keys(p.size).filter(function(z){ return baku.indexOf(z) === -1; }));
+    p.isi.concat(p.lepas).forEach(function(x){ x.warna.sort(); });
+    return p;
+  }) };
+}
+
+/** Baris-baris satu barang: namanya di baris sendiri, lalu satu baris per warna. Jumlahnya ikut di baris nama kalau warnanya lebih dari satu. */
+function ckSjBarisBarang_(nama, x, size, satuan, kelas){
+  if (!x.total) return "";
+  const k = kelas ? ' ' + kelas : '';
+  return '<tr class="ck-sj-kel' + k + '"><td colspan="' + (size.length + 1) + '">' + nama + '</td><td class="num">' + (x.warna.length > 1 ? x.total + satuan : '') + '</td></tr>' +
+    x.warna.map(function(w){
+      let t = 0;
+      const sel = size.map(function(z){ const q = x.sel[w + "||" + z] || 0; t += q; return '<td class="num">' + (q || '<span class="ck-sj-nol">&#8212;</span>') + '</td>'; }).join("");
+      return '<tr class="ck-sj-rinci' + k + '"><td class="ck-sj-warna">' + rjdEscapeHtml_(w) + '</td>' + sel + '<td class="num ck-sj-total">' + t + satuan + '</td></tr>';
+    }).join("");
+}
+
+/** Satu set di surat jalan = satu blok, satu tabel. Tanpa set lengkap, bentuk "set" jatuh ke "pcs": tidak ada yang bisa ditulis sebagai set. */
+function ckSjSetHtml_(p, bentuk){
+  const nama = ckSetNamaAnggota_(p.anggota).nama.map(rjdEscapeHtml_), b = p.blok, set = b ? b.totalSet : 0;
+  const lepas = p.lepas.map(function(x, i){ return { nama: nama[i], n: x.total }; }).filter(function(x){ return x.n > 0; });
+  const nLepas = lepas.reduce(function(a, x){ return a + x.n; }, 0), perSet = bentuk === "set" && set > 0;
+  let badan, ket;
+  if (perSet) {
+    badan = ckSjBarisBarang_("Set lengkap", { warna: b.baris.slice().sort(), sel: b.sel, total: set }, p.size, " set", "ck-sj-lengkap") +
+      p.lepas.map(function(x, i){ return ckSjBarisBarang_(nama[i] + " saja", x, p.size, " pcs", ""); }).join("");
+    ket = set + ' set &#215; ' + p.anggota.length + ' = ' + (set * p.anggota.length) + ' pcs' +
+      (nLepas ? ', ditambah ' + lepas.map(function(x){ return x.n; }).join(" + ") + ' pcs = ' + p.total + ' pcs' : '') + '.';
+  } else {
+    badan = p.isi.map(function(x, i){ return ckSjBarisBarang_(nama[i], x, p.size, "", ""); }).join("") +
+      '<tr class="ck-sj-kaki"><td class="ck-sj-warna">Total</td>' + p.size.map(function(z){
+        return '<td class="num">' + p.isi.reduce(function(a, x){ return a + x.warna.reduce(function(c, w){ return c + (x.sel[w + "||" + z] || 0); }, 0); }, 0) + '</td>';
+      }).join("") + '<td class="num ck-sj-total">' + p.total + '</td></tr>';
+    ket = !set ? 'Belum ada set lengkap di kiriman ini.' : 'Jadi <b>' + set + ' set lengkap</b>' +
+      (nLepas ? ', ditambah ' + lepas.map(function(x, i){ return (i ? (i === lepas.length - 1 ? (i > 1 ? ', dan ' : ' dan ') : ', ') : '') + x.n + ' pcs ' + x.nama; }).join("") + ' yang pasangannya tidak ada di kiriman ini' : '') + '.';
+  }
+  return '<div class="ck-sj-blok ck-sj-set">' +
+    '<div class="ck-sj-judul">' + rjdEscapeHtml_(p.nama) + '<span>' + (perSet ? set + ' set' + (nLepas ? ' + ' + nLepas + ' pcs' : '') : p.total + ' pcs') + '</span></div>' +
+    '<div class="ck-set-isi">' + ckSetIsi_(p, ckSetTeks_(p.nama).toLowerCase() === ckSetTeks_(p.anggota[0].artikel).toLowerCase()) + '</div>' +
+    // @PF-25: pembungkus penggulir .ck-sj-gulir (lihat simpro-cetak.css) -- tanpa itu angka terbelah di HP.
+    '<div class="ck-sj-gulir"><table class="ck-dok-tabel ck-sj-matriks"><thead><tr><th class="ck-sj-warna">' + (perSet ? 'Isi kiriman' : 'Barang') + '</th>' +
+      p.size.map(function(z){ return '<th class="num">' + rjdEscapeHtml_(z) + '</th>'; }).join("") + '<th class="num ck-sj-total">' + (perSet ? 'Jumlah' : 'Pcs') + '</th></tr></thead>' +
+      '<tbody>' + badan + '</tbody></table></div>' +
+    '<div class="ck-sj-ket">' + ket + '</div>' +
+    (p.catatan.length ? '<div class="ck-sj-catatan">' + p.catatan.map(rjdEscapeHtml_).join(" &#183; ") + '</div>' : '') +
+  '</div>';
 }
 
 /** Catatan set (tercetak) + galat baca set (layar saja). */
@@ -591,7 +694,7 @@ function ckRenderInvoice(d){
       '</tbody></table></div>'
     : '';
 
-  const barisItem = gabSet.blok.map(function(b){ return ckSetBlokHtml_(b, true); }).join("") +
+  const barisItem = gabSet.blok.map(function(b){ return ckSetBlokHtml_(b); }).join("") +
     blokItem + blokLain + ckSetCatatanHtml_(gabSet, d.setGalat);
 
   // Urutan baris ringkasan SENGAJA: Subtotal -> Total Tagihan -> Pembayaran -> Sisa Tagihan.
@@ -747,10 +850,12 @@ function ckMatriksPengiriman_(items){
 }
 
 function ckRenderSuratJalan(d){
-  // 30 Okt 2026 (set PO, butuh gs >= @427): blok set dulu, lalu produk yang bukan (atau belum lengkap sebagai) set.
-  const gabSet = ckSetGabung_(d.items, d.set, false);
-  const blokProduk = gabSet.blok.map(function(b){ return ckSetBlokHtml_(b, false); }).join("") +
-    ckMatriksPengiriman_(gabSet.sisa).map(function(p){
+  // Set PO (butuh gs >= @427): tiap set satu tabel (ckSjSetHtml_), lalu produk yang bukan anggota set.
+  CK_SJ_DATA = d;
+  const gabSet = ckSetGabung_(d.items, d.set, false), isiSet = ckSjSusunSet_(d.items, d.set, gabSet);
+  const bentuk = CK_SJ_BENTUK || (isiSet.set.every(function(p){ return p.blok && p.lepas.every(function(x){ return !x.total; }); }) ? "set" : "pcs");
+  const blokProduk = isiSet.set.map(function(p){ return ckSjSetHtml_(p, bentuk); }).join("") +
+    ckMatriksPengiriman_(isiSet.lain).map(function(p){
     const kepala = '<tr><th class="ck-sj-warna">Warna</th>' +
       p.size.map(function(sz){ return '<th class="num">' + rjdEscapeHtml_(sz) + '</th>'; }).join("") +
       '<th class="num ck-sj-total">Total</th></tr>';
@@ -814,9 +919,9 @@ function ckRenderSuratJalan(d){
         (adaTagih ? (b.ditagih ? ' <b>(ditagih)</b>' : ' (tidak ditagih)') : '') + '</td><td class="num">' + (Number(b.jumlah) || 0) + '</td></tr>';
     }).join("") + '</tbody></table></div></div>' : '';
   const barisTotal = btj.length
-    ? 'Total Dikirim: ' + ((Number(d.jumlah) || 0) + nBtj) + ' pcs<div class="ck-sj-btj-pecah">barang jadi ' + (Number(d.jumlah) || 0) + ' pcs' + ckSetTotalSJ_(gabSet) + ' &#183; BTJ ' + nBtj + ' pcs</div>'
-    : 'Total Dikirim: ' + d.jumlah + ' pcs' + ckSetTotalSJ_(gabSet);
-  const html =
+    ? 'Total Dikirim: ' + ((Number(d.jumlah) || 0) + nBtj) + ' pcs<div class="ck-sj-btj-pecah">barang jadi ' + (Number(d.jumlah) || 0) + ' pcs &#183; BTJ ' + nBtj + ' pcs</div>'
+    : 'Total Dikirim: ' + d.jumlah + ' pcs';
+  const html = (gabSet.blok.length ? ckSjPilihBentukHtml_(bentuk) : '') +
     '<div class="ck-dok">' +
       ckHeaderHtml("SURAT JALAN", d.idPengiriman, d.tanggal) + batal +
       ckPihakHtml(d, "Detail Pengiriman", "Kode Order: " + rjdEscapeHtml_(d.kodeOrder) + '<br/>Produk: ' + rjdEscapeHtml_(d.namaProduk) +
@@ -825,7 +930,7 @@ function ckRenderSuratJalan(d){
         (d.idPacking ? '<br/>No. Packing: ' + esc(d.idPacking) + '<br/>Isi: ' + (Number(d.totalKarung) || 0) + ' karung &#183; ' + (Number(d.totalPlastik) || 0) + ' plastik' : '')) +
       blokProduk + rincianStatus + blokBtj +
       '<div style="text-align:right;font-weight:700;font-size:14px;margin-bottom:20px">' + barisTotal + '</div>' +
-      ckSetCatatanHtml_(gabSet, d.setGalat) +
+      ckSetCatatanHtml_({ catatan: [] }, d.setGalat) +
       (d.catatan ? '<div class="ck-dok-catatan"><b>Catatan:</b> ' + rjdEscapeHtml_(d.catatan) + '</div>' : '') +
       '<div class="ck-dok-ttd">' +
         '<div class="kolom">Dikirim oleh,<div class="garis"></div><div class="nama-ttd">RJD Apparel</div></div>' +
