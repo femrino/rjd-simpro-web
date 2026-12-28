@@ -1418,7 +1418,7 @@ function upPrPerlu_() {
   if (!upPrBeda_() && upLkDibayar_(UP_GJ.bayar).gajian && !UP_LK.buka.periksa) { UP_PR.urut++; UP_PR.per = ""; UP_PR.data = null; UP_PR.status = ""; return; }
   upPrMuat();
 }
-function upPrBuka() { const t = typeof rjdCariAmbil_ === "function" && rjdCariAmbil_("laporan-kurang"); if (t) rjdCariKe_(t); else location.href = "/p/laporan-harian.html"; }
+function upPrBuka(id) { const t = typeof rjdCariAmbil_ === "function" && rjdCariAmbil_(id || "laporan-kurang"); if (t) rjdCariKe_(t); else location.href = "/p/laporan-harian.html"; }
 function upPrRender_() {
   const el = document.getElementById("up-periksa"); if (!el) return;
   const D = UP_PR.data, lagi = '<button class="up-btn up-btn-kecil up-btn-putih" type="button" id="up-pr-lagi" onclick="upPrMuat(true)">' + (D ? "Periksa ulang" : "Coba lagi") + '</button>';
@@ -1858,6 +1858,21 @@ function upKgNomHtml_(D, kunci) {
   return '<div class="up-kg-nom" id="up-kg-nominasi"><div class="up-gj-subjudul">Nominasi kontribusi</div>' +
     '<p class="up-info up-kg-nom-ket">Tambahan beralasan untuk orang tertentu pada periode ini. Masuk ke kolom Tambahan dan ikut ditetapkan; sesudah ditetapkan tidak bisa diubah.</p>' + plafon + isi + bawah + basi + '</div>';
 }
+/**
+ * Isian kehadiran yang perlu dibereskan sebelum ditetapkan ("" bila server belum mengirimnya, atau periodenya sudah ditetapkan): usulan yang menunggu menahan Tetapkan; hari staf harian yang
+ * sebaiknya dilihat (periksa tiap baris) tidak menahan. Yang mengisi dan menyetujui tab Kehadiran di Laporan Harian, bukan halaman ini.
+ */
+const UP_KG_PERIKSA = [["malam", "Pulang malam, belum ditanya lembur atau bukan"], ["siang", "Terhitung setengah hari karena absen pertamanya sesudah pukul 12.00, mungkin lupa absen pagi"], ["pulang", "Lemburnya disetujui, tetapi jam pulangnya tidak ada, jadi belum terbayar"]];
+function upKgIsianHtml_(D) {
+  if (!D.isian || D.penetapan) return "";
+  const T = D.isian.tunggu || [], buka = '<button type="button" class="up-btn up-btn-kecil up-btn-putih" onclick="upPrBuka(\'laporan-kehadiran\')">Buka Kehadiran</button>', P = {}; let n = 0;
+  (D.baris || []).forEach(function (x) { (x.periksa || []).forEach(function (h) { const o = P[h[1]] = P[h[1]] || {}; (o[x.nama] = o[x.nama] || []).push(upTglPendek_(h[0])); n++; }); });
+  const orang = function (o) { return Object.keys(o).map(function (nm) { return upEsc_(nm) + ' ' + (o[nm].length > 3 ? o[nm].length + ' hari' : o[nm].map(upEsc_).join(", ")); }).join("; "); };
+  return (T.length ? '<div class="up-waspada" id="up-kg-usulan"><b>' + T.length + ' usulan kehadiran menunggu disetujui</b>. Tetapkan ditolak sampai semuanya diputuskan pemilik atau admin:<ul>' + T.map(function (x) { return '<li>' + upEsc_(x.nama) + ', ' + upEsc_(upTglPendek_(x.tanggal)) + ': ' + upEsc_(x.jenis) + '</li>'; }).join("") + '</ul>' + buka + '</div>' : '') +
+    (n ? '<div class="up-waspada up-waspada-lembut" id="up-kg-periksa"><b>' + n + ' hari staf harian sebaiknya dilihat dulu</b> (tidak menahan penetapan):<ul>' + UP_KG_PERIKSA.filter(function (j) { return P[j[0]]; }).map(function (j) { return '<li data-jenis="' + j[0] + '">' + j[1] + ': <b>' + orang(P[j[0]]) + '</b></li>'; }).join("") + '</ul>' + (T.length ? '' : buka) + '</div>' : '');
+}
+/** Menit jadi jam satu desimal, sama dengan slip cetaknya (slip-gaji-cetak.js). */
+function upKgJam_(menit) { return (Math.round((Number(menit) || 0) / 6) / 10).toLocaleString("id-ID") + ' jam'; }
 /** Angka ACUAN satu baris: yang ditetapkan kalau periode itu sudah ditetapkan, kalau belum hitungan sekarang. null = baris ini tidak ikut ditetapkan. */
 function upKgAcuan_(x) {
   if (!UP_KG || !UP_KG.penetapan) return { penyesuaian: Number(x.penyesuaian) || 0, tambahan: Number(x.tambahan) || 0 };
@@ -1900,7 +1915,7 @@ function upKgIsi_(el) {
     return;
   }
   if (!UP_KG) {
-    el.innerHTML = '<div class="up-kartu"><p class="up-info">Premi tepat waktu, hadir penuh, skill, masa kerja, bonus tim dan koreksi hari setengah -- dihitung per orang dari absensi, lalu ditetapkan untuk dimasukkan ke HCM.</p>' +
+    el.innerHTML = '<div class="up-kartu"><p class="up-info">Premi tepat waktu, hadir penuh, skill, masa kerja, bonus tim, lembur, cuti dan koreksi hari setengah -- dihitung per orang dari absensi, lalu ditetapkan untuk dimasukkan ke HCM.</p>' +
       (UP_KG_TUNGGU ? '<p class="up-info" id="up-kg-tunggu">Menunggu periode dari HCM, lalu dihitung.</p>'
         : '<button id="up-kg-buka" class="up-btn up-btn-kecil" type="button" onclick="upLkMinta_(\'komponen\'); upKgRender_()">Hitung komponen gaji</button> <span class="up-sub">sampai satu menit</span>') + '</div>';
     return;
@@ -1935,6 +1950,7 @@ function upKgIsi_(el) {
     D.hariDiragukan.map(function (h) { return '<li data-tanggal="' + upEsc_(h.tanggal) + '"><b>' + upEsc_(h.tanggal) + '</b> <span>' + angka(h.hadir) + ' hadir, biasanya ' + angka(h.median) + '</span></li>'; }).join("") + '</ul></div>';
   if ((D.hariLiburRamai || []).length) awas += '<div class="up-waspada up-waspada-lembut" id="up-kg-libur-ramai"><b>' + D.hariLiburRamai.length + ' hari libur yang ramai</b> (tidak menahan penetapan): ' +
     D.hariLiburRamai.map(function (h) { return upEsc_(h.tanggal) + ' (' + angka(h.hadir) + ' hadir)'; }).join(", ") + '. Kalau itu hari kerja, nyatakan <b>Hari kerja</b> di <a href="/p/master.html">Data Master</a>, bagian Kalender kerja.</div>';
+  awas += upKgIsianHtml_(D);
   (D.peringatan || []).forEach(function (t) { awas += '<div class="up-waspada up-waspada-lembut up-kg-peringatan">' + upEsc_(t) + '</div>'; });
   const catatan = [];
   if (D.tanpaAbsensi) catatan.push(D.tanpaAbsensi + ' baris tanpa absensi (hanya masa kerja & bonus tim yang bisa dihitung)');
@@ -1951,7 +1967,8 @@ function upKgIsi_(el) {
       return '<div class="up-kotak' + (x[2] || '') + '"><span>' + x[0] + '</span><b>' + x[1] + '</b>' + (x[3] ? '<span>' + x[3] + '</span>' : '') + '</div>'; }).join("") + '</div></div>' +
     '<details class="up-sisa" id="up-kg-angka"><summary>Rincian angka</summary><div class="up-slip-ringkas"><span>Upah dasar<b>' + rp(q.dasar) + '</b></span><span>Naik<b>' + (q.naik || 0) + '</b></span><span>Turun<b>' + (q.turun || 0) + '</b></span><span>Tetap<b>' + (q.tetap || 0) + '</b></span></div>' +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-komponen"><span>Koreksi hari setengah<b>' + rp(q.koreksi) + '</b></span><span>Premi tepat waktu<b>' + rp(q.premi) + '</b></span><span>Hadir penuh<b>' + rp(q.hadirPenuh) + '</b></span><span>Skill<b>' + rp(q.skill) + '</b></span>' +
-    '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span>' + (q.nominasi !== undefined ? '<span>Nominasi<b>' + rp(q.nominasi) + '</b></span>' : '') + '</div>' +
+    '<span>Masa kerja<b>' + rp(q.masaKerja) + '</b></span><span>Bonus tim<b>' + rp(q.tim) + '</b></span>' + (q.nominasi !== undefined ? '<span>Nominasi<b>' + rp(q.nominasi) + '</b></span>' : '') +
+    (q.lembur !== undefined ? '<span>Hari lupa absen<b>' + rp(q.susulan) + '</b></span><span>Cuti dan sakit<b>' + rp(q.izin) + '</b></span><span>Lembur' + (q.menitLembur ? ' ' + upKgJam_(q.menitLembur) : '') + '<b>' + rp(q.lembur) + '</b></span>' : '') + '</div>' +
     ((D.tim || []).length ? '<p class="up-info" id="up-kg-tim">' + D.tim.map(function (t) { return 'Tim ' + upEsc_(t.nama) + (banyakRentang && t.mulai && t.sampai ? ' (' + tglRentang(t.mulai, t.sampai) + ')' : '') + ': ' + angka(t.pcs) + ' pcs &#215; ' + rp(t.tarif) + ' = ' + rp(t.pool) + ' untuk ' + (t.anggota || 0) + ' baris'; }).join(' &#183; ') + '.</p>' : '') + '</details>' +
     '<div class="up-slip-ringkas up-kg-rinci" id="up-kg-dihcm"><span>Di HCM: cocok<b>' + (diHCM.cocok || 0) + '</b></span><span>belum diisi<b>' + (diHCM.belum || 0) + '</b></span><span>beda<b>' + (diHCM.beda || 0) + '</b></span><span>tanpa angka<b>' + (diHCM.nol || 0) + '</b></span></div>';
 
@@ -1982,12 +1999,13 @@ function upKgIsi_(el) {
   };
   const barisTabel = tampil.map(function (x) {
     const a = upKgAcuan_(x), lain = pn && a && (a.penyesuaian !== x.penyesuaian || a.tambahan !== x.tambahan), turun = a && a.penyesuaian + a.tambahan < 0;
-    const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : '', x.nominasi ? 'nominasi ' + rp(x.nominasi) : ''].filter(String).join(' &#183; ');
+    const rinci = [x.premi ? 'premi ' + rp(x.premi) : '', x.hadirPenuh ? 'hadir penuh ' + rp(x.hadirPenuh) : '', x.skill ? 'skill ' + rp(x.skill) : '', x.masaKerja ? 'masa kerja ' + rp(x.masaKerja) : '', x.tim ? 'tim ' + rp(x.tim) : '', x.nominasi ? 'nominasi ' + rp(x.nominasi) : '',
+      x.susulan ? 'lupa absen ' + rp(x.susulan) : '', x.izin ? 'cuti dan sakit ' + rp(x.izin) : '', x.menitLembur ? 'lembur ' + upKgJam_(x.menitLembur) + ' ' + (x.lembur ? rp(x.lembur) : 'dicatat') : ''].filter(String).join(' &#183; ');
     return '<tr data-gaji="' + upEsc_(x.idGaji) + '" class="' + (turun ? 'up-kg-turun' : '') + (x.diHCM === "beda" ? ' up-kg-baris-beda' : '') + '">' +
       '<td><b>' + upEsc_(x.nama) + '</b><div class="up-sub"><span class="up-rek">' + upEsc_(x.idGaji) + '</span> &#183; ' + upEsc_(x.divisi) + (x.lokasi ? ' &#183; ' + upEsc_(x.lokasi) : '') + (x.ketentuan ? ' &#183; <span class="up-kg-khusus">ketentuan khusus</span>' : '') + '</div>' +
         (rentangUtama && x.mulai && x.sampai && (x.mulai !== rentangUtama.mulai || x.sampai !== rentangUtama.sampai) ? '<div class="up-sub up-kg-rentang-baris">rentang ' + tglRentang(x.mulai, x.sampai) + '</div>' : '') + '</td>' +
-      '<td class="num">' + angka(x.hariHCM) + ' &#8594; <b>' + angka(x.hariSah) + '</b>' + (x.setengah || x.tanpaPulang ? '<div class="up-sub">' + [x.setengah ? x.setengah + ' setengah' : '', x.tanpaPulang ? x.tanpaPulang + ' tanpa pulang' : ''].filter(String).join(', ') + '</div>' : '') + '</td>' +
-      '<td class="num">' + (x.tanpaAbsensi ? '<span class="up-sub">tanpa absensi</span>' : angka(x.tepat) + '<div class="up-sub">absen ' + angka(x.absen) + ' / ' + angka(x.hariKerja) + '</div>') + '</td>' +
+      '<td class="num">' + angka(x.hariHCM) + ' &#8594; <b>' + angka(x.hariSah) + '</b>' + (x.setengah || x.tanpaPulang || x.hariSusulan ? '<div class="up-sub">' + [x.hariSusulan ? angka(x.hariSusulan) + ' lupa absen' : '', x.setengah ? x.setengah + ' setengah' : '', x.tanpaPulang ? x.tanpaPulang + ' tanpa pulang' : ''].filter(String).join(', ') + '</div>' : '') + '</td>' +
+      '<td class="num">' + (x.tanpaAbsensi ? '<span class="up-sub">tanpa absensi</span>' : angka(x.tepat) + '<div class="up-sub">absen ' + angka(x.absen) + ' / ' + angka(x.hariKerja) + (x.hariIzin ? ', cuti dan sakit ' + angka(x.hariIzin) : '') + '</div>') + '</td>' +
       '<td>' + upEsc_(x.grade) + (x.grade !== "-" || x.nProses ? '<div class="up-sub">' + angka(x.nProses) + ' proses</div>' : '') + '</td>' +
       '<td class="num">' + angka(x.bulan) + ' bln</td>' +
       '<td class="num up-kg-p">' + (a ? rp(a.penyesuaian) : '<span class="up-sub">-</span>') + '</td>' +

@@ -400,7 +400,8 @@ details.up-kg-param { margin-top: 14px; padding-top: 10px; border-top: 1px solid
 details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
 .up-kg-param-isi { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0; }
 #up-kg-sebab, #up-kg-galat { margin-top: 4px; }
-#up-kg-sebab li, #up-kg-galat li { display: block; }
+#up-kg-sebab li, #up-kg-galat li, #up-kg-usulan li, #up-kg-periksa li { display: block; }
+#up-kg-usulan ul, #up-kg-periksa ul { margin: 6px 0 8px; }
 /* v454: kelompok TUNAI (Keterangan HCM Tunai/Cash) & tombol Bayar semua. Tanda tunai berwarna LAIN dari "ditabung": dua arti berbeda
    (uang keluar dari kas tunai vs tidak keluar sama sekali). Tombol tunai berwarna lain dari tombol bank supaya tidak tertukar. */
 .up-tag-tunai { background: #FBEFD9; color: #7A4B12; }
