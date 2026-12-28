@@ -8,7 +8,9 @@
 
    LAPIS PER WARNA. Yang disimpan di marker tetap satu angka untuk semua warna (Rencana Lapis, keputusan 16 Des 2026). Bagiannya per warna:
      1. kalau pembuat marker mengaturnya sendiri (rencanaWarna) dan jumlahnya sama dengan Rencana Lapis serta semua warnanya masih ada di order -> itu;
-     2. selain itu dihitung (grBagi_): jumlah tiap marker tetap, selisih potongan terhadap order per warna per size dibuat sekecil mungkin.
+     2. selain itu dihitung (grBagi_): jumlah tiap marker tetap, tidak ada warna yang lebih selama masih bisa dihindari, lalu selisihnya dibuat serata mungkin.
+        Kelebihan didahulukan sejak 28 Des 2026: marker dibuat satu-satu, jadi rencananya sering belum lengkap. Hanya meratakan selisih memberi 6 lapis isi S sampai
+        3XL ke warna yang ordernya terbesar (4 dan 2, lebih 2 pcs) sementara warna ketiga tidak dapat apa-apa, padahal 2, 2, 2 tidak lebih sama sekali.
    Bagian ini SENGAJA tidak melihat yang sudah digelar: kelebihan di satu warna tidak boleh mengurangi jatah warna lain.
    Yang sudah digelar dibaca terpisah (lapisWarna), jadi "sisa" bisa minus: itu lapis yang lebih dari rencana.
 
@@ -26,8 +28,8 @@ function grAda_(d) { return !!(d && (d.daftarItem || []).some(function (it) { re
 /**
  * Membagi lapis ke warna. M = [{ n: jumlah lapis, q: { size: pcs per lapis } }], W = [{ size: pcs yang masih perlu dipotong }] per warna.
  * -> [[lapis warna 0, lapis warna 1, ...] per marker]; tiap baris berjumlah tepat n.
- * Dua titik mulai (sebanding dengan jumlah order, dan "sebanyak yang muat tanpa lebih"), masing-masing diperbaiki sampai tidak ada pemindahan yang
- * mengecilkan jumlah kuadrat selisih; dipakai yang terkecil. Pemindahan berpasangan (marker a dari warna 1 ke 2, marker b sebaliknya) perlu karena
+ * Dua titik mulai (sebanding dengan jumlah order, dan "sebanyak yang muat tanpa lebih"), diperbaiki sampai tidak ada pemindahan yang mengecilkan jumlah
+ * kuadrat selisih (perbaiki), lalu sampai tidak ada yang mengurangi kelebihan (hemat); dipakai yang kelebihannya paling sedikit, lalu yang paling rata. Pemindahan berpasangan (marker a dari warna 1 ke 2, marker b sebaliknya) perlu karena
  * rasio bertangga: memindahkan satu marker saja selalu tampak lebih buruk.
  */
 function grBagi_(M, W) {
@@ -76,8 +78,24 @@ function grBagi_(M, W) {
     }
     return { L: L, t: nilai(D) };
   };
-  const A = perbaiki(mulaiMuat()); if (A.t === 0) return A.L;
-  const B = perbaiki(mulaiBanding()); return B.t < A.t ? B.L : A.L;
+  /** Lebih dulu yang kelebihannya paling sedikit, baru yang selisihnya paling rata. Tidak pernah menambah kelebihan titik mulainya. */
+  const hemat = function (L) {
+    const D = selisih(L), lebih = function (x) { return x > 0 ? x : 0; }; let putaran = 0, e = 0; D.forEach(function (d) { d.forEach(function (x) { e += lebih(x); }); });
+    while (putaran++ < 400) {
+      let e0 = 0, t0 = -1e-9, k = null;
+      const coba = function (a, b, m, n) {
+        let de = 0, dt = 0; for (let z = 0; z < Z.length; z++) { const v = q[m][z] - (n < 0 ? 0 : q[n][z]); if (!v) continue; const x = D[a][z], y = D[b][z]; de += lebih(x - v) - lebih(x) + lebih(y + v) - lebih(y); dt += 2 * v * (y - x + v); }
+        if (de < e0 || de === e0 && dt < t0) { e0 = de; t0 = dt; k = [a, b, m, n]; }
+      };
+      for (let a = 0; a < nW; a++) for (let b = 0; b < nW; b++) if (a !== b) for (let m = 0; m < nM; m++) if (L[m][a]) { coba(a, b, m, -1); for (let n = 0; n < nM; n++) if (n !== m && L[n][b]) coba(a, b, m, n); }
+      if (!k) break;
+      const a = k[0], b = k[1], m = k[2], n = k[3]; e += e0; L[m][a]--; L[m][b]++; if (n >= 0) { L[n][b]--; L[n][a]++; }
+      for (let z = 0; z < Z.length; z++) { const v = q[m][z] - (n < 0 ? 0 : q[n][z]); D[a][z] -= v; D[b][z] += v; }
+    }
+    return { L: L, e: e, t: nilai(D) };
+  };
+  let baik = null; [mulaiMuat, function () { return perbaiki(mulaiMuat()).L; }, function () { return perbaiki(mulaiBanding()).L; }].forEach(function (f) { if (baik && !baik.t) return; const h = hemat(f()); if (!baik || h.e < baik.e || h.e === baik.e && h.t < baik.t) baik = h; });
+  return baik.L;
 }
 
 /** Bagian per warna yang diatur orang, kalau masih berlaku: { warna order: lapis } atau null. */
