@@ -313,6 +313,7 @@ body.pd-ada-bilah .sp-keatas { display: none; }
 /* setoran yang tercatat */
 .pd-tc { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--pd-tipis); }
 .pd-tc:first-child { border-top: 0; }
+.pd-tc.pd-kl { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 14px; }   /* laporan harian yang belum lengkap: tanpa kolom tombol */
 .pd-tc > b { font-weight: 600; text-align: right; white-space: nowrap; }
 .pd-tc.pd-btl :is(.pd-nm, b) { color: var(--pd-lunak); text-decoration: line-through; }
 

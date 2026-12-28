@@ -1437,8 +1437,41 @@ function pdSetorBeres_(m, h) {
     return;
   }
   if (mintaTj && tj.peringatan) { pdKabarTetap_("Tersimpan, QC Potong tidak diperiksa", kerja + " " + pdT_(tj.peringatan) + " Kalau cacatnya memang sudah dicatat di sana, batalkan setoran ini di Setoran yang tercatat, lalu catat lagi."); return; }
-  pdKabar_(kerja + " Sisa di tangan line: " + pdN_(h.sisaDiTangan) + " pcs." + (mintaTj ? (tj.pcs > 0 || tj.qcPotong > 0 ? "" : " Catatan barang tidak jadinya sudah dibatalkan, jadi potongannya ada di Bagi ke Line.") : minta ? " QC Jahit ikut tercatat: " + (q.dibetulkan > 0 ? pdN_(q.dibetulkan) + " sempat dibetulkan." : "tanpa cacat.") : "") + (h.kembar ? " Sudah tersimpan sebelumnya, tidak dicatat dua kali." : ""));
+  const teks = kerja + " Sisa di tangan line: " + pdN_(h.sisaDiTangan) + " pcs." + (mintaTj ? (tj.pcs > 0 || tj.qcPotong > 0 ? "" : " Catatan barang tidak jadinya sudah dibatalkan, jadi potongannya ada di Bagi ke Line.") : minta ? " QC Jahit ikut tercatat: " + (q.dibetulkan > 0 ? pdN_(q.dibetulkan) + " sempat dibetulkan." : "tanpa cacat.") : "") + (h.kembar ? " Sudah tersimpan sebelumnya, tidak dicatat dua kali." : "");
+  pdKabar_(teks);
+  if (!kembali) pdSetorLapor_(m, teks);
 }
+/**
+ * Sesudah setoran jadi baju tersimpan: proses yang laporan hariannya belum sebanyak yang disetor (Femri 28 Des 2026; gs kurang-lapor.js), supaya diisi hari itu
+ * selagi masih ingat. Setorannya sendiri sudah selesai: kabarnya tetap keluar seketika, dan gagal memeriksa tidak boleh terbaca sebagai setoran gagal.
+ * Orang yang sudah membuka kartu lain atau sedang mengetik tidak disela: cukup satu kalimat.
+ */
+function pdSetorLapor_(m, teks) {
+  const kunci = {}, barang = m.kiriman.baris.filter(function (b) { const k = pdT_(b.artikel) + "|" + pdT_(b.style); return kunci[k] ? false : (kunci[k] = true); }).map(function (b) { return { brand: b.brand, artikel: b.artikel, style: b.style }; });
+  const kabar = function (t) { if (!PD_ML) pdKabar_(teks + " " + t); };   // disambung: sisa di tangan line belum tentu sempat terbaca
+  pdBaca_("getKurangLaporPO", { payload: { po: m.po, idLine: m.idLine, barang: barang } }).then(function (d) {
+    if (d.subkon) return;
+    if (d.putus || !(d.barang || []).length && !(d.tanpaResep || []).length) { kabar("Laporan hariannya tidak bisa diperiksa."); return; }
+    const n = d.barang.reduce(function (t, b) { return t + b.pr.length; }, 0), resep = d.tanpaResep.length ? "Pecah proses " + d.tanpaResep.map(pdT_).join(", ") + " belum diisi, jadi laporannya tidak bisa diperiksa." : "";
+    if (!n) { kabar(resep || "Laporan harian " + pdT_(d.line) + " untuk barang ini sudah lengkap."); return; }
+    const f = document.activeElement;
+    if (PD_ML || document.querySelector("dialog[open]") || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) { pdKabar_("Laporan harian " + pdT_(d.line) + " belum lengkap: " + n + " proses. Daftarnya di Laporan Harian, Kurang lapor."); return; }
+    pdMlBuka_({ j: "lapor", po: m.po, d: d, resep: resep });
+  }, function () { kabar("Laporan hariannya belum bisa diperiksa sekarang."); });
+}
+function pdKartuLapor_(m) {
+  const d = m.d, t = typeof rjdCariAmbil_ === "function" && rjdCariAmbil_("laporan-kurang"), dan = function (a) { return a.length > 1 ? a.slice(0, -1).join(", ") + " dan " + a[a.length - 1] : a[0]; };
+  return { judul: "Laporan harian belum lengkap", siapa: pdE_(d.line) + " &#183; " + pdE_(m.po), bd: "pd-rt",
+    isi: '<p class="pd-cttn">Setorannya sudah tersimpan. Minta line melengkapi laporannya hari ini juga.' + (d.simpro ? "" : " Yang terbaca laporan sampai " + pdE_(pdTgl_(d.akhir)) + ", jadi yang sudah diisi sesudah itu belum terlihat di sini.") + '</p>' +
+      d.barang.filter(function (b) { return b.pr.length; }).map(function (b) {
+        return pdGrup_(pdE_(b.nm), pdN_(b.pr.length) + " dari " + pdN_(b.np) + " proses, disetor " + pdN_(b.total) + " pcs", b.pr.map(function (p) {
+          return '<div class="pd-tc pd-kl"><div><div class="pd-nm">' + pdE_(p[0]) + '</div><div class="pd-kt">' + (p[4].length ? "Biasanya " + pdE_(dan(p[4].map(function (o) { return o[0]; }))) : "Belum ada yang melaporkan") + '</div>' +
+            (p[2] > 0 && !d.simpro ? '<div class="pd-kt"><span class="pd-kun">' + (p[2] < p[1] ? pdN_(p[2]) + " pcs di antaranya sudah terlewat" : "Sudah terlewat") + '</span></div>' : "") + '</div><b class="pd-num">' + pdN_(p[1]) + ' <small>pcs</small></b></div>';
+        }).join(""));
+      }).join("") + (m.resep ? '<p class="pd-cttn">' + pdE_(m.resep) + '</p>' : ""),
+    kaki: (t && rjdCariBoleh_(t, rjdCariPeran_()) ? pdTombol_("Buka Kurang lapor", "keLapor", "") : "") + pdTombol_("Mengerti", "tutup", "", "pd-ut") };
+}
+PD_KARTU.lapor = pdKartuLapor_;
 
 /* ---------- setoran yang tercatat ---------- */
 
@@ -1684,6 +1717,7 @@ const PD_AKSI = {
   batalSetor: pdBatalSetor_,
   cara: function (tab) { if (PD_ML && PD_ML.sibuk) return; pdMlBuka_({ j: "cara", tab: tab, dari: PD_ML }); },
   balik: function () { const d = PD_ML && PD_ML.dari; if (!d) { pdMlTutup_(); return; } pdMlBuka_(d); if (d.j === "setor" && d.idLine && !d.data && !d.galat) pdSetorMuat_(d); },
+  keLapor: function () { rjdCariKe_(rjdCariAmbil_("laporan-kurang")); },
   tutup: function () { pdMlTutup_(); }
 };
 document.addEventListener("click", function (ev) {

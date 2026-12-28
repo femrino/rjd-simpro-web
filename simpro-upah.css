@@ -538,7 +538,7 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
   #up-periode-singkat > b { display: block; font-size: 11px; line-height: 11px; }
 }
 
-/* ---------- kepala gajian + empat langkah ---------- */
+/* ---------- kepala gajian + langkahnya ---------- */
 .up-maju { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; padding: 14px 18px; border-radius: 14px; background: var(--navy, #17212F); color: var(--cream, #F9F7F2); }
 .up-maju-teks { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .up-maju-teks b { font-family: 'Archivo', sans-serif; font-size: 15.5px; font-weight: 700; }
@@ -577,7 +577,9 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
 .up-lk-isi.hidden { display: none; }
 .up-lk-isi > .up-gj-blok:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 #up-komponen > .up-kartu { padding: 0; border: 0; box-shadow: none; }
-#up-komponen > .up-kartu > :first-child, .up-lk-isi > .up-info:first-child { margin-top: 0; }
+#up-komponen > .up-kartu > :first-child, .up-lk-isi > .up-info:first-child, #up-periksa > :first-child { margin-top: 0; }
+#up-periksa > .up-info, #up-periksa > .up-galat { margin-bottom: 12px; }
+#up-pr-tabel { min-width: 0; }   /* lima kolom pendek: muat tanpa digeser */
 @media (max-width: 520px) {
   .up-maju { padding: 13px 14px; }
   .up-lk-kepala { padding: 12px 13px; gap: 10px; }
@@ -635,6 +637,16 @@ details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
   .up-hp > tbody > tr > td.up-slip-aksi { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
   .up-hp > tbody > tr > td.up-slip-aksi:empty { display: none; }
   .up-hp > tbody > tr > td > .up-gj-dobel { grid-column: 1 / -1; max-width: none; text-align: left; }
+  /* Periksa laporan harian: satu line dua baris, bukan satu kartu setinggi lima baris. Judul kolomnya hilang di sini, jadi satuannya ikut di angkanya. */
+  #up-pr-tabel, #up-pr-tabel > tbody { display: block; min-width: 0; }
+  #up-pr-tabel > thead { display: none; }
+  #up-pr-tabel > tbody > tr { display: grid; grid-template-columns: auto auto auto 1fr; gap: 2px 12px; padding: 10px 13px; }
+  #up-pr-tabel > tbody > tr + tr { border-top: 1px solid var(--line, #E5E0D6); }
+  #up-pr-tabel > tbody > tr > td { padding: 0; border: 0; text-align: left; font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }
+  #up-pr-tabel > tbody > tr > td:first-child { grid-column: 1 / 4; font-size: 14px; color: inherit; }
+  #up-pr-tabel > tbody > tr > td:nth-child(5) { grid-area: 1 / 4; text-align: right; font-size: 13.5px; color: inherit; }
+  #up-pr-tabel > tbody > tr > td:nth-child(2)::after { content: " proses"; }
+  #up-pr-tabel > tbody > tr > td:nth-child(3)::after { content: " pcs"; }
   .up-hp > tbody > tr > td.up-gj-sebab { display: block; text-align: left; }
   .up-hp > tbody > tr > td.up-gj-sebab::before { display: block; }
   .up-hp.up-kg-tabel > tbody > tr > td:first-child { display: block; text-align: left; }

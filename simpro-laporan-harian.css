@@ -335,6 +335,7 @@
 }
 @media (min-width: 1000px) {
   .lh-app .lh-tbs { width: 640px; grid-auto-columns: 1fr; }
+  .lh-app #lh-tabs .lh-tbs { width: 760px; }
   .lh-app .pd-nav { flex: 0 0 300px; }
   .lh-app .pd-l { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 118px; column-gap: 20px; }
   .lh-app .pd-l h3 { grid-column: 1; }
@@ -390,3 +391,16 @@
   .lh-app .lhs-th div { padding: 10px 10px 11px; }
   .lh-app .lhs-th b { font-size: 14px; }
 }
+
+/* ---------- tab Kurang lapor (28 Des 2026). Kelasnya memakai yang sudah ada; yang baru hanya barisan tabnya ----------
+   Enam tab tidak muat sebaris di HP, jadi di bawah 480 px disusun tiga-tiga: semuanya terlihat tanpa digeser. */
+@media (max-width: 479px) {
+  .lh-app #lh-tabs .lh-tbs { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lh-app #lh-tabs .lh-tbs button { min-height: 38px; padding: 0 4px; font-size: 13px; letter-spacing: 0; }
+  .lh-app #lh-tabs .lh-tbs button:nth-child(3n + 1) { border-left: 0; }
+  .lh-app #lh-tabs .lh-tbs button:nth-child(n + 4) { border-top: 1px solid var(--garis); }
+}
+@media (max-width: 360px) { .lh-app #lh-tabs .lh-tbs button { font-size: 12.5px; } }
+.lh-app #lh-kurang-line .lhs-th + .lh-r { border-top-color: var(--garis); }
+.lh-app #lh-kurang-line .lh-dlm .lh-g { border-top: 0; padding-left: 24px; }
+.lh-app #lh-kurang-line .lh-dlm .lh-r > small { grid-column: 1 / -1; }
