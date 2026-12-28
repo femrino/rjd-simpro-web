@@ -414,12 +414,12 @@
   .lh-app .pd-kol button:not([aria-pressed=true]):hover u { background: #8FA5CB; }
   .lh-app .pd-pl button:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #A9B0BC; }
 }
-@media (max-width: 999px) { .lh-app .lh-tbs button { padding: 0 5px; font-size: 12.5px; } }
+@media (max-width: 999px) { .lh-app .lh-tbs button { padding: 0 5px; font-size: 12.5px; } .lh-app .pd-l > small.pd-tn { grid-column: 1 / -1; text-align: left; } }
 @media (max-width: 360px) {
   .lh-app .lh-tbs button { padding: 0 2px; font-size: 11.5px; letter-spacing: -.02em; }
-  .lh-app .pd-bd table:not(.lh-tb) th { white-space: normal; }
   .lh-app .pd-bd :is(td, th) { padding-left: 6px; padding-right: 6px; }
 }
+@media (max-width: 480px) { .lh-app .pd-bd table:not(.lh-tb) th { white-space: normal; } }
 @media (min-width: 1000px) {
   .lh-app .lh-tbs { width: 640px; grid-auto-columns: 1fr; }
   .lh-app #lh-tabs .lh-tbs { width: 760px; }
