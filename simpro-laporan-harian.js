@@ -285,15 +285,15 @@ G.tambah = "M12 5v14M5 12h14";
 const HI_AL = { izin: "Izin", sakit: "Sakit", cuti: "Cuti", tanpa: "Tanpa kabar" }, HI_SEBAB = ["Lupa absen", "HP atau sinyal bermasalah", "Izin pulang lebih awal"], hiN = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " "), depan = n => String(n || "").split(" ")[0];
 const hiTempat = x => [x.n, x.t, x.jn === "bukan" ? "lembur" : x.jn].join("|"), hiSusun = d => { d.im = {}; if (d.isi) d.isi.daftar.forEach(x => { d.im[hiTempat(x)] = x; }); return d; };
 const hiPunya = (d, o, i, jn) => d.im ? d.im[[o.n, d.hari[i], jn].join("|")] : undefined;
-/* yang masih boleh diisi: periode yang berjalan dan yang sebelumnya (batasnya juga dijaga server) */
-const hiBisa = d => !!d.isi && d.periode >= perDari(geser(jendela(perDari(S.hariIni))[0], -1)), hiLayar = d => !!d && !!d.isi && (hiBisa(d) || d.isi.daftar.length > 0), hiMilik = (d, l) => !!d.isi && (d.isi.atur || d.isi.lokasi.some(x => hiN(x) === hiN(l))), hiBoleh = (d, o) => hiBisa(d) && hiMilik(d, o.l);
+/* yang masih boleh diisi: periode yang berjalan dan yang sebelumnya, selama gajinya belum ditetapkan (d.isi.tetap). Dua-duanya juga dijaga server. */
+const hiBisa = d => !!d.isi && !d.isi.tetap && d.periode >= perDari(geser(jendela(perDari(S.hariIni))[0], -1)), hiLayar = d => !!d && !!d.isi && (hiBisa(d) || d.isi.daftar.length > 0), hiMilik = (d, l) => !!d.isi && (d.isi.atur || d.isi.lokasi.some(x => hiN(x) === hiN(l))), hiBoleh = (d, o) => hiBisa(d) && hiMilik(d, o.l);
 /** Absen yang berlaku, bentuknya sama dengan o.am[i]: jam yang diisi dan sudah disetujui menggantikan aslinya. x[5] = isiannya. */
 function hiAm(d, o, i) { const f = hiPunya(d, o, i, "jam"), a = o.am[i]; return f && f.st === "ok" ? [i, f.m, f.p, 0, a && a[1] === f.m ? a[4] : 0, f] : a; }
 /** Tanda satu hari sesudah isian jamnya dihitung. Tidak masuk yang ternyata masuk = masuk, dan "belum lapor" kalau biasanya melapor. */
 function hiHuruf(d, o, i) { const c = o.s[i], f = hiPunya(d, o, i, "jam"); return f && f.st === "ok" && (c === "t" || c === "x") ? c === "x" && o.v ? "b" : "m" : c; }
 const hiAlasan = (d, o, i) => { const a = hiPunya(d, o, i, "alasan"); return a && a.st !== "tolak" ? a : null; }, hiLembur = (d, o, i) => { const x = hiPunya(d, o, i, "lembur"); return x && x.jn === "lembur" && x.st !== "tolak" ? x : null; };
-/** Menit lembur yang dihitung: dari 17.00 sampai jam pulang, paling lama sampai jam yang disetujui, paling sedikit satu jam (IH_ATURAN di isian-hadir.js). */
-function hiMenit(d, o, i) { const x = hiLembur(d, o, i), a = hiAm(d, o, i); if (!x || x.st !== "ok" || !a || a[2] === null || d.hari[i] > d.utuh) return 0; const n = Math.min(a[2], x.sp) - d.isi.aturan.mulai; return n >= d.isi.aturan.minimal ? n : 0; }
+/** Menit lembur yang dihitung: dari 17.00 (atau jam masuknya kalau lebih malam) sampai jam pulang, paling lama sampai jam yang disetujui, paling sedikit satu jam. Kembarannya ihMenitLembur_ (isian-hadir.js): angka gajinya dari sana. */
+function hiMenit(d, o, i) { const x = hiLembur(d, o, i), a = hiAm(d, o, i); if (!x || x.st !== "ok" || !a || a[2] === null || d.hari[i] > d.utuh) return 0; const n = Math.min(a[2], x.sp) - Math.max(d.isi.aturan.mulai, a[1]); return n >= d.isi.aturan.minimal ? n : 0; }
 /** Kenapa jamnya perlu diisi; "" = tidak perlu, atau sudah diisi dan disetujui. */
 function hiLupa(d, o, i) { const a = o.am[i], f = hiPunya(d, o, i, "jam"); return d.hari[i] > d.utuh || (f && f.st === "ok") ? "" : o.s[i] === "t" ? "melapor, tidak absen" : !a ? "" : a[2] === null ? `masuk ${jm(a[1])}, belum absen pulang` : a[3] === 1 || a[3] === 3 ? `masuk ${jm(a[1])}, pulang ${jm(a[2])}` : ""; }
 /** Pulang malam dan belum pernah ditanyakan: tidak ada lembur, tidak ada "bukan lembur", dan tidak ada lembur yang ditolak. */
@@ -319,7 +319,7 @@ function hiBarisAlasan(d, o, i, tgl) {
   return hiBaris(d, o, i, `${a.kt ? e(a.kt) + ", " : ""}diisi ${hiOleh(a)}${a.st === "tunggu" ? ", menunggu disetujui" : ""}`, hiUbah(d, o, a) ? hiTmb("hialasan", d, o, i, hiKataAl(a), "ha-isi") : hiSt(`<b>${hiKataAl(a)}</b>`), tgl);
 }
 function hiBarisJam(d, o, i, tgl) {
-  const f = hiPunya(d, o, i, "jam"); if (f && f.st === "tunggu") return hiBaris(d, o, i, `diusulkan ${o.am[i] ? "" : "masuk " + jm(f.m) + ", "}pulang ${jm(f.p)}`, d.isi.atur && hiBoleh(d, o) ? hiTmb("hijam", d, o, i, "Periksa") : hiSt("menunggu disetujui"), tgl);
+  const f = hiPunya(d, o, i, "jam"); if (f && f.st === "tunggu") return hiBaris(d, o, i, `diusulkan ${o.am[i] && o.am[i][1] === f.m ? "" : "masuk " + jm(f.m) + ", "}pulang ${jm(f.p)}`, d.isi.atur && hiBoleh(d, o) ? hiTmb("hijam", d, o, i, "Periksa") : hiSt("menunggu disetujui"), tgl);
   if (f && f.st === "ok") return hiBaris(d, o, i, `${jm(f.m)}–${jm(f.p)}, ${e(f.sb.toLowerCase())}, diisi ${hiOleh(f)}`, hiUbah(d, o, f) ? hiTmb("hijam", d, o, i, "Ubah") : "", tgl);
   return hiBaris(d, o, i, f ? hiTolakan(f) : hiLupa(d, o, i), hiBoleh(d, o) ? hiTmb("hijam", d, o, i, f ? "Isi ulang" : "Isi jam") : "", tgl);
 }
@@ -334,7 +334,7 @@ function hiUsulan(d) {
     const x = a[0], tg = a.map(y => hr(y.t)).join(", "), sibuk = S.hit === k ? "disabled" : ""; let j, p;
     if (x.jn === "lembur") { const n = (x.sp - I.aturan.mulai) / 60 * a.length; j = `Lembur ${hr(x.t)} sampai ${jm(x.sp)}, ${a.length} orang`; p = `<em>${a.map(y => e(a.length > 1 ? depan(y.n) : y.n)).join(", ")}</em>${x.l ? " di " + e(x.l) : ""}${x.po ? ", untuk " + e(nPO(x.po)) : ""}${x.kt ? ". " + e(x.kt) : ""}. Paling banyak ${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam.`; }
     else { const o = d.orang.find(y => y.n === x.n), i = d.hari.indexOf(x.t);
-      if (x.jn === "jam") { j = `${e(x.n)}, jam pulang ${jm(x.p)}`; p = `<em>${tg}${o && o.am[i] ? "" : `, masuk ${jm(x.m)}`}</em>. ${e(x.sb)}. ${o ? hiPetunjuk(d, o, i) : ""}`; }
+      if (x.jn === "jam") { j = `${e(x.n)}, jam pulang ${jm(x.p)}`; p = `<em>${tg}${o && o.am[i] && o.am[i][1] === x.m ? "" : `, masuk ${jm(x.m)}`}</em>. ${e(x.sb)}. ${o ? hiPetunjuk(d, o, i) : ""}`; }
       else { j = `${e(x.n)}, ${hiKataAl(x).toLowerCase()}`; p = `<em>${tg}</em>${x.kt ? ". " + e(x.kt) : ""}. ${x.al !== "sakit" ? (a.length > 1 ? "Hari-hari" : "Hari") + " itu tetap dibayar kalau disetujui." : I.atur ? "Cek suratnya dulu sebelum disetujui." : "Tunjukkan suratnya ke admin."}`; } }
     return `<div class="ha-us" data-k="${k}"><div><b>${j}</b><p>${p}${I.atur ? ` Diusulkan ${hiPengusul(x)}.` : ""}</p></div><div class="ha-dua">${I.atur ? `<button type="button" class="ha-t u" data-lh="hisetuju" data-v="${k}" ${sibuk}>${sibuk ? "Menyimpan..." : "Setujui"}</button><button type="button" class="ha-t" data-lh="hitolak" data-v="${k}" ${sibuk}>Tolak</button>` : `<button type="button" class="ha-t" data-lh="hitarik" data-v="${k}" ${sibuk}>${sibuk ? "Menyimpan..." : "Tarik usulan"}</button>`}</div></div>`; }).join("")}${lain.map(p => `<button type="button" class="lh-r" data-lh="hilain" data-v="${p}"><b class="lh-kun">${I.lain[p]} usulan lagi di periode ${namaPer(p)}</b><i>Buka</i></button>`).join("")}</div>`;
 }
@@ -357,7 +357,9 @@ function hiKartuLembur(d, T) {
     return `<div class="ha-o"><div><b>${e(z.n)}</b> <span class="lh-lun">${e(z.l)}</span><small>${[x.d && e(x.d), lewat && (j ? j[2] === null ? "belum absen pulang" : "pulang " + jm(j[2]) : "tidak ada absennya"), hiBorong(x.d) && "upahnya dari hasil"].filter(Boolean).join(", ")}</small></div>${hiSt(!lewat ? "" : x.st === "tunggu" ? "belum dihitung" : m ? `<b>${lama(m)}</b>` : j && j[2] !== null ? "kurang dari 1 jam" : "belum dihitung")}</div>`; }).join("")}</div>`; }).join("")}</div>`;
 }
 const hiAdaLembur = (d, t) => !!d.isi && d.isi.daftar.some(x => x.jn === "lembur" && x.t === t);
-const hiKiri = (d, i, T) => { const u = hiUsulan(d), p = i !== -1 && T <= d.utuh ? hiPerlu(d, i) : ""; return (d.isi.atur ? u + p : p + u) + hiKartuLembur(d, T); };
+/** Gajinya sudah ditetapkan di Upah & Gaji: yang tampil tetap lengkap, tombol isinya tidak ada. */
+const hiTerkunci = d => d.isi.tetap ? `<div class="lh-kartu" id="lh-terkunci"><div class="lh-ksg"><b>Gaji periode ini sudah ditetapkan</b>Kehadirannya tidak bisa diubah lagi. Kalau ada yang keliru, penetapannya dibatalkan dulu di Upah &amp; Gaji.</div></div>` : "";
+const hiKiri = (d, i, T) => { const u = hiTerkunci(d) + hiUsulan(d), p = i !== -1 && T <= d.utuh ? hiPerlu(d, i) : ""; return (d.isi.atur ? u + p : p + u) + hiKartuLembur(d, T); };
 /** Kolom Catatan satu orang di tampilan Harian. asli = tulisan dari tanda absensinya sendiri. */
 function hiCatatan(d, o, i, asli, telat) {
   const f = hiPunya(d, o, i, "jam"), l = hiLembur(d, o, i), m = hiMenit(d, o, i), k = t => `<span class="lh-kun">${t}</span>`, lewat = d.hari[i] <= d.utuh;
@@ -378,16 +380,16 @@ const hiRinci = x => [...Object.keys(HI_AL).filter(k => x.j[k]).map(k => `${x.j[
 const hiKata = x => [x.x && `${x.x} tidak masuk (${hiRinci(x)})`, x.b && x.b + " belum lapor", x.lp && `${x.lp} lupa absen${x.lpb ? ` <span class="lh-kun">(${x.lpb} belum diisi)</span>` : ""}`, x.lb && "lembur " + lama(x.lb), x.tl && x.tl + " kali terlambat", x.libur && x.libur + " kali masuk di hari libur"].filter(Boolean).join(", ");
 /** Di atas Rekap: usulan yang menunggu, lalu semua isian yang masih kurang di periode ini. */
 function hiAtasRekap(d, r) {
-  const u = hiUsulan(d), a = r.flatMap(x => x.isi.map(([i, c]) => [x.o, i, c])).sort((x, y) => y[1] - x[1] || setara(x[0].n, y[0].n)), n = S.hin || 40; if (!hiBisa(d)) return u;
+  const u = hiTerkunci(d) + hiUsulan(d), a = r.flatMap(x => x.isi.map(([i, c]) => [x.o, i, c])).sort((x, y) => y[1] - x[1] || setara(x[0].n, y[0].n)), n = S.hin || 40; if (!hiBisa(d)) return u;
   const k = `<div class="lh-kartu" id="lh-kurangisi">${a.length ? `<button type="button" class="lh-r" data-lh="hisemua" aria-expanded="${!!S.hik}"><b class="lh-kun">${a.length} isian masih kurang di periode ini</b><i></i>${ik("bawah")}</button>${S.hik ? `<div class="ha-orang">${a.slice(0, n).map(([o, i, c]) => HI_BARIS[c](d, o, i, 1)).join("")}</div>${a.length > n ? `<button type="button" class="lh-lagi" data-lh="hilagi">Tampilkan ${Math.min(40, a.length - n)} lagi</button>` : ""}` : ""}<p class="ha-ket">${d.sampai >= S.hariIni ? "Dibereskan sebelum periode ditutup tanggal 25, supaya hitungan gajinya tidak menunggu." : "Periode ini masih bisa diisi sampai periode berikutnya selesai."}</p>` : `<div class="lh-ksg"><b>Semua isian periode ini lengkap</b>${S.lok ? "di " + e(S.lok) : "Tidak ada yang perlu diisi."}</div>`}</div>`;
   return d.isi.atur ? u + k : k + u;
 }
 /** Bagian bawah kartu satu orang. */
 function hiKartuIsi(d, o, r) {
-  const bagian = (j, ket, isi) => isi ? `<div class="lh-g lhk-g"><b>${j}</b><span>${ket}</span></div><div class="ha-orang">${isi}</div>` : "", hari = f => d.hari.map((t, i) => f(i) || "").join(""), siang = r.cek.filter(x => /siang/.test(x[1])), beda = d.isi.atur && hiBoleh(d, o);
+  const bagian = (j, ket, isi) => isi ? `<div class="lh-g lhk-g"><b>${j}</b><span>${ket}</span></div><div class="ha-orang">${isi}</div>` : "", hari = f => d.hari.map((t, i) => f(i) || "").join(""), siang = r.cek.filter(x => { const f = hiPunya(d, o, x[0], "jam"); return /siang/.test(x[1]) && (!f || f.st === "tolak"); }), beda = d.isi.atur && hiBoleh(d, o);
   return bagian("Perlu diisi", r.isi.length + " hari", r.isi.slice().sort((x, y) => y[0] - x[0]).map(([i, c]) => HI_BARIS[c](d, o, i, 2)).join("")) + bagian("Alasan tidak masuk", "", hari(i => hiHuruf(d, o, i) === "x" && hiAlasan(d, o, i) && hiBarisAlasan(d, o, i, 2))) + bagian("Jam yang diisi", "", hari(i => { const f = hiPunya(d, o, i, "jam"); return f && f.st !== "tolak" && hiBarisJam(d, o, i, 2); })) +
     bagian("Lembur", r.lb ? lama(r.lb) : "", hari(i => { const x = hiLembur(d, o, i), m = hiMenit(d, o, i); return x && hiBaris(d, o, i, `sampai ${jm(x.sp)}${x.po ? ", " + e(nPO(x.po)) : x.kt ? ", " + e(x.kt) : ""}, ${x.st === "tunggu" ? "menunggu disetujui" : d.hari[i] > d.utuh ? "dihitung sesudah absennya disalin" : m ? "dihitung " + lama(m) : "kurang dari 1 jam"}`, beda && x.st === "ok" ? hiTmb("hibatal", d, o, i, "Batalkan") : "", 2); })) +
-    bagian("Perlu dicek", siang.length + " hari", siang.map(([i, t]) => hiBaris(d, o, i, `<span class="lh-kun">${t}</span>`, "", 2)).join(""));
+    bagian("Perlu dicek", siang.length + " hari", siang.map(([i, t]) => hiBaris(d, o, i, `<span class="lh-kun">${t}</span>`, hiBoleh(d, o) ? hiTmb("hijam", d, o, i, "Betulkan") : "", 2)).join(""));
 }
 
 /* ---------- mengirim ---------- */
@@ -429,17 +431,17 @@ function hiIsiAlasan(v) {
       return () => hiKirim("isiHadir", Object.assign({ aksi: "alasan", orang: o.n, tanggal: hh.map(h => d.hari[h]), alasan: j, keterangan: hiNilai("ket") }, j === "sakit" ? { surat: s === "1" } : {}), `${depan(o.n)}: ${hiKataAl({ al: j, sr: s === "1" }).toLowerCase()}${hh.length > 1 ? `, ${hh.length} hari` : ""}. ${hiAkhir(d, uang())}`, 1); } });
 }
 function hiIsiJam(v) {
-  const [d, o, i] = hiBuka(v); if (!o) return; const a = o.am[i], f = hiPunya(d, o, i, "jam") || {}, dua = !a || a[3] === 3, periksa = d.isi.atur && f.st === "tunggu", m0 = f.m || (a ? a[1] : null), pt = hiPetunjuk(d, o, i);
+  const [d, o, i] = hiBuka(v); if (!o) return; const a = o.am[i], f = hiPunya(d, o, i, "jam") || {}, siang = !!a && a[3] === 2, dua = !a || a[3] === 3 || siang, periksa = d.isi.atur && f.st === "tunggu", m0 = f.m || (a && !siang ? a[1] : null), p0 = f.p || (siang ? a[2] : null), pt = hiPetunjuk(d, o, i);
   hiKartu({ judul: periksa ? "Periksa jam pulang" : dua ? "Jam masuk dan pulang" : "Jam pulang yang benar", siapa: hiSiapa(d, o, i) + (!a ? "" : `, masuk ${jm(a[1])}${a[2] === null ? "" : `, absen pulangnya ${jm(a[2])}`}`), tombol: periksa ? "Setujui" : d.isi.atur ? "Simpan jam" : "Kirim usulan",
-    isi: (dua ? `<div class="dua">${hiKotak("m", "Masuk", m0 ? jm(m0) : "", HI_JAM.replace("16.10", "07.55"))}${hiKotak("p", "Pulang", f.p ? jm(f.p) : "", HI_JAM)}</div>` : hiKotak("p", "Pulang pukul", f.p ? jm(f.p) : "", HI_JAM)) + (pt ? `<p class="rjd-ml-ket">${pt}</p>` : "") + hiPil("seb", "Sebabnya", HI_SEBAB.map(x => [x, x]), f.sb),
-    kirim: () => { const m = dua ? hiKeMenit(hiNilai("m")) : a[1], p = hiKeMenit(hiNilai("p")), sb = hiNilai("seb"), B = d.isi.aturan.batas; if (m === null || p === null) return "Tulis jamnya seperti 16.10."; if (p <= m) return `Jam pulang harus sesudah jam masuk, ${jm(m)}.`; if (p > B) return `Jam pulang lewat ${jm(B)}. Periksa lagi angkanya.`; if (!sb) return "Pilih sebabnya dulu.";
-      const sama = periksa && m === f.m && p === f.p && sb === f.sb, kata = `${depan(o.n)} pulang ${jm(p)}. ${periksa ? "Disetujui." : hiAkhir(d, 1)}`; return () => sama ? hiKirim("putuskanHadir", { aksi: "setuju", id: f.id }, kata, 1) : hiKirim("isiHadir", { aksi: "jam", orang: o.n, tanggal: [d.hari[i]], masuk: m, pulang: p, sebab: sb }, kata, 1); } });
+    isi: (dua ? `<div class="dua">${hiKotak("m", "Masuk", m0 ? jm(m0) : "", HI_JAM.replace("16.10", "07.55"))}${hiKotak("p", "Pulang", p0 ? jm(p0) : "", HI_JAM)}</div>` : hiKotak("p", "Pulang pukul", f.p ? jm(f.p) : "", HI_JAM)) + (pt ? `<p class="rjd-ml-ket">${pt}</p>` : "") + hiPil("seb", "Sebabnya", HI_SEBAB.map(x => [x, x]), f.sb),
+    kirim: () => { const m = dua ? hiKeMenit(hiNilai("m")) : a[1], p = hiKeMenit(hiNilai("p")), sb = hiNilai("seb"), B = d.isi.aturan.batas; if (m === null || p === null) return "Tulis jamnya seperti 16.10."; if (siang && m > a[1]) return `Sudah absen masuk pukul ${jm(a[1])}, jadi jam masuknya sebelum itu.`; if (p <= m) return `Jam pulang harus sesudah jam masuk, ${jm(m)}.`; if (p > B) return `Jam pulang lewat ${jm(B)}. Periksa lagi angkanya.`; if (!sb) return "Pilih sebabnya dulu.";
+      const sama = periksa && m === f.m && p === f.p && sb === f.sb, kata = `${depan(o.n)} ${siang ? `masuk ${jm(m)}, ` : ""}pulang ${jm(p)}. ${periksa ? "Disetujui." : hiAkhir(d, 1)}`; return () => sama ? hiKirim("putuskanHadir", { aksi: "setuju", id: f.id }, kata, 1) : hiKirim("isiHadir", { aksi: "jam", orang: o.n, tanggal: [d.hari[i]], masuk: m, pulang: p, sebab: sb }, kata, 1); } });
 }
 function hiIsiMalam(v) {
-  const [d, o, i] = hiBuka(v), A = d && d.isi.aturan, j = o && hiAm(d, o, i); if (!j) return; const p = Math.min(j[2], A.batas), s = [1080, 1140, 1200].filter(x => x < p - 9).concat(p), ulang = !!hiPunya(d, o, i, "lembur");
+  const [d, o, i] = hiBuka(v), A = d && d.isi.aturan, j = o && hiAm(d, o, i); if (!j) return; const p = Math.min(j[2], A.batas), dari = Math.max(A.mulai, j[1]), s = [1080, 1140, 1200].filter(x => x < p - 9 && x - dari >= A.minimal).concat(p), ulang = !!hiPunya(d, o, i, "lembur");
   hiKartu({ judul: "Pulang malam, lembur atau bukan?", siapa: hiSiapa(d, o, i) + `, pulang ${jm(j[2])}`, tombol: d.isi.atur ? "Catat lembur" : "Usulkan lembur", lain: ulang ? null : ["Bukan lembur", () => hiKirim("isiHadir", { aksi: "bukan", orang: o.n, tanggal: [d.hari[i]] }, `${depan(o.n)}: bukan lembur. Tersimpan.`, 1)],
-    isi: hiPil("s", "Lembur sampai", s.map(x => [x, jm(x)])) + hiKotak("ket", "Mengerjakan apa", "", 'maxlength="80"') + '<p class="rk" id="ha-rk"></p>', berubah: () => { const x = +hiNilai("s"); hiRk(x ? `Dihitung ${lama(x - A.mulai)}, dari pukul ${jm(A.mulai)}.${hiBorong(o.d) ? " Borongan: jamnya dicatat, upahnya tetap dari hasil." : ""}` : ""); },
-    kirim: () => { const x = +hiNilai("s"), ket = hiNilai("ket"); if (!x) return "Pilih sampai pukul berapa."; if (ket.length < 4) return "Tulis dulu yang dikerjakan."; return () => hiKirim("isiHadir", { aksi: "lembur", orang: [o.n], tanggal: [d.hari[i]], sampai: x, po: "", keterangan: ket }, `Lembur ${depan(o.n)} ${lama(x - A.mulai)}. ${hiAkhir(d, 1)}`, 1); } });
+    isi: hiPil("s", "Lembur sampai", s.map(x => [x, jm(x)])) + hiKotak("ket", "Mengerjakan apa", "", 'maxlength="80"') + '<p class="rk" id="ha-rk"></p>', berubah: () => { const x = +hiNilai("s"); hiRk(x ? `Dihitung ${lama(x - dari)}, dari pukul ${jm(dari)}.${hiBorong(o.d) ? " Borongan: jamnya dicatat, upahnya tetap dari hasil." : ""}` : ""); },
+    kirim: () => { const x = +hiNilai("s"), ket = hiNilai("ket"); if (!x) return "Pilih sampai pukul berapa."; if (x - dari < A.minimal) return "Kurang dari satu jam, jadi tidak dihitung lembur."; if (ket.length < 4) return "Tulis dulu yang dikerjakan."; return () => hiKirim("isiHadir", { aksi: "lembur", orang: [o.n], tanggal: [d.hari[i]], sampai: x, po: "", keterangan: ket }, `Lembur ${depan(o.n)} ${lama(x - dari)}. ${hiAkhir(d, 1)}`, 1); } });
 }
 /** Orang yang bisa ditulis lembur hari ini: dari periode yang sudah dimuat. Pagi hari pertama periode baru belum ada absennya, jadi periode sebelumnya ikut dilihat. */
 function hiOrangLembur() {
