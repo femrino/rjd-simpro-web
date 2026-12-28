@@ -89,6 +89,10 @@
 .lh-app .lh-ksg b { display: block; color: var(--navy); }
 .lh-app .lh-ksg .lh-btn { display: block; margin: 12px auto 0; }
 .lh-app .lh-btn { min-height: 38px; padding: 0 16px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; color: var(--navy); }
+/* tombol di dalam kartu melayang */
+.lh-app .lh-aksi { padding: 0 16px 16px; }
+.lh-app .lh-ket + .lh-aksi { padding-left: 14px; }
+.lh-app .lh-btn.lh-bhy { border-color: #D9A79F; color: var(--merah); }
 .lh-app .lh-muat i { display: block; position: relative; width: 150px; height: 4px; margin: 12px auto 4px; border-radius: 9px; background: var(--krim2); overflow: hidden; }
 .lh-app .lh-muat i::after { content: ""; position: absolute; inset: 0 60% 0 0; border-radius: 9px; background: #6F7F9C; animation: lh-muat-jalan 1.1s ease-in-out infinite alternate; }
 @keyframes lh-muat-jalan { to { transform: translateX(150%); } }
