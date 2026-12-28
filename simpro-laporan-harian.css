@@ -344,6 +344,7 @@
 .lh-app { --pd: #3E62A0; --pd2: #B7C5DE; --pdk: #D39A2E; }
 .lh-app .lh-tbs { grid-auto-columns: auto; }
 .lh-app .pd-nav { flex-basis: 210px; }
+.lh-app .pd-sg button { padding: 0 8px; }
 .lh-app .pd-besar { font: 800 26px/30px Archivo, sans-serif; letter-spacing: -.015em; }
 .lh-app .pd-jam { display: flex; gap: 2px; height: 10px; }
 .lh-app .pd-jam.pd-t { height: 28px; }
@@ -379,6 +380,7 @@
 .lh-app .pd-kol u.x { height: 5px; border-radius: 2px 2px 0 0; background: var(--bata); }
 .lh-app .pd-sb { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 12px; line-height: 17px; color: var(--lunak); font-variant-numeric: tabular-nums; }
 /* orang di dalam satu line */
+.lh-app .pd-bl span { flex: 1; text-align: center; }
 .lh-app .pd-o { background: #FBFCFE; border-top: 1px solid var(--garis); }
 .lh-app .pd-o .lh-r { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 14px; }
 .lh-app .pd-o .lh-r:first-child { border-top: 0; }
@@ -422,6 +424,7 @@
   .lh-app .lh-tbs { width: 640px; grid-auto-columns: 1fr; }
   .lh-app #lh-tabs .lh-tbs { width: 760px; }
   .lh-app .pd-nav { flex: 0 0 300px; }
+  .lh-app .pd-sg { flex: 0 0 290px; }
   .lh-app .pd-l { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 118px; column-gap: 20px; }
   .lh-app .pd-l h3 { grid-column: 1; }
   .lh-app .pd-l > .pd-besar { grid-column: 3; grid-row: 1; }
