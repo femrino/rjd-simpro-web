@@ -255,6 +255,87 @@
   .lh-app .lhk-strip { gap: 3px; }
 }
 
+/* ---------- tab Kehadiran, isian: alasan, jam, lembur (28 Des 2026; dari pratinjau yang disetujui). Awalan ha-; tanda hari k-i tidak masuk beralasan, k-e masuk dan lembur ---------- */
+.lh-app .ha-orang { display: grid; padding: 0 14px 10px; }
+.lh-app .ha-o { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 44px; padding: 5px 0; border-top: 1px solid var(--tipis); font-size: 14px; }
+.lh-app .ha-o:first-child { border-top: 0; }
+.lh-app .ha-o b, .lh-app .ha-n { font-weight: 600; }
+.lh-app .ha-n { padding: 0; border: 0; background: none; font-size: 14px; }
+.lh-app .ha-o small { display: block; font-size: 13px; line-height: 18px; color: var(--lunak); overflow-wrap: anywhere; }
+.lh-app .ha-o small:empty { display: none; }
+.lh-app .ha-o small.lh-kun { color: var(--kuning); }
+.lh-app .ha-t { min-height: 34px; padding: 0 13px; border: 1px solid #7A8499; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lh-app .ha-t.u { border-color: var(--navy); background: var(--navy); color: #fff; }
+.lh-app .ha-t:disabled { opacity: .55; cursor: default; }
+.lh-app .ha-dua { display: flex; gap: 8px; }
+.lh-app .ha-isi { max-width: 168px; padding: 6px 0; border: 0; background: none; font-size: 13.5px; font-weight: 600; text-align: right; text-decoration: underline; text-decoration-color: #A9B0BC; text-underline-offset: 3px; }
+.lh-app .ha-st { max-width: 168px; font-size: 13px; line-height: 18px; text-align: right; color: var(--lunak); }
+.lh-app .ha-us { display: grid; gap: 8px; padding: 11px 14px 12px; border-top: 1px solid var(--garis); }
+.lh-app .ha-us b { font-size: 14.5px; font-weight: 600; }
+.lh-app .ha-us p { font-size: 13px; line-height: 19px; color: var(--lunak); overflow-wrap: anywhere; }
+.lh-app .ha-us p em { font-style: normal; color: var(--navy); }
+.lh-app :is(#lh-perlu, #lh-tunggu) .lh-r > i { font-size: 13px; }
+.lh-app #lh-perlu .lh-r > i.lh-lun { font-weight: 400; }
+.lh-app div.lh-r.ha-j { grid-template-columns: minmax(0, 1fr) auto; }
+.lh-app .ha-ket { padding: 0 14px 12px; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .ha-lembur { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px; border: 1px solid var(--navy); border-radius: 99px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lh-app .lhk-w u.p { border-radius: 9px 0 0 9px; }
+.lh-app .lhk-w u.e { border-radius: 0 9px 9px 0; background: #172134; }
+.lh-app .lhk-w u.e.n { background: repeating-linear-gradient(135deg, #172134 0 2px, #C9D0DC 2px 5px); }
+.lh-app .lhk-strip .k-i { height: 6px; background: #E3A79E; }
+.lh-app .lhk-leg .k-i { height: 5px; background: #E3A79E; }
+.lh-app .lhk-strip .k-e { height: 18px; background: linear-gradient(#172134 0 7px, #6F7F9C 7px); }
+.lh-app .lhk-leg .k-e { height: 14px; background: linear-gradient(#172134 0 6px, #6F7F9C 6px); }
+.lh-app .lhk-kal .k-i { background: #F9EDEA; color: #6E3A31; }
+.lh-app .lhk-kal .k-e { background: #D5DCE9; color: var(--navy); }
+.lh-app table.lhk-tb:not(.lh-tb) td.ha-lebar { white-space: normal; }
+.lh-app .lhk-tb td small.lh-kun { color: var(--kuning); }
+.lh-app .lh-md .ha-orang { padding: 0 16px 12px; }
+.lh-app .lh-md .ha-o:first-child { padding-top: 0; }
+
+/* kartu isiannya memakai kerangka rjdKartu_ (simpro-global.css); di sini hanya pil, daftar centang, dan kotaknya */
+#rjd-ml #ha-form { scrollbar-width: none; }
+#rjd-ml #ha-form::-webkit-scrollbar { display: none; }
+.ha-form [hidden] { display: none !important; }
+.ha-form fieldset { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.ha-form legend, .ha-form .lb { display: block; margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 600; line-height: 18px; color: #172134; }
+.ha-form .lb span { font-weight: 400; color: #5A6270; }
+.ha-form .pg { display: flex; flex-wrap: wrap; gap: 8px; }
+.ha-form .pg label { position: relative; display: block; margin: 0; cursor: pointer; }
+.ha-form .pg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ha-form .pg span { display: grid; place-items: center; box-sizing: border-box; min-height: 38px; padding: 0 14px; border: 1px solid #B4BBC8; border-radius: 99px; background: #fff; font-size: 13.5px; font-weight: 600; text-align: center; }
+.ha-form .pg input:checked + span { border-color: #172134; background: #172134; color: #fff; }
+.ha-form .pg input:focus-visible + span { outline: 2px solid #172134; outline-offset: 2px; }
+.ha-form .km { margin: 0 0 14px; }
+.ha-form .km :is(input, select) { box-sizing: border-box; width: 100%; height: 42px; margin: 0; padding: 0 12px; border: 1px solid #B4BBC8; border-radius: 9px; background: #fff; color: #172134; font: 16px/20px 'Public Sans', sans-serif; }
+.ha-form .km :is(input, select):focus-visible { outline: 2px solid #172134; outline-offset: 1px; }
+.ha-form .km p { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: #5A6270; }
+.ha-form .dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ha-form .ck { max-height: 212px; overflow-y: auto; border: 1px solid #E5E0D6; border-radius: 10px; scrollbar-width: none; }
+.ha-form .ck::-webkit-scrollbar { display: none; }
+.ha-form .ck label { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 0 12px; border-top: 1px solid #EFEAE0; font-size: 14px; cursor: pointer; }
+.ha-form .ck label:first-child { border-top: 0; }
+.ha-form .ck input { width: 18px; height: 18px; margin: 0; accent-color: #172134; }
+.ha-form .ck small { font-size: 13px; color: #5A6270; }
+.ha-form .rk { margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; background: #F2F5FA; font-size: 13px; line-height: 19px; }
+.ha-form .rk:empty { display: none; }
+.ha-form .ha-pindah { display: block; margin: -2px 0 12px; padding: 6px 0; border: 0; background: none; color: #172134; font: 600 13px/18px 'Public Sans', sans-serif; text-align: left; text-decoration: underline; text-decoration-color: #A9B0BC; text-underline-offset: 3px; cursor: pointer; }
+#ha-kabar { position: fixed; z-index: 120; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 6px 8px 6px 16px; border-radius: 12px; background: #172134; color: #fff; font-size: 13.5px; line-height: 19px; box-shadow: 0 12px 34px rgba(15, 22, 35, .35); }
+#ha-kabar:empty { display: none; }
+#ha-kabar span { padding: 6px 8px 6px 0; }
+#ha-kabar button { flex: none; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .lh-app .ha-t:not(.u, :disabled):hover { background: #EEF1F6; }
+  .lh-app :is(.ha-t.u:not(:disabled), .ha-lembur):hover { background: #2A3754; }
+  .lh-app .ha-n:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (max-width: 999px) {
+  .lh-app .lhk-tgl.ha-tgl { flex: 1 1 200px; }
+  .lh-app .ha-lembur { padding: 0 14px 0 11px; }
+}
+@media (min-width: 1000px) { .lh-app .ha-lembur { margin-left: auto; } }
+@media print { #ha-kabar { display: none !important; } }
+
 /* ---------- tab Produktivitas (26 Des 2026; dari pratinjau/laporan-harian/kerja/prod.css, pilihan A). Awalan pd-; warna: --pd jadi barang, --pdk belum dilaporkan ---------- */
 .lh-app { --pd: #3E62A0; --pd2: #B7C5DE; --pdk: #D39A2E; }
 .lh-app .lh-tbs { grid-auto-columns: auto; }
