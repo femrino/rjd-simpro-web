@@ -5363,7 +5363,7 @@ function dbRenderEditPO(d){
         '<label>Style<input class="dbep-style" type="text" value="' + rjdEscapeHtml_(it.style || "") + '"/></label>' +
       '</div>' +
       '<div class="of-komposisi-hint">Mengubah Brand/Artikel/Style memperbarui semua baris item ini, ' +
-        'termasuk Detail PO. Data artikel dan pecah prosesnya disalin ke nama baru; laporan harian yang sudah masuk tetap memakai nama lama. ' +
+        'termasuk Detail PO. Data artikel dan pecah prosesnya disalin ke nama baru; di halaman Laporan Harian yang sudah masuk ikut tampil dengan nama baru. ' +
         'Nomor tagihan &amp; surat jalan tidak terpengaruh.</div>' +
       '<label style="display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin:14px 0 6px">Ukuran</label>' +
       sizeAktifHtml +
@@ -5836,7 +5836,7 @@ async function dbSimpanEditPO(){
     }).join("\n\n");
     if (!confirm("Identitas item akan diubah:\n\n" + rincian +
         "\n\nSemua baris item ini ikut berubah, termasuk Detail PO. Pecah prosesnya disalin ke nama baru. " +
-        "Laporan harian yang sudah masuk tetap memakai nama lama. Lanjutkan?")) {
+        "Di halaman Laporan Harian yang sudah masuk ikut tampil dengan nama baru. Lanjutkan?")) {
       return;
     }
   }
