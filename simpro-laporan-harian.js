@@ -712,27 +712,32 @@ window.lhBukaOrder_ = lhBukaOrder_;
 
 /* ---------- tab Kurang lapor (28 Des 2026, Femri: "Ya, bangun A lalu B"): yang sudah disetor tiap line dibandingkan dengan laporan jahitnya ----------
    KR_[periode] = jawaban getKurangLapor (kurang-lapor.js di gs; artinya tiap medan ada di kepala krgHitung_). Yang menilai server, di sini hanya digambar. Tanpa rupiah: tab ini dibuka semua staf.
-   S.kp periode gajinya ("2026-12"), S.kl line yang dibuka, S.kb barang yang dibuka (null = belum dipilih orangnya), S.km sedang diminta, S.kg sebab gagalnya, S.ks minta dihitung ulang. */
+   S.kp periode gajinya ("2026-12"), S.kl line yang dibuka, S.kb barang yang dibuka (null = belum dipilih orangnya), S.km sedang diminta, S.kg sebab gagalnya, S.ks minta dihitung ulang
+   (bilangan: naik lagi selagi ada permintaan di jalan = jawabannya sudah basi, minta sekali lagi). */
 let KR_ = {};
 function muatKurang() {
-  if (S.km || S.kg || (S.kp && KR_[S.kp] && !S.ks)) return; const sesi = S.sesi, p = S.kp; S.km = 1;
-  lhKirim_("getKurangLapor", Object.assign(p ? { periode: p.replace("-", " ") } : {}, S.ks ? { segar: true } : {})).then(d => { if (sesi !== S.sesi) return; const k = d.periode.replace(" ", "-"); KR_[k] = d; if (!p) S.kp = k; if (S.kp === k) S.ks = 0; }, g => { if (sesi !== S.sesi) return; if (KR_[p]) { S.basi = g.message; S.ks = 0; } else S.kg = g.message; })
+  if (S.km || S.kg || (S.kp && KR_[S.kp] && !S.ks)) return; const sesi = S.sesi, p = S.kp, ks = S.ks; S.km = 1;
+  lhKirim_("getKurangLapor", Object.assign(p ? { periode: p.replace("-", " ") } : {}, S.ks ? { segar: true } : {})).then(d => { if (sesi !== S.sesi) return; const k = d.periode.replace(" ", "-"); KR_[k] = d; if (!p) S.kp = k; if (S.kp === k && S.ks === ks) S.ks = 0; }, g => { if (sesi !== S.sesi) return; if (KR_[p]) { S.basi = g.message; S.ks = 0; } else S.kg = g.message; })
     .then(() => { if (sesi !== S.sesi) return; S.km = 0; lhGambar(); });
 }
 const krPs = l => l.kurang ? Math.max(0, Math.min(99, Math.floor((1 - l.kurang / l.perlu) * 100))) : 100, krJam = dt => { const m = Math.max(1, Math.round(dt / 60)); return m < 60 ? m + " menit" : (m < 600 ? Number((m / 60).toFixed(1)).toLocaleString("id-ID") : A(Math.round(m / 60))) + " jam"; }, krPr = l => l.barang.reduce((n, b) => n + b.pr.length, 0), krKunci = b => b.po + "|" + b.nm;
-const krLine = () => { const d = KR_[S.kp]; return !d ? null : d.line.find(l => l.n === S.kl && l.barang.length) || (lebar() && d.line.find(l => l.barang.length)) || null; }, krBuka = l => S.kb !== null ? S.kb : lebar() || l.barang.length === 1 ? krKunci(l.barang[0]) : "";
+/* catatan siswa PKL satu line (lapor-pkl.js di gs); line yang sudah lengkap berkat catatan itu tetap bisa dibuka, karena di sanalah catatannya dibatalkan */
+const krPkl = (d, l) => (d.pkl || []).filter(x => x.n === l.n), krIsi = d => l => l.barang.length || krPkl(d, l).length, krPcs = a => a.reduce((n, x) => n + x.q, 0);
+const krLine = () => { const d = KR_[S.kp]; return !d ? null : d.line.find(l => l.n === S.kl && krIsi(d)(l)) || (lebar() && (d.line.find(l => l.barang.length) || d.line.find(krIsi(d)))) || null; }, krBuka = l => S.kb !== null ? S.kb : !l.barang.length ? "pkl" : lebar() || l.barang.length === 1 ? krKunci(l.barang[0]) : "";
 /** Siapa yang biasa mengerjakannya; minus = belum pernah di order ini, pernahnya di order lain. */
 function krSiapa(d, q) { const o = q[4].slice(0, 2).map(x => d.kamus.n[x[0]]), nol = !q[3]; return !o.length ? nol ? "Belum pernah dilaporkan" : "" : nol ? `Belum pernah dilaporkan, biasanya ${gabung(o)}` : `Biasanya ${gabung(o)}`; }
-function barisKurang(l, pilih) {
+function barisKurang(d, l, pilih) {
   const isi = `<b>${e(l.n)}</b><i>${!l.setor ? "" : l.kurang ? krPs(l) + "% lengkap" : "Lengkap"}</i>${l.setor ? garis(1 - l.kurang / l.perlu) : ""}`, nanti = l.nanti ? `<small>${A(l.nanti)} pcs belum bisa diperiksa</small>` : "";
-  if (!l.barang.length) return `<div class="lh-r">${isi}<small>disetor ${A(l.setor)} pcs</small>${nanti}</div>`;
+  const setor = `<small>disetor ${A(l.setor)} pcs</small>`; if (!krIsi(d)(l)) return `<div class="lh-r">${isi}${setor}${nanti}</div>`;
+  if (!l.barang.length) return `<button type="button" class="lh-r${pilih ? " lh-pilih" : ""}" data-lh="kline" data-v="${e(l.n)}">${isi}${setor}${nanti || `<small>${A(krPcs(krPkl(d, l)))} pcs oleh siswa PKL</small>`}</button>`;
   return `<button type="button" class="lh-r${pilih ? " lh-pilih" : ""}" data-lh="kline" data-v="${e(l.n)}"><b>${e(l.n)}</b><i>${krPs(l)}% lengkap</i>${garis(1 - l.kurang / l.perlu)}<small>${A(krPr(l))} proses kurang ${A(l.kurang)} pcs</small><small>${l.detik ? krJam(l.detik) : ""}</small></button>`;
 }
 function rinciKurang(d, l) {
-  const buka = krBuka(l), th = (a, b, c) => `<div><small>${a}</small><b>${b}</b><small>${c}</small></div>`;
-  return `<div class="lh-kartu" id="lh-kurang-line"><div class="lhs-tgl"><h2>${e(l.n)}</h2><p>${krPs(l)}% laporannya lengkap${l.kepala ? `, kepala line <b>${e(l.kepala)}</b>` : ""}</p></div><div class="lhs-th">${th("Disetor", A(l.setor) + " pcs", "di periode ini")}${th("Kurang", A(l.kurang) + " pcs", A(krPr(l)) + " proses")}${th("Setara", l.detik ? krJam(l.detik) : "belum diukur", "waktu kerja")}</div>`
+  const buka = krBuka(l), pk = krPkl(d, l), th = (a, b, c) => `<div><small>${a}</small><b>${b}</b><small>${c}</small></div>`;
+  return `<div class="lh-kartu" id="lh-kurang-line"><div class="lhs-tgl"><h2>${e(l.n)}</h2><p>${d.ulang && S.km ? "Menghitung ulang sesudah catatannya dibatalkan" : krPs(l) + "% laporannya lengkap"}${l.kepala ? `, kepala line <b>${e(l.kepala)}</b>` : ""}</p></div><div class="lhs-th">${th("Disetor", A(l.setor) + " pcs", "di periode ini")}${th("Kurang", A(l.kurang) + " pcs", A(krPr(l)) + " proses")}${th("Setara", l.detik ? krJam(l.detik) : l.kurang ? "belum diukur" : "0 jam", "waktu kerja")}</div>`
     + l.barang.map((b, i) => { const k = krKunci(b), on = k === buka; return `<button type="button" class="lh-r" data-lh="kbrg" data-v="${e(k)}" aria-expanded="${on}"><b>${e(b.nm)}</b><i>${b.pr.length} dari ${b.np} proses</i>${ik("bawah")}<small>${e([nPO(b.po), b.kl].filter(Boolean).join(", "))}</small><small>${b.detik ? krJam(b.detik) : ""}</small></button>`
       + (on ? `<div class="lh-dlm"><div class="lh-g"><b>Disetor ${A(b.total)} pcs</b><span>belum dilaporkan</span></div>${b.pr.map((q, j) => `<button type="button" class="lh-r" data-lh="kpr" data-v="${e([l.n, i, j].join("|"))}"><b>${e(q[0])}</b><i>${A(q[1])} pcs</i>${krSiapa(d, q) ? `<small>${e(krSiapa(d, q))}</small>` : ""}</button>`).join("")}</div>` : ""); }).join("")
+    + (pk.length ? `<button type="button" class="lh-r" data-lh="kbrg" data-v="pkl" aria-expanded="${buka === "pkl"}"><b>Dikerjakan siswa PKL</b><i>${A(krPcs(pk))} pcs</i>${ik("bawah")}<small>${pk.length} catatan, tidak diupah</small></button>${buka === "pkl" ? `<div class="lh-dlm">${pk.map(x => `<button type="button" class="lh-r" data-lh="kcat" data-v="${e(x.kir)}"><b>${e(x.pr)}</b><i>${A(x.q)} pcs</i><small>${e(x.nm + ", " + nPO(x.po))}</small></button>`).join("")}</div>` : ""}` : "")
     + `<div class="lh-ket">${l.simpro ? "Yang lupa diisi dilaporkan lewat Isi laporan, dan langsung terhitung di sini." : "Yang lupa diisi dilaporkan lewat AppSheet, dan terhitung di sini sesudah salinan malamnya."}${l.lama ? ` ${A(l.lama)} pcs lagi sudah kurang sejak sebelum ${tg(d.dari)}, jadi tidak dihitung di periode ini.` : ""}</div></div>`;
 }
 function tabKurang() {
@@ -741,18 +746,49 @@ function tabKurang() {
   const l = krLine(), rinci = l ? rinciKurang(d, l) : ""; if (rinci && !L) return `<button type="button" class="lh-bal" data-lh="kline" data-v="">${ik("kiri")} Semua line</button>${rinci}`;
   const n = d.line.reduce((s, x) => s + krPr(x), 0), dt = d.line.reduce((s, x) => s + x.detik, 0), nanti = d.line.reduce((s, x) => s + x.nanti, 0), tak = d.takDinilai, ada = d.line.some(x => x.setor);
   if (!d.line.length && !tak.length) return nav + `<div class="lh-kartu">${kosong("Belum ada setoran di periode ini", "Coba periode lain.")}</div>`;
-  const ket = [nanti ? `${A(nanti)} pcs disetor sesudah laporan terakhir masuk (${hr(d.akhir)}), jadi belum bisa diperiksa.` : "", ada ? "Yang disetor dikurangi yang dilaporkan, tiap proses, warna, dan ukuran. Selisih sampai 1% tidak didaftar. Proses yang memang tidak dikerjakan, atau dikerjakan orang harian, ikut tampil." : ""].filter(Boolean);
-  const daftar = `<div class="lh-kartu lhs-k" id="lh-kurang"><div class="lh-kj"><h2>${n ? A(n) + " proses belum lengkap" : ada ? "Semua setoran lengkap laporannya" : "Belum ada yang bisa diperiksa"}</h2><span>${dt ? krJam(dt) + " kerja" : ""}</span></div>${d.line.map(x => barisKurang(x, L && x === l)).join("")}${tak.length ? `<div class="lh-g"><b>Belum bisa diperiksa</b><span>${tak.length} barang</span></div>${tak.map(x => `<div class="lh-r"><b>${e(x.nm)}</b><i>${A(x.q)} pcs</i><small>${e(x.n + ", " + nPO(x.po))}</small><small class="lh-kun">${x.s === "resep" ? "Pecah prosesnya belum diisi" : "Laporannya sudah terlalu lama untuk dibaca"}</small></div>`).join("")}` : ""}${ket.length ? `<div class="lh-ket">${ket.join(" ")}</div>` : ""}</div>`;
+  const ket = [nanti ? `${A(nanti)} pcs disetor sesudah laporan terakhir masuk (${hr(d.akhir)}), jadi belum bisa diperiksa.` : "", ada ? "Yang disetor dikurangi yang dilaporkan, tiap proses, warna, dan ukuran. Selisih sampai 1% tidak didaftar. Proses yang memang tidak dikerjakan, atau dikerjakan orang harian, ikut tampil." + (d.bolehPkl ? " Yang dikerjakan siswa PKL: buka prosesnya, lalu tekan Dikerjakan PKL." : "") : ""].filter(Boolean);
+  const daftar = `<div class="lh-kartu lhs-k" id="lh-kurang"><div class="lh-kj"><h2>${n ? A(n) + " proses belum lengkap" : ada ? "Semua setoran lengkap laporannya" : "Belum ada yang bisa diperiksa"}</h2><span>${dt ? krJam(dt) + " kerja" : ""}</span></div>${d.line.map(x => barisKurang(d, x, L && x === l)).join("")}${tak.length ? `<div class="lh-g"><b>Belum bisa diperiksa</b><span>${tak.length} barang</span></div>${tak.map(x => `<div class="lh-r"><b>${e(x.nm)}</b><i>${A(x.q)} pcs</i><small>${e(x.n + ", " + nPO(x.po))}</small><small class="lh-kun">${x.s === "resep" ? "Pecah prosesnya belum diisi" : "Laporannya sudah terlalu lama untuk dibaca"}</small></div>`).join("")}` : ""}${ket.length ? `<div class="lh-ket">${ket.join(" ")}</div>` : ""}</div>`;
   return nav + (L && rinci ? `<div class="lh-dk"><div class="lh-kiri">${daftar}</div>${rinci}</div>` : daftar);
 }
+const krProses = v => { const [ln, i, j] = v.split("|"), d = KR_[S.kp], l = d && d.line.find(x => x.n === ln), b = l && l.barang[i], q = b && b.pr[j]; return q ? { d, l, b, q } : null; };
 /** Kartu satu proses: [judul, keterangan, isi]. */
 function kartuKurang(v) {
-  const [ln, i, j] = v.split("|"), d = KR_[S.kp], l = d && d.line.find(x => x.n === ln), b = l && l.barang[i], q = b && b.pr[j]; if (!q) return null; const x = (a, c) => `<div><dt>${a}</dt><dd>${c}</dd></div>`, m = Math.floor(q[2] / 60), dtk = Math.round(q[2] % 60);
+  const o = krProses(v); if (!o) return null; const { d, l, b, q } = o; const x = (a, c) => `<div><dt>${a}</dt><dd>${c}</dd></div>`, m = Math.floor(q[2] / 60), dtk = Math.round(q[2] % 60);
   return [q[0], `${b.nm}, ${nPO(b.po)}, ${l.n}`, `<dl class="lh-dl">${x("Disetor", A(b.total) + " pcs")}${x("Sudah dilaporkan", q[3] > 0 ? A(q[3]) + " pcs" : "Belum pernah")}${x("Belum dilaporkan", A(q[1]) + " pcs")}${x("Waktu per pcs", q[2] ? [m && m + " menit", dtk && dtk + " detik"].filter(Boolean).join(" ") : "Belum diukur")}</dl>`
+    + (d.bolehPkl ? `<div class="lh-aksi"><button type="button" class="lh-btn" data-lh="kpkl" data-v="${e(v)}">Dikerjakan PKL</button></div>` : "")
     + `<div class="lh-g"><b>Warna dan ukuran</b><span>belum dilaporkan</span></div>${q[5].map(z => `<div class="lh-r"><b>${e([d.kamus.w[z[0]], d.kamus.z[z[1]]].filter(Boolean).join(", "))}</b><i>${A(z[2])} pcs</i></div>`).join("")}`
     + (q[4].length ? `<div class="lh-g"><b>Yang biasa mengerjakan</b><span>${q[4][0][1] > 0 ? "sudah dilaporkan" : "di order lain"}</span></div>${q[4].map(o => `<div class="lh-r"><b>${e(d.kamus.n[o[0]])}</b><i>${A(Math.abs(o[1]))} pcs</i></div>`).join("")}` : "")
     + (b.total - q[3] > q[1] ? `<div class="lh-ket">Selisih selebihnya sudah kurang sejak sebelum ${tg(d.dari)}, atau dilaporkan line lain.</div>` : "") + (q[3] > 0 ? keTabel({ po: b.po, q: q[0], pas: { pr: q[0], nm: b.nm }, lok: l.n, rg: "90", grp: "n" }) : "")];
 }
+/* ---------- hasil siswa PKL (28 Des 2026, Femri: "Ya"; lapor-pkl.js di gs): sisa satu proses dicatat atas nama Siswa PKL line-nya, tidak diupah ----------
+   Tombolnya hanya dikirim ke pemilik dan admin (bolehPkl), dan servernya memeriksa lagi. Jawaban catatPkl sudah berisi angka barunya; sesudah dibatalkan angkanya diminta ulang. */
+/** Kartu satu catatan siswa PKL. */
+function kartuCatat(kir) {
+  const d = KR_[S.kp], c = d && (d.pkl || []).find(x => x.kir === kir); if (!c) return null; const x = (a, b, l) => `<div${l ? ' class="lh-lbr"' : ""}><dt>${a}</dt><dd>${b}</dd></div>`;
+  return [c.pr, `${c.nm}, ${nPO(c.po)}`, `<dl class="lh-dl">${x("Dikerjakan", e("Siswa PKL " + c.n))}${x("Jumlah", A(c.q) + " pcs")}${x("Dicatat oleh", e(c.ol))}${x("Waktu mencatat", c.wk ? `${hr(c.wk.slice(0, 10))}, ${c.wk.slice(11, 16).replace(":", ".")}` : "Tidak tercatat")}${x("Masuk laporan tanggal", hr(c.t))}${x("Upah", "Tidak diupah")}</dl>`
+    + `<div class="lh-g"><b>Warna dan ukuran</b><span>dikerjakan</span></div>${c.d.map(z => `<div class="lh-r"><b>${e([z[0], z[1]].filter(Boolean).join(", "))}</b><i>${A(z[2])} pcs</i></div>`).join("")}`
+    + (d.bolehPkl ? `<div class="lh-ket">Jumlahnya salah? Batalkan dulu, lalu catat lagi dari prosesnya.</div><div class="lh-aksi"><button type="button" class="lh-btn lh-bhy" data-lh="kbtl" data-v="${e(c.kir)}">Batalkan catatan</button></div>` : "")];
+}
+/* satu nomor untuk satu isian: kiriman ulang sesudah sambungan putus tidak tercatat dua kali, isian yang diubah dapat nomor baru */
+let krNomor = ["", ""]; const krId = isi => { const k = JSON.stringify(isi); if (krNomor[0] !== k) krNomor = [k, crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)]; return krNomor[1]; };
+function krKirim(aksi, isi, pakai) {
+  const sesi = S.sesi, k = S.kp; return lhKirim_(aksi, Object.assign({ idPermintaan: krId([aksi, isi]) }, isi)).then(d => { krNomor = ["", ""]; if (sesi === S.sesi) { pakai(k, d); S.md = null; lhGambar(); } return true; }, g => g.message);
+}
+function tanyaPkl(v) {
+  const o = krProses(v); if (!o) return; const { d, l, b, q } = o, nz = z => [d.kamus.w[z[0]], d.kamus.z[z[1]]], sebut = z => nz(z).filter(Boolean).join(", "), biasa = q[4].slice(0, 2).map(x => d.kamus.n[x[0]]);
+  rjdKartu_({ id: "lh-pkl", judul: "Dikerjakan PKL", siapa: `<b>${e(q[0])}</b>, ${e(b.nm)}, ${e(l.n)}`, tombol: "Catat", utama: true, tidak: "Tidak jadi", fokus: false,
+    ket: `Tercatat atas nama <b>Siswa PKL ${e(l.n)}</b> dan tidak diupah. Kurangi angkanya kalau sebagian dikerjakan operator.${biasa.length ? ` Biasanya proses ini dikerjakan ${e(gabung(biasa))}, jadi pastikan dulu ke kepala line.` : ""}`,
+    isian: q[5].map((z, i) => ({ nama: "z" + i, label: `${sebut(z)}, kurang ${A(z[2])}`, jenis: "angka", awal: z[2], maks: 4, separuh: true, wajib: false })),
+    periksa: n => { const a = q[5].map((z, i) => n["z" + i] || "0"), i = a.findIndex((x, y) => !/^\d+$/.test(x) || +x > q[5][y][2]); return i !== -1 ? `${sebut(q[5][i])}: isi angka bulat, paling banyak ${A(q[5][i][2])}.` : a.some(x => +x) ? "" : "Isi jumlahnya dulu."; },
+    kirim: n => krKirim("catatPkl", { periode: d.periode, line: l.n, po: b.po, ar: b.ar, nm: b.nm, pr: q[0], isi: q[5].map((z, i) => nz(z).concat(+n["z" + i] || 0)).filter(x => x[2]) }, (k, h) => { KR_[k] = h; if (S.km) S.ks++; }),
+    diLuar: t => alert("Hasil siswa PKL belum tercatat. " + t) });
+}
+function tanyaBatal(kir) {
+  const c = (KR_[S.kp].pkl || []).find(x => x.kir === kir); if (!c) return;
+  rjdKartu_({ id: "lh-pkl-batal", judul: "Batalkan catatan ini?", siapa: `<b>${e(c.pr)}</b>, ${A(c.q)} pcs, Siswa PKL ${e(c.n)}`, ket: "Prosesnya kembali tampil sebagai kurang lapor.", isian: [], tombol: "Batalkan catatan", bahaya: true, tidak: "Tidak jadi",
+    kirim: () => krKirim("batalPkl", { kir }, (k, h) => { KR_[k].pkl = h.pkl; KR_[k].ulang = 1; S.ks++; }), diLuar: t => alert("Catatannya belum dibatalkan. " + t) });
+}
+const kartuTanya = () => document.querySelector("#rjd-ml[open]");
 const kabarKurang = () => { const d = KR_[S.kp]; return !d ? "Setoran line dibandingkan dengan laporan jahitnya" : `${d.akhir ? `Laporan AppSheet masuk sampai ${hr(d.akhir)}` : "Belum ada laporan AppSheet di periode ini"}, dihitung ${d.waktu.slice(0, 10) === S.hariIni ? "" : hr(d.waktu.slice(0, 10)) + " "}pukul ${d.waktu.slice(11).replace(":", ".")}`; };
 
 /* ---------- tab Tabel: kolom arsip apa adanya, seperti daftar di AppSheet ---------- */
@@ -792,7 +828,7 @@ function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.
 function kartuMd() {
   if (!S.md) return ""; let j, k, isi;
   if (S.md[0] === "hadir") { const x = kartuHadir(S.md[1]); if (!x) return ""; [j, k, isi] = x; }
-  else if (S.md[0] === "kurang") { const x = kartuKurang(S.md[1]); if (!x) return ""; [j, k, isi] = x; }
+  else if (S.md[0] === "kurang" || S.md[0] === "kcat") { const x = (S.md[0] === "kcat" ? kartuCatat : kartuKurang)(S.md[1]); if (!x) return ""; [j, k, isi] = x; }
   else if (/^pd/.test(S.md[0])) { const x = kartuProd(); if (!x) return ""; [j, k, isi] = x; }
   else if (S.md[0] === "baris") {
     const b = BARIS[S.md[1]]; if (!b) return ""; const d = (t, v, l) => v ? `<div${l ? ' class="lh-lbr"' : ""}><dt>${t}</dt><dd>${e(v)}</dd></div>` : ""; j = b.pr || "Tanpa nama proses"; k = b.n + ", " + hrp(b.t);
@@ -866,7 +902,7 @@ const AK = {
   pline: v => { if (PD_.rinciOrang) S.pl = PD_.line[v].n; setTimeout(() => { const l = lhEl_("pd-l" + v); if (l) l.scrollIntoView({ block: "start" }); }, 0); }, pmd: v => { S.md = ["pdo", v]; }, pmp: v => { S.md = ["pdp", v]; }, ulangprod: () => { S.pg = ""; },
   tab: v => { S.tab = v; S.n = 40; S.galat = S.hg = S.pg = S.skg = S.kg = S.hb = ""; S.pop = null; }, perbarui: () => { muatAwal(); return false; }, ulang: () => { S.galat = ""; }, ulangorder: () => { S.orderGalat = ""; },
   geser: v => { const t = hariTetangga(S.tgl, +v); if (!t) return; S.tgl = t; S.galat = S.hg = S.hb = ""; S.bl = 0; if (!lebar()) S.buka = ""; }, orang: v => { S.buka = !lebar() && S.buka === v ? "" : v; }, bl: () => { S.bl = !S.bl; },
-  kline: v => { S.kl = v; S.kb = null; if (!lebar()) scrollTo(0, 0); }, kbrg: v => { S.kb = krBuka(krLine()) === v ? "" : v; }, kpr: v => { S.md = ["kurang", v]; }, ulangkurang: () => { S.kg = ""; },
+  kline: v => { S.kl = v; S.kb = null; if (!lebar()) scrollTo(0, 0); }, kbrg: v => { S.kb = krBuka(krLine()) === v ? "" : v; }, kpr: v => { S.md = ["kurang", v]; }, kcat: v => { S.md = ["kcat", v]; }, kpkl: v => { tanyaPkl(v); return false; }, kbtl: v => { tanyaBatal(v); return false; }, ulangkurang: () => { S.kg = ""; },
   kgeser: v => { const t = new Date(Date.UTC(+S.kp.slice(0, 4), S.kp.slice(5) - 1 + +v, 1)).toISOString().slice(0, 7); if (t > perDari(S.hariIni)) return; S.kp = t; S.kg = ""; S.kb = null; },
   od: v => { if (v) { S.od = v; S.oas = ""; } else tutupOrder(); S.oda = S.osm = 0; if (!lebar()) scrollTo(0, 0); }, ov: v => { S.ov = v; S.oas = ""; S.osm = 0; if (!lebar()) S.od = ""; }, oke: v => { S.oas = lebar() ? "" : "ln"; S.ov = "po"; S.od = v; S.oda = S.osm = 0; scrollTo(0, 0); },
   osm: () => { S.osm = S.osm ? 0 : 1; }, prs: v => { S.md = ["proses", v]; }, ulangsisa: () => { S.skg = S.pg = ""; }, oorder: v => { const t = rjdCariDataTujuan_({ d: "po", x: "orderan", n: v, m: "" }); if (t) rjdCariKe_(t); return false; }, rinci: v => { S.md = ["baris", v]; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
@@ -886,17 +922,17 @@ document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-lh]") : null, di = diSini(ev.target), pop = S.pop; if (ev.target.closest && ev.target.closest(".lh-lain")) return;
   if (!t || !di || t.disabled) { if (pop) { S.pop = null; gambarLapis(); } return; }
   const a = t.dataset.lh, v = t.dataset.v; if (a !== "set") S.pop = null; if (a === "pop" && pop && pop.k === v) { gambarLapis(); return; }
-  if (a === "rinci" || a === "pr" || a === "prs" || a === "hmd" || a === "pmd" || a === "pmp" || a === "kpr") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
+  if (a === "rinci" || a === "pr" || a === "prs" || a === "hmd" || a === "pmd" || a === "pmp" || a === "kpr" || a === "kcat") asal = [a, v]; if (AK[a](v, t, ev) === false) { if (pop) gambarLapis(); return; }
   lhGambar(); if (!document.contains(t) && !S.md) fokus((a === "tutup" || a === "luar") && asal ? asal : [a, v]);
 });
 document.addEventListener("input", ev => { if (ev.target.id !== "lh-q") return; S.q = ev.target.value.trim(); S.pas = null; S.n = 40; pasang(lhEl_("lh-pil"), alatTabel()); pasang(lhEl_("lh-isi"), tabTabel()); tepi(); });
 /* tanggal diketik: peramban mengirim "change" per angka tahun, jadi yang belum masuk akal dibiarkan */
 document.addEventListener("change", ev => { const t = ev.target; if (t.id !== "lh-tgl-lain" || !S.pop || !ISO.test(t.value) || t.value > S.hariIni || t.value < "2025-01-01") return; AK.set(t.value); lhGambar(); });
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape" && (S.md || S.pop) && !(window.RJD_CARI && window.RJD_CARI.buka)) { const kartu = !S.pop; if (S.pop) S.pop = null; else S.md = null; lhGambar(); if (kartu) fokus(asal); return; }
+  if (ev.key === "Escape" && (S.md || S.pop) && !kartuTanya() && !(window.RJD_CARI && window.RJD_CARI.buka)) { const kartu = !S.pop; if (S.pop) S.pop = null; else S.md = null; lhGambar(); if (kartu) fokus(asal); return; }
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.tagName === "TR" && diSini(ev.target)) { ev.preventDefault(); ev.target.click(); }
 });
-addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.md) { S.md = null; lhGambar(); } else if (adaTerbuka()) { if (S.tab === "kurang") S.kl = ""; else tutupOrder(); lhGambar(); } else history.back(); });
+addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (kartuTanya()) { rjdMlTutup_(); lhGambar(); } else if (S.md) { S.md = null; lhGambar(); } else if (adaTerbuka()) { if (S.tab === "kurang") S.kl = ""; else tutupOrder(); lhGambar(); } else history.back(); });
 addEventListener("scroll", ev => { if (ev.target && ev.target.classList && ev.target.classList.contains("lh-gsr")) tepi(); if (S.pop && Math.abs(scrollY - S.pop.s) > 40) { S.pop = null; gambarLapis(); } }, { passive: true, capture: true });
 let lb = lebar(); addEventListener("resize", () => { tepi(); muatNama(); if (lebar() !== lb) { lb = lebar(); S.pop = null; if (S.hariIni) lhGambar(); } });
 /* dibuka lagi sesudah berjam-jam (mis. besok paginya): isinya dimuat ulang, karena salinan malamnya sudah masuk */
