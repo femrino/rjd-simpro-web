@@ -3280,11 +3280,12 @@ var RJD_AREA_HALAMAN = {
  * MENAMBAH HALAMAN KE MENU = satu baris di sini (dan satu di RJD_CARI_TUJUAN). Namanya diambil dari sini, bukan dari template.
  * Menu staf yang tautannya kurang (Cutting per roll di semua halaman; Form Order, Portal Klien, dan Situs RJD di halaman SOP) dilengkapi.
  * Menu ringkas klien (Form Order, Portal Klien) tidak: cirinya tidak punya tautan Produksi.
+ * Alamat ber-# (Daily Report) = tampilan lain di halaman yang sama: haknya ikut halamannya, dan rjdMenuTandai_ yang menandai mana yang sedang dibuka.
  * Yang boleh dilihat siapa diputuskan rjdPasangMenuPeran_, bukan di sini (yang boleh dibuka tetapi tidak ditawarkan: RJD_MENU_TANPA).
  * ============================================================ */
 var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/kalkulator-harga.html", "Harga & Penawaran"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
-  ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/laporan-harian.html", "Laporan Harian"], ["/p/pecah-proses.html", "Pecah Proses"], ["/p/mesin.html", "Mesin"]]],
+  ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/laporan-harian.html#daily", "Daily Report"], ["/p/laporan-harian.html", "Laporan Harian"], ["/p/pecah-proses.html", "Pecah Proses"], ["/p/mesin.html", "Mesin"]]],
   ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Omset & HPP"]]],
   ["Lainnya", [["/p/master.html", "Data Master"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
@@ -3306,6 +3307,7 @@ var RJD_MENU_IKON = {
   "/p/pengiriman.html": '<path d="M5 17H2.5V6H14v11H9M14 10h4l3.5 3.5V17h-2M14 17h1.5"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
   "/p/master.html": '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>',
   "/p/mesin.html": '<path d="M3 20h18M5 17h14v-6.5h-8V14H8V6.5A1.5 1.5 0 0 1 9.5 5H17a2 2 0 0 1 2 2v10M5 17v3M19 17v3M8 14v3"/><path d="M14 8.2h.01" stroke-width="2.6"/>',
+  "/p/laporan-harian.html#daily": '<path d="M5 3.5h14v17H5zM8.5 8h7M8.5 12h7M8.5 16h4"/>',
   "/p/laporan-harian.html": '<path d="M4.5 4.5h15v15h-15zM4.5 9.5h15M9.5 9.5v10"/><path d="m12.5 14.5 1.6 1.6 3-3.2"/>',
   "/p/pecah-proses.html": '<path d="M10.5 6h10M10.5 12h10M10.5 18h10"/><path d="M4 4.8 5.5 4v4.2M3.8 11.2c.4-1.4 2.9-1.3 2.7.2-.1.9-2 1.7-2.7 2.6h2.9M3.9 16.4c.8-1 2.7-.6 2.5.5-.1.8-1 .9-1.5.9.7 0 1.7.2 1.7 1.1 0 1.3-2.1 1.6-2.9.5"/>',
   "/p/invoice.html": '<path d="M5 3v18l2.4-1.5L9.7 21l2.3-1.5L14.3 21l2.3-1.5L19 21V3l-2.4 1.5L14.3 3 12 4.5 9.7 3 7.4 4.5zM9 9.5h6M9 13.5h6"/>',
@@ -3357,13 +3359,24 @@ function rjdSusunMenu_() {
       panel.classList.add("rjd-menu-susun");
       if (laci) rjdMenuLaci_(laci, panel);
     });
-    rjdRapikanMenu_();
+    rjdMenuTandai_(); rjdRapikanMenu_();
   } catch (e) { /* menu lama lebih ringan daripada halaman yang jatuh */ }
 }
 function rjdMenuElemen_(nama, kelas, induk) { var e = document.createElement(nama); e.className = kelas; if (induk) induk.appendChild(e); return e; }
 function rjdMenuBaris_(a, ikon, nama) {
   a.innerHTML = rjdMenuIkon_(ikon) + "<span></span>"; a.lastChild.textContent = nama;
   if (a.classList.contains("rjd-active")) a.setAttribute("aria-current", "page");
+}
+
+/** Dua baris menu untuk satu halaman (Laporan Harian dan Daily Report): yang ditandai mengikuti alamatnya. Halaman lain memakai tanda dari template. */
+function rjdMenuTandai_() {
+  var p = window.location.pathname, h = p + window.location.hash, semua = [];
+  RJD_MENU_SUSUNAN.forEach(function (k) { k[1].forEach(function (x) { if (x[0].split("#")[0] === p) semua.push(x[0]); }); });
+  if (semua.length < 2) return; var kini = semua.indexOf(h) === -1 ? p : h;
+  document.querySelectorAll(".rjd-menu-susun a").forEach(function (a) {
+    var t = a.getAttribute("href"); if (semua.indexOf(t) === -1) return; a.classList.toggle("rjd-active", t === kini);
+    if (t === kini) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
 }
 
 /** Buka-tutup. Ketuk di luar dan Escape diurus skrip template; di sini: tombol X, kotak Cari, fokus, dan tirai. */
@@ -3406,7 +3419,7 @@ function rjdRapikanMenu_() {
       k.style.display = n ? "" : "none"; jumlah += n; baris += k.querySelector(".rjd-menu-dua") ? Math.ceil(n / 2) : n;   // "Lainnya" berdua-dua
     });
     panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);
-    panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 15);   // finance 14 halaman sejak bisa melihat produksi (26 Des 2026)
+    panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 16);   // finance 15 halaman sejak Daily Report punya baris sendiri (29 Des 2026)
     // Finance 13 baris sejak Harga & Penawaran pindah ke Order (27 Des 2026): tiga halaman di "Lainnya" tetap dua baris. Paling sedikit 12, supaya menu
     // yang lebih pendek (staf produksi) tingginya tetap.
     panel.style.setProperty("--jumlah-baris", String(Math.max(12, baris)));
@@ -3742,6 +3755,7 @@ var RJD_JAGA_HALAMAN = {
 var RJD_LIHAT_HALAMAN = { "/p/order-list.html": 1, "/p/pengiriman.html": 1, "/p/laporan-harian.html": 1, "/p/produksi.html": 1 };
 /** Satu aturan untuk menu, satpam, dan kotak Cari -> "penuh" | "lihat" | "" (tidak boleh). Halaman tanpa area = "penuh". */
 function rjdAksesHalaman_(path, area, lihat) {
+  path = String(path || "").split("#")[0];   // #daily: haknya sama dengan halamannya
   var perlu = RJD_AREA_HALAMAN[path] || RJD_JAGA_HALAMAN[path];
   if (!perlu || (area || []).indexOf(perlu) !== -1) return "penuh";
   return RJD_LIHAT_HALAMAN[path] === 1 && (lihat || []).indexOf(perlu) !== -1 ? "lihat" : "";
@@ -6884,14 +6898,15 @@ function rjdMasuk_(akar, peta) {
 var RJD_CARI_TUJUAN = [
   ["hal-beranda", "/", "Beranda", "home, awal", []],
   ["hal-dashboard", "/p/dashboard.html", "Dashboard", "operasional, ringkasan, kondisi hari ini", []],
-  ["hal-orderlist", "/p/order-list.html", "Orderan", "daftar po, purchase order, edit po, proforma, ubah po, ubah order, po, harga po, status po, tandai selesai, cetak proforma, ubah deadline", [], {"l": 1}],
+  ["hal-orderlist", "/p/order-list.html", "Orderan", "daftar po, purchase order, =edit po, proforma, ubah po, ubah order, po, harga po, status po, tandai selesai, cetak proforma, ubah deadline", [], {"l": 1}],
   ["hal-produksi", "/p/produksi.html", "Produksi", "lantai produksi, spk", [], {"l": 1}],
   ["hal-cutting", "/p/cutting.html", "Cutting per roll", "gelaran, neraca kain, sisa roll, koreksi cutting, sisa kain, isi per roll, ukur sisa, tempel excel", []],
   ["hal-jadwal", "/p/jadwal.html", "Jadwal Produksi", "matriks, kalender, rencana, kapasitas line, beban line", []],
   ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", [], {"l": 1}],
   ["hal-mesin", "/p/mesin.html", "Mesin", "mesin jahit, inventaris mesin, daftar mesin, mesin rusak, lapor rusak, lokasi mesin, pindah mesin, cek fisik, foto mesin, jenis mesin, servis, obras, overdeck, bartack", []],
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
-  ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, daily report, dailyreport, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order, tabel laporan", [], {"l": 1}],
+  ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order", [], {"l": 1}],
+  ["laporan-daily", "/p/laporan-harian.html", "Daily Report", "daily report, dailyreport, tabel laporan, tambah laporan, edit laporan, hapus laporan, perbaiki laporan, batalkan laporan, saring laporan, unduh laporan, csv laporan, laporan dihapus, riwayat laporan", [["f", "lhBukaTab", "tabel"]], {"l": 1}],
   ["laporan-kehadiran", "/p/laporan-harian.html", "Laporan Harian \u203A Kehadiran", "absensi, absen, presensi, siapa masuk, tidak masuk, bolos, terlambat, jam masuk, jam pulang, lupa absen, kehadiran karyawan, rekap absen", [["f", "lhBukaTab", "hadir"]], {"l": 1}],
   ["laporan-kurang", "/p/laporan-harian.html", "Laporan Harian \u203A Kurang lapor", "kurang lapor, lupa lapor, lupa mengisi laporan, laporan tidak lengkap, belum dilaporkan, susulan laporan, proses belum diisi, setoran belum dilaporkan, periksa laporan sebelum gaji", [["f", "lhBukaTab", "kurang"]], {"l": 1}],
   ["laporan-produktivitas", "/p/laporan-harian.html", "Laporan Harian \u203A Produktivitas", "produktivitas, efisiensi, persen kerja, kinerja operator, kinerja line, output per jam, jam kerja jadi barang, line turun, waktu proses meragukan", [["f", "lhBukaTab", "prod"]], {"l": 1}],
@@ -7069,7 +7084,7 @@ var RJD_CARI_SIAP = {
   "/p/laporan-omset.html":    function () { return rjdCariTampak_("#lo-isi"); },
   "/p/jadwal.html":           function () { return !!document.querySelector("#jd-app .jd-tabs, #jm-sumbu"); },
   "/p/kalkulator-harga.html": function () { return !!document.getElementById("pj-wadah"); },
-  "/p/laporan-harian.html":   function () { return typeof lhBukaTab === "function" && rjdCariTampak_("#lh-app .lh-tbs"); },
+  "/p/laporan-harian.html":   function () { return typeof lhBukaTab === "function" && rjdCariTampak_("#lh-app .lh-jdl"); },
   "/p/sop.html":              function () { var e = document.getElementById("sop-isi"); return !!e && e.children.length > 0; }
 };
 /**
