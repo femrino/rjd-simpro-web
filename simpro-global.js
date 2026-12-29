@@ -6988,6 +6988,7 @@ var RJD_CARI_TUJUAN = [
   ["upah-tab-komponen", "/p/upah.html", "Upah & Gaji \u203A Gajian \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
   ["upah-tab-slip", "/p/upah.html", "Upah & Gaji \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
   ["upah-tab-upah", "/p/upah.html", "Upah & Gaji \u203A Upah borongan", "tarif, per operator, periode upah, upah operator, upah jahit", [["f", "upPilihTab", "upah"]]],
+  ["upah-tab-kira", "/p/upah.html", "Upah & Gaji \u203A Perkiraan", "perkiraan gaji, kira-kira gaji, hitung gaji dari simpro, gaji sebelum hcm, estimasi gaji, gaji periode berjalan, proyeksi gaji", [["f", "upPilihTab", "kira"]], {"p": "full|finance"}],
   ["upah-v3", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3", "simulasi gaji v3, skema gaji baru, peta tarif, komponen v3", [["f", "upPilihTab", "v3"]], {"p": "full|finance"}],
   ["upah-v3-ringkasan", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Ringkasan", "simulasi gaji ringkasan", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "ringkasan"]], {"p": "full|finance"}],
   ["upah-v3-komponen", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Komponen v3", "simulasi gaji komponen v3", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "komponen"]], {"p": "full|finance"}],

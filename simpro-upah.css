@@ -682,3 +682,28 @@ details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
   #up-v3, .up-periode, .up-maju, .up-lk-kepala, #up-slip-lain { display: none !important; }
   .up-lk { border: 0; }
 }
+
+/* ---------- tab Perkiraan (v604, simpro-upah.js PERKIRAAN GAJI): label, kotak, dan tabelnya memakai rupa Simulasi v3; yang di bawah ini hanya miliknya ---------- */
+#up-kira .up-kotak b { white-space: nowrap; }
+@media (max-width: 620px) { #up-kira .up-kotak b { font-size: 15px; } }
+.up-pg-data { align-self: center; font-size: 12px; line-height: 1.5; color: var(--ink-soft, #5F6B7A); }
+.up-pg-catatan { max-width: 96ch; margin: 0 0 14px; padding: 12px 16px 12px 32px; border: 1px solid #EBD6A8; border-radius: 10px; background: #FFF8EC; font-size: 12.5px; line-height: 1.6; color: #5E4A1C; }
+.up-pg-catatan li + li { margin-top: 3px; }
+.up-pg-cari { flex: 1; max-width: 340px; }
+.up-pg-nama { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--navy, #17212F); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line, #E5E0D6); text-underline-offset: 3px; }
+.up-pg-nama:hover, .up-pg-nama[aria-expanded="true"] { text-decoration-color: var(--thread, #C2410C); }
+.up-pg-nama:focus-visible { outline: 2px solid var(--thread, #C2410C); outline-offset: 2px; border-radius: 3px; }
+.up-pg-lok { display: block; margin-top: 1px; font-size: 11px; color: var(--ink-soft, #5F6B7A); }
+.up-pg-chip { display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border: 1px solid #EBD6A8; border-radius: 999px; background: #FFF8EC; color: #8A5A00; font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+#up-pg-tabel { min-width: 860px; }
+#up-pg-tabel > tbody > tr.up-pg-grup > td { padding-top: 9px; padding-bottom: 9px; background: var(--cream-deep, #F0EBE0); color: var(--navy, #17212F); font-weight: 700; }
+#up-pg-tabel > tbody > tr.up-pg-grup > td > span { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--ink-soft, #5F6B7A); }
+#up-pg-tabel > tbody > tr.up-pg-terbuka > td { background: var(--paper, #FAF7F2); }
+.up-pg-beda { color: #8A3B1E; font-weight: 700; }
+/* rincian ikut terlihat saat tabelnya digeser ke samping: menempel di kiri pembungkus dan tidak lebih lebar dari layar (kartu dan selnya memakan 92 px) */
+.up-pg-dl { display: grid; gap: 5px; margin: 0; padding: 4px 0 2px; font-size: 12.5px; line-height: 1.55; position: sticky; left: 10px; width: min(100%, calc(100vw - 92px)); }
+.up-pg-dl > div { display: grid; grid-template-columns: 190px 1fr; gap: 10px; }
+.up-pg-dl dt { color: var(--ink-soft, #5F6B7A); white-space: normal; }
+.up-pg-dl dd { margin: 0; color: var(--ink, #17212F); white-space: normal; }
+@media (max-width: 620px) { .up-pg-dl > div { grid-template-columns: 1fr; gap: 0; } .up-pg-cari { max-width: none; } }
+@media print { #up-kira { display: none !important; } }
