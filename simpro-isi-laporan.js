@@ -103,6 +103,11 @@ const KARTU = {
     return kepala(`${A(T.length)} catatan belum tersalin`) + `<div class="il-bdn"><p class="il-ptj">Sudah tersimpan dan tampil di Per hari, tinggal disalin ke arsip.</p>${[...g.keys()].sort().map(k => { const a = g.get(k), o = a[0];
       return `<div class="il-g il-gk"><span>${e(N(o.n) === N(o.l) ? o.n : o.n + ", " + o.l)}</span><span>${A(a.reduce((n, x) => n + (x.btl ? 0 : jumlah(x)), 0))} pcs</span></div>` + a.map(x => `<div class="il-r il-ct il-tg ${x.btl ? "il-mati" : ""}"><b>${e(x.set ? skNama(x) : x.pr)}</b><i>${A(jumlah(x))}</i><small>${e(x.set ? `Setor ${tglP(x.t)}, ${ukuran(x.isi)}` : skNama(x))}</small><small>${e(x.btl ? "Dibatalkan, tandanya belum sampai ke arsip" : x.set ? x.np + " proses" : `${tglP(x.t)}, ${ukuran(x.isi)}`)}</small></div>`).join(""); }).join("")}</div>`;
   },
+  /** Yang ditolak AppSheet (aturan isian kolom di sana): [aksi, tanggal, nama, barang, proses, ukuran, pcs, kalimat AppSheet]. */
+  tolakAs() {
+    const a = S.D.as || {}, T = a.tolak || [], n = a.tolakN || T.length, KATA = { Add: "Belum bisa masuk", Edit: "Belum bisa dibetulkan", Delete: "Belum bisa dihapus" };
+    return kepala(`${A(n)} laporan ditolak AppSheet`) + `<div class="il-bdn"><p class="il-ptj">Laporannya aman di SIMPRO, tetapi belum ikut hitungan gaji. Betulkan sebabnya di AppSheet, atau batalkan lalu isi lagi di sini, kemudian tekan Kirim ke AppSheet sekarang.</p>${T.map(x => `<div class="il-r il-ct il-tg"><b>${e(x[4])}</b><i>${A(x[6])}</i><small>${e([x[1] ? tglP(x[1]) : "", x[2], x[3], x[5]].filter(Boolean).join(", "))}</small><small class="il-red">${e(KATA[x[0]] || "Ditolak")}: ${e(x[7])}</small></div>`).join("")}${n > T.length ? `<p class="il-ptj">Dan ${A(n - T.length)} lainnya.</p>` : ""}</div>`;
+  },
   pin() { return kepala("PIN operator") + (S.orang ? cariKotak("Cari nama") + `<div class="il-bdn" id="il-dp">${DAFTAR.pin()}</div><div class="il-kaki"><button type="button" class="il-dua il-penuh" data-il="ke" data-v="pinBaru">Orang yang belum ada di daftar</button></div>` : `<div class="il-bdn">${S.pesan ? `<div class="il-ksg">${pesan()}<button type="button" class="il-dua" data-il="pinMuat">Coba lagi</button></div>` : kosong("Memuat daftar orang", "Sebentar, laporan 30 hari terakhir sedang dibaca.")}</div>`); },
   pinBaru() { return kepala("Orang baru", "pin") + `<div class="il-bdn"><div class="il-br"><label for="il-nb">Nama lengkap, sama dengan di gajian</label><input class="il-teks" id="il-nb" maxlength="60" autocomplete="off"></div></div><div class="il-kaki">${pesan()}<button type="button" class="il-utm" data-il="pinNama">Lanjut</button></div>`; },
   pinOrang() {
@@ -171,6 +176,12 @@ function skTulis(cara, a, teks, aksi, tetap) {
 // ---------- layar ----------
 const jamSalin = t => `${tgl(t.slice(0, 10))} pukul ${t.slice(11, 16).replace(":", ".")}`;
 const salinKartu = () => { const D = S.D, n = D.belum; return `<div class="il-kartu il-salin"><p>${D.salin ? "Terakhir disalin ke arsip " + jamSalin(D.salin) : "Belum pernah disalin ke arsip"}.${n ? "" : " Semua sudah tersalin."}</p>${n ? pilih("tunggu", A(n) + " catatan belum tersalin") : ""}${S.salinGalat ? `<p class="il-red" role="alert">${e(S.salinGalat)}</p>` : ""}<button type="button" class="il-dua il-penuh" data-il="salinArsip" ${!n || S.menyalin ? "disabled" : ""}>${S.menyalin ? "Menyalin" : "Salin ke arsip"}</button></div>`; };
+/* Laporan line dikirim juga ke tabel Daily Report AppSheet (laporan-appsheet.js), karena gaji HCM menghitung dari sana. Kotak ini hanya ada kalau pengirimannya
+   sudah dipasang (D.as.pasang): tanpa itu tidak ada yang perlu diketahui orang. Keadaannya ikut tiap jawaban staf; yang menghubungi AppSheet hanya tombolnya. */
+const asKartu = () => {
+  const a = S.D.as; if (!a || !a.pasang) return ""; const t = a.tolakN || 0, g = S.asGalat || (a.ok ? "" : a.g);
+  return `<div class="il-kartu il-salin il-as"><p>${a.antre ? "Ada laporan line yang belum sampai ke AppSheet. Dikirim otomatis tiap jam." : t ? "Selain yang ditolak, laporan line sudah sampai ke AppSheet." : "Laporan line sudah sampai ke AppSheet" + (a.w ? ", dicek " + jamSalin(a.w) : "") + "."}</p>${t ? pilih("tolakAs", A(t) + " laporan ditolak AppSheet") : ""}${a.kembar ? `<p class="il-red" role="alert">${A(a.kembar)} nomor laporan kembar di AppSheet. Hapus salah satunya di sana.</p>` : ""}${g ? `<p class="il-red" role="alert">${e(g)}</p>` : ""}<button type="button" class="il-dua il-penuh" data-il="kirimAs" ${S.mengirim ? "disabled" : ""}>${S.mengirim ? "Mengirim" : "Kirim ke AppSheet sekarang"}</button></div>`;
+};
 function kartu() {
   let w = $("#il-lapis"); if (!w) { w = document.createElement("div"); w.id = "il-lapis"; w.className = "il-app"; document.body.appendChild(w); }
   const ada = !!w.firstChild; w.innerHTML = S.md ? `<section class="il-md" role="dialog" aria-modal="true">${KARTU[S.md]()}</section>` : "";
@@ -190,7 +201,7 @@ function ilGambar() {
   const c = D.kiriman.filter(x => x.t === S.hari), hid = c.filter(x => !x.btl), jm = f => hid.filter(f).reduce((a, x) => a + jumlah(x), 0), saya = x => S.staf || N(x.n) === N(D.saya.n), sy = jm(saya), tm = jm(x => !saya(x)), lj = S.staf ? [] : D.lanjut.filter(x => { const b = barang(x), L = D.daftar; return b && b.w.some(w2 => w2[0] === x.w) && b.pr.some(p => L.d[p[0]] === x.d && L.p[p[1]] === x.pr); });
   w.innerHTML = jdl + (S.galat ? `<p class="il-pita" role="alert">${e(S.galat)} Yang tampil isi sebelumnya. <button type="button" data-il="muat">Coba lagi</button></p>` : "") + (S.staf && D.telat ? '<p class="il-pita" role="alert">Ada isian yang belum tersalin ke arsip lebih dari sehari, jadi belum masuk hitungan upah. Tekan Salin ke arsip di bawah.</p>' : "") + (S.staf ? skPilih() : "") + hariTombol("hari", S.hari) + tglLain("il-thari", S.hari) +
     `<div class="il-kartu"><div class="il-jml"><b>${A(sy)}</b><span>pcs${S.staf ? "" : " kamu"}, ${tgl(S.hari)}${tm ? `<br>${A(tm)} pcs diisikan untuk teman` : ""}</span></div>${S.muat ? kosong("Memuat", "Sebentar.") : c.map(x => `<button type="button" class="il-r il-ct ${x.btl ? "il-mati" : ""}" data-il="rinci" data-v="${e(x.kir)}"><b>${e(x.pr)}</b><i>${A(jumlah(x))}</i><small>${e(nPO(x.po))}, ${e(x.w)}${S.staf ? ", " + e(x.n) : saya(x) ? "" : ", untuk " + e(x.n)}</small><small>${x.btl ? "dibatalkan" : e(ukuran(x.isi))}</small></button>`).join("") || kosong("Belum ada laporan", "Ketuk Isi laporan untuk mulai.")}</div>
-    <button type="button" class="il-utm" data-il="baru">Isi laporan</button>` + (S.staf ? salinKartu() : "") + (lj.length ? `<div class="il-kartu"><h2>Lanjutkan yang terakhir</h2>${lj.map(x => baris("lanjut", D.lanjut.indexOf(x), x.pr, nPO(x.po) + ", " + x.w)).join("")}</div>` : "");
+    <button type="button" class="il-utm" data-il="baru">Isi laporan</button>` + (S.staf ? salinKartu() + asKartu() : "") + (lj.length ? `<div class="il-kartu"><h2>Lanjutkan yang terakhir</h2>${lj.map(x => baris("lanjut", D.lanjut.indexOf(x), x.pr, nPO(x.po) + ", " + x.w)).join("")}</div>` : "");
   kartu();
 }
 function layarMasuk(p) {
@@ -237,6 +248,13 @@ const AKSI = {
     if (S.menyalin) return; const milik = S, p = putaran, gbr = () => { if (!S.md) ilGambar(); }; S.menyalin = true; S.salinGalat = "";   // form yang sedang diketik tidak digambar ulang
     ilKirim("salinKeArsip", { tanggal: S.hari }).then(d => { if (S !== milik) return; const h = d.hasil; S.menyalin = false; if (p === putaran) ilTerima(d); else if (S.D) Object.assign(S.D, { salin: d.salin, belum: d.belum, tunggu: d.tunggu, telat: d.telat }); ilKabar([h.baru + h.pulih ? A(h.baru + h.pulih) + " baris disalin" : "", h.batal ? A(h.batal) + " baris ditandai batal" : ""].filter(Boolean).join(", ") || "Tidak ada yang perlu disalin"); gbr(); },
       g => { if (S !== milik) return; S.menyalin = false; S.salinGalat = g.message + (g.putus ? " Tekan lagi, tidak akan dobel." : ""); gbr(); });
+  },
+  kirimAs: () => {
+    if (S.mengirim) return; const milik = S, gbr = () => { if (!S.md || S.md === "tolakAs") ilGambar(); }; S.mengirim = true; S.asGalat = "";   // form yang sedang diketik tidak digambar ulang
+    ilKirim("kirimLaporanAppSheet", {}).then(d => {
+      if (S !== milik) return; S.mengirim = false; if (S.D) S.D.as = d.as; const k = d.kirim, t = d.as.tolakN || 0, n = Math.max(0, k.jumlah[0] + k.jumlah[1] + k.jumlah[2] - t); S.asGalat = k.sampai ? "" : k.sebab || "Belum terkirim.";
+      if (S.md === "tolakAs" && !t) S.md = null; ilKabar(!k.sampai ? "Belum terkirim ke AppSheet" : [n ? A(n) + " baris terkirim" : "", t ? A(t) + " ditolak AppSheet" : ""].filter(Boolean).join(", ") || "Semua sudah sampai"); gbr();
+    }, g => { if (S !== milik) return; S.mengirim = false; S.asGalat = g.message + (g.putus ? " Tekan lagi, tidak akan dobel." : ""); gbr(); });
   },
   skSub: v => { if (S.sibuk || !!v === S.sub) return "sudah"; S.sub = !!v; if (S.sub) { skMuat(); return "sudah"; } ilMuat(S.hari); return "sudah"; }, skMuat: () => { skMuat(); return "sudah"; }, skTab: v => { S.sk.tab = !!v; },
   skBuka: v => { if (S.sibuk) return; S.sk.id = v; S.sk.galat = ""; S.md = "sk"; }, skSemua: () => { S.sk.galat = ""; S.md = "skSemua"; },
