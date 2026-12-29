@@ -65,6 +65,7 @@
 .il-app .il-gk span + span { flex: none; font-variant-numeric: tabular-nums; }
 .il-app .il-r.il-ct.il-tg small { grid-column: 1 / -1; text-align: left; }
 .il-app .il-r.il-tg:hover { background: none; }
+.il-app .il-r.il-tg small.il-red { color: var(--merah); overflow-wrap: anywhere; }   /* kalimat penolakan AppSheet (v602) */
 
 /* setoran subkon */
 .sk-atas { display: flex; flex-direction: column; gap: 12px; }
