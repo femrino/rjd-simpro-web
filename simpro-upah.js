@@ -1862,14 +1862,15 @@ function upKgNomHtml_(D, kunci) {
  * Isian kehadiran yang perlu dibereskan sebelum ditetapkan ("" bila server belum mengirimnya, atau periodenya sudah ditetapkan): usulan yang menunggu menahan Tetapkan; hari staf harian yang
  * sebaiknya dilihat (periksa tiap baris) tidak menahan. Yang mengisi dan menyetujui tab Kehadiran di Laporan Harian, bukan halaman ini.
  */
-const UP_KG_PERIKSA = [["malam", "Pulang malam, belum ditanya lembur atau bukan"], ["siang", "Terhitung setengah hari karena absen pertamanya sesudah pukul 12.00, mungkin lupa absen pagi"], ["pulang", "Lemburnya disetujui, tetapi jam pulangnya tidak ada, jadi belum terbayar"]];
+const UP_KG_PERIKSA = [["malam", "Pulang malam, belum ditanya lembur atau bukan"], ["siang", "Terhitung setengah hari karena absen pertamanya sesudah pukul 12.00, mungkin lupa absen pagi"], ["pulang", "Lemburnya disetujui, tetapi jam pulangnya tidak ada, jadi belum terbayar"],
+  ["libur", "Operator jahit masuk di hari libur, belum ditanya lembur atau bukan"]];   // 29 Des 2026: orang borongan ikut disebut sejak lemburnya berpremi (malam = yang masuk pagi saja)
 function upKgIsianHtml_(D) {
   if (!D.isian || D.penetapan) return "";
   const T = D.isian.tunggu || [], buka = '<button type="button" class="up-btn up-btn-kecil up-btn-putih" onclick="upPrBuka(\'laporan-kehadiran\')">Buka Kehadiran</button>', P = {}; let n = 0;
   (D.baris || []).forEach(function (x) { (x.periksa || []).forEach(function (h) { const o = P[h[1]] = P[h[1]] || {}; (o[x.nama] = o[x.nama] || []).push(upTglPendek_(h[0])); n++; }); });
   const orang = function (o) { return Object.keys(o).map(function (nm) { return upEsc_(nm) + ' ' + (o[nm].length > 3 ? o[nm].length + ' hari' : o[nm].map(upEsc_).join(", ")); }).join("; "); };
   return (T.length ? '<div class="up-waspada" id="up-kg-usulan"><b>' + T.length + ' usulan kehadiran menunggu disetujui</b>. Tetapkan ditolak sampai semuanya diputuskan pemilik atau admin:<ul>' + T.map(function (x) { return '<li>' + upEsc_(x.nama) + ', ' + upEsc_(upTglPendek_(x.tanggal)) + ': ' + upEsc_(x.jenis) + '</li>'; }).join("") + '</ul>' + buka + '</div>' : '') +
-    (n ? '<div class="up-waspada up-waspada-lembut" id="up-kg-periksa"><b>' + n + ' hari staf harian sebaiknya dilihat dulu</b> (tidak menahan penetapan):<ul>' + UP_KG_PERIKSA.filter(function (j) { return P[j[0]]; }).map(function (j) { return '<li data-jenis="' + j[0] + '">' + j[1] + ': <b>' + orang(P[j[0]]) + '</b></li>'; }).join("") + '</ul>' + (T.length ? '' : buka) + '</div>' : '');
+    (n ? '<div class="up-waspada up-waspada-lembut" id="up-kg-periksa"><b>' + n + ' hari sebaiknya dilihat dulu</b> (tidak menahan penetapan):<ul>' + UP_KG_PERIKSA.filter(function (j) { return P[j[0]]; }).map(function (j) { return '<li data-jenis="' + j[0] + '">' + j[1] + ': <b>' + orang(P[j[0]]) + '</b></li>'; }).join("") + '</ul>' + (T.length ? '' : buka) + '</div>' : '');
 }
 /** Menit jadi jam satu desimal, sama dengan slip cetaknya (slip-gaji-cetak.js). */
 function upKgJam_(menit) { return (Math.round((Number(menit) || 0) / 6) / 10).toLocaleString("id-ID") + ' jam'; }
