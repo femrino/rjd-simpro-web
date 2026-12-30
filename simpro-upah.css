@@ -689,6 +689,23 @@ details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
 .up-pg-data { align-self: center; font-size: 12px; line-height: 1.5; color: var(--ink-soft, #5F6B7A); }
 .up-pg-catatan { max-width: 96ch; margin: 0 0 14px; padding: 12px 16px 12px 32px; border: 1px solid #EBD6A8; border-radius: 10px; background: #FFF8EC; font-size: 12.5px; line-height: 1.6; color: #5E4A1C; }
 .up-pg-catatan li + li { margin-top: 3px; }
+/* BONUS LINE JAHIT (31 Des 2026): kotak di tab Komponen gaji dan tab Perkiraan. Tiga kolom yang menyempit jadi dua baris di HP; tidak ada yang digulir menyamping. */
+.up-bl { max-width: 96ch; margin: 14px 0; border: 1px solid var(--line, #E3E8EF); border-radius: 10px; background: #fff; font-size: 12.5px; line-height: 1.5; }
+.up-bl-kepala { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 14px 8px; }
+.up-bl-kepala b { font-size: 13px; }
+.up-bl-kepala span { color: var(--ink-soft, #5F6B7A); }
+.up-bl-belum .up-bl-kepala span { color: #8A5A00; }
+.up-bl-daftar { list-style: none; margin: 0; padding: 0; }
+.up-bl-daftar li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 64px minmax(0, 3fr); gap: 2px 12px; align-items: baseline; padding: 7px 14px; border-top: 1px solid var(--line, #E3E8EF); }
+.up-bl-nama { min-width: 0; overflow-wrap: anywhere; }
+.up-bl-persen { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.up-bl-ket { min-width: 0; color: var(--ink-soft, #5F6B7A); overflow-wrap: anywhere; }
+.up-bl-dapat .up-bl-persen, .up-bl-dapat .up-bl-ket { color: #17663A; }
+.up-bl-tanpa .up-bl-persen { color: var(--ink-soft, #5F6B7A); font-weight: 400; }
+.up-bl-kaki a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.up-bl-kosong, .up-bl-kaki { margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line, #E3E8EF); color: var(--ink-soft, #5F6B7A); }
+@media (max-width: 520px) { .up-bl-daftar li { grid-template-columns: minmax(0, 1fr) auto; } .up-bl-ket { grid-column: 1 / -1; } }
+@media print { .up-bl { display: none !important; } }
 .up-pg-cari { flex: 1; max-width: 340px; }
 .up-pg-nama { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--navy, #17212F); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line, #E5E0D6); text-underline-offset: 3px; }
 .up-pg-nama:hover, .up-pg-nama[aria-expanded="true"] { text-decoration-color: var(--thread, #C2410C); }
