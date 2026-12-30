@@ -15,6 +15,10 @@
  * bagian yang membagi (hak tab "bagi", sama dengan pembagiannya).
  * Pindahan dibatalkan utuh selama belum diterima. Yang sudah diterima dipindahkan lagi, bukan dibatalkan.
  *
+ * 30 Des 2026 (Femri: "Ya, buatkan peringatan pemindahan kembar"; butuh gs >= @591): pemindahan yang isinya sama persis dan sudah tercatat di hari yang sama
+ * ditanyakan dulu, "Potongan yang sama?" (piTanyaKembar_). Yang memeriksa server, di dalam kuncinya: catatan orang lain bisa masuk sesudah kartu ini dibuka.
+ * Server lama mengabaikan `kembar` dan langsung menyimpan.
+ *
  * 22 Des 2026 (Femri: "Ya, bangun tombol Pindah/Setor dan pilihan proses sekaligus"; butuh gs yang punya rute getProsesPindahan):
  *   - HP bagian PPIC: Pindah dan Setor dua tombol kecil berdampingan di sebelah nama line (piBaris_). Laptop dan HP bagian jahit tidak berubah.
  *   - "Sudah sebagian": pilih proses jahit terakhir yang sudah selesai dari pecah proses artikelnya; proses sebelumnya ikut terhitung selesai, yang lompat
@@ -105,10 +109,41 @@ function piSimpan_() {
   if (!pdBoleh_("bagi")) return blTolak_(m, "Pemindahan potongan diisi bagian PPIC.");
   const x = m.gantung ? null : piSalah_(m); if (x) { if (x.l) blBukaLine_(m, x.l); return blTolak_(m, x.t, x.id || (x.l ? "bl-l-" + x.l.id : "")); }
   if (!pdSesi_()) return;
-  blKirim_(m, "simpanPindahan", { idLineAsal: m.asal, tanggalPindah: blIso_(m), sudahDikerjakan: piSudahTeks_(m) }, "Potongannya belum dipindahkan", function (h) {
+  blKirim_(m, "simpanPindahan", { idLineAsal: m.asal, tanggalPindah: blIso_(m), sudahDikerjakan: piSudahTeks_(m), kembar: m.kembar || [] }, "Potongannya belum dipindahkan", function (h) {
     const total = Number(h.totalQty) || 0, line = h.line || [], asal = pdT_(h.namaAsal) || piAsal_(m);
     return { total: total, line: line, asal: asal, jatah: h.jatah || [], beda: !!h.beda, kabar: pdN_(total) + " pcs dipindahkan dari " + asal + "." };
-  });
+  }, function (j) { return piTanyaKembar_(m, j.tanyaKembar); });
+}
+/**
+ * "Potongan yang sama?" (30 Des 2026): isi yang sama persis sudah dicatat dipindahkan hari itu, biasanya oleh orang lain. Belum ada yang ditulis server; form
+ * pindahannya tetap terbuka di belakang kartu ini.
+ *   potongan itu    seluruhnya kembar -> isiannya dibuang, tidak disimpan. Sebagian saja -> kembali ke form; yang mana yang dikeluarkan ditentukan orangnya.
+ *                   Tidak dikosongkan sendiri: line yang mengambil sisanya akan diam-diam bertambah sebanyak itu.
+ *   potongan lain   isian dan ID Permintaan yang sama dikirim lagi, nomor yang sudah dijawab ikut (m.kembar), jadi tidak ditanyakan dua kali
+ * t = { catatan: [{ id, idLine, namaLine, pcs, isi: [{ style, warna, size }], oleh, tanggal, hari, jam, diterima }], pcs, semua }. -> true = kartunya dibuka.
+ */
+function piTanyaKembar_(m, t) {
+  const C = (t && t.catatan) || []; if (!C.length) return false;
+  const total = blTotal_(m), pcs = Number(t.pcs) || 0, n = pdNamaPO_(pdPO_(m.po), m.po), kini = spHariIniLokal_(), siapa = function (x) { return pdT_(x.oleh) || "orang lain"; };
+  const kapan = function (x) { return (x.hari === kini ? "hari ini" : pdTgl_(x.hari)) + (pdT_(x.jam) ? " pukul " + pdT_(x.jam) : ""); };
+  let jawab = "";
+  const el = rjdKartu_({ id: "pi-kb-kartu", judul: "Potongan yang sama?", utama: true, tombol: "Lanjut", tidak: "Kembali ke form",
+    siapa: "<b>" + pdE_(n.nama) + "</b> &#183; dari " + pdE_(piAsal_(m)) + "<br>" + pdE_(m.po), ket: "Pemindahan yang isinya sama persis sudah tercatat:",
+    periksa: function () { return jawab ? "" : "Jawab dulu: potongan yang sama atau bukan?"; },
+    kirim: function () {
+      if (jawab === "lain") { m.kembar = (m.kembar || []).concat(C.map(function (x) { return x.id; })); piSimpan_(); }
+      else if (t.semua) {
+        delete FP_DRAF[blSimpul_(m)]; try { sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat */ }
+        pdMlTutup_(); blTersimpan_(m.po); pdKabar_("Tidak disimpan lagi. " + pdN_(pcs) + " pcs itu sudah dicatat " + siapa(C[0]) + " " + kapan(C[0]) + ".");
+      } else pdMlPesan_("Keluarkan dulu yang sudah tercatat: " + C.map(function (x) { return pdN_(x.pcs) + " pcs ke " + pdT_(x.namaLine); }).join(", ") + ". Lalu simpan sisanya.", true);
+      return Promise.resolve(true);
+    } });
+  qcTjKotak_(el, C.map(function (x) {
+    return "<b>" + pdN_(x.pcs) + " pcs</b> ke " + pdE_(x.namaLine) + "<br>" + (x.isi || []).map(function (y) { return pdE_([y.style, y.warna].map(pdT_).filter(Boolean).join(" ")) + " (" + fpKmsSizeTeks_(y.size || {}) + ")"; }).join(", ") +
+      "<br>Dicatat " + pdE_(siapa(x)) + " " + pdE_(kapan(x)) + (x.tanggal && x.tanggal !== x.hari ? ", tanggal pindah " + pdTgl_(x.tanggal) : "") + ", " + (x.diterima ? "sudah" : "belum") + " diterima";
+  }), t.semua ? pdN_(total) + " pcs yang sekarang potongan itu juga?" : "Dari " + pdN_(total) + " pcs yang sekarang, " + pdN_(pcs) + " pcs potongan itu juga?",
+    t.semua ? "tidak disimpan lagi" : "dikeluarkan dulu dari isian", pdN_(total) + " pcs tetap dipindahkan", function (j) { jawab = j; });
+  return true;
 }
 
 /* ---------- proses jahit yang sudah dikerjakan (opsi 2A, 22 Des 2026) ---------- */
