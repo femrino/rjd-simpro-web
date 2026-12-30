@@ -292,8 +292,10 @@ function blSimpan_() {
 /**
  * Mengirim isian kartu ini, sekali untuk semua line. isi = medan tambahan payload; jadi(h) = isi halaman selesai, `kabar`-nya disebut kalau kartunya sudah
  * ditutup sebelum jawabannya tiba. Jawaban yang tidak sampai: isiannya tetap, dan dikirim lagi dengan kunci yang sama.
+ * tanya(jawaban) = server bertanya sebelum menulis (pindahan kembar, 30 Des 2026). true = kartunya sudah dibuka; sisanya tidak dibaca ulang selama itu,
+ * supaya isian yang sedang ditanyakan tidak dikeluarkan dari bawah kartunya.
  */
-function blKirim_(m, aksi, isi, judulGagal, jadi) {
+function blKirim_(m, aksi, isi, judulGagal, jadi, tanya) {
   const line = m.ln.map(function (l) {
     return { idLine: l.id, tanggalSerah: blIsoLine_(m, l), targetSelesai: l.target, diterimaOleh: pdT_(l.penerima), catatan: pdT_(l.catatan), baris: blBisa_(m).map(function (y) {
       const q = {}; y.sz.forEach(function (s) { const n = blQty_(m, l, y, s); if (n) q[s] = n; });
@@ -304,7 +306,7 @@ function blKirim_(m, aksi, isi, judulGagal, jadi) {
   m.sibuk = "Menyimpan..."; pdMlPesan_(""); pdMlGambar_();
   pdKirim_(aksi, Object.assign({ idPermintaan: m.kunci, idPurchaseOrder: m.po, line: line }, isi)).then(function (r) {
     m.sibuk = "";
-    if (!r.h) { m.gantung = !!r.putus; pdMlGagal_(m, judulGagal, r.putus ? FP_PUTUS_JARING : pdT_(r.teks).replace(/ -- /g, ", ")); if (!r.putus) blMuat_(m); return; }
+    if (!r.h) { m.gantung = !!r.putus; pdMlGagal_(m, judulGagal, r.putus ? FP_PUTUS_JARING : pdT_(r.teks).replace(/ -- /g, ", ")); if (!r.putus && !(PD_ML === m && tanya && tanya(r.jawab || {}))) blMuat_(m); return; }
     m.gantung = false; m.pesan = null; m.kotor = false; m.jadi = jadi(r.h);
     delete FP_DRAF[blSimpul_(m)]; try { sessionStorage.removeItem(blKunciDraf_(m)); } catch (e) { /* mode privat */ }
     blTersimpan_(m.po);
