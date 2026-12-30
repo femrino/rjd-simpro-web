@@ -128,6 +128,31 @@
 .il-app .il-uk p { grid-column: 1 / -1; font-size: 13px; line-height: 18px; scroll-margin-bottom: 12px; }
 .il-app .il-uk p:empty { display: none; }
 .il-app .il-kun { color: var(--kuning); font-weight: 600; }
+/* beberapa proses sekali simpan, batas, alasan, dan riwayat (29 Des 2026) */
+.il-app .il-uk p.il-red { font-weight: 600; }
+.il-app .il-bts { display: block; margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--lunak); }
+.il-app .il-bts:empty { display: none; }
+/* form staf (Daily Report): proses dan outputnya di kotak krim */
+.il-app .il-sjj { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.il-app .il-sjj > div > :is(label, b) { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.il-app .il-sjj .il-teks { height: 50px; border-radius: 12px; }
+.il-app .il-krm { padding: 12px; border: 1px solid var(--garis); border-radius: 12px; background: var(--krim); }
+.il-app .il-krm + :is(.il-krm, .il-dua) { margin-top: 10px; }
+.il-app .il-krm > b { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.il-app .il-krm > .il-plh + b { margin-top: 12px; }
+.il-app .il-krm .il-uk { background: #fff; }
+.il-app .il-kaki .il-bdu .il-utm { min-height: 44px; padding: 0 8px; font-size: 14.5px; }
+.il-app .il-utm.il-bhy:not(:disabled) { border-color: var(--merah); background: var(--merah); }
+.il-app .il-prk { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 2px; font-size: 13px; }
+.il-app .il-hps { min-height: 40px; padding: 0 4px; border: 0; background: none; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--lunak); }
+.il-app .il-cek { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #E3C27A; border-radius: 10px; background: #FFF8E8; font-size: 13px; line-height: 19px; color: var(--kuning); cursor: pointer; }
+.il-app .il-cek input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #172134; }
+.il-app .il-cek span { overflow-wrap: anywhere; }
+.il-app .il-rw { padding: 10px 16px; border-top: 1px solid var(--tipis); font-size: 13.5px; line-height: 19px; }
+.il-app .il-rw :is(b, small) { display: block; overflow-wrap: anywhere; }
+.il-app .il-rw b { font-weight: 600; }
+.il-app .il-rw small { font-size: 13px; line-height: 18px; color: var(--lunak); }
+.il-app .il-rw p { margin-top: 3px; overflow-wrap: anywhere; }
 .il-app .il-uk input, .il-app .il-teks { width: 100%; height: 46px; margin: 0; padding: 0 12px; border: 1px solid #B4BBC8; border-radius: 10px; background: #fff; font-size: 16px; }
 .il-app .il-uk input { text-align: right; font-size: 18px; font-weight: 600; }
 .il-app .il-uk input:focus, .il-app .il-teks:focus { outline: 2px solid var(--navy); outline-offset: -1px; }

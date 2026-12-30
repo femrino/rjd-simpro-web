@@ -9,6 +9,12 @@
  * Kiriman yang jawabannya hilang bisa saja sudah tersimpan. Karena itu isiannya DIKUNCI sampai dikirim ulang apa adanya dengan ID Permintaan yang sama: kalau
  * boleh diubah dulu, server menganggapnya kiriman ulang dan perubahannya hilang tanpa kabar.
  *
+ * Yang melebihi sisa DITOLAK (Femri 29 Des 2026; batas-laporan.js). Halaman ini menahannya kalau angkanya sudah termuat; kalau belum, form tetap bisa diisi dan server
+ * yang memutuskan. Staf boleh menambah proses untuk barang, orang, dan hari yang sama (f.P, paling banyak 20): tersimpan semua atau tidak sama sekali.
+ *
+ * Daily Report (29 Des 2026, susunan dari gambar Femri): tombol + Tambah di sana membuka form yang sama melayang di atas halamannya (ilTambah_), dan untuk staf kartunya
+ * bernama Tambah, Edit, dan Hapus. Urutan isiannya Tanggal, Nama, PO, Warna, lalu proses dan jumlahnya. Operator tetap memakai layarnya yang lama.
+ *
  * Dimuat SEBELUM simpro-laporan-harian.js, yang bertanya ilOperator_() sebelum menampilkan login Google. Semua kelas berawalan il- dan dikurung .il-app.
  */
 (function () {
@@ -18,7 +24,7 @@ const ikon = (d, u) => `<svg aria-hidden="true" width="${u}" height="${u}" viewB
 const NH = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"], BL = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"], tgl = t => t ? `${NH[new Date(t + "T00:00:00Z").getUTCDay()]}, ${+t.slice(8, 10)} ${BL[t.slice(5, 7) - 1]}` : "";
 const wib = () => new Date(Date.now() + 25200000).toISOString().slice(0, 10), J = o => Object.values(o).reduce((a, b) => a + (+b || 0), 0), nPO = id => { const i = String(id).indexOf("/"); return i === -1 ? id : id.slice(i + 1) || id; }, idBaru = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "isi-" + Date.now() + "-" + Math.random().toString(16).slice(2);
 
-const AWAL = () => ({ staf: false, muat: "", galat: "", D: null, hari: "", md: null, f: null, q: "", kir: "", catat: {}, sibuk: false, pesan: "", nama: "", daftarNama: null, pin: null, pinHasil: null, orang: null, sub: false, sk: null });
+const AWAL = () => ({ staf: false, muat: "", galat: "", D: null, hari: "", md: null, f: null, q: "", kir: "", catat: {}, sibuk: false, pesan: "", nama: "", daftarNama: null, pin: null, pinHasil: null, orang: null, sub: false, sk: null, al: "", rw: {}, atas: false });   // al = alasan membatalkan; rw = rincian dari server per kiriman (staf); atas = kartunya di atas halaman Laporan Harian (ilUbah_)
 let S = AWAL(), jejak = false, putaran = 0, jeda;
 
 // ---------- server ----------
@@ -39,21 +45,49 @@ function ilMuat(tanggal) {
   const p = ++putaran; S.muat = "Memuat"; S.galat = ""; ilGambar();
   return ilKirim(S.staf ? "getIsiLaporan" : "opBuka", S.staf ? { tanggal: tanggal || S.hari || "" } : {}).then(d => { if (p === putaran) { S.muat = ""; ilTerima(d); ilGambar(); } }, g => { if (p === putaran && !habis(g)) { S.muat = ""; S.galat = g.message; ilGambar(); } });
 }
-const kunciCatat = f => [f.po, f.ar, f.st, f.d, f.pr].join("|");
+/* x = satu proses di form (f.P) atau satu kiriman: sama-sama punya d dan pr */
+const kunciCatat = (f, x) => [f.po, f.ar, f.st, x.d, x.pr].concat(S.staf ? [f.l] : []).join("|");   // staf memilih lokasinya, dan batas Sewing per lokasi
 function muatCatat() {
-  const f = S.f, k = f && kunciCatat(f), p = putaran; if (!f || !f.pr || S.catat[k]) return; S.catat[k] = "tunggu"; const isi = { po: f.po, ar: f.ar, st: f.st, d: f.d, pr: f.pr };
-  ilKirim(S.staf ? "getIsiLaporan" : "opTercatat", S.staf ? { catat: isi } : isi).then(d => { if (p !== putaran) return; S.catat[k] = d.catat; if (S.md === "form" && S.f && kunciCatat(S.f) === k) segarkanAngka(); }, g => { if (p !== putaran || habis(g)) return; delete S.catat[k]; });   // tanpa angkanya form tetap bisa diisi
+  const f = S.f, p = putaran; if (!f || (S.staf && !f.l)) return;
+  f.P.forEach(x => {
+    const k = kunciCatat(f, x); if (!x.pr || S.catat[k]) return; S.catat[k] = "tunggu"; const isi = { po: f.po, ar: f.ar, st: f.st, d: x.d, pr: x.pr };
+    ilKirim(S.staf ? "getIsiLaporan" : "opTercatat", S.staf ? { catat: Object.assign({ n: f.n, l: f.l }, isi) } : isi).then(d => { if (p !== putaran) return; S.catat[k] = { c: d.catat, b: d.batas, s: d.dasar || {} }; if (S.md === "form" && S.f && S.f.P.some(y => kunciCatat(S.f, y) === k)) segarkanAngka(); }, g => { if (p !== putaran || habis(g)) return; delete S.catat[k]; });   // tanpa angkanya form tetap bisa diisi
+  });
+}
+/** Riwayat satu kiriman dan apakah gajinya sudah ditetapkan. Hanya staf; gagal dimuat = tombolnya tetap ada, server yang memutuskan. */
+function muatRiwayatKiriman(kir) {
+  if (!S.staf || S.rw[kir]) return; const p = putaran; S.rw[kir] = { m: 1 };
+  ilKirim("getRincianLaporan", { ref: kir + "-1" }).then(d => { if (p !== putaran) return; S.rw[kir] = d; if (S.kir !== kir) return; if (S.md === "rinci") kartu(); else segarkanAlasan(); }, () => { if (p === putaran) { delete S.rw[kir]; if (S.md === "rinci") kartu(); } });
 }
 
 // ---------- isi form ----------
 const order = id => S.D.daftar.order.find(o => o.id === id), barang = f => f.po ? (order(f.po) || { item: [] }).item.find(x => x.ar === f.ar && x.st === f.st) : null, warna = f => { const b = barang(f), w = b && b.w.find(x => x[0] === f.w); return w ? w[1] : []; };
-const sudah = (f, sz) => { const c = S.catat[kunciCatat(f)]; if (!c || c === "tunggu") return null; const l = f.asal; return ((c[N(f.w)] || {})[sz] || 0) - (l && kunciCatat(l) === kunciCatat(f) && N(l.w) === N(f.w) ? (l.isi.find(x => x[0] === sz) || [0, 0])[1] : 0); };   // yang sedang diperbaiki belum dibatalkan di server: angkanya dikeluarkan dulu
-const ketUk = (f, sz, q) => { const s = sudah(f, sz); return s === null ? `dari ${A(q)}` : `tercatat ${A(s)} dari ${A(q)}`; };
-const lebih = (f, sz, q) => { const s = sudah(f, sz), i = +f.isi[sz] || 0; return s !== null && i && s + i > q ? `Lebih ${A(s + i - q)} pcs dari potongan. Periksa lagi, kalau benar tetap bisa disimpan.` : ""; };
-const kurang = f => !f.po ? "Pilih order dulu." : !f.pr ? "Pilih prosesnya." : !f.w ? "Pilih warnanya." : !J(f.isi) ? "Isi jumlah di salah satu ukuran." : !f.n ? "Pilih yang mengerjakan." : "";
+const lama = (f, x, sz) => { const l = f.asal; return l && kunciCatat(l, l) === kunciCatat(f, x) && N(l.w) === N(f.w) ? (l.isi.find(y => y[0] === sz) || [0, 0])[1] : 0; };
+const termuat = (f, x) => { const c = S.catat[kunciCatat(f, x)]; return c && c !== "tunggu" ? c : null; }, sudah = (f, x, sz) => { const c = termuat(f, x); return c ? ((c.c[N(f.w)] || {})[sz] || 0) - lama(f, x, sz) : null; };   // yang sedang diperbaiki belum dibatalkan di server: angkanya dikeluarkan dulu
+/* null = tidak dibatasi, atau batasnya belum diketahui. Sewing: potongan yang diserahkan ke line; selain itu hasil cutting. */
+const batas = (f, x, sz) => { const c = termuat(f, x), b = c && c.b && c.b[N(f.w)]; return b ? b[sz] || 0 : null; }, ketUk = (f, x, sz, q) => { const s = sudah(f, x, sz), b = batas(f, x, sz); return s === null ? `dari ${A(q)}` : `tercatat ${A(s)} dari ${A(b === null ? q : b)}`; };
+const ketBatas = (f, x) => { const c = termuat(f, x); return !c || !c.b ? "" : !c.b[N(f.w)] ? "Hasil cuttingnya belum tercatat, jadi belum dibatasi." : c.s[N(f.w)] === "line" ? "Batasnya potongan yang diserahkan ke line." : "Batasnya hasil cutting."; };
+/* aturannya sama dengan ilbLebih_ di server: yang diperbaiki jadi sama atau lebih kecil selalu boleh. Kiriman yang terputus tidak ditahan: bisa jadi angka tercatatnya sudah memuat kiriman itu sendiri. */
+const lebih = (f, x, sz) => { const s = sudah(f, x, sz), b = batas(f, x, sz), i = +x.isi[sz] || 0; return f.kunci || b === null || i <= lama(f, x, sz) || s + i <= b ? "" : `Sisa proses ini tinggal ${A(Math.max(0, b - s))} pcs. Kalau potongannya memang lebih, minta leader cek ${termuat(f, x).s[N(f.w)] === "line" ? "serah potongan" : "hasil cutting"}.`; };
+const huruf = t => (String(t || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length >= 4, total = f => f.P.reduce((a, x) => a + J(x.isi), 0), tetap = kir => (S.rw[kir] || {}).tetap || "";
+const namaPer = p => ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][p.slice(5) - 1] + " " + p.slice(0, 4), ketTetap = kir => tetap(kir) ? `Gaji periode ${namaPer(tetap(kir))} sudah ditetapkan. Slipnya tidak berubah.` : "";
+const kurang = f => {
+  if (S.staf && !f.n) return "Pilih namanya dulu."; if (S.staf && !f.l) return "Pilih lokasinya."; if (!f.po) return S.staf ? "Pilih PO dulu." : "Pilih order dulu."; if (!f.P[0].pr) return "Pilih prosesnya."; if (!f.w) return "Pilih warnanya.";
+  const k = f.P.find(x => !J(x.isi)); if (k) return f.P.length > 1 ? `Isi jumlah ${e(k.pr)} di salah satu ukuran.` : "Isi jumlah di salah satu ukuran.";
+  if (f.P.some(x => Object.keys(x.isi).some(z => lebih(f, x, z)))) return "Ada jumlah yang melebihi sisanya."; if (!f.n) return "Pilih yang mengerjakan.";
+  return f.ganti && tetap(f.ganti) && !huruf(f.al) ? "Tulis alasan mengeditnya, paling sedikit 4 huruf." : "";
+};
+/** Isian berubah: centang "memang dikerjakan lagi" yang tadi berlaku untuk isian yang lama. */
+const berubah = f => { f.sama = null; f.yakin = false; };
 const namaBarang = b => b.st && N(b.st) !== N(b.ar) ? b.st : "";
-function segarkanAngka() { const f = S.f; warna(f).forEach(([s, q], i) => { const a = document.getElementById("il-t" + i), l = document.getElementById("il-l" + i); if (a) a.textContent = ketUk(f, s, q); if (l) l.textContent = lebih(f, s, q); }); }
-const formBaru = x => { S.pesan = ""; return Object.assign({ n: S.staf ? "" : S.D.saya.n, t: S.hari, po: "", ar: "", st: "", d: "", pr: "", w: "", isi: {}, ct: "", ganti: "", asal: null, id: idBaru(), kunci: false }, x); };
+function segarkanAngka() {
+  const f = S.f; f.P.forEach((x, j) => { const b = document.getElementById("il-b" + j); if (b) b.textContent = ketBatas(f, x); warna(f).forEach(([s, q], i) => { const a = document.getElementById(`il-t${j}-${i}`), l = document.getElementById(`il-l${j}-${i}`); if (a) a.textContent = ketUk(f, x, s, q); if (l) l.textContent = lebih(f, x, s); }); });
+  if ($("#il-kk")) $("#il-kk").innerHTML = kaki();
+}
+/** Keterangan periode gaji datang belakangan: hanya tulisannya yang diganti, supaya yang sedang diketik tidak terganggu. */
+function segarkanAlasan() { const t = $("#il-ttp"), l = $("#il-lal"); if (t) t.textContent = ketTetap(S.kir); if (l) l.textContent = labelAlasan(S.kir); if (S.md === "form" && $("#il-kk")) $("#il-kk").innerHTML = kaki(); }
+const labelAlasan = kir => tetap(kir) ? "Alasan mengedit" : "Alasan mengedit (boleh kosong)", prosesBaru = x => Object.assign({ d: "", pr: "", isi: {} }, x);
+const formBaru = x => { S.pesan = ""; return Object.assign({ n: S.staf ? "" : S.D.saya.n, l: "", lp: false, t: S.hari, po: "", ar: "", st: "", w: "", P: [prosesBaru()], ke: 0, ct: "", al: "", ganti: "", asal: null, sama: null, yakin: false, id: idBaru(), kunci: false }, x); };   // ke = proses keberapa yang sedang dipilih
 const satuWarna = f => { const b = barang(f); f.w = b && b.w.length === 1 ? b.w[0][0] : ""; };
 
 // ---------- kartu ----------
@@ -62,41 +96,74 @@ const pilih = (ke, isi, sub, ksg, mati) => `<button type="button" class="il-plh 
 const baris = (aksi, v, b, s, mati) => `<button type="button" class="il-r ${s ? "" : "il-satu"}" data-il="${aksi}" data-v="${e(v)}" ${mati ? "disabled" : ""}><b>${e(b)}</b>${s ? `<small>${e(s)}</small>` : ""}</button>`;
 const kosong = (b, t) => `<div class="il-ksg"><b>${b}</b>${t}</div>`, cariKotak = t => `<div class="il-br il-cari"><input class="il-teks" id="il-q" placeholder="${t}" aria-label="${t}" autocomplete="off" value="${e(S.q)}"></div>`, cocok = (...a) => a.join(" ").toLowerCase().includes(S.q.trim().toLowerCase());
 const pesan = () => S.pesan ? `<p class="il-red" role="alert">${e(S.pesan)}</p>` : "";
-function kaki() { const f = S.f, k = kurang(f); return `${pesan() || (k ? `<p>${k}</p>` : "")}<button type="button" class="il-utm" data-il="simpan" ${k || S.sibuk ? "disabled" : ""}>${S.sibuk ? "Menyimpan" : f.kunci ? "Kirim lagi" : k ? "Simpan" : `Simpan ${A(J(f.isi))} pcs`}</button>`; }
+/* f.sama = jawaban server: orang ini sudah punya catatan yang persis sama di hari itu ([proses, ukuran, pcs]). Belum ada yang tersimpan sampai dicentang. */
+const sama = f => f.sama ? `<label class="il-cek"><input type="checkbox" id="il-yk" ${f.yakin ? "checked" : ""} ${S.sibuk || f.kunci ? "disabled" : ""}><span>${e(f.n)} sudah punya catatan yang sama hari itu: ${e(f.sama.map(x => `${x[0]} ${x[1]} ${A(x[2])}`).join(", "))}. Centang kalau memang dikerjakan lagi.</span></label>` : "";
+function kaki() { const f = S.f, k = kurang(f); return `${pesan() || (k ? `<p>${k}</p>` : "")}${sama(f)}${S.staf ? `<div class="il-bdu"><button type="button" class="il-dua" data-il="tutup" ${S.sibuk ? "disabled" : ""}>Batal</button>` : ""}<button type="button" class="il-utm" data-il="simpan" ${k || S.sibuk || (f.sama && !f.yakin) ? "disabled" : ""}>${S.sibuk ? "Menyimpan" : f.kunci ? "Kirim lagi" : k ? "Simpan" : `Simpan ${f.P.length > 1 ? f.P.length + " proses, " : ""}${A(total(f))} pcs`}</button>${S.staf ? "</div>" : ""}`; }
+/* S.D.milik = [[nama, lokasi, divisi]] semua line, hanya untuk staf */
+const orangnya = n => S.D.milik.find(o => o[0] === n), lokasiSemua = () => [...new Set(S.D.milik.map(o => o[1]))].sort();
 const DAFTAR = {
   order() {
     const a = []; S.D.daftar.order.forEach((o, i) => o.item.forEach((b, j) => { if (cocok(o.id, b.br, b.ar, b.st)) a.push(baris("order", i + "|" + j, nPO(o.id), b.pr.length ? [namaBarang(b) || b.ar, b.br].filter(Boolean).join(", ") : "Daftar prosesnya belum ada, beri tahu admin", !b.pr.length)); }));
     return a.join("") || (S.D.daftar.order.length ? kosong("Tidak ketemu", "Coba kata lain.") : kosong("Belum ada order berjalan", "Beri tahu admin."));
   },
   proses() {
-    const b = barang(S.f), L = S.D.daftar, g = new Map(); b.pr.forEach(([d, p], i) => { if (cocok(L.p[p], L.d[d])) { if (!g.has(d)) g.set(d, []); g.get(d).push(baris("proses", i, L.p[p])); } });
+    const b = barang(S.f), L = S.D.daftar, g = new Map(), dipakai = (d, p) => S.f.P.some((x, j) => j !== S.f.ke && x.d === L.d[d] && x.pr === L.p[p]); b.pr.forEach(([d, p], i) => { if (cocok(L.p[p], L.d[d])) { if (!g.has(d)) g.set(d, []); const m = dipakai(d, p); g.get(d).push(baris("proses", i, L.p[p], m ? "Sudah ada di isian ini" : "", m)); } });
     const milik = N(S.D.saya.d); return [...g].sort((x, y) => (N(L.d[y[0]]) === milik) - (N(L.d[x[0]]) === milik)).map(([d, r]) => `<div class="il-g">${e(L.d[d])}</div>${r.join("")}`).join("") || kosong("Tidak ketemu", "Coba kata lain.");
   },
-  orang() { return S.D.orang.filter(n => cocok(n)).map(n => baris("orang", n, n, !S.staf && n === S.D.saya.n ? "Kamu sendiri" : "")).join("") || kosong(S.D.orang.length ? "Tidak ketemu" : "Belum ada yang punya PIN", S.D.orang.length ? "Coba kata lain." : "Buat dulu di PIN operator."); },
+  /** Staf: semua line, yang selokasi dengan pilihannya di atas. */
+  orangStaf() {
+    const f = S.f, g = new Map(); S.D.milik.filter(o => cocok(o[0], o[1])).forEach(o => { if (!g.has(o[1])) g.set(o[1], []); g.get(o[1]).push(baris("orang", o[0], o[0], o[2] ? "Divisi " + o[2] : "")); });
+    return [...g].sort((x, y) => (y[0] === f.l) - (x[0] === f.l) || (x[0] < y[0] ? -1 : 1)).map(([l, r]) => `<div class="il-g">${e(l)}</div>${r.join("")}`).join("") || kosong("Tidak ketemu", "Coba kata lain.");
+  },
+  orang() { if (S.staf) return DAFTAR.orangStaf(); return S.D.orang.filter(n => cocok(n)).map(n => baris("orang", n, n, !S.staf && n === S.D.saya.n ? "Kamu sendiri" : "")).join("") || kosong(S.D.orang.length ? "Tidak ketemu" : "Belum ada yang punya PIN", S.D.orang.length ? "Coba kata lain." : "Buat dulu di PIN operator."); },
   nama() { if (!S.daftarNama) return kosong("Memuat daftar nama", "Sebentar."); const l = S.daftarNama, a = l.map(x => { const n = x.n.filter(y => cocok(y)); return n.length ? (l.length > 1 ? `<div class="il-g">${e(x.l)}</div>` : "") + n.map(y => baris("nama", y, y)).join("") : ""; }).join(""); return a || kosong("Tidak ketemu", "Namamu belum punya PIN? Minta ke admin."); },
   pin() { return S.orang.orang.filter(o => cocok(o.n)).map((o, i) => baris("pinOrang", o.n, o.n, `${o.l}, ${o.pin ? "punya PIN sejak " + tgl(o.pin) : "belum punya PIN"}`)).join("") || kosong("Tidak ketemu", "Coba kata lain, atau tambah orang baru."); }
 };
 const hariTombol = (aksi, v, mati) => `<div class="il-hr">${[[S.D.hariIni, "Hari ini"], [S.D.kemarin, "Kemarin"]].map(([t, n]) => `<button type="button" data-il="${aksi}" data-v="${t}" aria-pressed="${v === t}" ${mati ? "disabled" : ""}>${n}</button>`).join("")}</div>`;
 const tglLain = (id, v, mati) => S.staf ? `<label class="il-tgl"><span>Tanggal lain</span><input type="date" id="${id}" value="${v}" min="${S.D.awal}" max="${S.D.hariIni}" ${mati ? "disabled" : ""}></label>` : "";
+/** Kotak jumlah per ukuran untuk satu proses. */
+const kotakUkuran = (f, x, j) => `<div class="il-uk">${warna(f).map(([s, q], i) => `<div><label for="il-u${j}-${i}"><b>${e(s)}</b><small id="il-t${j}-${i}">${ketUk(f, x, s, q)}</small></label><input id="il-u${j}-${i}" data-u="${e(s)}" data-j="${j}" data-i="${i}" inputmode="numeric" autocomplete="off" maxlength="4" value="${e(x.isi[s] || "")}" ${f.kunci ? "disabled" : ""}><p class="il-red" id="il-l${j}-${i}">${lebih(f, x, s)}</p></div>`).join("")}</div><small class="il-bts" id="il-b${j}">${ketBatas(f, x)}</small>`;
+const riwayat = kir => { const d = S.rw[kir]; return !d || d.m || !d.riwayat || d.riwayat.length < 2 ? "" : `<div class="il-g">Riwayat</div>${window.ilRiwayat_(d.riwayat).map(x => `<div class="il-rw"><b>${e(x.j)}</b><small>${e(x.w)}</small>${x.u.map(y => `<p>${e(y)}</p>`).join("")}${x.al ? `<p>Alasan: ${e(x.al)}</p>` : ""}</div>`).join("")}`; };
 const KARTU = {
+  /** Form staf, urutannya dari gambar Daily Report. Beberapa ukuran dan proses tetap bisa sekali simpan. */
+  formStaf() {
+    const f = S.f, b = barang(f), k = f.kunci, uk = warna(f), kotak = (x, i) => `<div class="il-krm">${i ? `<div class="il-prk"><b>Proses ${i + 1}</b><button type="button" class="il-hps" data-il="hapusProses" data-v="${i}" aria-label="Hapus ${e(x.pr)}" ${k ? "disabled" : ""}>Hapus</button></div>` : "<b>Proses</b>"}${pilih(i ? "proses:" + i : "proses", x.pr, x.pr ? "Divisi " + x.d : "", "Pilih proses", k || !b)}${x.pr && uk.length ? `<b>Output per size (pcs)</b>${kotakUkuran(f, x, i)}` : `<small class="il-bts">Pilih PO, warna, dan proses untuk mengisi output dan melihat sisanya.</small>`}</div>`;
+    return kepala(f.ganti ? "Edit Daily Report" : "Tambah Daily Report") + `<div class="il-bdn">
+    <div class="il-br il-sjj"><div><label for="il-tform">Tanggal</label><input class="il-teks" type="date" id="il-tform" value="${f.t}" min="${S.D.awal}" max="${S.D.hariIni}" ${k ? "disabled" : ""}></div><div><b>Lokasi</b>${pilih("lokasi", f.l, "", "Pilih", k)}</div></div>
+    <div class="il-br"><b>Nama</b>${pilih("orang", f.n, (orangnya(f.n) || [])[2] ? "Divisi " + orangnya(f.n)[2] : "", "Pilih operator", k)}</div>
+    <div class="il-br"><b>PO</b>${pilih("order", f.po, b && [namaBarang(b) || b.ar, b.br].filter(Boolean).join(", "), "Pilih PO", k)}</div>
+    <div class="il-br"><b>Warna</b>${b ? `<div class="il-wrn">${b.w.map(w => `<button type="button" data-il="warna" data-v="${e(w[0])}" aria-pressed="${f.w === w[0]}" ${k ? "disabled" : ""}>${e(w[0] || "Tanpa warna")}</button>`).join("")}</div>` : pilih("order", "", "", "Pilih PO dulu", true)}</div>
+    <div class="il-br">${f.P.map(kotak).join("")}${b && f.P[0].pr && uk.length && !f.ganti && f.P.length < Math.min(20, b.pr.length) ? `<button type="button" class="il-dua il-penuh" data-il="ke" data-v="proses:${f.P.length}" ${k ? "disabled" : ""}>Tambah proses untuk item ini</button>` : ""}</div>
+    <div class="il-br"><label for="il-ct">Catatan (boleh kosong)</label><input class="il-teks" id="il-ct" maxlength="120" autocomplete="off" value="${e(f.ct)}" ${k ? "disabled" : ""}></div>
+    ${f.ganti ? `<div class="il-br"><label for="il-al" id="il-lal">${labelAlasan(f.ganti)}</label><input class="il-teks" id="il-al" maxlength="200" autocomplete="off" value="${e(f.al)}" ${k ? "disabled" : ""}><small class="il-bts" id="il-ttp">${ketTetap(f.ganti)}</small></div>` : ""}</div><div class="il-kaki" id="il-kk">${kaki()}</div>`;
+  },
   form() {
-    const f = S.f, b = barang(f), k = f.kunci, uk = warna(f); return kepala(f.ganti ? "Perbaiki laporan" : "Isi laporan") + `<div class="il-bdn">
+    if (S.staf) return KARTU.formStaf(); const f = S.f, b = barang(f), k = f.kunci, uk = warna(f), siap = b && f.P[0].pr; return kepala(f.ganti ? "Perbaiki laporan" : "Isi laporan") + `<div class="il-bdn">
     <div class="il-br"><b>Order</b>${pilih("order", f.po && nPO(f.po), b && [namaBarang(b) || b.ar, b.br].filter(Boolean).join(", "), "Pilih order", k)}</div>
-    ${b ? `<div class="il-br"><b>Proses</b>${pilih("proses", f.pr, "", "Pilih proses", k)}</div>` : ""}
-    ${b && f.pr ? `<div class="il-br"><b>Warna</b><div class="il-wrn">${b.w.map(w => `<button type="button" data-il="warna" data-v="${e(w[0])}" aria-pressed="${f.w === w[0]}" ${k ? "disabled" : ""}>${e(w[0] || "Tanpa warna")}</button>`).join("")}</div></div>` : ""}
-    ${b && f.pr && uk.length ? `<div class="il-br"><b>Jumlah per ukuran (pcs)</b><div class="il-uk">${uk.map(([s, q], i) => `<div><label for="il-u${i}"><b>${e(s)}</b><small id="il-t${i}">${ketUk(f, s, q)}</small></label><input id="il-u${i}" data-u="${e(s)}" data-i="${i}" inputmode="numeric" autocomplete="off" maxlength="4" value="${e(f.isi[s] || "")}" ${k ? "disabled" : ""}><p class="il-kun" id="il-l${i}">${lebih(f, s, q)}</p></div>`).join("")}</div></div>
-    <div class="il-br"><b>Yang mengerjakan</b>${pilih("orang", f.n, S.staf ? "" : f.n === S.D.saya.n ? "Kamu sendiri" : "Diisikan oleh " + S.D.saya.n, "Pilih orangnya", k)}</div>
-    <div class="il-br"><b>Dikerjakan</b>${hariTombol("hariForm", f.t, k)}${tglLain("il-tform", f.t, k)}</div>
+    ${b ? `<div class="il-br"><b>Proses</b>${pilih("proses", f.P[0].pr, "", "Pilih proses", k)}</div>` : ""}
+    ${siap ? `<div class="il-br"><b>Warna</b><div class="il-wrn">${b.w.map(w => `<button type="button" data-il="warna" data-v="${e(w[0])}" aria-pressed="${f.w === w[0]}" ${k ? "disabled" : ""}>${e(w[0] || "Tanpa warna")}</button>`).join("")}</div></div>` : ""}
+    ${siap && uk.length ? `<div class="il-br"><b>Jumlah per ukuran (pcs)</b>${kotakUkuran(f, f.P[0], 0)}</div>
+    <div class="il-br"><b>Yang mengerjakan</b>${pilih("orang", f.n, f.n === S.D.saya.n ? "Kamu sendiri" : "Diisikan oleh " + S.D.saya.n, "Pilih orangnya", k)}</div>
+    <div class="il-br"><b>Dikerjakan</b>${hariTombol("hariForm", f.t, k)}</div>
     <div class="il-br"><label for="il-ct">Catatan (boleh kosong)</label><input class="il-teks" id="il-ct" maxlength="120" autocomplete="off" value="${e(f.ct)}" ${k ? "disabled" : ""}></div>` : ""}</div><div class="il-kaki" id="il-kk">${kaki()}</div>`;
   },
-  order() { return kepala("Pilih order", "form") + cariKotak("Cari order") + `<div class="il-bdn" id="il-dp">${DAFTAR.order()}</div>`; }, proses() { return kepala("Pilih proses", "form") + cariKotak("Cari proses") + `<div class="il-bdn" id="il-dp">${DAFTAR.proses()}</div>`; },
-  orang() { return kepala("Siapa yang mengerjakan?", "form") + cariKotak("Cari nama") + `<div class="il-bdn" id="il-dp">${DAFTAR.orang()}</div>`; }, nama() { return kepala("Pilih namamu") + cariKotak("Cari nama") + `<div class="il-bdn" id="il-dp">${DAFTAR.nama()}</div>`; },
+  order() { return kepala(S.staf ? "Pilih PO" : "Pilih order", "form") + cariKotak(S.staf ? "Cari PO, brand, atau style" : "Cari order") + `<div class="il-bdn" id="il-dp">${DAFTAR.order()}</div>`; }, proses() { return kepala("Pilih proses", "form") + cariKotak("Cari proses") + `<div class="il-bdn" id="il-dp">${DAFTAR.proses()}</div>`; },
+  lokasi() { return kepala("Pilih lokasi", "form") + `<div class="il-bdn">${lokasiSemua().map(l => baris("lokasi", l, l)).join("")}</div>`; },
+  orang() { return kepala(S.staf ? "Pilih operator" : "Siapa yang mengerjakan?", "form") + cariKotak("Cari nama") + `<div class="il-bdn" id="il-dp">${DAFTAR.orang()}</div>`; }, nama() { return kepala("Pilih namamu") + cariKotak("Cari nama") + `<div class="il-bdn" id="il-dp">${DAFTAR.nama()}</div>`; },
   buang() { return kepala("Isiannya belum disimpan") + `<p class="il-ptj">${S.f.kunci ? "Kiriman tadi terputus, jadi belum pasti tersimpan atau belum. Kalau ditutup, periksa dulu di daftar sebelum mengisi lagi." : "Kalau ditutup, jumlah yang sudah diketik hilang."}</p><div class="il-kaki il-bdu"><button type="button" class="il-dua" data-il="ke" data-v="form">Lanjut mengisi</button><button type="button" class="il-dua il-red" data-il="buang">Tutup saja</button></div>`; },
   rinci() {
-    const c = S.D.kiriman.find(x => x.kir === S.kir), boleh = c.t >= (S.staf ? S.D.awal : S.D.kemarin); return kepala(e(c.pr)) + `<div class="il-bdn">${[["Yang mengerjakan", c.n], ["Dikerjakan", tgl(c.t)], ["Order", nPO(c.po)], ["Warna", c.w], ["Jumlah", ukuran(c.isi)], ["Diisi", `${tgl(c.wk.slice(0, 10))} pukul ${c.wk.slice(11, 16).replace(":", ".")}, oleh ${c.ol}`], ["Catatan", c.cat || "Tidak ada"]].map(x => `<div class="il-dt"><small>${x[0]}</small><span>${e(x[1])}</span></div>`).join("")}</div>
-    <div class="il-kaki ${c.btl || !boleh ? "" : "il-bdu"}">${c.btl ? "<p>Sudah dibatalkan, tidak ikut dihitung.</p>" : boleh ? '<button type="button" class="il-dua il-red" data-il="ke" data-v="batal">Batalkan</button><button type="button" class="il-dua" data-il="ganti">Perbaiki</button>' : "<p>Hanya admin yang bisa mengubahnya.</p>"}</div>`;
+    const c = S.D.kiriman.find(x => x.kir === S.kir), rw = S.rw[c.kir] || {}, tolak = rw.riwayat && !rw.boleh && rw.sebab, boleh = c.t >= (S.staf ? S.D.awal : S.D.kemarin) && !tolak; return kepala(e(c.pr)) + `<div class="il-bdn">${[["Yang mengerjakan", c.n], ["Dikerjakan", tgl(c.t)], ["Order", nPO(c.po)], ["Warna", c.w], ["Jumlah", ukuran(c.isi)], ["Diisi", `${tgl(c.wk.slice(0, 10))} pukul ${c.wk.slice(11, 16).replace(":", ".")}, oleh ${c.ol}`], ["Catatan", c.cat || "Tidak ada"]].concat(c.btl && c.bo ? [[S.staf ? "Dihapus oleh" : "Dibatalkan oleh", c.bo], ["Alasan", c.bal || "Tidak ditulis"]] : []).map(x => `<div class="il-dt"><small>${x[0]}</small><span>${e(x[1])}</span></div>`).join("")}${riwayat(c.kir)}</div>
+    <div class="il-kaki ${c.btl || !boleh ? "" : "il-bdu"}">${c.btl ? `<p>Sudah ${S.staf ? "dihapus" : "dibatalkan"}, tidak ikut dihitung.</p>` : boleh ? `<button type="button" class="il-dua il-red" data-il="ke" data-v="batal">${S.staf ? "Hapus" : "Batalkan"}</button><button type="button" class="il-dua" data-il="ganti">${S.staf ? "Edit" : "Perbaiki"}</button>` : `<p>${tolak ? e(tolak) : "Hanya admin yang bisa mengubahnya."}</p>`}</div>`;
   },
-  batal() { const c = S.D.kiriman.find(x => x.kir === S.kir); return kepala("Batalkan catatan ini?") + `<p class="il-ptj">${e(c.pr)}, ${e(ukuran(c.isi))}. Catatannya tidak dihitung lagi, tapi jejaknya tetap tersimpan.</p><div class="il-kaki">${pesan()}<div class="il-bdu"><button type="button" class="il-dua" data-il="ke" data-v="rinci" ${S.sibuk ? "disabled" : ""}>Tidak jadi</button><button type="button" class="il-dua il-red" data-il="batal" ${S.sibuk ? "disabled" : ""}>${S.sibuk ? "Membatalkan" : "Ya, batalkan"}</button></div></div>`; },
+  /** Satu kali isi bisa beberapa baris di Daily Report (satu per ukuran); yang dihapus selalu semuanya, jadi jumlah barisnya disebut. */
+  hapusStaf() {
+    const c = S.D.kiriman.find(x => x.kir === S.kir), n = c.isi.length; return kepala(n > 1 ? `Hapus ${n} baris ini?` : "Hapus baris ini?") + `<div class="il-bdn"><div class="il-br"><div class="lh-ktb"><span><b>${e(c.pr)}</b><small>${e(c.n)}, ${tglP(c.t)}</small><small>${e(nPO(c.po))}, ${e(c.w)}, ${e(ukuran(c.isi))}</small></span><i>${A(jumlah(c))}</i></div></div>
+    <p class="il-ptj">${n > 1 ? "Diisi sekali simpan, jadi semua ukurannya ikut terhapus. " : ""}Tidak dihitung lagi, isinya tetap tersimpan di riwayat.</p><div class="il-br"><label for="il-al">Alasan</label><input class="il-teks" id="il-al" maxlength="200" autocomplete="off" placeholder="Misalnya: input dobel" value="${e(S.al)}" ${S.sibuk ? "disabled" : ""}><small class="il-bts" id="il-ttp">${ketTetap(c.kir)}</small></div></div>
+    <div class="il-kaki">${pesan()}<div class="il-bdu"><button type="button" class="il-dua" data-il="${S.atas ? "tutup" : "ke"}" data-v="rinci" ${S.sibuk ? "disabled" : ""}>Batal</button><button type="button" class="il-utm il-bhy" data-il="batal" ${S.sibuk || !huruf(S.al) ? "disabled" : ""}>${S.sibuk ? "Menghapus" : "Hapus"}</button></div></div>`;
+  },
+  batal() { if (S.staf) return KARTU.hapusStaf(); const c = S.D.kiriman.find(x => x.kir === S.kir); return kepala("Batalkan catatan ini?") + `<p class="il-ptj">${e(c.pr)}, ${e(ukuran(c.isi))}. Catatannya tidak dihitung lagi, tapi jejaknya tetap tersimpan.</p><div class="il-br il-cari"><label for="il-al">Alasan dibatalkan</label><input class="il-teks" id="il-al" maxlength="200" autocomplete="off" placeholder="Misalnya salah ukuran" value="${e(S.al)}" ${S.sibuk ? "disabled" : ""}><small class="il-bts" id="il-ttp">${ketTetap(c.kir)}</small></div><div class="il-kaki">${pesan()}<div class="il-bdu"><button type="button" class="il-dua" data-il="${S.atas ? "tutup" : "ke"}" data-v="rinci" ${S.sibuk ? "disabled" : ""}>Tidak jadi</button><button type="button" class="il-dua il-red" data-il="batal" ${S.sibuk || !huruf(S.al) ? "disabled" : ""}>${S.sibuk ? "Membatalkan" : "Ya, batalkan"}</button></div></div>`; },
+  /** Kartu yang dibuka dari halaman Laporan Harian, selama catatannya diambil dari server. */
+  siap() { return kepala({ batal: "Hapus baris ini?", isi: "Tambah Daily Report" }[S.ubah.aksi] || "Edit Daily Report") + (S.galat ? `<div class="il-ksg"><b>Belum bisa dimuat</b>${e(S.galat)}<button type="button" class="il-dua" data-il="ubahLagi">Coba lagi</button></div>` : kosong(S.ubah.aksi === "isi" ? "Memuat daftar operator dan PO" : "Memuat isinya", "Sebentar.")); },
   /** Yang dibatalkan sesudah tersalin ikut menunggu (tandanya yang belum sampai ke arsip), tapi jumlahnya tidak dihitung. */
   tunggu() {
     const T = S.D.tunggu, g = new Map(); T.forEach(x => { const k = (x.set ? "0" : "1") + x.n + "|" + x.l; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
@@ -194,7 +261,7 @@ function tempat() {
   $("#lh-login-box").classList.add("hidden"); $("#lh-app").classList.add("hidden"); w.hidden = false; document.body.classList.toggle("il-operator", !S.staf); return w;
 }
 function ilGambar() {
-  const w = tempat(), D = S.D, atas = S.staf ? '<button type="button" class="il-pil" data-il="keluarStaf">Kembali ke laporan</button>' : '<button type="button" class="il-pil" data-il="gantiOrang">Ganti orang</button>';
+  if (S.atas) return kartu(); const w = tempat(), D = S.D, atas = S.staf ? '<button type="button" class="il-pil" data-il="keluarStaf">Kembali ke laporan</button>' : '<button type="button" class="il-pil" data-il="gantiOrang">Ganti orang</button>';
   const jdl = `<div class="il-jdl"><div><h1>${S.staf ? "Isi laporan" : "Laporan Harian"}</h1><p>${D ? S.staf ? S.sub ? "Dari setoran yang sudah diterima" : "Lokasi yang mengisi lewat SIMPRO" : e(D.saya.n + ", " + D.saya.l) : ""}</p></div>${atas}</div>`;
   if (!D) { w.innerHTML = jdl + `<div class="il-kartu">${S.galat ? `<div class="il-ksg"><b>Belum bisa dimuat</b>${e(S.galat)}<button type="button" class="il-dua" data-il="muat">Coba lagi</button></div>` : kosong("Memuat laporanmu", "Sebentar.")}</div>`; return kartu(); }
   w.classList.toggle("il-lebar", S.sub); if (S.sub) { w.innerHTML = jdl + skPilih() + skLayar(); return kartu(); }
@@ -219,29 +286,34 @@ function ilKabar(t) { let k = $("#il-kbr"); if (!k) { k = document.createElement
 // ---------- aksi ----------
 /** HP yang halamannya dibiarkan terbuka semalaman: "Hari ini" di layar masih kemarin, jadi dimuat ulang dulu. */
 const mulaiIsi = lanjut => { if (S.D.hariIni === wib()) { lanjut(); return; } S.hari = ""; ilMuat().then(() => { if (S.D && S.D.hariIni === wib() && !S.galat) { lanjut(); ilGambar(); } }); };
-function selesai(d, teks) { S.sibuk = false; S.catat = {}; ilTerima(d); S.md = null; S.f = null; S.pesan = ""; ilKabar(teks); }
+function selesai(d, teks) { S.sibuk = false; S.catat = {}; S.rw = {}; S.al = ""; ilTerima(d); S.md = null; S.f = null; S.pesan = ""; ilKabar(teks); if (S.atas) tutupAtas(); }
+/** Kartu di atas halaman Laporan Harian selesai: halaman itu dimuat ulang, saringan dan tabnya tetap. */
+function tutupAtas() { putaran++; S = AWAL(); S.atas = true; lhSegarkan_(); }
 function kirimTulis(aksiOp, aksiStaf, isi, saatJadi, saatPutus) {
   const p = putaran; S.sibuk = true; S.pesan = ""; kartu();
-  ilKirim(S.staf ? aksiStaf : aksiOp, isi).then(d => { if (p !== putaran) return; saatJadi(d); ilGambar(); }, g => { if (p !== putaran || habis(g)) return; S.sibuk = false; S.pesan = g.message; if (g.putus) saatPutus(); kartu(); });
+  ilKirim(S.staf ? aksiStaf : aksiOp, isi).then(d => { if (p !== putaran) return; saatJadi(d); ilGambar(); }, g => { if (p !== putaran || habis(g)) return; S.sibuk = false; S.pesan = g.message; if (g.putus) saatPutus(); else if (S.f && /sisa proses ini tinggal/i.test(g.message)) S.f.kunci = false; kartu(); if (!g.putus && S.f) { S.catat = {}; muatCatat(); } });   // ditolak: sisanya mungkin baru dipakai orang lain, jadi angkanya diambil lagi. Penolakan karena sisa datang sesudah server memastikan kirimannya belum tersimpan, jadi kuncinya boleh dibuka
 }
 function pinKirim(matikan) {
   const o = S.pin, p = putaran, id = o.id || (o.id = idBaru()); if (o.mati !== undefined && o.mati !== matikan) o.id = idBaru(); o.mati = matikan; S.sibuk = true; S.pesan = ""; kartu();
-  ilKirim("simpanPinOperator", { idPermintaan: o.id || id, nama: o.n, lokasi: o.l, divisi: o.d, matikan: matikan }).then(d => { if (p !== putaran) return; S.sibuk = false; S.orang = null; if (S.D) S.D.orang = matikan ? S.D.orang.filter(n => N(n) !== N(d.nama)) : S.D.orang.some(n => N(n) === N(d.nama)) ? S.D.orang : S.D.orang.concat([d.nama]).sort(); if (matikan) { S.md = null; ilKabar("PIN " + d.nama + " dimatikan"); } else { S.pinHasil = d; S.md = "pinHasil"; } kartu(); }, g => { if (p !== putaran) return; S.sibuk = false; S.pesan = g.message + (g.putus ? " Ketuk lagi, tidak akan dobel." : ""); kartu(); });
+  ilKirim("simpanPinOperator", { idPermintaan: o.id || id, nama: o.n, lokasi: o.l, divisi: o.d, matikan: matikan }).then(d => { if (p !== putaran) return; S.sibuk = false; S.orang = null; if (S.D && S.D.milik && !orangnya(d.nama)) S.D.milik.push([d.nama, o.l, o.d || "Sewing"]); if (S.D) S.D.orang = matikan ? S.D.orang.filter(n => N(n) !== N(d.nama)) : S.D.orang.some(n => N(n) === N(d.nama)) ? S.D.orang : S.D.orang.concat([d.nama]).sort(); if (matikan) { S.md = null; ilKabar("PIN " + d.nama + " dimatikan"); } else { S.pinHasil = d; S.md = "pinHasil"; } kartu(); }, g => { if (p !== putaran) return; S.sibuk = false; S.pesan = g.message + (g.putus ? " Ketuk lagi, tidak akan dobel." : ""); kartu(); });
 }
 function pinMuat() { const p = putaran; S.orang = null; S.pesan = ""; S.md = "pin"; S.q = ""; ilKirim("getPinOperator").then(d => { if (p !== putaran) return; S.orang = d; if (S.md === "pin") kartu(); }, g => { if (p !== putaran) return; S.pesan = g.message; if (S.md === "pin") kartu(); }); }
-function tutupKartu() { if (S.sibuk) return; S.md = S.md === "form" && S.f && (J(S.f.isi) || S.f.kunci) ? "buang" : S.md === "buang" ? "form" : null; }
+function tutupKartu() { if (S.sibuk) return; S.md = S.md === "form" && S.f && (total(S.f) || S.f.kunci) ? "buang" : S.md === "buang" ? "form" : null; }
 const AKSI = {
   muat: () => { ilMuat(); }, hari: v => { S.hari = v; if (S.staf) ilMuat(v); }, baru: () => mulaiIsi(() => { S.f = formBaru(); S.md = "form"; }),
-  lanjut: v => { const x = S.D.lanjut[+v]; mulaiIsi(() => { S.f = formBaru({ po: x.po, ar: x.ar, st: x.st, d: x.d, pr: x.pr, w: x.w }); S.md = "form"; muatCatat(); }); },
-  ke: v => { S.q = ""; S.pesan = ""; if (v === "nama") return bukaNama(); if (v === "pin" && !S.orang) return pinMuat(); S.md = v; }, tutup: tutupKartu, buang: () => { const k = S.f.kunci; S.md = null; S.f = null; if (k) { S.catat = {}; ilMuat(S.hari); } },
-  order: v => { const [i, j] = v.split("|"), o = S.D.daftar.order[i], b = o.item[j], f = S.f; if (f.po !== o.id || f.ar !== b.ar || f.st !== b.st) { Object.assign(f, { po: o.id, ar: b.ar, st: b.st, d: "", pr: "", isi: {} }); satuWarna(f); } S.md = "form"; },
-  proses: v => { const p = barang(S.f).pr[+v]; S.f.d = S.D.daftar.d[p[0]]; S.f.pr = S.D.daftar.p[p[1]]; S.md = "form"; muatCatat(); }, warna: v => { if (S.f.w !== v) { S.f.w = v; S.f.isi = {}; } }, orang: v => { S.f.n = v; S.md = "form"; }, hariForm: v => { S.f.t = v; },
+  lanjut: v => { const x = S.D.lanjut[+v]; mulaiIsi(() => { S.f = formBaru({ po: x.po, ar: x.ar, st: x.st, P: [prosesBaru({ d: x.d, pr: x.pr })], w: x.w }); S.md = "form"; muatCatat(); }); },
+  ke: v => { S.q = ""; S.pesan = ""; if (v === "nama") return bukaNama(); if (v === "pin" && !S.orang) return pinMuat(); if (/^proses/.test(v)) { S.f.ke = +v.split(":")[1] || 0; v = "proses"; } if (v === "batal") S.al = ""; S.md = v; }, tutup: tutupKartu, buang: () => { const k = S.f.kunci; S.md = null; S.f = null; if (k && S.atas) tutupAtas(); else if (k) { S.catat = {}; ilMuat(S.hari); } },
+  order: v => { const [i, j] = v.split("|"), o = S.D.daftar.order[i], b = o.item[j], f = S.f; if (f.po !== o.id || f.ar !== b.ar || f.st !== b.st) { Object.assign(f, { po: o.id, ar: b.ar, st: b.st, P: [prosesBaru()] }); berubah(f); satuWarna(f); } S.md = "form"; },
+  proses: v => { const f = S.f, p = barang(f).pr[+v], x = f.P[f.ke] || (f.P[f.ke] = prosesBaru()); x.d = S.D.daftar.d[p[0]]; x.pr = S.D.daftar.p[p[1]]; berubah(f); S.md = "form"; muatCatat(); setTimeout(() => { const i = f.ke && document.getElementById(`il-u${f.ke}-0`); if (i) i.closest(".il-krm").scrollIntoView({ block: "nearest" }); }, 0); },
+  hapusProses: v => { S.f.P.splice(+v, 1); berubah(S.f); S.pesan = ""; },
+  warna: v => { const f = S.f; if (f.w !== v) { f.w = v; f.P.forEach(x => { x.isi = {}; }); berubah(f); } }, orang: v => { const f = S.f; f.n = v; if (S.staf && !f.lp) f.l = orangnya(v)[1]; berubah(f); S.md = "form"; muatCatat(); }, lokasi: v => { const f = S.f; f.l = v; f.lp = true; berubah(f); S.md = "form"; muatCatat(); },   // lokasi yang dipilih sendiri tidak ditimpa lokasi orangnya
+  hariForm: v => { S.f.t = v; berubah(S.f); },
   simpan: () => {
-    const f = S.f; if (kurang(f) || S.sibuk) return; const n = J(f.isi);
-    kirimTulis("opSimpan", "simpanIsiLaporan", { idPermintaan: f.id, tanggal: f.t, nama: f.n, po: f.po, ar: f.ar, st: f.st, d: f.d, pr: f.pr, w: f.w, isi: f.isi, catatan: f.ct.trim(), ganti: f.ganti }, d => { S.hari = f.t; selesai(d, A(n) + " pcs tersimpan"); }, () => { f.kunci = true; S.pesan = "Sambungan terputus. Ketuk Kirim lagi, tidak akan dobel."; });
+    const f = S.f; if (kurang(f) || S.sibuk || (f.sama && !f.yakin)) return; const n = total(f), satu = f.P[0], apa = f.P.length > 1 ? { proses: f.P } : { d: satu.d, pr: satu.pr, isi: satu.isi };
+    kirimTulis("opSimpan", "simpanIsiLaporan", Object.assign({ idPermintaan: f.id, tanggal: f.t, nama: f.n, lokasi: f.l, po: f.po, ar: f.ar, st: f.st, w: f.w, catatan: f.ct.trim(), ganti: f.ganti, alasan: f.al.trim(), cekSama: 1, yakin: f.yakin ? 1 : 0 }, apa), d => { if (d.sama) { S.sibuk = f.kunci = false; f.sama = d.sama; return; } S.hari = f.t; selesai(d, A(n) + " pcs tersimpan"); }, () => { f.kunci = true; S.pesan = "Sambungan terputus. Ketuk Kirim lagi, tidak akan dobel."; });
   },
-  rinci: v => { S.kir = v; S.md = "rinci"; }, batal: () => { S.idBatal = S.idBatal && S.idBatal[0] === S.kir ? S.idBatal : [S.kir, idBaru()]; kirimTulis("opBatal", "batalIsiLaporan", { idPermintaan: S.idBatal[1], kir: S.kir, tanggal: S.hari }, d => selesai(d, "Catatan dibatalkan"), () => { S.pesan = "Sambungan terputus. Ketuk lagi, tidak akan dobel."; }); },
-  ganti: () => { const c = S.D.kiriman.find(x => x.kir === S.kir), isi = {}; c.isi.forEach(x => { isi[x[0]] = String(x[1]); }); S.f = formBaru({ n: c.n, t: c.t, po: c.po, ar: c.ar, st: c.st, d: c.d, pr: c.pr, w: c.w, isi: isi, ct: c.cat, ganti: c.kir, asal: c }); if (!barang(S.f)) { S.f = null; S.md = null; ilKabar("Ordernya sudah tidak berjalan. Batalkan saja kalau salah."); return; } S.md = "form"; muatCatat(); },
+  rinci: v => { S.kir = v; S.md = "rinci"; muatRiwayatKiriman(v); }, ubahLagi: () => { ubahMuat(); return "sudah"; }, batal: () => { if (!huruf(S.al) || S.sibuk) return; S.idBatal = S.idBatal && S.idBatal[0] === S.kir ? S.idBatal : [S.kir, idBaru()]; kirimTulis("opBatal", "batalIsiLaporan", { idPermintaan: S.idBatal[1], kir: S.kir, tanggal: S.hari, alasan: S.al.trim() }, d => selesai(d, S.staf ? "Baris dihapus" : "Catatan dibatalkan"), () => { S.pesan = "Sambungan terputus. Ketuk lagi, tidak akan dobel."; }); },
+  ganti: () => { const c = S.D.kiriman.find(x => x.kir === S.kir), isi = {}; c.isi.forEach(x => { isi[x[0]] = String(x[1]); }); S.f = formBaru({ n: c.n, l: c.l, lp: true, t: c.t, po: c.po, ar: c.ar, st: c.st, P: [prosesBaru({ d: c.d, pr: c.pr, isi: isi })], w: c.w, ct: c.cat, ganti: c.kir, asal: c }); if (!barang(S.f)) { S.f = null; S.md = null; ilKabar("Ordernya sudah tidak berjalan. " + (S.staf ? "Hapus" : "Batalkan") + " saja kalau salah."); return; } S.md = "form"; muatCatat(); muatRiwayatKiriman(c.kir); },
   nama: v => { S.nama = v; S.md = null; S.pesan = ""; layarMasuk(); const i = $("#il-pin"); if (i) i.focus(); return "sudah"; }, gantiOrang: () => { sesi.simpan(""); const l = S.daftarNama; S = AWAL(); S.daftarNama = l; S.nama = ""; try { localStorage.removeItem("op_nama"); } catch (x) { /* mode pribadi */ } putaran++; layarMasuk(); return "sudah"; },
   kestaf: () => { putaran++; S = AWAL(); $("#il-app").hidden = true; document.body.classList.remove("il-operator"); if (location.hash === "#isi") history.replaceState(null, "", location.pathname + location.search); LH_ID_TOKEN = lhBacaSesi_(); if (LH_ID_TOKEN) lhMulai(); else lhTampilLogin_(""); return "sudah"; },
   salinArsip: () => {
@@ -263,7 +335,7 @@ const AKSI = {
   skLewati: v => skTulis("lewati", [skCari(v)], "Ditandai sudah ada di AppSheet", "skLewati"), skBatal: v => skTulis("batal", [skCari(v)], "Catatan dibatalkan", "skBatal"),
   skCatatSemua: () => { const n = skSiap(); return skTulis("catat", n, `${A(n.length)} setoran tercatat`, "skCatatSemua"); },
   keluarStaf: () => { putaran++; S = AWAL(); $("#il-app").hidden = true; lhShow_("lh-app"); lhSegarkan_(); return "sudah"; },
-  bukaStaf: () => { window.ilStaf_(); return "sudah"; }, bukaPin: () => { window.ilPin_(); return "sudah"; }, pinMuat: pinMuat, pinOrang: v => { S.pin = Object.assign({}, S.orang.orang.find(o => o.n === v)); S.pesan = ""; S.md = "pinOrang"; }, pinNama: () => { const n = $("#il-nb").value.trim().replace(/\s+/g, " "); if (n.length < 3) { S.pesan = "Tulis nama lengkapnya."; return; } S.pesan = ""; S.pin = Object.assign({}, S.orang.orang.find(o => N(o.n) === N(n)) || { n: n, l: S.orang.lokasi[0], d: "" }); S.md = "pinOrang"; },
+  tambahAtas: () => { window.ilTambah_(); return "sudah"; }, bukaStaf: () => { window.ilStaf_(); return "sudah"; }, bukaPin: () => { window.ilPin_(); return "sudah"; }, pinMuat: pinMuat, pinOrang: v => { S.pin = Object.assign({}, S.orang.orang.find(o => o.n === v)); S.pesan = ""; S.md = "pinOrang"; }, pinNama: () => { const n = $("#il-nb").value.trim().replace(/\s+/g, " "); if (n.length < 3) { S.pesan = "Tulis nama lengkapnya."; return; } S.pesan = ""; S.pin = Object.assign({}, S.orang.orang.find(o => N(o.n) === N(n)) || { n: n, l: S.orang.lokasi[0], d: "" }); S.md = "pinOrang"; },
   pinBuat: () => { pinKirim(false); return "sudah"; }, pinMati: () => { pinKirim(true); return "sudah"; },
   salin: () => { const h = S.pinHasil, t = `Laporan harian sekarang diisi di SIMPRO.\n${location.origin}/p/laporan-harian.html#isi\nNama: ${h.nama}\nPIN: ${h.pin}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => ilKabar("Pesan disalin"), () => ilKabar("Tidak bisa menyalin. Catat PIN-nya.")); return "sudah"; }
 };
@@ -275,12 +347,12 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("submit", ev => { if (ev.target.id === "il-masuk") { ev.preventDefault(); masuk(); } });
 document.addEventListener("input", ev => {
-  const t = ev.target; if (t.id === "il-q") { S.q = t.value; $("#il-dp").innerHTML = DAFTAR[S.md](); } else if (t.id === "il-ct") S.f.ct = t.value; else if (t.id === "il-pin") t.value = t.value.replace(/\D/g, "");
-  else if (t.dataset && t.dataset.i !== undefined && t.closest(".il-uk")) { t.value = t.value.replace(/\D/g, ""); S.f.isi[t.dataset.u] = t.value; S.pesan = ""; segarkanAngka(); $("#il-kk").innerHTML = kaki(); const l = document.getElementById("il-l" + t.dataset.i); if (l.textContent) l.scrollIntoView({ block: "nearest" }); }
+  const t = ev.target; if (t.id === "il-q") { S.q = t.value; $("#il-dp").innerHTML = DAFTAR[S.md](); } else if (t.id === "il-ct") S.f.ct = t.value; else if (t.id === "il-al") { if (S.md === "batal") { S.al = t.value; $("#il-lapis [data-il=batal]").disabled = !huruf(t.value); } else { S.f.al = t.value; $("#il-kk").innerHTML = kaki(); } } else if (t.id === "il-pin") t.value = t.value.replace(/\D/g, "");
+  else if (t.dataset && t.dataset.i !== undefined && t.closest(".il-uk")) { t.value = t.value.replace(/\D/g, ""); S.f.P[+t.dataset.j].isi[t.dataset.u] = t.value; S.pesan = ""; berubah(S.f); segarkanAngka(); const l = document.getElementById(`il-l${t.dataset.j}-${t.dataset.i}`); if (l.textContent) l.scrollIntoView({ block: "nearest" }); }
 });
-document.addEventListener("change", ev => { const t = ev.target; if (t.dataset.sk !== undefined) return skCentang(t); if (t.id !== "il-tform" && t.id !== "il-thari") return; if (!t.value || t.value < S.D.awal || t.value > S.D.hariIni) { ilKabar("Paling lama 31 hari ke belakang."); ilGambar(); return; } if (t.id === "il-tform") { S.f.t = t.value; kartu(); } else { S.hari = t.value; ilMuat(t.value); } });
-document.addEventListener("keydown", ev => { if (ev.key !== "Escape" || !S.md) return; if (["order", "proses", "orang"].includes(S.md)) S.md = "form"; else tutupKartu(); ulang(); });
-addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (!S.md) { history.back(); return; } if (["order", "proses", "orang"].includes(S.md)) S.md = "form"; else tutupKartu(); ulang(); });
+document.addEventListener("change", ev => { const t = ev.target; if (t.dataset.sk !== undefined) return skCentang(t); if (t.id === "il-yk") { S.f.yakin = t.checked; $("#il-kk [data-il=simpan]").disabled = !t.checked || !!kurang(S.f); return; } if (t.id !== "il-tform" && t.id !== "il-thari") return; if (!t.value || t.value < S.D.awal || t.value > S.D.hariIni) { ilKabar("Paling lama 31 hari ke belakang."); ilGambar(); return; } if (t.id === "il-tform") { S.f.t = t.value; berubah(S.f); kartu(); } else { S.hari = t.value; ilMuat(t.value); } });
+document.addEventListener("keydown", ev => { if (ev.key !== "Escape" || !S.md) return; if (["order", "proses", "orang", "lokasi"].includes(S.md)) S.md = "form"; else tutupKartu(); ulang(); });
+addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (!S.md) { history.back(); return; } if (["order", "proses", "orang", "lokasi"].includes(S.md)) S.md = "form"; else tutupKartu(); ulang(); });
 document.addEventListener("visibilitychange", () => { const w = $("#il-app"); if (!document.hidden && w && !w.hidden && S.D && !S.md && !S.muat && (S.D.hariIni !== wib() || Date.now() - S.waktu > 18e5)) { if (S.D.hariIni !== wib()) S.hari = ""; S.sub ? skMuat() : ilMuat(); } });
 
 // ---------- pintu dari simpro-laporan-harian.js ----------
@@ -289,6 +361,19 @@ window.ilOperator_ = () => location.hash === "#isi" || (!!sesi.baca() && !lhBaca
 window.ilMulai_ = () => { S = AWAL(); putaran++; if (sesi.baca()) { S.nama = sesi.nama(); ilMuat(); } else layarMasuk(); };
 window.ilStaf_ = () => { S = AWAL(); S.staf = true; ilMuat(); };
 window.ilPin_ = () => { S = AWAL(); S.staf = true; pinMuat(); kartu(); };
+/** Perbaiki atau batalkan satu kiriman dari rincian di halaman Laporan Harian: kartunya melayang di atas halaman itu, dan halaman itu yang dimuat ulang sesudahnya. */
+window.ilUbah_ = (kir, t, aksi, rw) => { putaran++; S = AWAL(); S.staf = S.atas = true; S.kir = kir; S.hari = t; S.ubah = { aksi: aksi, t: t }; if (rw) S.rw[kir] = rw; ubahMuat(); };
+/** + Tambah di Daily Report: form isi di atas halaman itu, untuk hari ini. */
+window.ilTambah_ = () => { putaran++; S = AWAL(); S.staf = S.atas = true; S.ubah = { aksi: "isi", t: "" }; ubahMuat(); };
+function ubahMuat() {
+  const u = S.ubah, kir = S.kir; S.md = "siap"; ilMuat(u.t).then(() => {
+    if (S.ubah !== u || S.md !== "siap" || S.galat) return; if (u.aksi === "isi") { S.f = formBaru(); S.md = "form"; kartu(); return; } if (!S.D.kiriman.some(x => x.kir === kir && !x.btl)) { S.galat = "Catatannya sudah berubah. Tutup, lalu tekan Perbarui."; kartu(); return; }
+    if (u.aksi === "batal") S.md = "batal"; else AKSI.ganti(); kartu();
+  });
+}
+window.ilTerbuka_ = () => !!S.md;
+/** Riwayat dari server jadi kalimat, dipakai kartu di sini dan rincian di simpro-laporan-harian.js: [{ j: siapa, w: kapan, u: [yang berubah], al: alasan }]. */
+window.ilRiwayat_ = r => { const nilai = (k, v) => v === "" ? "kosong" : k === "Tanggal" ? tglP(v) : k === "Order" ? nPO(v) : v; return r.map(x => ({ j: { isi: "Diisi", ubah: "Diedit", batal: "Dihapus" }[x.k] + (x.ol ? " oleh " + x.ol : ""), w: x.wk ? `${tgl(x.wk.slice(0, 10))} pukul ${x.wk.slice(11, 16).replace(":", ".")}` : "Waktunya tidak tercatat", al: x.al, u: x.u.map(y => x.k === "isi" ? `${y[0]} ${y[2]}` : `${y[0]} ${nilai(y[0], y[1])} jadi ${nilai(y[0], y[2])}`).concat(x.belum ? ["Belum selesai tersimpan. Lihat lagi besok."] : []) })); };
 /** Staf keluar: isinya tidak boleh tertinggal. */
 window.ilKosongkan_ = () => { putaran++; S = AWAL(); const w = $("#il-app"); if (w) { w.hidden = true; w.innerHTML = ""; } if ($("#il-lapis")) kartu(); };
 addEventListener("hashchange", () => { if (location.hash === "#isi" && $("#lh-wrap")) window.ilMulai_(); });
