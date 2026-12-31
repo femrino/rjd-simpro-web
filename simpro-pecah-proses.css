@@ -61,6 +61,7 @@
 .lh-app .pp-srn p { padding: 8px 10px; font-size: 12.5px; line-height: 18px; color: var(--kuning); overflow-wrap: anywhere; }
 .lh-app .pp-pd { display: grid; gap: 10px; padding: 12px 16px; }
 .lh-app .pp-ats { border-top: 1px solid var(--garis); }
+.lh-app .pp-atas { border-bottom: 1px solid var(--garis); }
 .lh-app .pp-pd textarea { width: 100%; margin: 0; padding: 10px; border: 1px solid #B4BBC8; border-radius: 8px; background: #fff; color: inherit; font: 14px/20px Inter, sans-serif; font-size: 16px; resize: vertical; }
 .lh-app .pp-lb { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .lh-app .pp-lb input { font-weight: 400; }
