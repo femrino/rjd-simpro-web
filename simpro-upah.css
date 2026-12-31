@@ -588,6 +588,24 @@ details.up-kg-param > summary { cursor: pointer; font-weight: 600; }
   .up-lk-r-diam .up-lk-tanda { display: none; }   /* "Menunggu" / "Tidak wajib": keterangannya sudah menyebutnya, tempatnya untuk nama langkah */
 }
 
+/* ---------- ringkasan gajian (31 Des 2026, simpro-upah.js RINGKASAN GAJIAN): satu baris yang sama di kelima tab, tepat di bawah kartu tab ---------- */
+.up-rg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0 0 14px; padding: 10px 16px; border: 1px solid var(--line, #E5E0D6); border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.5; color: var(--ink-soft, #5F6B7A); }
+.up-rg.hidden { display: none; }
+.up-rg b { color: var(--navy, #17212F); font-variant-numeric: tabular-nums; }
+.up-rg-butir { white-space: nowrap; }
+.up-rg-utama b { color: var(--thread, #C2410C); }
+.up-rg-ket { font-size: 12px; }
+@media (max-width: 620px) {
+  .up-rg { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; padding: 10px 13px; font-size: 12px; }
+  .up-rg-nama { font-size: 13px; }
+  .up-rg-butir b { display: block; font-size: 13.5px; }
+  .up-rg-butir[data-rg="orang"] { text-align: right; }
+  .up-rg-butir[data-rg="orang"] b { display: inline; font-size: 13px; }
+  .up-rg-ket { grid-column: 1 / -1; }
+  .up-rg-butir ~ .up-rg-ket { grid-column: auto; align-self: end; text-align: right; font-size: 11px; }
+}
+@media print { .up-rg { display: none !important; } }
+
 /* ---------- angka lain, rentang lain, rincian per orang: dilipat ---------- */
 #up-gj-pesan:empty, #up-kg-pesan:empty, #up-slip-pesan:empty { min-height: 0; margin: 0; }
 #up-gajian .up-kotak b, #up-slip .up-kotak b, #up-v3 .up-kotak b { white-space: nowrap; }
@@ -712,7 +730,16 @@ details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
 .up-pg-nama:focus-visible { outline: 2px solid var(--thread, #C2410C); outline-offset: 2px; border-radius: 3px; }
 .up-pg-lok { display: block; margin-top: 1px; font-size: 11px; color: var(--ink-soft, #5F6B7A); }
 .up-pg-chip { display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border: 1px solid #EBD6A8; border-radius: 999px; background: #FFF8EC; color: #8A5A00; font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
-#up-pg-tabel { min-width: 860px; }
+/* 31 Des 2026: sebelas kolom terpotong di laptop 1440 px, dan yang hilang justru Selisih. Sekarang sepuluh kolom (menit di bawah hadir, komponen di bawah
+   selisih) yang muat tanpa digeser mulai kira-kira 1180 px; di bawah itu kolom Nama ditahan di kiri supaya barisnya tetap terbaca waktu digeser. */
+#up-pg-tabel { min-width: 980px; }
+#up-pg-tabel th, #up-pg-tabel td { padding-left: 8px; padding-right: 8px; }
+#up-pg-tabel th:first-child, #up-pg-tabel td:first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: #fff; }
+#up-pg-tabel > thead th:first-child, #up-pg-tabel > tbody > tr.up-pg-grup > td:first-child, #up-pg-tabel > tfoot td:first-child { background: var(--cream-deep, #F0EBE0); }
+#up-pg-tabel > tbody > tr.up-pg-terbuka > td:first-child { background: var(--paper, #FAF7F2); }
+#up-pg-banding b { white-space: nowrap; }
+.up-pg-anak { display: block; margin-top: 1px; font-size: 11px; font-weight: 500; color: var(--ink-soft, #5F6B7A); white-space: nowrap; }
+@media (max-width: 620px) { #up-pg-tabel th:first-child, #up-pg-tabel td:first-child:not([colspan]) { max-width: 132px; } }
 #up-pg-tabel > tbody > tr.up-pg-grup > td { padding-top: 9px; padding-bottom: 9px; background: var(--cream-deep, #F0EBE0); color: var(--navy, #17212F); font-weight: 700; }
 #up-pg-tabel > tbody > tr.up-pg-grup > td > span { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--ink-soft, #5F6B7A); }
 #up-pg-tabel > tbody > tr.up-pg-terbuka > td { background: var(--paper, #FAF7F2); }
