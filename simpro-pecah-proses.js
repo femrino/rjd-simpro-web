@@ -3,7 +3,7 @@
  * Butuh gs >= @563 (pecah-proses.js: getPecahProses, getRiwayatPecahProses, simpanPecahProses, terapkanPecahProses). Yang tersimpan langsung masuk Archive_PecahProses,
  * lalu dikirim ke AppSheet database (kirimPecahAppSheet, pecah-appsheet.js): form laporan harian di AppSheet mengambil pilihan prosesnya dari sana.
  *
- * Dua tab: Per barang (daftar, rinciannya, dan barang di order berjalan yang belum punya) dan Tabel (semua baris seperti di AppSheet). Staf produksi melihat saja;
+ * Tiga tab: Per barang (daftar, rinciannya, dan barang di order berjalan yang belum punya), Tabel (semua baris seperti di AppSheet), dan Ukur waktu (simpro-ukur-waktu.js, dimuat lebih dulu). Staf produksi melihat saja;
  * tombol Buat, Ubah, dan Salin hanya untuk pemilik dan admin, dan servernya memeriksa lagi.
  *
  * Semua isinya dimuat sekali, jadi mencari dan pindah barang tidak menunggu. Sesudah menyimpan, barang itu digambar dari yang dibaca server di arsipnya, bukan dari isian.
@@ -106,7 +106,7 @@ let S = AWAL(), D = { b: {}, a: [], perlu: [], divisi: [] }, NAMA = null, jejak 
 /* ---------- server ---------- */
 function ppTerima_(d, hanya) {
   const K = d.kamus, B = {}; d.barang.forEach(x => { const k = kunci(...x); B[k] = { k, br: x[0], ar: x[1], st: x[2], r: [], t: "", urut: 0, po: [] }; });
-  d.baris.forEach((x, i) => { const y = d.barang[x[0]], b = B[kunci(...y)], r = { id: x[1], d: K.d[x[2]], n: x[3], p: K.p[x[4]], ct: x[5], ol: K.o[x[6]], t: x[7], b }; b.r.push(r); if (r.t >= b.t) { b.t = r.t; b.ol = r.ol; } b.urut = i; });
+  d.baris.forEach((x, i) => { const y = d.barang[x[0]], b = B[kunci(...y)], r = { id: x[1], d: K.d[x[2]], n: x[3], p: K.p[x[4]], ct: x[5], ol: K.o[x[6]], t: x[7], kira: x[8] === 1, b }; b.r.push(r); if (r.t >= b.t) { b.t = r.t; b.ol = r.ol; } b.urut = i; });
   Object.values(B).forEach(b => ppSusun_(b)); NAMA = null;
   if (hanya) { Object.keys(B).forEach(k => { B[k].po = (D.b[k] || {}).po || (D.perlu.find(x => x.k === k) || {}).po || []; B[k].urut = 1e9 + ++uid; D.b[k] = B[k]; }); D.perlu = D.perlu.filter(x => !D.b[x.k]); }
   else { D = { b: B, a: [], perlu: [], divisi: d.divisi, ubah: d.ubah, tarif: new Set(d.tarif || []), khusus: d.tarifKhusus || [] }; d.order.forEach(o => { const k = kunci(o.br, o.ar, o.st); if (B[k]) B[k].po = o.po; else D.perlu.push(Object.assign({ k }, o)); }); }
@@ -118,7 +118,7 @@ const urutD2 = d => { const i = ["sewing", "finishing", "cutting", "interlining"
 const kelD = r => { const m = new Map(); r.forEach(x => { const k = N(x.d); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m.values()]; };
 function ppMuatAwal_() {
   const sesi = ++S.sesi; S.muat = 1; S.galat = S.basi = ""; ppGambar_();
-  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); if (S.as !== "kirim") { const a = d.appsheet || {}; S.as = a.antre ? "gagal" : ""; S.asG = a.g || ""; S.asT = a.tangan || []; S.asN = a.tanganN || 0; } S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
+  return ppKirim_("getPecahProses", {}).then(d => { if (sesi !== S.sesi) return; ppTerima_(d); if (S.as !== "kirim") { const a = d.appsheet || {}; S.as = a.antre ? "gagal" : ""; S.asG = a.g || ""; S.asT = a.tangan || []; S.asN = a.tanganN || 0; } S.siap = true; S.waktu = Date.now(); if (S.buka && !D.b[S.buka]) S.buka = ""; if (UW) UW[S.tab === "ukur" ? "muat" : "kirimSemua"](); }, g => { if (sesi === S.sesi) S[S.siap ? "basi" : "galat"] = g.message; }).then(() => { if (sesi !== S.sesi) return; S.muat = 0; ppGambar_(); });
 }
 
 /* ---------- potongan kecil ---------- */
@@ -255,7 +255,7 @@ const isiTujuan = () => { const q = N(S.md.q); return D.perlu.filter(x => N([x.b
 const RJ = { Tambah: "ditambah", Ubah: "diubah", Hapus: "dibuang" };
 function isiRiwayat(m) {
   if (m.galat) return `<div class="lh-ksg" role="alert"><b>Riwayatnya belum bisa dimuat</b>${e(m.galat)}</div>`; if (!m.d) return '<div class="lh-ksg lh-muat" role="status"><b>Memuat riwayat</b><i></i></div>'; if (!m.d.riwayat.length) return kosong("Belum pernah diubah lewat SIMPRO", "Yang tercatat di sini hanya perubahan sejak halaman ini dipakai.");
-  const satu = x => { const [j, d, n, p, ct, dl, nl, pl, cl] = x; if (j === "Tambah") return `<b>${e(p)}</b> ditambah${ukur(ct) ? ", " + detik(ct) : ""}`; if (j === "Hapus") return `<b>${e(pl)}</b> dibuang${ukur(cl) ? ", waktunya " + detik(cl) : ""}`; const u = []; if (N(d) !== N(dl)) u.push(`dari ${e(dl)} ke ${e(d)}`); if (p !== pl) u.push(`dulu bernama ${e(pl)}`); if (ct !== cl) u.push(`${detik(cl)} jadi ${detik(ct)}`); if (n !== nl && !u.length) return ""; return `<b>${e(p)}</b> ${u.join(", ")}`; };
+  const satu = x => { const [j, d, n, p, ct, dl, nl, pl, cl] = x; if (j === "Tambah") return `<b>${e(p)}</b> ditambah${ukur(ct) ? ", " + detik(ct) : ""}`; if (j === "Hapus") return `<b>${e(pl)}</b> dibuang${ukur(cl) ? ", waktunya " + detik(cl) : ""}`; const u = []; if (N(d) !== N(dl)) u.push(`dari ${e(dl)} ke ${e(d)}`); if (p !== pl) u.push(`dulu bernama ${e(pl)}`); if (ct !== cl) u.push(`${detik(cl)} jadi ${detik(ct)}`); if (n !== nl && !u.length) return ""; if (!u.length) u.push("waktunya sekarang dari hasil ukur"); return `<b>${e(p)}</b> ${u.join(", ")}`; };
   return m.d.riwayat.map(s => { const a = s.dari ? [`${s.isi.length} proses disalin dari ${e(s.dari)} saat namanya diganti di Edit PO`] : s.isi.map(satu).filter(Boolean), g = s.isi.filter(x => x[0] === "Ubah" && !satu(x)).length; return `<div class="lh-g"><b>${e(s.o)}</b><span>${tg(s.w)} ${e(s.w.slice(11, 16).replace(":", "."))}</span></div><ul class="pp-rw">${a.map(x => `<li>${x}</li>`).join("")}${g ? `<li>Urutan ${g} proses digeser</li>` : ""}</ul>`; }).join("");
 }
 /** Centang waktu, sama untuk kedua arah menyalin. Sampai 31 Des 2026 hanya ada di "Salin dari barang lain"; arah sebaliknya diam-diam membuang waktunya. */
@@ -277,20 +277,20 @@ const pasang = (el, h) => { if (el && el.__pp !== h) { el.innerHTML = h; el.__pp
 function ppGambar_() {
   const app = ppEl_("pp-app"); if (!app) return;
   if (!ppEl_("pp-isi")) app.innerHTML = '<div class="pp-jd" id="pp-jd"><div class="lh-jdl"><h1>Pecah Proses</h1><p id="pp-kabar"></p></div><div id="pp-buat"></div></div><div id="pp-tabs"></div><p id="pp-pesan" role="status" hidden></p><div id="pp-as" role="status" hidden></div><div class="lh-alat" id="pp-alat"><label class="lh-cari">' + ik("cari") + '<input id="pp-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari brand, artikel, atau style"></label><div id="pp-pil"></div></div><div id="pp-isi"></div>';
-  const F = !!S.f, T = S.tab === "tabel", rin = !T && !lebar() && !!D.b[S.buka];
-  ppEl_("pp-jd").hidden = F; ppEl_("pp-tabs").hidden = F || rin || !S.siap; ppEl_("pp-alat").hidden = F || rin || !S.siap;
+  const F = !!S.f, T = S.tab === "tabel", X = S.tab === "ukur" && !!UW, jam = X && !F && UW.jam(), rin = X ? UW.terbuka() : !T && !lebar() && !!D.b[S.buka];
+  ppEl_("pp-jd").hidden = F || jam; ppEl_("pp-tabs").hidden = F || rin || !S.siap; ppEl_("pp-alat").hidden = F || rin || X || !S.siap;
   pasang(ppEl_("pp-kabar"), `Daftar proses dan waktunya untuk tiap barang <button type="button" class="lh-tt" data-pp="perbarui" ${S.muat ? "disabled" : ""}>${S.muat ? "Memuat..." : "Perbarui"}</button>${S.basi ? `<span class="lh-red" role="alert">Belum bisa diperbarui, yang tampil isi sebelumnya. ${e(S.basi)}</span>` : ""}`);
-  pasang(ppEl_("pp-buat"), S.siap && D.ubah ? '<button type="button" class="lh-btn pp-ut" data-pp="baru">Buat baru</button>' : "");
+  pasang(ppEl_("pp-buat"), S.siap && D.ubah && !X ? '<button type="button" class="lh-btn pp-ut" data-pp="baru">Buat baru</button>' : "");
   const ps = ppEl_("pp-pesan"); ps.textContent = S.kabar; ps.hidden = !S.kabar || F; ps.className = "pp-pesan" + (S.kabarG ? " lh-kun" : "");
   const pa = ppEl_("pp-as"), ia = isiAs(); pasang(pa, ia); pa.hidden = !ia || F; pa.className = "pp-pesan" + (S.as === "gagal" || S.as === "mati" ? " lh-kun" : "");
   if (!S.siap) { pasang(ppEl_("pp-isi"), `<div class="lh-kartu">${S.galat ? `<div class="lh-ksg" role="alert"><b>Datanya belum bisa dimuat</b>${e(S.galat)}<button type="button" class="lh-btn" data-pp="perbarui">Coba lagi</button></div>` : '<div class="lh-ksg lh-muat" role="status"><b>Memuat pecah proses</b><i></i></div>'}</div>`); lapis(); return; }
-  pasang(ppEl_("pp-tabs"), `<div class="lh-tbs" role="tablist">${[["barang", "Per barang"], ["tabel", "Tabel"]].map(([k, t]) => `<button type="button" role="tab" data-pp="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
+  pasang(ppEl_("pp-tabs"), `<div class="lh-tbs" role="tablist">${[["barang", "Per barang"], ["tabel", "Tabel"]].concat(UW ? [["ukur", "Ukur waktu"]] : []).map(([k, t]) => `<button type="button" role="tab" data-pp="tab" data-v="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</div>`);
   const q = ppEl_("pp-q"); if (q.value.trim() !== S.q) q.value = S.q; q.placeholder = T ? "Cari barang atau nama proses" : "Cari brand, artikel, atau style"; q.setAttribute("aria-label", q.placeholder);
   pasang(ppEl_("pp-pil"), T ? pil("fb", S.fb || "Brand", S.fb) + pil("fd", S.fd ? besar(S.fd) : "Divisi", S.fd) + pil("fw", FW[S.fw], S.fw) : "");
-  const w = ppEl_("pp-isi"); if (F) { if (!ppEl_("pp-form") || w.__f !== S.f) { w.innerHTML = form(); w.__pp = null; w.__f = S.f; } } else { w.__f = null; const g = $("#pp-isi .lh-gsr"), gx = g ? g.scrollLeft : 0; pasang(w, T ? ppTabTabel_() : tabBarang()); const g2 = $("#pp-isi .lh-gsr"); if (g2 && g2.scrollLeft !== gx) g2.scrollLeft = gx; }
+  const w = ppEl_("pp-isi"); if (F) { if (!ppEl_("pp-form") || w.__f !== S.f) { w.innerHTML = form(); w.__pp = null; w.__f = S.f; } } else if (X) { w.__f = null; UW.gambar(w); } else { w.__f = null; const g = $("#pp-isi .lh-gsr"), gx = g ? g.scrollLeft : 0; pasang(w, T ? ppTabTabel_() : tabBarang()); const g2 = $("#pp-isi .lh-gsr"); if (g2 && g2.scrollLeft !== gx) g2.scrollLeft = gx; }
   lapis(); if (!jejak && terbuka()) try { history.pushState({ ppPecah: 1 }, ""); jejak = true; } catch (x) { /* Kembali meninggalkan halaman */ }
 }
-const terbuka = () => !!S.md || !!S.f || (S.tab === "barang" && !!S.buka && !lebar());
+const terbuka = () => !!S.md || !!S.f || (S.tab === "barang" && !!S.buka && !lebar()) || (S.tab === "ukur" && !!UW && UW.terbuka());
 function lapis() {
   const w = ppEl_("pp-lapis"), ada = $("#pp-lapis .lh-md"); pasang(w, ppKartu_() + kartuPop()); const p = $("#pp-lapis .lh-pop"); if (p) p.style.left = Math.max(12, Math.min(S.pop.x, innerWidth - p.offsetWidth - 12)) + "px";
   if (!!S.md !== terkunci) { terkunci = !!S.md; document.body.style.overflow = terkunci ? "hidden" : ""; } if (S.md && !ada) { const f = lebar() && $("#pp-lapis .lh-md :is(input[type=search], textarea)") || $("#pp-lapis .lh-ttp"); f.focus({ preventScroll: true }); }
@@ -301,7 +301,7 @@ const tutupForm = () => { S.f = null; ppGambar_(); scrollTo(0, 0); };
 /* ---------- tombol ---------- */
 let asal = null;
 const AK = {
-  tab: v => { S.tab = v; S.n = 40; S.nt = 60; S.kabar = ""; }, perbarui: () => { ppMuatAwal_(); return false; }, buka: v => { S.buka = v; S.rinci = {}; S.kabar = ""; if (!lebar()) scrollTo(0, 0); }, tutupb: () => { S.buka = ""; S.kabar = ""; }, semua: v => { S.rinci[v] = 1; }, lagi: () => { S.n += 40; }, lagit: () => { S.nt += 100; },
+  tab: v => { S.tab = v; S.n = 40; S.nt = 60; S.kabar = ""; if (v === "ukur" && UW && S.siap && !UW.siap()) UW.muat(); }, perbarui: () => { ppMuatAwal_(); return false; }, buka: v => { S.buka = v; S.rinci = {}; S.kabar = ""; if (!lebar()) scrollTo(0, 0); }, tutupb: () => { S.buka = ""; S.kabar = ""; }, semua: v => { S.rinci[v] = 1; }, lagi: () => { S.n += 40; }, lagit: () => { S.nt += 100; },
   daritabel: v => { S.tab = "barang"; S.buka = v; S.q = D.b[v].ar || D.b[v].st; S.rinci = {}; scrollTo(0, 0); },
   kirimas: () => { ppKirimAs_(); return false; },
   baru: () => { S.md = { j: "tujuan" }; }, buat: v => { bukaForm(D.perlu.find(x => x.k === v)); return false; }, ubah: v => { bukaForm(D.b[v]); return false; }, salinke: v => { S.md = { j: "tujuan", dari: v }; },
@@ -317,6 +317,9 @@ const AK = {
   tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t || (S.md.j !== "riwayat" && S.md.j !== "salin")) return false; S.md = null; },
   pop: (v, t) => { const r = t.getBoundingClientRect(); S.pop = { k: v, x: r.left, y: r.bottom + 6, s: scrollY }; }, set: v => { S[S.pop.k] = v; S.nt = 60; S.pop = null; }
 };
+/* Tab Ukur waktu: alat dan isi halaman ini dipinjamkan, jadi barang dan prosesnya tidak dimuat dua kali. Berkasnya gagal dimuat = tabnya tidak ada. */
+const UW = typeof uwPasang_ === "function" ? uwPasang_({ e, ik, A, N, tg, angka, ukur, bArt, pakai, kunciBaru, lebar, pasang, D: () => D, gambar: ppGambar_, terima: ppTerima_, kirimAs: ppKirimAs_, kabar: (t, g) => { S.kabar = t; S.kabarG = !!g; } }) : null;
+if (UW) Object.assign(AK, UW.aksi);
 const diSini = t => !!(t && t.closest && t.closest("#pp-app, #pp-lapis"));
 document.addEventListener("click", ev => {
   const t = ev.target.closest ? ev.target.closest("[data-pp]") : null, pop = S.pop; if (!t || !diSini(t) || t.disabled) { if (pop) { S.pop = null; lapis(); } return; } if (S.f && S.f.kirim) return;
@@ -352,14 +355,17 @@ document.addEventListener("keydown", ev => {
   if (SR && SR.a.length && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) { ev.preventDefault(); SR.i = (SR.i + (ev.key === "ArrowDown" ? 1 : -1) + SR.a.length) % SR.a.length; document.querySelectorAll(".pp-srn [data-s]").forEach((y, i) => y.classList.toggle("pp-sor", i === SR.i)); return; }
   if (ev.key !== "Enter" || !t.dataset.m) return; ev.preventDefault(); if (SR && SR.i > -1) { pilihSaran(SR.i); return; } if (t.dataset.m === "p") { fokusU(x.u, "ct"); return; } const a = isiD(), b = a[a.indexOf(x) + 1]; b ? fokusU(b.u) : tambah(x);
 });
-addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.md) { S.md = null; ppGambar_(); } else if (S.f) { if (S.f.kirim) { ppGambar_(); return; } ppGambar_(); tinggal(tutupForm); } else if (terbuka()) { S.buka = ""; S.kabar = ""; ppGambar_(); } else history.back(); });
+addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.md) { S.md = null; ppGambar_(); } else if (S.f) { if (S.f.kirim) { ppGambar_(); return; } ppGambar_(); tinggal(tutupForm); } else if (terbuka()) { if (S.tab === "ukur") UW.kembali(); else { S.buka = ""; S.kabar = ""; } ppGambar_(); } else history.back(); });
 addEventListener("beforeunload", ev => { if (berubah()) { ev.preventDefault(); ev.returnValue = ""; } });
 addEventListener("scroll", () => { if (S.pop && Math.abs(scrollY - S.pop.s) > 40) { S.pop = null; lapis(); } }, { passive: true });
 let lb = lebar(); addEventListener("resize", () => { if (lebar() !== lb) { lb = lebar(); S.pop = null; if (S.siap && !S.f) ppGambar_(); } });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.siap && PP_ID_TOKEN && !S.muat && !S.md && !S.f && Date.now() - S.waktu > 36e5) ppMuatAwal_(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.siap && PP_ID_TOKEN && !S.muat && !S.md && !S.f && !(UW && UW.jam()) && Date.now() - S.waktu > 36e5) ppMuatAwal_(); });
 
 window.ppBuka_ = () => { if (!S.siap) ppMuatAwal_(); else ppGambar_(); };
-window.ppKosongkan_ = () => { const s = S.sesi + 1; S = AWAL(); S.sesi = s; D = { b: {}, a: [], perlu: [], divisi: [] }; NAMA = null; SR = null; document.body.style.overflow = ""; terkunci = false; const w = ppEl_("pp-lapis"); w.innerHTML = w.__pp = ""; ppEl_("pp-app").innerHTML = ""; };
+/* dipanggil kotak Cari */
+function ppBukaTab(v) { const buka = () => { S.f = S.md = null; AK.tab(v); ppGambar_(); scrollTo(0, 0); }; if (S.f) tinggal(buka); else buka(); }
+window.ppBukaTab = ppBukaTab; window.ppTabKini_ = () => S.tab;
+window.ppKosongkan_ = () => { if (UW) UW.kosongkan(); const s = S.sesi + 1; S = AWAL(); S.sesi = s; D = { b: {}, a: [], perlu: [], divisi: [] }; NAMA = null; SR = null; document.body.style.overflow = ""; terkunci = false; const w = ppEl_("pp-lapis"); w.innerHTML = w.__pp = ""; ppEl_("pp-app").innerHTML = ""; };
 })();
 
 (function () {

@@ -6912,6 +6912,9 @@ var RJD_CARI_TUJUAN = [
   ["laporan-produktivitas", "/p/laporan-harian.html", "Laporan Harian \u203A Produktivitas", "produktivitas, efisiensi, persen kerja, kinerja operator, kinerja line, output per jam, jam kerja jadi barang, line turun, waktu proses meragukan", [["f", "lhBukaTab", "prod"]], {"l": 1}],
   ["laporan-order", "/p/laporan-harian.html", "Laporan Harian \u203A Per order", "sisa kerja, kapan selesai, kira-kira selesai, perkiraan selesai, estimasi selesai, proses tersisa, kurang dicatat, antrean line, line kosong, beban line, kapasitas line, lewat tanggal kirim, terlambat kirim", [["f", "lhBukaTab", "order"]], {"l": 1}],
   ["hal-pecah-proses", "/p/pecah-proses.html", "Pecah Proses", "daftar proses, urutan proses, proses jahit, operation breakdown, cycle time, waktu proses, detik per proses, smv, archive pecah proses, appsheet, belum punya pecah proses, salin pecah proses", []],
+  ["pecah-barang", "/p/pecah-proses.html", "Pecah Proses \u203A Per barang", "pecah proses satu barang, proses per artikel, ubah pecah proses, isi waktu proses", [["f", "ppBukaTab", "barang"]]],
+  ["pecah-tabel", "/p/pecah-proses.html", "Pecah Proses \u203A Tabel", "tabel pecah proses, semua proses, saring divisi, saring brand", [["f", "ppBukaTab", "tabel"]]],
+  ["pecah-ukur", "/p/pecah-proses.html", "Pecah Proses \u203A Ukur waktu", "stopwatch, ukur waktu proses, mengukur waktu, time study, waktu belum diukur, proses belum diukur, hasil ukur, pakai hasil ukur, rating operator", [["f", "ppBukaTab", "ukur"]]],
   ["hal-invoice", "/p/invoice.html", "Invoice", "tagihan, piutang, pembayaran, faktur", []],
   ["hal-kas", "/p/kas.html", "Buku Kas", "bank, saldo, transaksi, uang, keuangan", []],
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
@@ -7085,6 +7088,7 @@ var RJD_CARI_SIAP = {
   "/p/jadwal.html":           function () { return !!document.querySelector("#jd-app .jd-tabs, #jm-sumbu"); },
   "/p/kalkulator-harga.html": function () { return !!document.getElementById("pj-wadah"); },
   "/p/laporan-harian.html":   function () { return typeof lhBukaTab === "function" && rjdCariTampak_("#lh-app .lh-jdl"); },
+  "/p/pecah-proses.html":    function () { return typeof ppBukaTab === "function" && rjdCariTampak_("#pp-app .lh-jdl"); },
   "/p/sop.html":              function () { var e = document.getElementById("sop-isi"); return !!e && e.children.length > 0; }
 };
 /**
@@ -7097,6 +7101,7 @@ var RJD_CARI_KINI = {
   "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
   "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
   "/p/laporan-harian.html": function () { return ["lhBukaTab", lhTabKini_()]; },
+  "/p/pecah-proses.html":  function () { return ["ppBukaTab", ppTabKini_()]; },
   "/p/dashboard.html":     function () { return ["dbGoToTab", dbTabAktif_()]; },
   "/p/invoice.html":       function () { return ["ivSwitchTab", document.querySelector(".iv-tab.active").dataset.tab]; },
   "/p/pengiriman.html":    function () { return ["krSwitchTab", document.querySelector(".kr-tab.active").dataset.tab]; },

@@ -1516,7 +1516,7 @@ function upPrRender_() {
   const j = upPrJumlah_(), rp = upPrRp_(j.detik), tak = (D.takDinilai || []).length, angka = function (v) { return Number(v).toLocaleString("id-ID"); };
   const baris = j.line.map(function (l) { return '<tr><td><b>' + upEsc_(l.nama) + '</b></td><td class="num">' + angka(l.proses) + '</td><td class="num">' + angka(l.pcs) + '</td><td class="num">' + (l.detik ? upPrJam_(l.detik) : "belum diukur") + '</td>' + (rp ? '<td class="num">' + (upPrRp_(l.detik) || "-") + '</td>' : '') + '</tr>'; }).join("");
   el.innerHTML = '<p class="up-info" id="up-pr-ket">Setoran ' + upEsc_(upRentangTeks_({ dari: D.dari, sampai: D.sampai })) + ' dicocokkan dengan laporan harian sampai ' + upEsc_(upTglPendek_(D.akhir)) + '. ' +
-      (j.proses ? 'Yang belum dilaporkan belum terhitung sebagai upah borongan' + (rp ? ', kira-kira <b>' + rp + '</b>' : '') + '. Proses yang memang tidak dikerjakan, atau dikerjakan orang harian, ikut tampil.' : 'Semua proses yang disetor sudah dilaporkan.') +
+      (j.proses ? 'Yang belum dilaporkan belum terhitung sebagai upah borongan' + (rp ? ', kira-kira <b>' + rp + '</b>' : '') + '. Proses yang memang tidak dikerjakan, atau dikerjakan orang harian, ikut tampil. Yang dikerjakan siswa PKL dicatat pemilik atau admin di Laporan Harian, tab Kurang lapor.' : 'Semua proses yang disetor sudah dilaporkan.') +
       (tak ? ' ' + tak + ' barang belum bisa diperiksa.' : '') + '</p>' +
     (baris ? '<div class="up-tabelwrap"><table class="up-tabel up-gj-tabel" id="up-pr-tabel"><thead><tr><th>Line</th><th class="num">Proses</th><th class="num">Pcs</th><th class="num">Waktu kerja</th>' + (rp ? '<th class="num">Kira-kira upah</th>' : '') + '</tr></thead><tbody>' + baris + '</tbody></table></div>' : '') +
     '<div class="up-slip-bilah">' + (j.proses || tak ? '<button class="up-btn up-btn-kecil" type="button" id="up-pr-buka" onclick="upPrBuka()">Lihat yang kurang</button>' : '') + lagi + '</div>';
@@ -2403,12 +2403,13 @@ function upGvHtml_() {
 }
 
 /* 1. Ringkasan perusahaan: Internal | Subkon | Gabungan.
- * Bayaran subkon (pcs yang disetor x tarifnya) ikut di beban dan persennya sejak 31 Des 2026, sama besar di upah resmi dan v3: omsetnya memang sudah di pembagi.
+ * Bayaran subkon (pcs yang disetor x tarifnya, dikurangi koreksi di notanya: O.potong) ikut di beban dan persennya sejak 31 Des 2026, sama besar di upah resmi dan v3: omsetnya memang sudah di pembagi.
  * Kotak Gajian resmi dan v3 tetap gajinya saja, supaya sama dengan ringkasan gajian di atas tab. R.ongkosSubkon null = hasil yang dihitung sebelum itu. */
+function upGvRumusSub_(O, rp) { return "pcs yang disetor x tarif" + (O.potong ? ", dikurangi koreksi nota" + (rp ? " " + upGvRp_(O.potong) : "") : ""); }
 function upGvSubkon_(R) {
   const O = R.ongkosSubkon, L = O ? O.lokasi || [] : []; if (!L.length) return "";
   const baris = L.map(function (x) {
-    return '<tr>' + upGvSel_(upEsc_(x.lokasi)) + upGvSel_(upGvRp_(x.omset), 1) + upGvSel_(upGvAngka_(x.pcs), 1) + upGvSel_(x.hcm ? 'lewat gaji HCM' : (x.rupiah || !x.belum ? upGvRp_(x.rupiah) : "") + (x.belum ? ' <span class="up-gv-tanda">' + upGvAngka_(x.belum) + ' tanpa tarif</span>' : ""), 1) +
+    return '<tr>' + upGvSel_(upEsc_(x.lokasi)) + upGvSel_(upGvRp_(x.omset), 1) + upGvSel_(upGvAngka_(x.pcs), 1) + upGvSel_(x.hcm ? 'lewat gaji HCM' : (x.rupiah || !x.belum ? upGvRp_(x.rupiah) : "") + (x.belum ? ' <span class="up-gv-tanda">' + upGvAngka_(x.belum) + ' tanpa tarif</span>' : "") + (x.potong ? ' <span class="up-gv-tanda">koreksi -' + upGvRp_(x.potong) + '</span>' : ""), 1) +
       upGvSel_(x.hcm || x.belum || !x.omset ? "-" : upGvPersen_(x.rupiah / x.omset * 100), 1) + '</tr>';
   });
   return '<div class="up-gv-ket" id="up-gv-subkon-judul"><b>Subkon satu per satu</b></div>' + upGvTabel_("up-gv-t-subkon", [["Tempat"], ["Omset", 1], ["Pcs", 1], ["Bayaran", 1], ["% omset", 1]], baris);
@@ -2434,7 +2435,7 @@ function upGvRingkasan_(D) {
   let h = upGvJudul_("Ringkasan perusahaan " + upEsc_(upNamaPeriode_(D.periode)));
   const G = R.gabungan, bersama = adaSub ? "bersama subkon " : "", kotak = function (kelas, nama, angka, sub) { return '<div class="up-kotak' + kelas + '"><span>' + nama + '</span><b>' + angka + '</b><span>' + sub + '</span></div>'; };
   h += '<div class="up-ringkas" id="up-gv-banding">' + kotak("", "Gajian resmi", upGvRp_(GJ.resmi), "bruto, sebelum potongan kasbon; " + bersama + upGvPersen_(G.persenResmi) + " dari omset") + kotak("", "Kalau memakai v3", upGvRp_(GJ.v3), bersama + upGvPersen_(G.persenV3) + " dari omset") +
-    (adaSub ? kotak("", "Bayaran subkon", upGvRp_(O.rupiah), "pcs yang disetor x tarif" + (O.belum ? "; " + upGvAngka_(O.belum) + " barang belum punya tarif" : "")) : "") +
+    (adaSub ? kotak("", "Bayaran subkon", upGvRp_(O.rupiah), upGvRumusSub_(O, true) + (O.belum ? "; " + upGvAngka_(O.belum) + " barang belum punya tarif" : "")) : "") +
     kotak(" up-kotak-utama", "Selisih v3 - resmi", upGvRpTanda_(G.selisih), upGvAngka_(R.naik) + " naik, " + upGvAngka_(R.turun) + " turun, " + upGvAngka_(R.tetap) + " tetap") + '</div>';
   h += upGvTabel_("up-gv-t-ringkasan", [[""], ["Internal", 1], ["Subkon", 1], ["Gabungan", 1]], baris);
   h += '<div class="up-gv-ket" id="up-gv-ringkasan-ket">' + upGvAngka_(R.orang) + ' orang: <b>' + upGvAngka_(R.naik) + '</b> naik, <b>' + upGvAngka_(R.turun) + '</b> turun, <b>' + upGvAngka_(R.tetap) + '</b> tetap (beda sampai Rp 1.000 dihitung tetap). ' +
@@ -2455,7 +2456,7 @@ function upGvKomponen_(D) {
     '<div class="up-gv-ket">Upah Hasil = menit SMV x tarif per menit (operator & leader Sewing). Jaminan Belajar hanya untuk operator dengan masa kerja di bawah 3 periode gaji, ' +
     (D.masaKerja ? 'dihitung dari riwayat HCM Gaji Karyawan (periode pertama yang berabsensi atau berbruto). ' : 'dihitung dari Tanggal Masuk (aturan lama). ') +
     'Pool Cutting & Finishing = yang dibayarkan sesudah lantai. Admin = gaji resmi (termasuk divisi yang tidak diatur v3). ' +
-    (D.ringkasan.ongkosSubkon ? 'Subkon = bayaran subkon (pcs yang disetor x tarif), atau gaji resminya untuk yang masih digaji lewat HCM.' : 'Subkon = gaji resmi HCM orang subkon.') + '</div>';
+    (D.ringkasan.ongkosSubkon ? 'Subkon = bayaran subkon (' + upGvRumusSub_(D.ringkasan.ongkosSubkon) + '), atau gaji resminya untuk yang masih digaji lewat HCM.' : 'Subkon = gaji resmi HCM orang subkon.') + '</div>';
 }
 
 /* 3. Sewing per lokasi */

@@ -627,3 +627,25 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
 .lh-app #lh-kurang-line .lhs-th + .lh-r { border-top-color: var(--garis); }
 .lh-app #lh-kurang-line .lh-dlm .lh-g { border-top: 0; padding-left: 24px; }
 .lh-app #lh-kurang-line .lh-dlm .lh-r > small { grid-column: 1 / -1; }
+/* hasil siswa PKL, banyak proses satu barang sekali kirim (31 Des 2026, Femri: "Pilihan A"): baris tombolnya, lalu kartunya. Kepala dan tombol kartu diam, yang bergulir hanya daftarnya */
+.lh-app .lh-pkb { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px 9px 24px; border-top: 1px solid var(--garis); font-size: 13px; line-height: 18px; color: var(--lunak); }
+.lh-app .lh-pkb .lh-btn { flex: none; min-height: 36px; padding: 0 14px; }
+.lh-app .lh-pkb + .lh-r { border-top: 1px solid var(--garis) !important; }
+#lh-pkl-b { display: flex; flex-direction: column; overflow: hidden; }
+#lh-pkl-b > :not(.lh-pkd) { flex: none; }
+.lh-pkd { flex: 0 1 auto; min-height: 120px; margin: 0 -16px; border: solid #E5E0D6; border-width: 1px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; color: #172134; }
+.lh-pkd::-webkit-scrollbar { display: none; }
+.lh-pkg { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 6px 16px; background: #F9F7F2; font-size: 13px; line-height: 18px; color: #5A6270; }
+.lh-pkg b { color: #172134; }
+.lh-pkr ~ .lh-pkg { border-top: 1px solid #E5E0D6; }
+.lh-pkc { margin: 0; padding: 0 16px 10px; background: #F9F7F2; font-size: 13px; line-height: 18px; color: #5A6270; }
+.lh-pkr { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 48px; padding: 8px 16px; border-top: 1px solid #EFEAE0; cursor: pointer; }
+.lh-pkr input { width: 20px; height: 20px; margin: 0; accent-color: #172134; cursor: pointer; }
+.lh-pkr b { display: block; font-size: 14px; line-height: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.lh-pkr small { display: block; font-size: 12.5px; line-height: 17px; color: #5A6270; overflow-wrap: anywhere; }
+.lh-pkr i { font-style: normal; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lh-pkr:has(:checked) { background: #F2F5FA; }
+.lh-pkr:has(:focus-visible) { outline: 2px solid #172134; outline-offset: -2px; }
+@media (hover: hover) { .lh-pkr:not(:has(:checked)):hover { background: #F8F6F1; } }
+#lh-pkl-b .rjd-ml-aksi { position: static; padding-top: 12px; }
+.lh-app .lh-aksi.lh-dua .lh-btn { text-align: center; padding: 0 10px; }

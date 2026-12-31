@@ -98,3 +98,41 @@
   .lh-app .pp-srn { left: 69px; right: auto; width: 480px; }
   .lh-app .pp-kiri .lh-cari { max-width: none; }
 }
+/* ---------- tab Ukur waktu (simpro-ukur-waktu.js, 31 Des 2026), awalan uw- ---------- */
+.lh-app .lh-r > small.uw-lb, .lh-app .uw-sp > small.uw-lb { grid-column: 1 / -1; text-align: left; }
+.lh-app .lh-r:has(> svg) > small.uw-lb, .lh-app .lh-r:has(> svg) > small.lh-kun { grid-column: 1 / 3; }
+.lh-app .lh-r:has(> .uw-lb) > svg { grid-row: 1 / span 3; }
+.lh-app small.uw-bg { font-weight: 600; color: var(--navy); }
+.lh-app .lh-r i.uw-kr { font-weight: 500; font-variant-numeric: normal; color: var(--lunak); }
+.lh-app .uw-sp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 14px 6px; border-top: 1px solid var(--tipis); }
+.lh-app .uw-sp b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.lh-app .uw-sp i { font-style: normal; font-size: 14.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lh-app .uw-sp small { display: block; font-size: 13px; line-height: 18px; color: var(--lunak); overflow-wrap: anywhere; }
+.lh-app .uw-tm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.lh-app .uw-tm .lh-tt { min-height: 36px; }
+.lh-app .uw-jam { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 14px 12px; border-top: 1px solid var(--tipis); }
+.lh-app .uw-jam b { font: 800 60px/64px Archivo, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.lh-app .uw-jam span { font-size: 13.5px; color: var(--lunak); }
+.lh-app .uw-tb { display: grid; gap: 8px; padding: 0 14px 12px; }
+.lh-app .uw-tb button { text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.lh-app .uw-ut { min-height: 60px; padding: 0 16px; border: 1px solid var(--navy); border-radius: 12px; background: var(--navy); color: #fff; font-size: 17px; font-weight: 700; }
+.lh-app .uw-ut.uw-jln { border-color: var(--bata); background: var(--bata); }
+.lh-app .uw-ut:disabled { opacity: .55; cursor: default; }
+.lh-app .uw-pcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; padding: 2px 14px 8px; }
+.lh-app .uw-pcs button { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-height: 38px; padding: 8px 10px; border: 1px solid #B4BBC8; border-radius: 9px; background: #fff; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lh-app .uw-pcs small { font-size: 12px; font-weight: 500; color: var(--lunak); }
+.lh-app .uw-pcs [aria-pressed=true] { border-color: var(--garis); background: var(--krim2); color: var(--lunak); text-decoration: line-through; }
+.lh-app .uw-ck { padding-bottom: 6px; }
+.lh-app #uw-saran { color: var(--navy); font-weight: 600; }
+.lh-app .uw-isi { display: grid; gap: 14px; padding: 14px; border-top: 1px solid var(--garis); }
+.lh-app .uw-isi select { appearance: auto; font-weight: 400; color: inherit; font-family: inherit; }
+.lh-app .uw-isi small { font-size: 12.5px; font-weight: 400; color: var(--lunak); }
+.lh-app .uw-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid #B4BBC8; border-radius: 9px; background: #fff; overflow: hidden; }
+.lh-app .uw-seg button { min-height: 38px; padding: 0 4px; border: 0; border-left: 1px solid var(--garis); background: none; font-size: 14px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.lh-app .uw-seg button:first-child { border-left: 0; }
+.lh-app .uw-seg [aria-checked=true] { background: var(--navy); color: #fff; }
+.lh-app :is(.uw-seg button, div#uw-proses .lh-lagi, #uw-daftar .lh-lagi):focus-visible { outline-offset: -2px; }
+.lh-app .pp-kaki .pp-kcl b { color: var(--navy); }
+@media (min-width: 1000px) {
+  .lh-app #uw-ukur { width: 100%; max-width: 620px; }
+}
