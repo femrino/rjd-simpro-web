@@ -139,7 +139,7 @@
 .lh-app tbody tr[data-lh] { cursor: pointer; }
 .lh-app tr.lh-gt td { background: var(--krim); border-top: 1px solid var(--garis); color: var(--lunak); }
 .lh-app tr.lh-gt b { color: var(--navy); }
-.lh-app td.lh-lbg { white-space: normal; }
+.lh-app td.lh-lbg { white-space: normal; overflow-wrap: break-word; }
 .lh-app .lh-tb .lh-gt span { white-space: normal; }
 .lh-app .lh-tt { padding: 6px 2px; border: 0; background: none; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #A9B0BC; }
 .lh-app .lh-tt:disabled { opacity: .6; cursor: default; text-decoration: none; }
@@ -150,12 +150,26 @@
 .lh-app .lh-tb { border-collapse: separate; border-spacing: 0; }
 .lh-app .lh-tb th { padding: 0; border-top: 0; }
 .lh-app .lh-tb th button { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; background: none; font-size: 12.5px; font-weight: 600; }
-.lh-app .lh-tb th.lh-k button { justify-content: flex-end; }
-.lh-app .lh-tb th svg { width: 13px; height: 13px; }
+.lh-app .lh-tb th button { white-space: nowrap; }
+.lh-app .lh-tb th.lh-k button { flex-direction: row-reverse; }   /* panahnya di kiri: tulisannya tetap rata kanan dengan angkanya */
+.lh-app .lh-tb th svg { flex: none; width: 12px; height: 12px; opacity: .4; }
+.lh-app .lh-tb th:not([aria-sort=none]) svg { opacity: 1; color: var(--bata); }
 .lh-app .lh-tb th[aria-sort=ascending] svg { transform: rotate(180deg); }
 .lh-app .lh-tb th:not([aria-sort=none]) { color: var(--navy); }
 .lh-app .lh-tb tbody tr:first-child td { border-top: 0; }
-.lh-app .lh-tb tr.lh-gt td { padding-left: 0; padding-right: 0; overflow: visible; }
+.lh-app .lh-tb tr.lh-gt td { overflow: visible; }
+.lh-app .lh-tb tr.lh-gt td:first-child { padding-left: 0; padding-right: 0; }
+.lh-app .lh-tb tr.lh-gt td.lh-k { font-weight: 600; color: var(--navy); }
+.lh-app .lh-tb tbody tr:not(.lh-gt) td { vertical-align: top; }   /* nama atau proses dua baris: sel di sebelahnya tetap sejajar baris pertamanya */
+/* judul kolom yang menempel (lekat di simpro-laporan-harian.js). 68px = tinggi .db-header. clip, bukan hidden: hidden membuat kartunya jadi kotak gulir dan yang menempel tidak pernah menempel */
+.lh-app .lh-kdf { overflow: clip; }
+.lh-app .lh-lkt { position: relative; }
+.lh-app .lh-lekat { position: sticky; top: 68px; z-index: 5; height: 0; visibility: hidden; }
+.lh-app .lh-lekat.lh-nempel { visibility: visible; }
+.lh-app .lh-lekat > div { overflow: hidden; box-shadow: 0 8px 16px rgba(15, 22, 35, .10); }
+.lh-app .lh-lekat th, .lh-app.lh-dr .lh-lekat tr.lh-gt td { border-bottom: 1px solid var(--garis); }
+.lh-dr #lh-kartu-hp .lh-g { position: sticky; top: 68px; z-index: 2; }
+@media print { .lh-app .lh-lekat { display: none; } }
 .lh-app .lh-tb .lh-gt span { display: inline-block; position: sticky; left: 0; padding: 0 16px; }
 /* Daily Report (29 Des 2026, susunannya dari gambar Femri). Tabelnya hanya digambar di laptop; di HP satu baris laporan satu kotak */
 .lh-app .lh-jdl .lh-balik, .lh-app .lh-jdl .lh-tbh { display: none; }
@@ -193,7 +207,7 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
 .lh-app .lh-klp { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--lunak); }
 .lh-app .lh-sel { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 10px 0 12px; border: 1px solid #B4BBC8; border-radius: 10px; background: #fff; font-size: 14px; color: var(--navy); }
 .lh-app .lh-sel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lh-app .lh-klp .lh-sel { flex: 0 1 132px; }
+.lh-app .lh-klp .lh-sel { flex: 0 1 auto; min-width: 132px; }
 .lh-app .lh-klp .lh-csv { margin-left: auto; min-height: 40px; }
 .lh-app .lh-csv:disabled { opacity: .5; cursor: default; }
 .lh-dr #lh-kartu-hp .lh-g, .lh-app.lh-dr .lh-tb tr.lh-gt td { background: var(--krim2); }

@@ -827,15 +827,17 @@ const kabarKurang = () => { const d = KR_[S.kp]; return !d ? "Setoran line diban
 const UKR = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "All Size"], letakUkr = s => { const i = UKR.indexOf(s); return i === -1 ? 100 + (parseInt(s, 10) || 0) : i; }, urutUkuran = a => a.slice().sort((p, q) => letakUkr(p) - letakUkr(q));
 /* kunci: judul, isi sel, nilai untuk mengurutkan, perbandingan lebar, kelas. Tabelnya hanya di laptop; di HP tiap catatan satu kartu (kartuHp) */
 const KT = {
-  t: ["Tanggal", b => hr(b.t), b => b.u, 108], n: ["Nama", b => `<b>${e(b.n)}</b>`, b => b.n, 134], l: ["Lokasi", b => e(b.l), b => b.l, 84], d: ["Divisi", b => e(b.d), b => b.d, 78],
-  po: ["Order", b => e(nPO(b.po)), b => nPO(b.po), 142, "lh-lbg"], st: ["Style", b => e(b.st || b.ar), b => b.st || b.ar, 156], pr: ["Proses", b => `<b>${e(b.pr)}</b>`, b => b.pr, 156, "lh-lbg"], w: ["Warna", b => e(b.w), b => b.w, 64],
-  sz: ["Ukuran", b => e(b.sz), b => letakUkr(b.sz), 76], out: ["Output", b => A(b.out), b => b.out, 74, "lh-k"], ol: ["Diisi oleh", b => oleh(b) ? e(oleh(b)) : '<span class="lh-lun">sendiri</span>', oleh, 124], jam: ["Jam", b => jam(b), b => b.m === null ? -1 : b.m, 60, "lh-k"], cat: ["Catatan", b => b.ket ? `<span class="lh-red">${e(b.ket)}</span>` : e(b.cat), b => b.cat, 82, "lh-ptg"]
+  t: ["Tanggal", b => hr(b.t), b => b.u, 108], n: ["Nama", b => `<b>${e(b.n)}</b>`, b => b.n, 138, "lh-lbg"], l: ["Lokasi", b => e(b.l), b => b.l, 88], d: ["Divisi", b => e(b.d), b => b.d, 78],
+  po: ["Order", b => e(nPO(b.po)), b => nPO(b.po), 132, "lh-lbg"], st: ["Style", b => e(b.st || b.ar), b => b.st || b.ar, 144, "lh-lbg"], pr: ["Proses", b => `<b>${e(b.pr)}</b>`, b => b.pr, 146, "lh-lbg"], w: ["Warna", b => e(b.w), b => b.w, 82, "lh-lbg"],
+  sz: ["Ukuran", b => e(b.sz), b => letakUkr(b.sz), 84], out: ["Output", b => A(b.out), b => b.out, 82, "lh-k"], ol: ["Diisi oleh", b => oleh(b) ? e(oleh(b)) : '<span class="lh-lun">sendiri</span>', oleh, 102, "lh-lbg"], jam: ["Jam", b => jam(b), b => b.m === null ? -1 : b.m, 66, "lh-k"], cat: ["Catatan", b => b.ket ? `<span class="lh-red">${e(b.ket)}</span>` : e(b.cat), b => b.cat, 92, "lh-ptg"]
 };
 const KOLOM_LT = ["t", "n", "l", "d", "po", "st", "pr", "w", "sz", "out", "ol", "jam", "cat"];
 /* kelompok: nama di tombol, kunci, judul barisnya, kolom yang tidak perlu diulang di dalamnya */
-const KELOMPOK = { t: ["Tanggal", b => b.t, t => `${NHP[hariKe(t)]} ${tg(t)}`, ["t"]], n: ["Orang", b => b.n, k => k, ["n"]], po: ["Order", b => b.po, nPO, ["po"]], pr: ["Proses", b => nPO(b.po) + ", " + b.pr, k => k, ["po", "pr"]], l: ["Lokasi", b => b.l, k => k || "Tanpa lokasi", ["l"]], "": ["Tanpa kelompok"] };
-/* belum dipilih orangnya: per tanggal, selama urutannya juga tanggal */
-const grpKini = () => S.grp === null ? (S.uk === "t" ? "t" : "") : S.grp;
+const KELOMPOK = { t: ["Tanggal", b => b.t, t => `${NHP[hariKe(t)]} ${tg(t)}`, ["t"]], n: ["Orang", b => b.n, k => k, ["n"]], po: ["Order", b => b.po, nPO, ["po"]], pr: ["Proses", b => nPO(b.po) + ", " + b.pr, k => k, ["po", "pr"]], l: ["Lokasi", b => b.l, k => k || "Tanpa lokasi", ["l"]], d: ["Divisi", b => b.d, k => k || "Tanpa divisi", ["d"]],
+  ld: ["Lokasi dan divisi", b => (b.l || "Tanpa lokasi") + " · " + (b.d || "Tanpa divisi"), k => k, ["l", "d"]], "": ["Tanpa kelompok"] };
+/* belum dipilih orangnya: per tanggal. Mengurutkan TIDAK melepas kelompoknya (31 Des 2026): dulu tanggalnya jadi kolom pertama begitu satu judul ditekan, semua kolom bergeser, dan tekanan kedua
+   di tempat yang sama mengurutkan kolom lain. Mengurutkan lintas tanggal = pilih Tanpa kelompok */
+const grpKini = () => S.grp === null ? "t" : S.grp;
 const beda = (a, b) => typeof a === "number" ? a - b : setara(String(a), String(b));
 const RTG = /^R(\d{4}-\d\d-\d\d)_(\d{4}-\d\d-\d\d)$/, RG = { 1: "Hari ini", 7: "7 hari terakhir", 14: "2 minggu terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir" }, namaBulan = v => BLP[v.slice(5) - 1] + " " + v.slice(0, 4), namaRg = () => RG[S.rg] || (BLN.test(S.rg) ? namaBulan(S.rg) : PERI.test(S.rg) ? namaPer(S.rg.slice(1)) : MGG.test(S.rg) || RTG.test(S.rg) ? rtg(...rentang()) : S.rg === "semua" ? "Semua tanggal" : hr(S.rg));
 const rentang = () => RG[S.rg] ? [geser(S.hariIni, 1 - S.rg), S.hariIni] : BLN.test(S.rg) ? [S.rg + "-01", geser(new Date(Date.UTC(+S.rg.slice(0, 4), +S.rg.slice(5), 1)).toISOString().slice(0, 10), -1)] : PERI.test(S.rg) ? jendela(S.rg.slice(1)) : MGG.test(S.rg) ? [S.rg.slice(1), geser(S.rg.slice(1), 6)] : RTG.test(S.rg) ? RTG.exec(S.rg).slice(1) : S.rg === "semua" ? [S.hariIni, S.hariIni] : [S.rg, S.rg];
@@ -928,26 +930,41 @@ function pakaiRentang() {
 /** Di HP: satu baris laporan satu kotak. Yang sudah disebut judul kelompoknya (g) tidak diulang. */
 function kartuHp(b, g) {
   const j = jam(b), brg = [g === "po" || g === "pr" ? "" : b.po, [b.st || b.ar, b.w, b.sz].filter(Boolean).join(" ")].filter(Boolean).join(", "), lain = [oleh(b) && "Diinput " + oleh(b), b.cat].filter(Boolean).join(". ");
-  return `<button type="button" class="lh-r lh-ktk${b.ket ? " lh-mati" : ""}" data-lh="rinci" data-v="${b.id}"><b>${e(g === "pr" ? b.n : b.pr || "Tanpa nama proses")}</b><i>${A(b.out)}</i><small>${e([g === "n" || g === "pr" ? "" : b.n, g === "l" ? "" : b.l].filter(Boolean).join(", "))}</small><small>${g === "t" ? j : tg(b.t) + (j ? ", " + j : "")}</small><small class="lh-ktd">${e(brg)}</small>${lain ? `<small class="lh-ktd">${e(lain)}</small>` : ""}${b.ket ? `<small class="lh-red">${e(b.ket)}</small>` : ""}</button>`;
+  return `<button type="button" class="lh-r lh-ktk${b.ket ? " lh-mati" : ""}" data-lh="rinci" data-v="${b.id}"><b>${e(g === "pr" ? b.n : b.pr || "Tanpa nama proses")}</b><i>${A(b.out)}</i><small>${e([g === "n" || g === "pr" ? "" : b.n, g === "l" || g === "ld" ? "" : b.l].filter(Boolean).join(", "))}</small><small>${g === "t" ? j : tg(b.t) + (j ? ", " + j : "")}</small><small class="lh-ktd">${e(brg)}</small>${lain ? `<small class="lh-ktd">${e(lain)}</small>` : ""}${b.ket ? `<small class="lh-red">${e(b.ket)}</small>` : ""}</button>`;
 }
 function tabTabel() {
   const [a, z] = jendelaTabel(), x = S.rg === "semua" ? LIHAT["satu|" + S.po] : null;
   if (S.rg === "semua" ? !x || !x.r : !lengkap(a, z)) return `<div class="lh-kartu">${x && x.g ? gagal(x.g, "ulanglihat") : S.galat ? gagal(S.galat, "ulang") : tunggu(`Memuat ${S.rg === "semua" ? "semua tanggal " + e(nPO(S.po)) : "laporan " + (RG[S.rg] || namaRg()).replace(/^H/, "h")}`)}</div>`;
   const O = isiTabel(), L = lebar(), gk = grpKini(), g = KELOMPOK[gk], kol = KOLOM_LT.filter(k => !gk || !g[3].includes(k)), r = saring(urutan()), h = r.filter(b => !b.ket);   /* h = yang dihitung: yang dihapus tampil tercoret, tapi tidak masuk jumlah mana pun */
   const lb = kol.reduce((s, k) => s + KT[k][3], 0), sel = L ? b => `<tr${b.ket ? ' class="lh-mati"' : ""} data-lh="rinci" data-v="${b.id}" tabindex="0">${kol.map(k => `<td class="${KT[k][4] || ""}">${KT[k][1](b)}</td>`).join("")}</tr>` : b => kartuHp(b, gk);
-  const judul = (k, rg) => { const y = rg.filter(b => !b.ket), t = `${A(y.length)} baris, ${A(jml(y))}`; return L ? `<tr class="lh-gt"><td colspan="${kol.length}"><span><b>${e(g[2](k))}</b> <i>${t}</i></span></td></tr>` : `<div class="lh-g"><b>${e(g[2](k))}</b><span>${t}</span></div>`; };
+  const io = kol.indexOf("out"), judul = (k, rg) => { const y = rg.filter(b => !b.ket), t = `${A(y.length)} baris`; return L ? `<tr class="lh-gt"><td colspan="${io}"><span><b>${e(g[2](k))}</b> <i>${t}</i></span></td><td class="lh-k">${A(jml(y))}</td><td colspan="${kol.length - io - 1}"></td></tr>` : `<div class="lh-g"><b>${e(g[2](k))}</b><span>${t}, ${A(jml(y))}</span></div>`; };
   let isi = "", n = 0; if (!gk) { isi = r.slice(0, S.n).map(sel).join(""); n = Math.min(S.n, r.length); }
   else for (const [k, rg] of kel(r, g[1]).sort((p, q) => (gk === "t" ? (S.uk === "t" ? S.ua : -1) : 1) * setara(p[0], q[0]))) { if (n >= S.n) break; const pot = rg.slice(0, S.n - n); n += pot.length; isi += judul(k, rg) + pot.map(sel).join(""); }
-  const kepala = kol.map(k => `<th scope="col" class="${KT[k][4] || ""}" aria-sort="${S.uk !== k ? "none" : S.ua > 0 ? "ascending" : "descending"}"><button type="button" data-lh="urut" data-v="${k}">${KT[k][0]}${S.uk === k ? ik("bawah") : ""}</button></th>`).join("");
+  const kepala = kol.map(k => `<th scope="col" class="${KT[k][4] || ""}" aria-sort="${S.uk !== k ? "none" : S.ua > 0 ? "ascending" : "descending"}"><button type="button" data-lh="urut" data-v="${k}">${KT[k][0]}${ik("bawah")}</button></th>`).join("");
   const angka = (v, t) => `<div><b>${A(v)}</b><span>${t}</span></div>`, org = new Set(h.filter(b => !b.rekon).map(b => b.n.toLowerCase())).size;
   const daftar = !r.length ? (O.L && O.L.m ? tunggu("Mengambil yang terbaru dari AppSheet") : kosong("Tidak ada yang cocok", (S.po && S.rg !== "semua" ? "Coba rentang lain, atau tekan Semua tanggal." : "Coba tanggal lain atau hapus saringannya.") + (terpasang().length || S.q || S.pas ? '<button type="button" class="lh-btn" data-lh="bersih">Hapus saringan</button>' : "")))
-    : L ? `<div class="lh-gsr"><table class="lh-tb" style="min-width:${Math.round(lb * .93)}px"><colgroup>${kol.map(k => `<col style="width:${(KT[k][3] / lb * 100).toFixed(2)}%">`).join("")}</colgroup><thead><tr>${kepala}</tr></thead><tbody>${isi}</tbody></table></div>` : `<div id="lh-kartu-hp">${isi}</div>`;
+    : L ? `<div class="lh-lkt"><div class="lh-lekat" aria-hidden="true"></div><div class="lh-gsr"><table class="lh-tb" style="min-width:${Math.round(lb * .93)}px"><colgroup>${kol.map(k => `<col style="width:${(KT[k][3] / lb * 100).toFixed(2)}%">`).join("")}</colgroup><thead><tr>${kepala}</tr></thead><tbody>${isi}</tbody></table></div></div>` : `<div id="lh-kartu-hp">${isi}</div>`;
   return `<div class="lh-kartu lh-ang"><div class="lh-ak">${angka(h.length, "baris")}${angka(org, "orang")}${angka(jml(h), "proses-pcs")}</div><p>${kabar()}</p>${ketTabel(O)}</div>
   <div class="lh-klp"><span>Kelompokkan</span><button type="button" class="lh-sel" data-lh="pop" data-v="grp" aria-haspopup="true" aria-label="Kelompokkan menurut ${g[0]}"><span>${g[0]}</span>${ik("bawah")}</button>${S.unduh ? `<button type="button" class="lh-btn lh-csv" data-lh="unduh" data-v="" ${r.length ? "" : "disabled"}>Unduh CSV</button>` : ""}</div>
-  <div class="lh-kartu">${daftar}${n < r.length ? `<button type="button" class="lh-lagi" data-lh="lagi">Tampilkan ${Math.min(40, r.length - n)} lagi</button>` : ""}${S.rg !== "semua" && deret(a, z).some(t => KURANG[t]) ? ketKurang.replace("di tanggal ini", "di rentang ini") : ""}</div>`;
+  <div class="lh-kartu lh-kdf">${daftar}${n < r.length ? `<button type="button" class="lh-lagi" data-lh="lagi">Tampilkan ${Math.min(40, r.length - n)} lagi</button>` : ""}${S.rg !== "semua" && deret(a, z).some(t => KURANG[t]) ? ketKurang.replace("di tanggal ini", "di rentang ini") : ""}</div>`;
 }
 /* tepi kanan memudar selama masih ada kolom di sebelahnya; garis gulirnya memang disembunyikan */
-function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.scrollLeft + g.clientWidth < g.scrollWidth - 2); }
+function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.scrollLeft + g.clientWidth < g.scrollWidth - 2); lekat(); }
+/**
+ * Judul kolom yang tetap terlihat waktu digulir, dengan judul kelompok yang sedang dibaca di bawahnya (31 Des 2026). Yang tampil SALINANNYA, di luar .lh-gsr: yang asli tidak bisa
+ * menempel ke layar karena .lh-gsr menggulir ke samping. Lebar kolomnya sama karena tabelnya sama (colgroup, min-width) dan wadahnya selebar .lh-gsr. Salinannya setinggi nol di alirannya
+ * dan baru dibuat begitu judul aslinya tergulung; didorong naik di ujung bawah tabel supaya tidak menggantung di atas tombol "Tampilkan lagi". Di HP kartunya tanpa judul kolom: yang menempel
+ * judul kelompoknya, cukup dari CSS. Halaman Upah & Gaji punya yang serupa (upLekat_), dengan kolom yang lebarnya ikut isi.
+ */
+function lekat() {
+  const d = $(".lh-lekat"); if (!d) return; const w = d.nextElementSibling, t = w.firstElementChild, a = d.getBoundingClientRect().top, r = t.getBoundingClientRect(), on = a > r.top && a < r.bottom; d.classList.toggle("lh-nempel", on); if (!on) return;
+  if (!d.firstChild) { const s = t.cloneNode(false); s.append(t.querySelector("colgroup").cloneNode(true), t.tHead.cloneNode(true), document.createElement("tbody")); s.querySelectorAll("button").forEach(b => { b.tabIndex = -1; }); d.innerHTML = "<div></div>"; d.firstChild.append(s); }
+  const j = d.firstChild, s = j.firstChild, b = a + s.tHead.offsetHeight; let g = null; for (const x of t.querySelectorAll(".lh-gt")) { if (x.getBoundingClientRect().top > b) break; g = x; }
+  if (d.lhG !== g) { d.lhG = g; s.tBodies[0].replaceChildren(...(g ? [g.cloneNode(true)] : [])); }
+  j.scrollLeft = w.scrollLeft; j.style.transform = `translateY(${Math.min(0, r.bottom - a - j.offsetHeight)}px)`;
+}
+/** Diurutkan dari tengah tabel: yang pertama ada di atas, jadi layarnya kembali ke sana. */
+const keAwal = () => { const w = $(".lh-lkt"), d = $(".lh-lekat"); if (w) scrollBy({ top: w.getBoundingClientRect().top - parseFloat(getComputedStyle(d).top), behavior: "instant" }); };
 
 /* ---------- riwayat, perbaiki, dan batalkan satu catatan ---------- */
 /* b.rc = jawaban getRincianLaporan untuk satu baris ({ m: 1 } = sedang diminta, { g } = gagal); hilang sendiri tiap datanya dimuat ulang. Yang boleh mengubah diputuskan server
@@ -1096,7 +1113,7 @@ function gambarLapis() {
 }
 
 /* ---------- tombol ---------- */
-const fokus = x => { const z = x && $(`.lh-app [data-lh="${x[0]}"][data-v="${CSS.escape(x[1] || "")}"]`); if (z) z.focus({ preventScroll: true }); };
+const fokus = x => { const z = x && $(`.lh-app [data-lh="${x[0]}"][data-v="${CSS.escape(x[1] || "")}"]:not(.lh-lekat *)`); if (z) z.focus({ preventScroll: true }); };
 let asal = null;   // yang ditekan sebelum kartunya terbuka: fokus kembali ke sana sesudah ditutup
 const SARING = { q: "", pas: null, lok: "", po: "", dv: "", nm: "", pr: "", sz: "", n: 40 };
 const AK = {
@@ -1111,7 +1128,7 @@ const AK = {
   kgeser: v => { const t = new Date(Date.UTC(+S.kp.slice(0, 4), S.kp.slice(5) - 1 + +v, 1)).toISOString().slice(0, 7); if (t > perDari(S.hariIni)) return; S.kp = t; S.kg = ""; S.kb = null; },
   od: v => { if (v) { S.od = v; S.oas = ""; } else tutupOrder(); S.oda = S.osm = 0; if (!lebar()) scrollTo(0, 0); }, ov: v => { S.ov = v; S.oas = ""; S.osm = 0; if (!lebar()) S.od = ""; }, oke: v => { S.oas = lebar() ? "" : "ln"; S.ov = "po"; S.od = v; S.oda = S.osm = 0; scrollTo(0, 0); },
   osm: () => { S.osm = S.osm ? 0 : 1; }, prs: v => { S.md = ["proses", v]; }, ulangsisa: () => { S.skg = S.pg = ""; }, oorder: v => { const t = rjdCariDataTujuan_({ d: "po", x: "orderan", n: v, m: "" }); if (t) rjdCariKe_(t); return false; }, rinci: v => { S.md = ["baris", v]; muatRinci(v); }, cubah: v => { ubahBaris(v); return false; }, cbatal: v => { ubahBaris(v, 1); return false; }, pr: v => { S.md = ["proses", v]; }, tutup: () => { S.md = null; }, luar: (v, t, ev) => { if (ev.target !== t) return false; S.md = null; },
-  urut: v => { S.ua = S.uk === v ? -S.ua : v === "out" || v === "t" ? -1 : 1; S.uk = v; S.n = 40; }, bersih: () => { Object.assign(S, SARING, { hap: 0 }); }, lagi: () => { S.n += 40; },
+  urut: v => { S.ua = S.uk === v ? -S.ua : v === "out" || v === "t" ? -1 : 1; S.uk = v; S.n = 40; if ($(".lh-lekat.lh-nempel")) setTimeout(keAwal, 0); }, bersih: () => { Object.assign(S, SARING, { hap: 0 }); }, lagi: () => { S.n += 40; },
   hap: () => { S.hap = S.hap ? 0 : 1; }, unduh: () => { unduhCsv(); return false; }, ulanglihat: () => { Object.keys(LIHAT).forEach(k => { if (LIHAT[k].g) delete LIHAT[k]; }); versi++; },
   chip: v => { S.n = 40; S.galat = ""; S.rgb = v === "rtg" ? 1 : 0; if (v !== "rtg") S.rg = v; }, lepas: v => { S.n = 40; if (v === "pas") { S.pas = null; S.q = ""; } else S[v] = v === "hap" ? 0 : ""; },
   saring: v => { S.md = ["saring", v]; S.cs = ""; if (v === "po") { if (LIHAT.daftar && LIHAT.daftar.g) delete LIHAT.daftar; minta("daftar", "getLaporanSatuOrder", { daftar: 1 }); } }, srchip: v => { const i = v.indexOf("|"), k = v.slice(0, i), n = v.slice(i + 1); S[k] = S[k] === n ? "" : n; S.n = 40; },
@@ -1147,7 +1164,7 @@ document.addEventListener("keydown", ev => {
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.tagName === "TR" && diSini(ev.target)) { ev.preventDefault(); ev.target.click(); }
 });
 addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (kartuTanya()) { rjdMlTutup_(); lhGambar(); } else if (S.md) { tutupMd(); lhGambar(); } else if (adaTerbuka()) { if (S.tab === "kurang") S.kl = ""; else tutupOrder(); lhGambar(); } else if (!window.ilTerbuka_ || !ilTerbuka_()) history.back(); });   // kartu Isi laporan yang masih terbuka punya entri riwayatnya sendiri
-addEventListener("scroll", ev => { if (ev.target && ev.target.classList && ev.target.classList.contains("lh-gsr")) tepi(); if (S.pop && Math.abs(scrollY - S.pop.s) > 40) { S.pop = null; gambarLapis(); } }, { passive: true, capture: true });
+addEventListener("scroll", ev => { if (ev.target && ev.target.classList && ev.target.classList.contains("lh-gsr")) tepi(); else lekat(); if (S.pop && Math.abs(scrollY - S.pop.s) > 40) { S.pop = null; gambarLapis(); } }, { passive: true, capture: true });
 let lb = lebar(); addEventListener("resize", () => { tepi(); muatNama(); if (lebar() !== lb) { lb = lebar(); S.pop = null; if (S.hariIni) lhGambar(); } });
 /* dibuka lagi sesudah berjam-jam (mis. besok paginya): isinya dimuat ulang, karena salinan malamnya sudah masuk */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hariIni && LH_ID_TOKEN && !S.muat && !S.md && Date.now() - S.waktu > 36e5) muatAwal(); });
