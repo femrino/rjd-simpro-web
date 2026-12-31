@@ -2,23 +2,22 @@
  * ============================================================
  * SIMPRO -- simpro-upah  (v171)
  * ============================================================
- * UPAH BORONGAN (upah.html).
+ * UPAH & GAJI (upah.html): Gajian, Slip gaji, dan Skema baru.
  *
  * KENAPA HALAMAN SENDIRI, BUKAN TAB DI PRODUKSI
- * Sejak v156 halaman produksi membuka SEMUA tab untuk semua staf -- yang
- * dibatasi cuma kemampuan mengisi. Aturan itu benar untuk data BARANG (qty,
- * lokasi, tanggal): orang yang pekerjaannya dicatat berhak memeriksa
- * catatannya.
- *
  * Upah bukan data barang. Ia data ORANG, dan upah yang saling terlihat
  * mengubah hubungan kerja -- sekali terlihat, tidak bisa ditarik kembali.
- * Karena itu halaman ini berdiri sendiri dengan gerbang PERAN, mengikuti pola
- * Invoice dan Laporan, bukan pola halaman produksi.
+ * Karena itu halaman ini berdiri sendiri dengan gerbang PERAN: pemilik dan
+ * finance (area "penggajian"), dijaga rjdJagaHalaman di sini dan server.
  *
- * TIGA TINGKAT (ditegakkan BACKEND, bukan di sini)
- *   Akses penuh -> semua operator, semua lokasi
- *   Kepala line -> hanya upah yang dihasilkan DI LOKASINYA, per operator
- *   Selain itu  -> ditolak dengan pesan yang menjelaskan sebabnya
+ * NISAN (Femri 31 Des 2026, "Bahkan dihapus pun boleh"): tab Upah borongan,
+ * Perkiraan, dan Simulasi v3 dihapus karena tidak pernah dipakai dan membuat
+ * pilihannya kebanyakan. Bersama Upah borongan hilang juga jalan masuk kepala
+ * line (upah lokasinya sendiri), yang tidak pernah diumumkan ke mereka.
+ * Hitungannya di server TETAP ada dan masih dipakai: pgHitung_, gv3Kumpul_,
+ * dan gv3BacaOngkosSubkon_ oleh Skema baru, hitungUpahBorongan_ oleh draf
+ * slip. Rute getUpahBorongan, getPerkiraanGaji, dan getGajiV3Beta tidak lagi
+ * dipanggil halaman mana pun.
  *
  * Halaman ini TIDAK pernah menyaring sendiri. Yang tiba di layar sudah hasil
  * saringan server; kalau penyaringan ditaruh di sini, siapa pun yang membuka
@@ -79,7 +78,7 @@ function upHandleGoogleLogin(response) {
 }
 
 function upLogout() {
-  UP_ID_TOKEN = null; UP_MULAI_URUT++; UP_RG = { ada: {}, janji: {}, gagal: {}, terbaru: "" };
+  UP_ID_TOKEN = null; UP_RG = { ada: {}, janji: {}, gagal: {}, terbaru: "" };
   try { localStorage.removeItem("db_session"); } catch (e) { /* private mode */ }
   if (typeof google !== "undefined" && google.accounts) google.accounts.id.disableAutoSelect();
   const b = document.getElementById("up-nav-logout");
@@ -89,269 +88,30 @@ function upLogout() {
 
 function upMulai() {
   if (typeof rjdJagaHalaman === "function") {
-    rjdJagaHalaman(UP_ID_TOKEN, UP_API_URL, upMulaiPeran_);
+    upShow("up-loading");   // selama akses diperiksa
+    rjdJagaHalaman(UP_ID_TOKEN, UP_API_URL, function () { if (UP_ID_TOKEN) upMulaiIsi_(); });   // tanpa token = keburu keluar selagi diperiksa
   } else {
     upMulaiIsi_();
   }
 }
 
-/**
- * Peran ditanyakan DULU kalau peramban ini belum mengingatnya (login pertama, atau ingatannya lewat 60 menit). Halaman ini sengaja tidak dijaga
- * rjdJagaHalaman (kepala line harus tetap bisa masuk), jadi dulu tidak ada yang menanyakannya: pemilik diperlakukan seperti kepala line, mendarat
- * di Upah Borongan bulan lalu tanpa tab, dan menunggu hitungan semenit lebih (31 Des 2026).
- * Tidak terjawab dalam 20 detik, atau gagal: isinya tetap dibuka seperti sebelumnya, dan lingkupnya ditentukan jawaban getUpahBorongan.
- */
-let UP_MULAI_URUT = 0;
-function upMulaiPeran_() {
-  const tanda = document.body.getAttribute("data-peran") || "", tahu = (typeof rjdPeranBaca_ === "function" && rjdPeranBaca_()) || (tanda && tanda !== "publik");
-  if (tahu || !UP_ID_TOKEN || typeof rjdAmbilPeran_ !== "function") { upMulaiIsi_(); return; }
-  const urut = ++UP_MULAI_URUT; let sudah = false, jaring = null;
-  const jalan = function () { if (sudah || urut !== UP_MULAI_URUT) return; sudah = true; clearTimeout(jaring); upMulaiIsi_(); };   // keluar atau masuk lagi selagi ditanyakan: yang lama dibuang
-  upShow("up-loading");
-  jaring = setTimeout(jalan, 20000);
-  rjdAmbilPeran_(UP_API_URL, UP_ID_TOKEN).then(function (d) {
-    if (urut !== UP_MULAI_URUT) return;
-    try { if (typeof rjdPasangMenuPeran_ === "function") rjdPasangMenuPeran_(d); } catch (e) { /* menu tidak tersusun: isi halaman tetap dibuka */ }
-    jalan();
-  }, jalan);
-}
-
 function upMulaiIsi_() {
   const b = document.getElementById("up-nav-logout");
   if (b) b.classList.remove("hidden");
-  if (upPenuh_()) upUpahIsiKotak_(upUpahRentang_()); else upIsiPeriodeDefault_();
+  const alat = document.querySelector("#up-isi > .up-alat");   // bilah tanggal Upah borongan, masih ada di template
+  if (alat) alat.remove();
   upShow("up-isi");
-  upTabMulai_();   // v451: yang dimuat hanya isi tab yang terbuka (dulu: upMuat() -- hitungan upah belasan detik tiap halaman dibuka)
-}
-
-/**
- * Periode default KEPALA LINE: BULAN LALU, bukan bulan berjalan. (Lingkup penuh memakai periode gaji dari kartu tab: PERIODE GAJI.)
- *
- * Penggajian borongan dihitung atas periode yang sudah selesai; membuka
- * halaman langsung ke bulan berjalan menampilkan angka setengah jadi yang
- * tidak pernah dipakai membayar siapa pun -- dan angka setengah jadi yang
- * terlihat seperti angka final adalah cara termudah membuat orang salah
- * mentransfer.
- */
-function upIsiPeriodeDefault_() {
-  const kini = new Date();
-  const awalBulanLalu = new Date(kini.getFullYear(), kini.getMonth() - 1, 1);
-  const akhirBulanLalu = new Date(kini.getFullYear(), kini.getMonth(), 0);
-  const a = document.getElementById("up-dari");
-  const b = document.getElementById("up-sampai");
-  if (a && !a.value) a.value = upIso_(awalBulanLalu);
-  if (b && !b.value) b.value = upIso_(akhirBulanLalu);
-}
-
-let UP_UPAH_URUT = 0;
-function upMuat() {
-  const dari = (document.getElementById("up-dari") || {}).value || "";
-  const sampai = (document.getElementById("up-sampai") || {}).value || "";
-  if (!dari || !sampai) return;
-  if (dari > sampai) {
-    document.getElementById("up-hasil").innerHTML =
-      '<div class="up-kartu"><p class="up-galat">Tanggal mulai lebih baru daripada ' +
-      'tanggal akhir.</p></div>';
+  if (!upPenuh_()) {   // lapis kedua: penjaga halaman gagal dimuat atau terlewati
+    const h = document.getElementById("up-hasil");
+    if (h) h.innerHTML = '<p class="up-galat">Halaman ini untuk pemilik dan bagian keuangan. Kalau seharusnya bisa dibuka, muat ulang halamannya.</p>';
     return;
   }
-  UP_UPAH_DIMINTA = dari + "|" + sampai;   // tab ini menghitung saat pertama dibuka dan saat periodenya berganti; selain itu lewat tombol Hitung
-  if (upPenuh_()) {
-    const pr = upPeriodeRentang_(UP_PERIODE || upPeriodeSelesai_());
-    UP_UPAH_RENTANG = pr && pr.dari === dari && pr.sampai === sampai ? null : { dari: dari, sampai: sampai };
-    upAlatUpah_(true); upPeriodeTampil_();
-  }
-  const urut = ++UP_UPAH_URUT;   // hitungan belasan detik: jawaban periode yang sudah ditinggalkan tidak boleh tampil di bawah periode yang baru
-
-  document.getElementById("up-hasil").innerHTML =
-    '<div class="up-kartu">' +
-      // Setikan jahit dari simpro-global.css (v166). Markup ditulis langsung,
-      // bukan lewat helper: helper-nya (spMuatHtml_) tinggal di simpro-spk.js
-      // dan halaman ini tidak memuat berkas itu. Kalau kelak ada tiga halaman
-      // yang menyalin markup ini, barulah ia layak naik ke global.
-      '<div class="rjd-muat">' +
-        '<span class="rjd-muat-teks">Menghitung upah...</span>' +
-        '<span class="rjd-muat-jahit"></span>' +
-      '</div>' +
-      '<p class="up-info">Perhitungan membaca seluruh arsip harian pada periode ini ' +
-      '&#8212; untuk periode sebulan biasanya belasan detik.</p>' +
-    '</div>';
-
-  /* v228 -- SNAPSHOT LOKAL (Tipe B).
-     Halaman ini yang paling panjang menunggunya: perhitungan membaca seluruh
-     arsip harian, belasan detik untuk sebulan. Kunci snapshot memuat PERIODE,
-     karena hasil periode lain sama sekali bukan jawaban untuk periode ini --
-     kesalahan yang di halaman upah berarti salah bayar orang.
-     Bendera segar tidak dipakai di sini: setiap penekanan Hitung adalah
-     permintaan eksplisit atas periode tertentu, jadi snapshot boleh tampil
-     lagi saat orang berpindah periode -- selama labelnya ikut tampil. */
-  var masuk = true;   // v493: animasi masuk SEKALI per pemuatan -- render pertama (snapshot atau data segar), bukan keduanya
-  const kunciSnap = "upah_" + dari + "_" + sampai;
-  if (typeof rjdSnapshotBaca_ === "function") {
-    const snap = rjdSnapshotBaca_(kunciSnap, 7 * 24 * 60);
-    if (snap && snap.data) {
-      window.UP_DATA = snap.data;
-      upRender_(); upMasuk_("upah", true); masuk = false;
-      if (typeof rjdSnapshotBar_ === "function") rjdSnapshotBar_("up-hasil", snap.waktu);
-    }
-  }
-
-  fetch(UP_API_URL, {
-    method: "POST",
-    body: JSON.stringify({ idToken: UP_ID_TOKEN, action: "getUpahBorongan",
-      dari: dari, sampai: sampai })
-  })
-  .then(function (r) { return r.json(); })
-  .then(function (d) {
-    if (urut !== UP_UPAH_URUT) return;
-    if (!d || !d.success) {
-      document.getElementById("up-hasil").innerHTML =
-        '<div class="up-kartu"><p class="up-galat">' +
-        upEsc_((d && d.error) || "Gagal menghitung upah.") + '</p></div>';
-      return;
-    }
-    window.UP_DATA = d;
-    if (typeof rjdSnapshotSimpan_ === "function") rjdSnapshotSimpan_(kunciSnap, d);
-    upRender_(); if (masuk) upMasuk_("upah", true);
-    if (typeof rjdSnapshotBarHapus_ === "function") rjdSnapshotBarHapus_("up-hasil");
-    upTabSesudahUpah_(d);   // v451: lingkup kini pasti dari server -> tab ditata; bukan lingkup penuh = slip & gajian dikosongkan
-  })
-  .catch(function () {
-    if (urut !== UP_UPAH_URUT) return;
-    document.getElementById("up-hasil").innerHTML =
-      '<div class="up-kartu"><p class="up-galat">Gagal menghubungi server.</p></div>';
-  });
+  upTabMulai_();   // yang dimuat hanya isi tab yang terbuka
 }
 
-function upToggleRincian_(i) {
-  const el = document.getElementById("up-rinci-" + i);
-  if (el) el.classList.toggle("hidden");
-}
-
-function upRender_() {
-  const d = window.UP_DATA;
-  if (!d) return;
-  const lingkupPenuh = !(d.lingkup && d.lingkup.penuh === false);
-  const daftarLokasi = (d.lingkup && d.lingkup.lokasi) || [];
-
-  const q = String((document.getElementById("up-cari") || {}).value || "")
-    .trim().toLowerCase();
-  const semua = d.operator || [];
-  const baris = q
-    ? semua.filter(function (o) { return String(o.nama || "").toLowerCase().indexOf(q) !== -1; })
-    : semua;
-
-  // ---- Peringatan dulu, sebelum angka ----
-  // Angka upah yang belum lengkap tarifnya HARUS diberi tahu sebelum orang
-  // membacanya sebagai jumlah final. Ditaruh di bawah tabel, ia akan dibaca
-  // sesudah keputusan transfer terlanjur diambil.
-  const p = d.peringatan || {};
-  let peringatan = "";
-  if ((p.prosesTanpaTarif || []).length) {
-    const total = p.prosesTanpaTarif.reduce(function (a, x) { return a + (x.pcs || 0); }, 0);
-    // v451: KALIMAT peringatannya tetap terlihat penuh di atas tabel (alasan di atas tidak berubah); yang dilipat hanya
-    // DAFTAR prosesnya -- 8 baris contoh dari 237 memakan 313 px dan tidak bisa ditindaklanjuti dari layar ini (isinya di sheet).
-    peringatan +=
-      '<details class="up-waspada up-lipat up-lipat-tarif" id="up-tarif-awas">' +
-        '<summary><b>' + p.prosesTanpaTarif.length + ' proses belum punya tarif</b> ' +
-        '(' + total.toLocaleString("id-ID") + ' pcs). Pekerjaan itu TIDAK ikut ' +
-        'terhitung di angka bawah &#8212; upah yang tampil lebih kecil dari yang ' +
-        'seharusnya dibayar. Lengkapi di sheet <b>SD Tarif Borongan</b>. <span class="up-lipat-buka">Lihat daftarnya</span></summary>' +
-        '<ul>' + p.prosesTanpaTarif.slice(0, 40).map(function (x) {
-          return '<li>' + upEsc_(x.divisi) + ' &#183; ' + upEsc_(x.proses) +
-            ' <span>' + (x.pcs || 0).toLocaleString("id-ID") + ' pcs</span></li>';
-        }).join("") + '</ul>' +
-        (p.prosesTanpaTarif.length > 40
-          ? '<p class="up-info">dan ' + (p.prosesTanpaTarif.length - 40) + ' lainnya (urut pcs terbanyak).</p>' : '') +
-      '</details>';
-  }
-  if ((p.operatorBelumTerdaftar || []).length) {
-    peringatan +=
-      '<div class="up-waspada up-waspada-lembut">' +
-        '<b>' + p.operatorBelumTerdaftar.length + ' nama belum ada di SD Master Operator.</b> ' +
-        'Upahnya tetap dihitung, tapi status dan nomor rekeningnya kosong: ' +
-        upEsc_(p.operatorBelumTerdaftar.slice(0, 10).join(", ")) +
-        (p.operatorBelumTerdaftar.length > 10 ? ", ..." : "") +
-      '</div>';
-  }
-
-  const r = d.ringkasan || {};
-  const html =
-    (lingkupPenuh ? '' :
-      '<div class="up-lingkup">Kamu melihat <b>upah yang dihasilkan di ' +
-        upEsc_(daftarLokasi.join(", ") || "lokasimu") + '</b> saja. ' +
-        'Operator yang juga bekerja di tempat lain hanya ditampilkan bagian ' +
-        'yang dikerjakan di sini.</div>') +
-
-    '<div class="up-ringkas">' +
-      '<div class="up-kotak"><span>Periode</span><b>' +
-        upEsc_(upRentangTeks_(d.periode) || "-") + '</b></div>' +
-      '<div class="up-kotak"><span>Operator</span><b>' + (r.jumlahOperator || 0) + '</b></div>' +
-      '<div class="up-kotak"><span>Total pcs</span><b>' +
-        (r.totalPcs || 0).toLocaleString("id-ID") + '</b></div>' +
-      '<div class="up-kotak up-kotak-utama"><span>Total upah</span><b>' +
-        upRp_(r.totalUpah) + '</b></div>' +
-    '</div>' +
-
-    (UP_UPAH_DIMINTA.split("|")[1] >= upIso_(new Date()) ? '<div class="up-waspada up-waspada-lembut" id="up-upah-berjalan"><b>Rentang ini belum selesai</b> (sampai ' + upEsc_(upTglPendek_(UP_UPAH_DIMINTA.split("|")[1])) + '): angkanya masih akan bertambah.</div>' : '') +
-    peringatan +
-
-    (baris.length
-      ? '<div class="up-tabelwrap"><table class="up-tabel"><thead><tr>' +
-          '<th>Operator</th><th class="num up-o-jenis">Pekerjaan</th><th class="num">Pcs</th><th class="num">Upah</th>' +
-          (lingkupPenuh ? '<th>Rekening</th>' : '<th>Lokasi</th>') +
-        '</tr></thead><tbody>' +
-        baris.map(function (o, i) {
-          const bolehRinci = !o.rincianDisembunyikan && (o.rincian || []).length;
-          const lok = (o.lokasi || []).map(function (x) { return upEsc_(x.lokasi); }).join(", ");
-          return '<tr class="up-baris' + (bolehRinci ? ' up-baris-klik' : '') + '"' +
-              (bolehRinci ? ' onclick="upToggleRincian_(' + i + ')" title="Klik untuk rincian pekerjaan"' : '') + '>' +
-              '<td><b>' + upEsc_(o.nama || "-") + '</b>' +
-                (o.terdaftar ? '' : ' <span class="up-tag">belum terdaftar</span>') +
-                (o.adaProsesTanpaTarif
-                  ? ' <span class="up-tag up-tag-warn">' + o.pcsTanpaTarif +
-                    ' pcs tanpa tarif</span>' : '') +
-                // < 900 px kolom Pekerjaan tidak digambar (lihat CSS): yang tersisa PANAH kecil penanda barisnya bisa dibuka. Teks
-                // "N jenis" di sini memperlebar sel nama dan memakan margin kolom angka (jalan117: 13,7 -> 7,7 px di <= 620 px).
-                (bolehRinci ? ' <span class="up-o-jenis-sempit" aria-hidden="true">&#9662;</span>' : '') +
-              '</td>' +
-              // v451: "N jenis pekerjaan - klik untuk rincian" pindah dari baris kedua sel nama ke kolom sendiri
-              // (baris 63 -> satu baris); panah kecil = bisa dibuka.
-              '<td class="num up-o-jenis">' + (bolehRinci ? o.rincian.length + ' jenis <span class="up-o-panah" aria-hidden="true">&#9662;</span>' : '') + '</td>' +
-              '<td class="num">' + (o.totalPcs || 0).toLocaleString("id-ID") + '</td>' +
-              '<td class="num"><b>' + upRp_(o.totalUpah) + '</b></td>' +
-              (lingkupPenuh
-                ? '<td class="up-rek">' + upEsc_(o.noRekening || "-") + '</td>'
-                : '<td>' + (lok || "-") + '</td>') +
-            '</tr>' +
-            (bolehRinci
-              ? '<tr class="hidden up-rinci" id="up-rinci-' + i + '"><td colspan="5">' +
-                  '<table class="up-tabel-rinci"><tbody>' +
-                  o.rincian.map(function (x) {
-                    return '<tr>' +
-                      '<td>' + [x.divisi, x.proses].filter(String).map(upEsc_).join(" &#183; ") +   // v308 (KF-6): escape per bagian, entity titik tengah tidak ikut ter-escape
-                        '<div class="up-sub">' +
-                        upEsc_([x.brand, x.artikel, x.style].filter(String).join(" / ")) +
-                        '</div></td>' +
-                      '<td class="num">' + (x.pcs || 0).toLocaleString("id-ID") + '</td>' +
-                      '<td class="num">' + (x.adaTarif ? upRp_(x.tarif)
-                        : '<span class="up-tag up-tag-warn">tarif kosong</span>') + '</td>' +
-                      '<td class="num"><b>' + upRp_(x.subtotal) + '</b></td>' +
-                    '</tr>';
-                  }).join("") +
-                  '</tbody></table>' +
-                '</td></tr>'
-              : '');
-        }).join("") +
-        '</tbody></table></div>'
-      : '<p class="up-info">' + (q ? 'Tidak ada operator yang cocok dengan pencarian.'
-          : 'Tidak ada output pada periode ini.') + '</p>');
-
-  document.getElementById("up-hasil").innerHTML = '<div class="up-kartu">' + html + '</div>';
-}
-
-function upCari_() { if (window.UP_DATA) upRender_(); }
 
 window.addEventListener("load", function () {
+  upJudul_();
   const sesi = upBacaSesi_();
   if (sesi) { UP_ID_TOKEN = sesi; upMulai(); return; }
   if (typeof google === "undefined" || !google.accounts) { upShow("up-login-box"); return; }
@@ -364,25 +124,22 @@ window.addEventListener("load", function () {
 
 /* ============================================================================
  * v451 (Femri 29 Nov 2026: "halaman upah ini cukup panjang, bisakah ditata ulang seperti halaman kas?")
- * TAB HALAMAN UPAH: Gajian HCM | Slip gaji | Upah borongan -- urut menurut seberapa sering dipakai, bukan urutan dibangun.
+ * TAB HALAMAN UPAH -- urut menurut seberapa sering dipakai, bukan urutan dibangun.
  * Terukur sebelum (uji/ukur-panjang-upah.py, data seukuran data hidup, 1440x1050): halaman 13.891 px = 13,2 layar; kartu Gajian HCM
  * (pekerjaan bulanan) mulai di layar ke-13 DAN baru muncul sesudah hitungan upah borongan selesai (belasan detik tiap halaman dibuka).
  * Bahasa visual & mesin = tab halaman Kas (v448): satu kartu melekat di bawah header 68 px, tab diingat (localStorage) + alamat (#).
- * Tab ditentukan PERAN: lingkup penuh (owner/finance) = tiga tab; selain itu hanya Upah borongan dan deret tab disembunyikan --
- * persis halaman lama. Lingkup diketahui dari peran tersimpan satpam (rjdPeranBaca_) sebelum server menjawab; server tetap penegaknya.
- * Isi tab dimuat MALAS saat pertama dibuka: hitungan upah tidak lagi jalan tiap halaman dibuka.
+ * Isi tab dimuat MALAS saat pertama dibuka.
  * ========================================================================== */
-/* 24 Des 2026 (pilihan Femri, opsi B): empat tab. Komponen gaji bukan tab lagi, ia satu langkah di tab Gajian (lihat LANGKAH GAJIAN), dan
-   Simulasi gaji v3 pindah ke sini dari Laporan SPT. Satu pemilih periode di ujung kartu tab mengatur keempatnya (lihat PERIODE GAJI). */
-/* 29 Des 2026: tab kelima, Perkiraan (lihat PERKIRAAN GAJI di ujung berkas). */
-const UP_TAB_DAFTAR = [["gajian", "Gajian"], ["slip", "Slip gaji"], ["upah", "Upah borongan"], ["kira", "Perkiraan"], ["v3", "Simulasi v3"], ["skema", "Skema baru"]];   // Skema baru: 31 Des 2026, lihat SKEMA GAJI BARU di ujung berkas
-const UP_TAB_PENDEK = { slip: "Slip", upah: "Borongan", kira: "Kira", v3: "v3", skema: "Baru" };   // layar sempit: nama pendek, supaya deret tab dan tombol periode muat
+/* 24 Des 2026 (pilihan Femri, opsi B): Komponen gaji bukan tab lagi, ia satu langkah di tab Gajian (lihat LANGKAH GAJIAN). Satu pemilih periode
+   di ujung kartu tab mengatur semuanya (lihat PERIODE GAJI). 31 Des 2026: tinggal tiga tab, lihat nisan di kepala berkas. Tautan dan ingatan
+   perangkat ke tab yang sudah dihapus (#upah, #kira, #v3) mendarat di Gajian. */
+const UP_TAB_DAFTAR = [["gajian", "Gajian"], ["slip", "Slip gaji"], ["skema", "Skema baru"]];
+const UP_TAB_PENDEK = { slip: "Slip", skema: "Skema" };   // layar sempit: nama pendek, supaya deret tab dan tombol periode muat
 const UP_TAB_ALIAS = { komponen: "gajian" };   // tautan #komponen, hasil Cari, dan ingatan perangkat dari sebelum 24 Des 2026 tetap mendarat
 const UP_TAB_SIMPAN = "up-tab";
-let UP_TAB = null, UP_UPAH_DIMINTA = "", UP_GJ_BASI = false;   // UP_UPAH_DIMINTA: rentang "dari|sampai" hitungan upah terakhir
+let UP_TAB = null, UP_GJ_BASI = false;
 
 function upPenuh_() {
-  if (window.UP_DATA && window.UP_DATA.lingkup) return window.UP_DATA.lingkup.penuh !== false;
   const p = typeof rjdPeranBaca_ === "function" ? rjdPeranBaca_() : null;
   // Ingatan peran browser berumur 60 menit. Halaman yang dibiarkan terbuka lebih lama memakai penanda yang dipasang saat halaman ini dimuat:
   // dulu sesudah sejam klik tab Slip gaji / Komponen gaji diabaikan tanpa kabar (terukur 12 Des 2026). Server tetap penegaknya.
@@ -390,7 +147,7 @@ function upPenuh_() {
   return peran === "full" || peran === "finance";
 }
 function upTabAda_(t) { return UP_TAB_DAFTAR.some(function (x) { return x[0] === t; }); }
-function upTabBoleh_(t) { return t === "upah" || (upTabAda_(t) && upPenuh_()); }
+function upTabBoleh_(t) { return upTabAda_(t) && upPenuh_(); }
 /** Tab dari alamat (#...): nama tab atau aliasnya apa adanya; pemanggil yang menerjemahkan alias. */
 function upTabDariAlamat_() {
   const h = String((typeof location !== "undefined" && location.hash) || "").replace(/^#/, "");
@@ -400,7 +157,7 @@ function upTabAwal_() {
   const a = upTabDariAlamat_();
   if (a && upTabBoleh_(UP_TAB_ALIAS[a] || a)) { if (a === "komponen") upLkMinta_("komponen"); return UP_TAB_ALIAS[a] || a; }
   try { let s = localStorage.getItem(UP_TAB_SIMPAN); s = UP_TAB_ALIAS[s] || s; if (s && upTabBoleh_(s)) return s; } catch (e) { /* penyimpanan diblokir */ }
-  return upPenuh_() ? "gajian" : "upah";
+  return "gajian";
 }
 function upTabPasang_() {
   const isi = document.getElementById("up-isi"); if (!isi) return null;
@@ -414,18 +171,17 @@ function upTabPasang_() {
   }
   return bilah;
 }
-/** Judul halaman ada di template ("Upah Borongan."): untuk lingkup penuh ia menaungi empat pekerjaan, jadi teksnya diganti dari sini. */
-function upJudul_(bertab) {
+/** Judul di template masih "Upah Borongan.": diganti dari sini. */
+function upJudul_() {
   const h = document.querySelector("header.hero h1"), p = document.querySelector("header.hero .lead");
   if (!h || !p) return;
-  if (!h.dataset.asli) { h.dataset.asli = h.innerHTML; p.dataset.asli = p.innerHTML; }
-  h.innerHTML = bertab ? "Upah <em>&amp; Gaji</em>." : h.dataset.asli;
-  p.innerHTML = bertab ? "Gajian dari HCM langkah demi langkah, slip gaji, upah borongan, perkiraan gaji, simulasi gaji v3, dan usulan skema baru." : p.dataset.asli;
+  h.innerHTML = "Upah <em>&amp; Gaji</em>.";
+  p.textContent = "Gajian dari HCM langkah demi langkah, slip gaji, dan usulan skema baru.";
 }
 function upTerapkanTab_() {
   const bilah = upTabPasang_(); if (!bilah) return;
   const boleh = UP_TAB_DAFTAR.filter(function (t) { return upTabBoleh_(t[0]); });
-  if (!boleh.some(function (t) { return t[0] === UP_TAB; })) UP_TAB = boleh.length > 1 ? "gajian" : "upah";
+  if (!upTabAda_(UP_TAB)) UP_TAB = "gajian";
   const deret = document.getElementById("up-tabs"), kunci = boleh.map(function (t) { return t[0]; }).join(",") + "|" + UP_TAB;
   if (deret.dataset.kunci !== kunci) {
     deret.innerHTML = boleh.map(function (t) {
@@ -434,32 +190,22 @@ function upTerapkanTab_() {
     }).join("");
     deret.dataset.kunci = kunci;
   }
-  const penuh = boleh.length > 1;
-  bilah.classList.toggle("hidden", !penuh);
-  if (penuh) upPeriodePasang_(bilah);
+  bilah.classList.toggle("hidden", !boleh.length);
+  upPeriodePasang_(bilah);
   if (typeof rjdTabKartuGeser_ === "function") rjdTabKartuGeser_(deret);   // layar sempit: tab aktif dibawa ke tengah deret (v509)
-  const peta = { gajian: [penuh ? upGjWadah_() : document.getElementById("up-gajian")], slip: [penuh ? upSlipWadah_() : document.getElementById("up-slip")],
-    v3: [penuh ? upGvWadah_() : document.getElementById("up-v3")], kira: [penuh ? upPgWadah_() : document.getElementById("up-kira")], skema: [penuh ? upSkWadah_() : document.getElementById("up-skema")], upah: [document.querySelector("#up-isi > .up-alat"), document.getElementById("up-hasil")] };
-  Object.keys(peta).forEach(function (t) { peta[t].forEach(function (el) { if (el) el.classList.toggle("up-tab-luar", t !== UP_TAB); }); });
-  upAlatUpah_(penuh);
-  upJudul_(penuh);
+  const peta = { gajian: upGjWadah_(), slip: upSlipWadah_(), skema: upSkWadah_() };
+  Object.keys(peta).forEach(function (t) { if (peta[t]) peta[t].classList.toggle("up-tab-luar", t !== UP_TAB); });
   upPeriodeTampil_();
 }
 /** Isi tab dimuat saat PERTAMA dibuka, atau saat periodenya bukan lagi yang terakhir dimuat tab itu; selain itu hanya digambar ulang. */
 function upTabIsi_(t) {
-  // Halaman dibuka langsung di Slip / Borongan: periodenya tebakan. Begitu Gajian dibuka, periode terbaru di HCM (jawaban server) yang berlaku.
-  if ((t === "slip" || t === "upah") && !UP_PERIODE && upPenuh_()) { UP_PERIODE = upPeriodeSelesai_(); UP_PERIODE_TEBAK = true; }
+  // Halaman dibuka langsung di Slip: periodenya tebakan. Begitu Gajian dibuka, periode terbaru di HCM (jawaban server) yang berlaku.
+  if (t === "slip" && !UP_PERIODE) { UP_PERIODE = upPeriodeSelesai_(); UP_PERIODE_TEBAK = true; }
   if (t === "gajian" && UP_PERIODE_TEBAK) { UP_PERIODE = UP_GJ ? UP_GJ.periode : ""; UP_PERIODE_TEBAK = false; }
-  if (t === "upah") {
-    const r = upUpahRentang_();
-    if (UP_UPAH_DIMINTA !== r.dari + "|" + r.sampai) { upUpahIsiKotak_(r); upMuat(); }
-  }
-  else if (t === "slip") {
+  if (t === "slip") {
     const r = upSlipMinta_(), p = UP_SLIP_PERIODE, sama = p && p.dari === r.dari && p.sampai === r.sampai && p.periodeHCM === r.periodeHCM;
     if (!sama || (!UP_SLIP && !UP_SLIP_STATUS)) upSlipMuat(); else upSlipRender_();
   }
-  else if (t === "v3") upGvIsi_();
-  else if (t === "kira") upPgIsi_();
   else if (t === "skema") upSkIsi_();
   else if (t === "gajian") {
     const p = UP_PERIODE, kini = UP_GJ_STATUS ? UP_GJ_TUJU : (UP_GJ ? UP_GJ.periode : null);
@@ -473,16 +219,14 @@ function upTabMulai_() { UP_TAB = upTabAwal_(); upTerapkanTab_(); upTabIsi_(UP_T
 /* v493 -- ANIMASI MASUK seluruh isi tab (perintah Femri 8 Des 2026; aturan & alasannya di simpro-global.css blok v493).
  * Dipanggil HANYA saat halaman / tab dibuka dan saat data tab itu selesai dimuat -- TIDAK dari fungsi render: kartu tiap tab digambar
  * ulang tiap aksi (ketik cari, saring, pilih akun, pesan kirim), dan animasi di sana = kedip tiap klik.
- * hanyaIsi (tab upah): data selesai dimuat -> bilah periode di atasnya tidak ikut masuk lagi. Data yang datang untuk tab yang sedang
- * TIDAK dibuka dilewati: isinya tersembunyi, dan tab itu beranimasi sendiri saat dibuka.
+ * Data yang datang untuk tab yang sedang TIDAK dibuka dilewati: isinya tersembunyi, dan tab itu beranimasi sendiri saat dibuka.
  * "komponen" = isi langkah Tetapkan komponen saja (di dalam tab Gajian): langkah lain tidak ikut masuk lagi saat hitungannya selesai. */
-const UP_MASUK_PETA = { kartu: ".up-kotak", blok: ".up-alat, .up-kartu, .up-maju, .up-lk",
+const UP_MASUK_PETA = { kartu: ".up-kotak", blok: ".up-kartu, .up-maju, .up-lk",
   baris: "table.up-tabel > tbody > tr:not(.up-rinci):not(.up-s-rinci), table.up-gj-kbt > tbody > tr" };
-function upMasuk_(t, hanyaIsi) {
+function upMasuk_(t) {
   if (typeof rjdMasuk_ !== "function" || (UP_TAB_ALIAS[t] || t) !== UP_TAB) return;
-  const w = t === "upah" ? [hanyaIsi ? null : document.querySelector("#up-isi > .up-alat"), document.getElementById("up-hasil")]
-    : [t === "slip" ? upSlipWadah_() : t === "gajian" ? upGjWadah_() : t === "v3" ? upGvWadah_() : t === "kira" ? upPgWadah_() : t === "skema" ? upSkWadah_() : document.getElementById("up-komponen")];
-  w.forEach(function (el) { if (el) rjdMasuk_(el, UP_MASUK_PETA); });
+  const el = t === "slip" ? upSlipWadah_() : t === "gajian" ? upGjWadah_() : t === "skema" ? upSkWadah_() : document.getElementById("up-komponen");
+  if (el) rjdMasuk_(el, UP_MASUK_PETA);
 }
 /** Pindah tab. opsi.tanpaGulir: pemanggil menggulir sendiri. "komponen" = tab Gajian dengan langkah Tetapkan komponen terbuka dan dimuat. */
 function upPilihTab(t, opsi) {
@@ -505,30 +249,16 @@ function upKeAwalIsi_() {
   const y = jangkar.getBoundingClientRect().top + (window.scrollY || 0) - (kepala ? kepala.offsetHeight : 0);
   if ((window.scrollY || 0) > y) window.scrollTo(0, Math.max(0, y));
 }
-/** Sesudah getUpahBorongan menjawab: lingkup pasti. Bukan lingkup penuh -> isi tab lain dikosongkan, dan jawabannya yang masih di jalan dibuang. */
-function upTabSesudahUpah_(d) {
-  if (d && d.lingkup && d.lingkup.penuh === false) {
-    ["up-slip", "up-gajian", "up-v3", "up-kira", "up-skema"].forEach(function (id) { const el = document.getElementById(id); if (el) el.innerHTML = ""; });
-    UP_SLIP = null; UP_SLIP_STATUS = ""; UP_GJ = null; UP_GJ_STATUS = ""; UP_KG = null; UP_KG_STATUS = ""; UP_KG_TUNGGU = false; UP_LK = { kunci: "", buka: {} };
-    UP_GV.data = null; UP_GV.memuat = false; UP_GV.galat = "";
-    UP_PG.data = null; UP_PG.memuat = false; UP_PG.galat = ""; UP_PG.buka = {};
-    UP_SK = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, minta: UP_SK.minta + 1, galat: "", buka: {}, cari: "", ketik: {}, isi: {}, simpan: false, pesan: null };
-    UP_SLIP_URUT++; UP_GJ_URUT++; UP_KG_URUT++; UP_GV.minta++; UP_PG.minta++; UP_RG = { ada: {}, janji: {}, gagal: {}, terbaru: "" };
-  }
-  upTerapkanTab_();
-}
 
 /* ============================================================================
  * PERIODE GAJI -- satu pemilih untuk semua tab, di ujung kartu tab (Femri 24 Des 2026, opsi B). Sebelumnya tiap tab punya pemilihnya
- * sendiri: periode HCM di Gajian dan Komponen, kotak tanggal di Slip dan Borongan, pilihan ketiga di Simulasi. Orang yang memeriksa satu
- * periode harus menyetelnya empat kali, dan dua tab bisa diam-diam menampilkan periode berbeda.
+ * sendiri, dan dua tab bisa diam-diam menampilkan periode berbeda.
  *   UP_PERIODE = "2026 12" (penulisan HCM). Kosong = belum ada pilihan; Gajian lalu menerima periode terbaru menurut server.
  *   Rentangnya = tanggal di baris HCM kalau periode itu sedang terbuka di Gajian, kalau tidak 26 bulan sebelumnya sampai tanggal 25.
- *   Slip dan Borongan masih bisa memakai "Rentang lain" (UP_SLIP_RENTANG / UP_UPAH_RENTANG); tombolnya lalu menyebut rentang itu, dan
- *   memilih periode mana pun membatalkannya. Tombol mati selama satu aksi tulis sedang dikirim.
- * Rupa = tombol bulan halaman Kas. Kepala line tidak punya deret tab maupun pemilih ini: ia tetap memakai Dari / Sampai.
+ *   Slip masih bisa memakai "Rentang lain" (UP_SLIP_RENTANG); tombolnya lalu menyebut rentang itu, dan memilih periode mana pun membatalkannya. Tombol mati selama satu aksi tulis sedang dikirim.
+ * Rupa = tombol bulan halaman Kas.
  * ========================================================================== */
-let UP_PERIODE = "", UP_PERIODE_TEBAK = false, UP_PERIODE_ADA = [], UP_UPAH_RENTANG = null, UP_UPAH_LAIN = false;
+let UP_PERIODE = "", UP_PERIODE_TEBAK = false, UP_PERIODE_ADA = [];
 function upIso_(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 /** "2026 12" -> "Des 2026"; akhiran yang dikenal HCM ("2026 11B") ikut ditulis. Yang tidak terbaca ditulis apa adanya. */
 function upNamaPeriode_(p) {
@@ -544,20 +274,16 @@ function upPeriodeRentang_(p) {
   return { dari: upIso_(new Date(Number(m[1]), Number(m[2]) - 2, 26)), sampai: upIso_(new Date(Number(m[1]), Number(m[2]) - 1, 25)) };
 }
 function upRentangTeks_(r) { return r && r.dari && r.sampai ? upTglPendek_(r.dari) + " – " + upTglPendek_(r.sampai) : ""; }
-function upSibuk_() { return UP_GJ_SIBUK || UP_SLIP_SIBUK || UP_KG_SIBUK || (UP_TAB === "v3" && UP_GV.hitung) || UP_SK.simpan; }
+function upSibuk_() { return UP_GJ_SIBUK || UP_SLIP_SIBUK || UP_KG_SIBUK || UP_SK.simpan; }
 /** Yang sedang TAMPIL di tab yang terbuka: { periode, rentang, lain }. Simulasi bisa menampilkan periode lain dari yang dipilih (periode itu
  *  tidak punya simulasi), dan tombolnya harus menyebut yang di layar. */
 function upPeriodeTampilan_() {
-  const lain = UP_TAB === "slip" ? UP_SLIP_RENTANG : UP_TAB === "upah" ? UP_UPAH_RENTANG : null;
+  const lain = UP_TAB === "slip" ? UP_SLIP_RENTANG : null;
   if (lain) return { periode: "", rentang: lain, lain: true };
-  const p = (UP_TAB === "v3" && UP_GV.data && !UP_GV.memuat && UP_GV.data.periode) || (UP_TAB === "v3" && UP_GV.periode) ||
-    (UP_TAB === "kira" && UP_PG.data && !UP_PG.memuat && UP_PG.data.periode) || (UP_TAB === "kira" && UP_PG.periode) ||
-    (UP_TAB === "skema" && UP_SK.data && !UP_SK.memuat && UP_SK.data.periode) || (UP_TAB === "skema" && UP_SK.periode) || UP_PERIODE;
+  const p = (UP_TAB === "skema" && UP_SK.data && !UP_SK.memuat && UP_SK.data.periode) || (UP_TAB === "skema" && UP_SK.periode) || UP_PERIODE;
   return { periode: p, rentang: upPeriodeRentang_(p), lain: false };
 }
 function upPeriodeDaftar_() {
-  if (UP_TAB === "v3" && UP_GV.data) return (UP_GV.data.daftarPeriode || []).map(function (x) { return { periode: x.periode, ket: x.uji ? "periode uji" : (x.dihitung ? "" : "belum dihitung") }; });
-  if (UP_TAB === "kira" && UP_PG.data) return (UP_PG.data.daftarPeriode || []).map(function (x) { return { periode: x.periode, ket: x.berjalan ? "masih berjalan" : "" }; });
   if (UP_TAB === "skema" && UP_SK.data) return (UP_SK.data.daftarPeriode || []).map(function (x) { return { periode: x.periode, ket: x.berjalan ? "masih berjalan" : "" }; });
   let a = UP_PERIODE_ADA.slice();
   if (!a.length) { const h = new Date(); for (let i = 1; i > -6; i--) a.push(upPeriodeBulan_(h.getFullYear(), h.getMonth() + (h.getDate() > 25 ? 1 : 0) + i)); }   // Gajian belum dimuat: yang berjalan + enam sebelumnya
@@ -587,11 +313,11 @@ function upPeriodePasang_(bilah) {
   wrap.addEventListener("keydown", function (e) { if (e.key === "Escape" && wrap.classList.contains("buka")) { buka(false); tombol.focus({ preventScroll: true }); } });
 }
 /* ============================================================================
- * RINGKASAN GAJIAN (31 Des 2026, gs >= @593 getRingkasGajian): satu baris yang SAMA di kelima tab untuk periode yang sedang tampil -- orang, bruto,
+ * RINGKASAN GAJIAN (31 Des 2026, gs >= @593 getRingkasGajian): satu baris yang SAMA di semua tab untuk periode yang sedang tampil -- orang, bruto,
  * potongan kasbon, dibayar, menurut lembar gaji HCM. Dulu gajian yang sama punya empat angka: Gajian menulis netto, Simulasi v3 bruto, dan Slip
  * menjumlah slip yang lahir sejauh ini; tidak satu pun menyebut dasarnya.
  * Angkanya dihitung server dengan kode yang sama seperti pratinjau impor, jadi begitu Gajian dimuat isinya diganti dari sana (upRgDariImpor_).
- * "Rentang lain" bukan periode gaji: barisnya disembunyikan. Kepala line tidak punya baris ini.
+ * "Rentang lain" bukan periode gaji: barisnya disembunyikan.
  * ========================================================================== */
 let UP_RG = { ada: {}, janji: {}, gagal: {}, terbaru: "" };   // berkunci periode; "" = terbaru menurut server
 /** Jawabannya periode yang dibaca ("" = gagal). Permintaan periode yang sama tidak dikirim dua kali. segar: menggantikan yang berasal dari pratinjau impor. */
@@ -651,42 +377,16 @@ function upPeriodeTampil_() {
 }
 function upPilihPeriode(p) {
   p = String(p || ""); if (!p || upSibuk_()) return;
-  // Periode yang hanya dikenal simulasi (mis. 2027 02) tidak menyeret tab lain ke periode yang belum ada di HCM.
-  if (UP_TAB === "v3" && UP_PERIODE_ADA.length && UP_PERIODE_ADA.indexOf(p) === -1) { upGvMuat(p, UP_PERIODE); upPeriodeTampil_(); return; }
-  // Begitu juga perkiraan: periode yang belum ada di HCM (justru itu gunanya) tidak dibawa ke Gajian dan Slip.
-  if (UP_TAB === "kira" && UP_PERIODE_ADA.length && UP_PERIODE_ADA.indexOf(p) === -1) { upPgMuat(p, UP_PERIODE); upPeriodeTampil_(); return; }
+  // Periode yang belum ada di HCM (justru itu gunanya simulasi) tidak dibawa ke Gajian dan Slip.
   if (UP_TAB === "skema" && UP_PERIODE_ADA.length && UP_PERIODE_ADA.indexOf(p) === -1) { upSkMuat(p, UP_PERIODE); upPeriodeTampil_(); return; }
   if (p !== UP_PERIODE) { UP_GJ_PESAN = null; UP_SLIP_PESAN = null; UP_KG_PESAN = null; UP_SLIP_BUKA = ""; UP_SLIP_GRUP = {}; }
-  UP_PERIODE = p; UP_PERIODE_TEBAK = false; UP_SLIP_RENTANG = null; UP_UPAH_RENTANG = null; UP_UPAH_LAIN = false;
+  UP_PERIODE = p; UP_PERIODE_TEBAK = false; UP_SLIP_RENTANG = null;
   // komponen gaji periode lain dilepas, juga yang masih dihitung: angkanya tidak boleh tampil di bawah nama periode ini
   if ((UP_KG && UP_KG.periode !== p) || (UP_KG_STATUS && UP_KG_DIMINTA !== p)) {
     UP_KG_TUNGGU = UP_TAB === "gajian" && !!UP_LK.buka.komponen;   // langkahnya sedang dilihat: periode baru langsung dihitung
     UP_KG_URUT++; UP_KG = null; UP_KG_STATUS = ""; UP_KG_BASI = false;
   }
   upTerapkanTab_(); upTabIsi_(UP_TAB); upKgRender_(); upKeAwalIsi_();
-}
-/** Rentang hitungan upah borongan: lingkup penuh = periode gaji atau "Rentang lain"; kepala line = dua kotak tanggalnya sendiri. */
-function upUpahRentang_() {
-  if (upPenuh_()) { const r = UP_UPAH_RENTANG || upPeriodeRentang_(UP_PERIODE || upPeriodeSelesai_()); if (r) return r; }
-  return { dari: (document.getElementById("up-dari") || {}).value || "", sampai: (document.getElementById("up-sampai") || {}).value || "" };
-}
-function upUpahIsiKotak_(r) {
-  const a = document.getElementById("up-dari"), b = document.getElementById("up-sampai");
-  if (a) a.value = r.dari; if (b) b.value = r.sampai;
-}
-/** Bilah alat tab Borongan: Dari / Sampai dilipat di balik tombol "Rentang lain" (hanya lingkup penuh; markupnya milik template). */
-function upAlatUpah_(penuh) {
-  const alat = document.querySelector("#up-isi > .up-alat"); if (!alat) return;
-  let t = document.getElementById("up-upah-lain");
-  if (!t && penuh) {
-    t = document.createElement("button"); t.type = "button"; t.id = "up-upah-lain"; t.className = "up-btn up-btn-putih"; t.textContent = "Rentang lain";
-    t.addEventListener("click", function () { UP_UPAH_LAIN = !(UP_UPAH_LAIN || UP_UPAH_RENTANG); if (!UP_UPAH_LAIN && UP_UPAH_RENTANG) upPilihPeriode(UP_PERIODE); else upAlatUpah_(upPenuh_()); });
-    alat.insertBefore(t, alat.querySelector("button"));
-  }
-  const buka = UP_UPAH_LAIN || !!UP_UPAH_RENTANG;
-  if (t) { t.classList.toggle("hidden", !penuh); t.setAttribute("aria-expanded", String(buka)); t.textContent = UP_UPAH_RENTANG ? "Kembali ke periode" : "Rentang lain"; }
-  alat.classList.toggle("up-alat-ringkas", penuh && !buka);
-  const hitung = alat.querySelector("button:not(#up-upah-lain)"); if (hitung) hitung.textContent = penuh && !buka ? "Hitung ulang" : "Hitung";   // periode dihitung sendiri saat dibuka
 }
 
 
@@ -1068,7 +768,6 @@ function upGjWadah_() {
   j.parentNode.insertBefore(el, j.nextSibling);
   return el;
 }
-/* (upGjPasang_ dicabut bersama tab: kartu ini tidak lagi menunggu getUpahBorongan -- lihat upTabIsi_ / upTabSesudahUpah_.) */
 function upGjPesanGagal_(e) {
   const m = String(e && e.message || e);
   return /Failed to fetch|NetworkError|jaringan/i.test(m) ? "Gajian HCM tidak sampai ke server -- sambungan terputus di tengah jalan. Coba lagi." : m;
@@ -2143,14 +1842,8 @@ function upKgIsi_(el) {
 
 
 /* ============================================================================
- * SIMULASI GAJI v3 BETA -- tab "Simulasi v3" (SPEC-GAJI-V3-BETA; butuh gs >= @502). Pindahan dari Laporan SPT (v484 .. v567) atas keputusan
- * Femri 24 Des 2026: periodenya periode gaji, pembandingnya gajian.
- * PEMBANDING, bukan gajian: gajian resmi tidak disentuh, dan SETIAP tampilan di sini memuat label "SIMULASI v3 – bukan slip gaji" -- di
- * kepala panel DAN di judul tiap bagian, supaya potongan layar mana pun tetap membawanya. Itu makin perlu sejak ia bersebelahan dengan slip
- * sungguhan. Panelnya tidak ikut dicetak dan tidak punya ekspor: keluaran tanpa label tidak bisa lahir dari sini.
- * Datanya dari rute getGajiV3Beta (hasil TERSIMPAN per periode; halaman tidak pernah menghitung sendiri). Hitung hanya owner & finance dan
- * ditolak server sebelum gajian resmi periode itu diimpor. Per orang & Peta Tarif hanya terisi bila server mengirimnya.
- * Periodenya dari tombol periode di kartu tab; di tab ini yang ditawarkan hanya periode yang punya simulasi (D.daftarPeriode).
+ * ALAT TABEL DAN ANGKA (upGv*, upPg*) -- lahir di tab Simulasi v3 dan Perkiraan (dihapus 31 Des 2026, nisannya di kepala berkas); sekarang dipakai
+ * Skema baru dan Komponen gaji. Namanya sengaja tidak diganti: kelas CSS-nya bernama sama.
  * ========================================================================== */
 function upGvAngka_(n, des) {
   const x = Number(n);
@@ -2171,24 +1864,19 @@ function upGvTabel_(id, kepala, baris, kaki, kelas) {
 function upGvSel_(v, angka) { return '<td' + (angka ? ' class="num"' : "") + '>' + v + '</td>'; }
 /* ============================================================================
  * TABEL ORANG (31 Des 2026, Femri: "header tabel dibuat tetap terlihat ketika digulir kebawah, lalu datanya bisa diurutkan dan dikelompokkan berdasar lokasi
- * maupun divisi") -- milik tiga tabel: Perkiraan (t = "kira"), Simulasi v3 bagian Per orang (t = "v3"), dan Skema baru bagian Per orang (t = "skema").
+ * maupun divisi") -- sekarang milik satu tabel: Skema baru bagian Per orang (t = "skema"). Tabel orang yang baru tinggal menambah barisnya di UP_TO dan UP_TO_NILAI.
  *  - Klik judul kolom = urutkan; klik lagi = arahnya dibalik. Urutannya DI DALAM kelompok; kelompoknya sendiri selalu urut abjad, jadi letaknya tidak meloncat.
  *  - Kelompok: divisi, lokasi, keduanya, atau tanpa. Tiap kelompok punya baris jumlahnya sendiri. Pilihannya bertahan selama halaman terbuka.
  *  - Kepala yang menempel = SALINAN judul kolom di luar pembungkus tabel (upLekat_), bukan position:sticky di <th>: pembungkusnya menggulir ke samping, dan kotak
  *    yang menggulir mengurung sticky di dalamnya. Judul aslinya tetap di tempat dan tetap yang dibaca pembaca layar dan papan ketik; salinannya hanya untuk mata dan mouse.
- * Tabel lain di Simulasi v3 sengaja tidak ikut: barisnya sedikit dan bukan per orang.
  * ============================================================================ */
-const UP_TO = { kira: { k: "nama", a: 1, g: "divisi" }, v3: { k: "selisih", a: 1, g: "divisi" }, skema: { k: "selisih", a: 1, g: "divisi" } };   // k = kolom, a = 1 naik / -1 turun, g = kelompok
+const UP_TO = { skema: { k: "selisih", a: 1, g: "divisi" } };   // k = kolom, a = 1 naik / -1 turun, g = kelompok
 const UP_TO_KELOMPOK = [["divisi", "Divisi"], ["lokasi", "Lokasi"], ["dua", "Lokasi dan divisi"], ["", "Tanpa kelompok"]];
 /** Nilai yang diurutkan per kolom; null = tidak punya angka, selalu di bawah ke arah mana pun. */
 const UP_TO_NILAI = {
-  kira: { nama: function (x) { return x.nama; }, hadir: function (x) { return x.hadir; }, hasil: function (x) { return x.upah[1]; }, hadirRp: function (x) { return upPgHadirRp_(x); }, fee: function (x) { return x.fee; },
-    potongan: function (x) { return x.potongan; }, komponen: function (x) { return upPgKomponen_(x); }, total: function (x) { return x.total; }, hcm: function (x) { return x.hcm ? x.hcm[3] : null; }, selisih: function (x) { return x.beda ? x.beda[0] : null; } },
-  v3: { nama: function (x) { return x.nama; }, masa: function (x) { return x.masaKerja; }, hari: function (x) { return x.hari; }, hasil: function (x) { return x.upahHasil; }, lain: function (x) { return upGvLain_(x); },
-    v3: function (x) { return x.gajiV3; }, resmi: function (x) { return x.resmi; }, selisih: function (x) { return x.selisih; } },
   skema: { nama: function (x) { return x.nama; }, hadir: function (x) { return x.hadir; }, pokok: function (x) { return upSkPokok_(x); }, tambah: function (x) { return upSkTambah_(x); }, total: function (x) { return x.total; }, kini: function (x) { return x.kini; }, selisih: function (x) { return x.selisih; } }
 };
-/** Urutan yang berlaku untuk kolom yang tampil: kolom HCM dan Selisih tidak selalu ada, dan mengurutkan menurut kolom yang tidak terlihat hanya membingungkan. */
+/** Urutan yang berlaku untuk kolom yang tampil: kolom bisa tidak selalu ada, dan mengurutkan menurut kolom yang tidak terlihat hanya membingungkan. */
 function upToAktif_(t, kolom) { const S = UP_TO[t]; return kolom.some(function (c) { return c[0] === S.k; }) ? { k: S.k, a: S.a } : { k: "nama", a: 1 }; }
 /** kolom = [[kunci, judul, angka?]] menjadi kepala upGvTabel_: judulnya tombol, dan kolom yang sedang dipakai mengurutkan membawa aria-sort. */
 function upToKepala_(t, kolom) {
@@ -2235,8 +1923,9 @@ function upToBilah_(t, idCari, cari, aksi) {
       const ya = UP_TO[t].g === g[0]; return '<button type="button" class="up-chip' + (ya ? " active" : "") + '" data-kelompok="' + g[0] + '" aria-pressed="' + ya + '" onclick="upToKelompokkan(&quot;' + t + '&quot;,&quot;' + g[0] + '&quot;)">' + g[1] + '</button>';
     }).join("") + '</div></div></div>';
 }
-function upToWadah_(t) { return document.getElementById(t === "kira" ? "up-pg-daftar" : t === "skema" ? "up-sk-daftar" : "up-gv-daftar"); }
-function upToGambar_(t) { if (t === "kira") upPgDaftar_(); else if (t === "skema") upSkDaftar_(); else upGvDaftar_(); }
+const UP_TO_TEMPAT = { skema: ["up-sk-daftar", function () { upSkDaftar_(); }] };   // wadah daftarnya, dan yang menggambarnya lagi
+function upToWadah_(t) { return document.getElementById(UP_TO_TEMPAT[t][0]); }
+function upToGambar_(t) { UP_TO_TEMPAT[t][1](); }
 function upToUrutkan(t, k) {
   const S = UP_TO[t], el = upToWadah_(t), kol = el && el.querySelector('.up-tabelwrap thead [data-k="' + k + '"]'), arah = kol ? kol.parentNode.getAttribute("aria-sort") : "none";   // dari yang TAMPIL: S.k bisa kolom yang sedang tidak ada
   S.a = arah === "ascending" ? -1 : arah === "descending" ? 1 : k === "nama" ? 1 : -1; S.k = k;   // klik pertama: angka terbesar dulu, nama dari A
@@ -2287,332 +1976,18 @@ function upLekatKeAwal_(el) {
   const d = el.querySelector(".up-lekat"); if (!d) return;
   window.scrollBy({ top: d.nextElementSibling.getBoundingClientRect().top - (parseFloat(getComputedStyle(d).top) || 0), behavior: "instant" });
 }
-function upGvWadah_() {
-  let el = document.getElementById("up-v3");
-  if (el) return el;
-  const j = document.getElementById("up-hasil"); if (!j || !j.parentNode) return null;
-  el = document.createElement("div"); el.id = "up-v3";
-  j.parentNode.appendChild(el);
-  return el;
-}
 
-const UP_GV_LABEL = "SIMULASI v3 – bukan slip gaji";
-let UP_GV = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, hitung: false, minta: 0, galat: "", pesanHitung: "", cari: "" };
 
-function upGvLabel_() { return (UP_GV.data && UP_GV.data.label) || UP_GV_LABEL; }
-function upGvCap_() { return ' <span class="up-gv-cap">' + upEsc_(upGvLabel_()) + '</span>'; }
-function upGvJudul_(teks) { return '<div class="up-gv-judul">' + teks + upGvCap_() + '</div>'; }
 function upGvRpTanda_(n) {
   if (n === null || n === undefined || !isFinite(Number(n))) return "-";
   const x = Math.round(Number(n));
   return (x > 0 ? "+" : x < 0 ? "-" : "") + "Rp " + Math.abs(x).toLocaleString("id-ID");
 }
 
-/** Ambil hasil tersimpan satu periode ("" = periode terbaru yang sudah dihitung). Jawaban permintaan LAMA dibuang. */
-function upGvMuat(periode, ingin) {
-  if (!upGvWadah_()) return;
-  const nomor = ++UP_GV.minta;
-  UP_GV.memuat = true; UP_GV.galat = ""; UP_GV.pesanHitung = ""; UP_GV.periode = periode || ""; UP_GV.ingin = ingin === undefined ? UP_GV.periode : ingin;
-  upGvRender_();
-  return fetch(UP_API_URL, { method: "POST", body: JSON.stringify({ idToken: UP_ID_TOKEN, action: "getGajiV3Beta", payload: { periode: periode || "" } }) })
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (nomor !== UP_GV.minta) return;
-      UP_GV.memuat = false;
-      if (!d || !d.success) { UP_GV.galat = (d && d.error) || "Gagal memuat simulasi gaji v3."; UP_GV.ingin = ""; }   // memilih periode yang sama lagi = mencoba lagi
-      else { UP_GV.data = d; UP_GV.periode = d.periode || ""; }
-    }, function () {
-      if (nomor !== UP_GV.minta) return;
-      UP_GV.memuat = false;
-      UP_GV.galat = "Tidak bisa menghubungi server -- periksa sambungan lalu coba lagi."; UP_GV.ingin = "";
-    })
-    .then(function () { if (nomor === UP_GV.minta) { upGvRender_(); upMasuk_("v3"); } });
-}
-function upGvGantiSub(s) { UP_GV.sub = s; upGvRender_(); }
-/** Isi tab saat dibuka atau periodenya diganti. UP_GV.ingin = periode bersama yang terakhir diikuti; periode bersama yang tidak punya
- *  simulasi tidak diminta lagi tiap tab dibuka: yang tampil tetap, dan bedanya disebut (#up-gv-lain). */
-function upGvIsi_() {
-  const D = UP_GV.data, p = UP_PERIODE;
-  if (!UP_GV.hitung) {
-    if (!D && ((!UP_GV.memuat && !UP_GV.galat) || UP_GV.ingin !== p)) { upGvMuat(p); return; }
-    if (D && p && UP_GV.ingin !== p && (D.daftarPeriode || []).some(function (x) { return x.periode === p; })) { upGvMuat(p); return; }
-  }
-  upGvRender_();
-}
 
-/* Hitung satu periode (owner & finance). Nama aksinya berawalan 'hitung', jadi penjaga fetch global MENGULANGNYA bila sambungan
-   putus. Aman di sini: hitungan menimpa hasil periode itu saja di sheet milik simulasi (idempoten), dan server menolak hitungan
-   kedua selama yang pertama berjalan. Periode yang dihitung = periode yang sedang DITAMPILKAN, dikunci saat tombol ditekan. */
-function upGvHitung() {
-  if (UP_GV.hitung || !UP_GV.data) return;
-  const periode = UP_GV.data.periode;
-  UP_GV.hitung = true; UP_GV.pesanHitung = "";
-  upGvRender_();
-  return fetch(UP_API_URL, { method: "POST", body: JSON.stringify({ idToken: UP_ID_TOKEN, action: "hitungGajiV3Beta", payload: { periode: periode } }) })
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      UP_GV.hitung = false;
-      if (!d || !d.success) { UP_GV.pesanHitung = "Hitung simulasi " + upNamaPeriode_(periode) + " gagal: " + ((d && d.error) || "jawaban server tidak dikenal"); upGvRender_(); return; }
-      UP_GV.pesanHitung = "";
-      return upGvMuat(periode);
-    }, function () {
-      UP_GV.hitung = false;
-      UP_GV.pesanHitung = "Hitung simulasi " + upNamaPeriode_(periode) + " tidak terkonfirmasi -- sambungan terputus. Hitungannya mungkin tetap berjalan di server (+-1 menit); muat ulang halaman sesudah itu.";
-      upGvRender_();
-    });
-}
-
-function upGvRender_() {
-  const wadah = upGvWadah_();
-  if (!wadah) return;
-  let html;
-  try { html = upGvHtml_(); }
-  catch (e) { html = '<div class="up-gv-label" id="up-gv-label">' + upEsc_(UP_GV_LABEL) + '</div><div class="up-gv-kosong up-gv-awas" id="up-gv-cacat">Data sudah diterima tetapi gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
-  wadah.innerHTML = '<div class="up-kartu">' + html + '</div>';
-  upLekat_(document.getElementById("up-gv-t-orang"));
-  upPeriodeTampil_();
-}
-
-function upGvHtml_() {
-  const D = UP_GV.data;
-  let h = '<div class="up-gv-label" id="up-gv-label">' + upEsc_(upGvLabel_()) + '</div>';
-  if (!D && UP_GV.memuat) return h + '<div class="rjd-muat" id="up-gv-memuat"><span class="rjd-muat-teks">Memuat simulasi gaji v3...</span><span class="rjd-muat-jahit"></span></div>';
-  if (!D) return h + '<div class="up-gv-kosong up-gv-awas" id="up-gv-galat">' + upEsc_(UP_GV.galat || "Belum ada data.") + ' <button type="button" class="up-btn up-btn-kecil up-btn-putih" onclick="upGvMuat(UP_GV.periode)">Coba lagi</button></div>';
-  h += '<div class="up-gv-ket" id="up-gv-pengantar">Pembanding skema gaji v3 di samping gajian resmi, untuk periode ' + upEsc_((D.periodeBeta || []).map(upNamaPeriode_).join(", ")) +
-    (D.periodeUji ? ' (ditambah periode uji ' + upEsc_(upNamaPeriode_(D.periodeUji)) + ')' : '') + '. Slip, buku kas, dan buku kasbon tidak berubah oleh apa pun di tab ini.</div>';
-  if (UP_PERIODE && D.periode !== UP_PERIODE && !UP_GV.memuat && !(D.daftarPeriode || []).some(function (x) { return x.periode === UP_PERIODE; }))
-    h += '<div class="up-gv-ket up-gv-awas" id="up-gv-lain">Periode ' + upEsc_(upNamaPeriode_(UP_PERIODE)) + ' tidak punya simulasi. Yang tampil ' + upEsc_(upNamaPeriode_(D.periode)) + '.</div>';
-  if (D.bolehHitung) h += '<div class="up-slip-bilah"><button type="button" class="up-btn up-btn-kecil up-btn-putih" id="up-gv-hitung" onclick="upGvHitung()"' + (UP_GV.hitung || UP_GV.memuat ? " disabled" : "") + '>' +
-    (UP_GV.hitung ? "Menghitung simulasi (+-1 menit)" : (D.dihitung ? "Hitung ulang simulasi " : "Hitung simulasi ") + upEsc_(upNamaPeriode_(D.periode))) + '</button></div>';
-  if (UP_GV.memuat) h += '<div class="up-gv-ket" id="up-gv-memuat">Memuat periode yang dipilih... angka di bawah masih milik ' + upEsc_(upNamaPeriode_(D.periode) || "periode sebelumnya") + '.</div>';
-  if (UP_GV.pesanHitung) h += '<div class="up-gv-ket up-gv-awas" id="up-gv-pesan-hitung">' + upEsc_(UP_GV.pesanHitung) + '</div>';
-  if (UP_GV.galat) h += '<div class="up-gv-ket up-gv-awas" id="up-gv-galat">' + upEsc_(UP_GV.galat) + '</div>';
-  (D.catatan || []).filter(function (c) { return !/bukan periode beta/.test(c); }).forEach(function (c) { h += '<div class="up-gv-ket up-gv-awas">' + upEsc_(c) + '</div>'; });
-  if ((D.parameterGalat || []).length) h += '<div class="up-gv-ket up-gv-awas" id="up-gv-parameter-galat">Sheet parameter bermasalah -- Hitung ditolak sampai dibetulkan: ' + D.parameterGalat.map(upEsc_).join("; ") + '.</div>';
-
-  const SUB = [["ringkasan", "Ringkasan"], ["komponen", "Komponen v3"], ["sewing", "Sewing per lokasi"], ["orang", "Per orang"], ["peta", "Peta Tarif"], ["borongan", "Dua cara borongan"], ["tren", "Tren"], ["mutu", "Mutu data"]];
-  if (!D.dihitung) {
-    h += '<div class="up-gv-kosong" id="up-gv-belum">Periode ' + upEsc_(upNamaPeriode_(D.periode)) + ' BELUM dihitung. Simulasi dihitung sesudah gajian resmi periode itu diimpor ke Buku Gaji' +
-      (D.bolehHitung ? ' -- lalu tekan Hitung simulasi.' : '; minta owner / finance menekan Hitung simulasi.') + '</div>';
-    if ((D.tren || []).length) h += upGvTren_(D);
-    return h;
-  }
-  const J = D.jendela || {}, P = D.parameter || {};
-  h += '<div class="up-gv-ket" id="up-gv-jejak">Dihitung ' + upEsc_(D.waktu) + ' WIB' + (D.oleh ? ' oleh ' + upEsc_(D.oleh) : '') + ' &middot; jendela ' + upEsc_(upGvTgl_(J.dari)) + ' - ' + upEsc_(upGvTgl_(J.sampai)) +
-    ' &middot; standar ' + upGvRp_(P.standarUpahHarian) + ' per hari, ' + upGvAngka_(P.jamEfektif, P.jamEfektif % 1 ? 1 : 0) + ' jam -> ' + (D.tarifPerMenit ? "Rp " + upGvAngka_(D.tarifPerMenit, 2) : "-") + ' per menit SMV</div>';
-  h += '<div class="up-chip-deret" id="up-gv-sub">' + SUB.map(function (s) {
-    const n = s[0] === "mutu" ? (D.mutu || []).length : 0, aktif = UP_GV.sub === s[0];
-    return '<button type="button" class="up-chip' + (aktif ? ' active' : '') + '" data-sub="' + s[0] + '" aria-pressed="' + aktif + '" onclick="upGvGantiSub(&quot;' + s[0] + '&quot;)">' + s[1] + (n ? " <b>" + n + "</b>" : "") + '</button>';
-  }).join("") + '</div>';
-  h += '<div id="up-gv-isi" data-sub="' + upEsc_(UP_GV.sub) + '">' + ({ ringkasan: upGvRingkasan_, komponen: upGvKomponen_, sewing: upGvSewing_, orang: upGvOrang_, peta: upGvPeta_, borongan: upGvBorongan_, tren: upGvTren_, mutu: upGvMutu_ }[UP_GV.sub] || upGvRingkasan_)(D) + '</div>';
-  return h;
-}
-
-/* 1. Ringkasan perusahaan: Internal | Subkon | Gabungan.
- * Bayaran subkon (pcs yang disetor x tarifnya, dikurangi koreksi di notanya: O.potong) ikut di beban dan persennya sejak 31 Des 2026, sama besar di upah resmi dan v3: omsetnya memang sudah di pembagi.
- * Kotak Gajian resmi dan v3 tetap gajinya saja, supaya sama dengan ringkasan gajian di atas tab. R.ongkosSubkon null = hasil yang dihitung sebelum itu. */
-function upGvRumusSub_(O, rp) { return "pcs yang disetor x tarif" + (O.potong ? ", dikurangi koreksi nota" + (rp ? " " + upGvRp_(O.potong) : "") : ""); }
-function upGvSubkon_(R) {
-  const O = R.ongkosSubkon, L = O ? O.lokasi || [] : []; if (!L.length) return "";
-  const baris = L.map(function (x) {
-    return '<tr>' + upGvSel_(upEsc_(x.lokasi)) + upGvSel_(upGvRp_(x.omset), 1) + upGvSel_(upGvAngka_(x.pcs), 1) + upGvSel_(x.hcm ? 'lewat gaji HCM' : (x.rupiah || !x.belum ? upGvRp_(x.rupiah) : "") + (x.belum ? ' <span class="up-gv-tanda">' + upGvAngka_(x.belum) + ' tanpa tarif</span>' : "") + (x.potong ? ' <span class="up-gv-tanda">koreksi -' + upGvRp_(x.potong) + '</span>' : ""), 1) +
-      upGvSel_(x.hcm || x.belum || !x.omset ? "-" : upGvPersen_(x.rupiah / x.omset * 100), 1) + '</tr>';
-  });
-  return '<div class="up-gv-ket" id="up-gv-subkon-judul"><b>Subkon satu per satu</b></div>' + upGvTabel_("up-gv-t-subkon", [["Tempat"], ["Omset", 1], ["Pcs", 1], ["Bayaran", 1], ["% omset", 1]], baris);
-}
-function upGvRingkasan_(D) {
-  const R = D.ringkasan, K = [R.internal, R.subkon, R.gabungan], O = R.ongkosSubkon || null, GJ = R.gaji || { resmi: R.gabungan.bebanResmi, v3: R.gabungan.bebanV3 }, adaSub = !!O && (O.rupiah > 0 || O.belum > 0);
-  const brs = function (id, nama, f) { return '<tr data-baris="' + id + '">' + upGvSel_(nama) + K.map(function (k) { return upGvSel_(f(k), 1); }).join("") + '</tr>'; };
-  const baris = [
-    brs("omset", "Omset terproduksi", function (k) { return upGvRp_(k.omset); }),
-    brs("resmi", "Beban upah resmi (bruto)", function (k) { return upGvRp_(k.bebanResmi); }),
-    brs("persen-resmi", "Beban resmi, % omset", function (k) { return upGvPersen_(k.persenResmi); }),
-    brs("v3", "Beban upah v3 (simulasi)", function (k) { return upGvRp_(k.bebanV3); }),
-    brs("persen-v3", "Beban v3, % omset", function (k) { return upGvPersen_(k.persenV3); }),
-    brs("selisih", "Selisih v3 - resmi", function (k) { return upGvRpTanda_(k.selisih); }),
-    brs("sisa-resmi", "Sisa setelah upah resmi", function (k) { return upGvRp_(k.sisaResmi); }),
-    brs("sisa-v3", "Sisa setelah upah v3", function (k) { return upGvRp_(k.sisaV3); })
-  ];
-  const adaBiaya = R.biayaNonUpah !== null && R.biayaNonUpah !== undefined;
-  if (adaBiaya) {
-    baris.push(brs("laba-resmi", "Laba / rugi dengan upah resmi", function (k) { return k.labaResmi === null || k.labaResmi === undefined ? "-" : upGvRpTanda_(k.labaResmi); }));
-    baris.push(brs("laba-v3", "Laba / rugi dengan upah v3", function (k) { return k.labaV3 === null || k.labaV3 === undefined ? "-" : upGvRpTanda_(k.labaV3); }));
-  }
-  let h = upGvJudul_("Ringkasan perusahaan " + upEsc_(upNamaPeriode_(D.periode)));
-  const G = R.gabungan, bersama = adaSub ? "bersama subkon " : "", kotak = function (kelas, nama, angka, sub) { return '<div class="up-kotak' + kelas + '"><span>' + nama + '</span><b>' + angka + '</b><span>' + sub + '</span></div>'; };
-  h += '<div class="up-ringkas" id="up-gv-banding">' + kotak("", "Gajian resmi", upGvRp_(GJ.resmi), "bruto, sebelum potongan kasbon; " + bersama + upGvPersen_(G.persenResmi) + " dari omset") + kotak("", "Kalau memakai v3", upGvRp_(GJ.v3), bersama + upGvPersen_(G.persenV3) + " dari omset") +
-    (adaSub ? kotak("", "Bayaran subkon", upGvRp_(O.rupiah), upGvRumusSub_(O, true) + (O.belum ? "; " + upGvAngka_(O.belum) + " barang belum punya tarif" : "")) : "") +
-    kotak(" up-kotak-utama", "Selisih v3 - resmi", upGvRpTanda_(G.selisih), upGvAngka_(R.naik) + " naik, " + upGvAngka_(R.turun) + " turun, " + upGvAngka_(R.tetap) + " tetap") + '</div>';
-  h += upGvTabel_("up-gv-t-ringkasan", [[""], ["Internal", 1], ["Subkon", 1], ["Gabungan", 1]], baris);
-  h += '<div class="up-gv-ket" id="up-gv-ringkasan-ket">' + upGvAngka_(R.orang) + ' orang: <b>' + upGvAngka_(R.naik) + '</b> naik, <b>' + upGvAngka_(R.turun) + '</b> turun, <b>' + upGvAngka_(R.tetap) + '</b> tetap (beda sampai Rp 1.000 dihitung tetap). ' +
-    'Porsi upah sasaran ' + upGvPersen_(R.porsiTargetPersen) + ' omset (pembanding saja). ' +
-    (adaBiaya ? 'Biaya non-upah ' + upGvRp_(R.biayaNonUpah) + ' per periode hanya dikurangkan di kolom Gabungan.' : '<span id="up-gv-tanpa-biaya">Biaya non-upah belum diisi di sheet parameter, jadi laba / rugi tidak ditampilkan -- yang tampil sisa setelah beban upah.</span>') + ' ' +
-    '<span id="up-gv-subkon-ket">' + (!O ? 'Bayaran subkon belum ikut dihitung di periode ini.' : !adaSub ? 'Tidak ada bayaran subkon di luar gaji HCM di periode ini.' :
-      'Bayaran subkon sama besar di upah resmi dan v3, dan ikut di kedua persennya.' + (O.belum ? ' <b>' + upGvAngka_(O.belum) + ' barang belum punya tarif, jadi persennya masih terlalu rendah.</b>' : '') +
-      (O.kas === null || O.kas === undefined ? '' : ' Yang keluar dari Buku Kas untuk subkon di rentang tanggal ini ' + upGvRp_(O.kas) + '; bisa berbeda karena DP dan nota dibayar di tanggal lain.')) + '</span></div>';
-  return h + upGvSubkon_(R);
-}
-
-/* 2. Komponen v3 */
-function upGvKomponen_(D) {
-  const baris = (D.komponen || []).map(function (k) { return '<tr>' + upGvSel_(upEsc_(k.nama)) + upGvSel_(upGvRp_(k.rupiah), 1) + upGvSel_(upGvPersen_(k.persenOmset), 1) + '</tr>'; });
-  const T = D.komponenTotal || {};
-  return upGvJudul_("Komponen gaji v3 " + upEsc_(upNamaPeriode_(D.periode))) +
-    upGvTabel_("up-gv-t-komponen", [["Komponen"], ["Rupiah", 1], ["% omset gabungan", 1]], baris, '<tr class="up-gv-kaki">' + upGvSel_(upEsc_(T.nama || "Total v3")) + upGvSel_(upGvRp_(T.rupiah), 1) + upGvSel_(upGvPersen_(T.persenOmset), 1) + '</tr>') +
-    '<div class="up-gv-ket">Upah Hasil = menit SMV x tarif per menit (operator & leader Sewing). Jaminan Belajar hanya untuk operator dengan masa kerja di bawah 3 periode gaji, ' +
-    (D.masaKerja ? 'dihitung dari riwayat HCM Gaji Karyawan (periode pertama yang berabsensi atau berbruto). ' : 'dihitung dari Tanggal Masuk (aturan lama). ') +
-    'Pool Cutting & Finishing = yang dibayarkan sesudah lantai. Admin = gaji resmi (termasuk divisi yang tidak diatur v3). ' +
-    (D.ringkasan.ongkosSubkon ? 'Subkon = bayaran subkon (' + upGvRumusSub_(D.ringkasan.ongkosSubkon) + '), atau gaji resminya untuk yang masih digaji lewat HCM.' : 'Subkon = gaji resmi HCM orang subkon.') + '</div>';
-}
-
-/* 3. Sewing per lokasi */
-function upGvSewing_(D) {
-  const P = D.parameter || {};
-  const baris = (D.sewing || []).map(function (s) {
-    return '<tr>' + upGvSel_(upEsc_(s.lokasi || "(kosong)")) + upGvSel_(upGvAngka_(s.operator), 1) + upGvSel_(upGvAngka_(s.leader), 1) + upGvSel_(upGvPersen_(s.efisiensi === null || s.efisiensi === undefined ? null : s.efisiensi * 100), 1) +
-      upGvSel_(upGvPersen_(s.bonusLine === null || s.bonusLine === undefined ? null : s.bonusLine * 100), 1) + upGvSel_(upGvRp_(s.omset), 1) + upGvSel_(upGvRp_(s.upahV3), 1) + upGvSel_(upGvPersen_(s.persenV3), 1) +
-      upGvSel_(upGvRp_(s.upahResmi), 1) + upGvSel_(upGvPersen_(s.persenResmi), 1) + upGvSel_(upGvRp_(s.jaminan), 1) + upGvSel_(upGvAngka_(s.dihitung), 1) + upGvSel_(s.rataHariV3 === null ? "-" : upGvRp_(s.rataHariV3), 1) +
-      upGvSel_(s.rataHariResmi === null ? "-" : upGvRp_(s.rataHariResmi), 1) + upGvSel_(upGvAngka_(s.rendahV3), 1) + upGvSel_(upGvAngka_(s.rendahResmi), 1) + '</tr>';
-  });
-  return upGvJudul_("Sewing per lokasi " + upEsc_(upNamaPeriode_(D.periode))) +
-    upGvTabel_("up-gv-t-sewing", [["Lokasi"], ["Operator", 1], ["Leader", 1], ["Efisiensi line", 1], ["Bonus line", 1], ["Omset", 1], ["Upah v3", 1], ["% omset", 1], ["Upah resmi", 1], ["% omset", 1], ["Jaminan", 1],
-      ["Operator dihitung", 1], ["Rata per hari v3", 1], ["Rata per hari resmi", 1], ["Rendah v3", 1], ["Rendah resmi", 1]], baris) +
-    '<div class="up-gv-ket">Efisiensi line = menit SMV operator &divide; (hari x ' + upGvAngka_(P.jamEfektif, P.jamEfektif % 1 ? 1 : 0) + ' jam x 60); menit & hari Leader tidak ikut. Hari = yang lebih besar antara Absensi HCM dan jumlah hari melapor. ' +
-    'Statistik per hari hanya menghitung operator dengan minimal ' + upGvAngka_(P.hariMinStatistik) + ' hari; "rendah" = di bawah ' + upGvRp_(P.batasUpahRendah) + ' per hari.</div>';
-}
-
-/* Sel masa kerja (periode gaji). Sejak gs 7 Des 2026 masa kerja DITURUNKAN dari riwayat HCM Gaji Karyawan (SPEC-GAJI-V3-BETA bagian 4):
-   periode pertama yang berabsensi atau berbruto = 0. Hasil yang dihitung sebelum itu tidak membawa D.masaKerja -- angkanya masih aturan
-   Tanggal Masuk (kosong = "tidak diketahui"), jadi digambar dengan aturan LAMA; server menambah catatan "Hitung ulang" untuknya.
-   ">=" = periode pertamanya adalah periode TERTUA di HCM, jadi masa kerja sebenarnya bisa lebih lama. */
-function upGvMasaKerja_(x, D) {
-  const MK = D.masaKerja, kosong = x.masaKerja === null || x.masaKerja === undefined;
-  if (!MK) return kosong ? '<span class="up-gv-samar">tidak diketahui</span>' : upGvAngka_(x.masaKerja) + " bln";
-  if (kosong) return "-";
-  if (!x.periodePertama) return upGvAngka_(x.masaKerja) + ' bln<span class="up-gv-mk" data-mk="belum"><span class="up-gv-samar">belum pernah aktif</span></span>';
-  const awal = !!MK.mulai && x.periodePertama === MK.mulai;
-  return (awal ? "&ge;" : "") + upGvAngka_(x.masaKerja) + ' bln<span class="up-gv-mk" data-mk="' + (awal ? "awal" : "sejak") + '">sejak ' + upEsc_(x.periodePertama) +
-    (x.jeda > 2 ? ' &middot; <span class="up-gv-samar" data-mk-jeda="' + upEsc_(x.jeda) + '">jeda ' + upGvAngka_(x.jeda) + '</span>' : "") + '</span>';
-}
-
-/* 4. Per orang -- hanya bila server mengirimnya (owner & finance). 31 Des 2026: 17 kolom jadi 8, karena Gaji v3, Gaji resmi, dan Selisih terpotong di kanan di
-   layar laptop. Lokasi, divisi, dan peran turun ke bawah nama; menit di bawah hari; per hari di bawah Gaji v3; status di bawah Selisih. Bonus line, jaminan, fee
-   leader, dan bagian pool jadi satu kolom yang menyebut asalnya: tiap orang hampir selalu hanya punya satu di antaranya. */
-const UP_GV_LAIN = [["bonus", "bonus line"], ["jaminan", "jaminan"], ["feeLeader", "fee leader"], ["pool", "bagian pool"]];
-const UP_GV_KOLOM = [["nama", "Nama"], ["masa", "Masa kerja", 1], ["hari", "Hari", 1], ["hasil", "Upah hasil", 1], ["lain", "Komponen lain", 1], ["v3", "Gaji v3", 1], ["resmi", "Gaji resmi", 1], ["selisih", "Selisih", 1]];
-function upGvLain_(x) { return UP_GV_LAIN.reduce(function (s, k) { return s + (Number(x[k[0]]) || 0); }, 0); }
-function upGvOrang_(D) {
-  const h = upGvJudul_("Per orang " + upEsc_(upNamaPeriode_(D.periode)));
-  if (!D.bolehOrang || !D.perOrang) return h + '<div class="up-gv-kosong" id="up-gv-orang-tertutup">Rincian per orang hanya untuk owner dan finance.</div>';
-  return h + upToBilah_("v3", "up-gv-cari", UP_GV.cari, "upGvCari") + '<div id="up-gv-daftar">' + upGvOrangTabel_(D) + '</div>' +
-    '<div class="up-gv-ket" id="up-gv-orang-ket">Klik judul kolom untuk mengurutkan; mula-mula yang paling turun di atas. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. ' +
-      'Komponen lain = bonus line, jaminan, fee leader, dan bagian pool. Bagian pool yang lebih kecil dari lantainya diganti lantai, jadi Gaji v3-nya bisa lebih besar. Admin dan subkon memakai gaji resmi. ' + (D.masaKerja ?
-      'Masa kerja = jumlah periode gaji sejak periode pertama orang itu di HCM Gaji Karyawan yang berabsensi atau berbruto (periode pertama = 0; belum pernah aktif = 0). ' +
-      '"&ge;" = periode pertamanya adalah periode tertua di HCM (' + upEsc_(D.masaKerja.mulai || "-") + '), jadi masa kerja sebenarnya bisa lebih lama. ' +
-      '"jeda" = pernah tidak aktif lebih dari 2 periode; masa kerja tetap dihitung dari kemunculan pertama. Jaminan Belajar hanya untuk operator bermasa kerja 0-2.' :
-      'Masa kerja "tidak diketahui" = Tanggal Masuk kosong di SD Master Operator, dan orang itu tidak mendapat Jaminan Belajar (aturan lama -- lihat catatan di atas).') + '</div>';
-}
-function upGvOrangTabel_(D) {
-  const tampil = upToCocok_(D.perOrang, UP_GV.cari), sel = upGvSel_;
-  if (!tampil.length) return '<div class="up-gv-kosong" id="up-gv-orang-tanpa">' + (UP_GV.cari.trim() ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang di periode ini.") + '</div>';
-  const nol = function (n) { return n ? upGvRp_(n) : "-"; }, anak = function (s) { return '<span class="up-pg-anak">' + s + '</span>'; };
-  const lain = function (x) {   // satu asal: angkanya di atas, namanya di bawah; lebih dari satu: jumlahnya di atas, tiap asal dengan angkanya di bawah
-    const ada = UP_GV_LAIN.filter(function (k) { return x[k[0]]; });
-    return nol(upGvLain_(x)) + ada.map(function (k) { return anak(k[1] + (ada.length > 1 ? " " + upGvRp_(x[k[0]]) : "")); }).join("");
-  };
-  const hari = function (x) { return upGvAngka_(x.hari) + (x.menit ? anak(upGvAngka_(x.menit) + " mnt") : ""); };
-  const jumlah = function (kelas, judul, daftar) {
-    const J = {}; ["hari", "menit", "upahHasil", "bonus", "jaminan", "feeLeader", "pool", "gajiV3", "resmi", "selisih"].forEach(function (k) { J[k] = daftar.reduce(function (s, o) { return s + (Number(o.x[k]) || 0); }, 0); });
-    return '<tr class="' + kelas + '">' + sel(judul) + sel("-", 1) + sel(hari(J), 1) + sel(nol(J.upahHasil), 1) + sel(lain(J), 1) + sel("<b>" + upGvRp_(J.gajiV3) + "</b>", 1) + sel(upGvRp_(J.resmi), 1) + sel(upGvRpTanda_(J.selisih), 1) + '</tr>';
-  };
-  const baris = function (o) {
-    const x = o.x;
-    return '<tr data-orang="' + o.i + '" data-status="' + upEsc_(x.status) + '">' + sel('<span class="up-to-nama">' + upEsc_(x.nama) + '</span><span class="up-pg-lok">' + [x.lokasi, x.divisi, x.peran].filter(Boolean).map(upEsc_).join(" &middot; ") + '</span>') +
-      sel(upGvMasaKerja_(x, D), 1) + sel(hari(x), 1) + sel(nol(x.upahHasil), 1) + sel(lain(x), 1) +
-      sel("<b>" + upGvRp_(x.gajiV3) + "</b>" + (x.perHariV3 === null || x.perHariV3 === undefined ? "" : anak(upGvRp_(x.perHariV3) + " per hari")), 1) + sel(upGvRp_(x.resmi), 1) +
-      sel(upGvRpTanda_(x.selisih) + '<span class="up-pg-anak up-gv-status up-gv-' + upEsc_(x.status) + '">' + upEsc_(x.status) + '</span>', 1) + '</tr>';
-  };
-  return upGvTabel_("up-gv-t-orang", upToKepala_("v3", UP_GV_KOLOM), upToBaris_("v3", UP_GV_KOLOM, tampil, baris, jumlah), jumlah("up-to-total", UP_GV.cari.trim() ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel");
-}
-/** Hanya daftar orangnya: kotak cari dan pilihan kelompoknya tidak digambar ulang. */
-function upGvDaftar_() {
-  const el = document.getElementById("up-gv-daftar"); if (!el || !UP_GV.data || !UP_GV.data.perOrang) return;
-  let html;
-  try { html = upGvOrangTabel_(UP_GV.data); }
-  catch (e) { html = '<div class="up-gv-kosong up-gv-awas" id="up-gv-cacat">Daftarnya gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
-  upToPasang_(el, html);
-}
-function upGvCari(v) { UP_GV.cari = String(v || ""); upGvDaftar_(); }
-
-/* 5. Peta Tarif -- hanya bila server mengirimnya (owner & finance) */
-function upGvPeta_(D) {
-  let h = upGvJudul_("Peta Tarif " + upEsc_(upNamaPeriode_(D.periode)));
-  if (!D.bolehOrang || !D.peta) return h + '<div class="up-gv-kosong" id="up-gv-peta-tertutup">Peta Tarif hanya untuk owner dan finance.</div>';
-  const P = D.parameter || {};
-  const baris = D.peta.map(function (x) {
-    const pakai = x.standar === P.standarUpahHarian;
-    return '<tr' + (pakai ? ' class="up-gv-dipakai"' : "") + '>' + upGvSel_(upGvRp_(x.standar) + (pakai ? ' <span class="up-gv-tanda">dipakai</span>' : "")) + upGvSel_(upGvRp_(x.total), 1) + upGvSel_(upGvPersen_(x.persenOmset), 1) +
-      upGvSel_(upGvRp_(x.sisa), 1) + upGvSel_(x.rataHari === null || x.rataHari === undefined ? "-" : upGvRp_(x.rataHari), 1) + upGvSel_(upGvAngka_(x.rendah), 1) + upGvSel_(upGvRp_(x.jaminan), 1) + '</tr>';
-  });
-  return h + upGvTabel_("up-gv-t-peta", [["Standar upah per hari"], ["Total upah v3", 1], ["% omset", 1], ["Sisa setelah upah", 1], ["Rata operator per hari", 1], ["Operator rendah", 1], ["Jaminan", 1]], baris) +
-    '<div class="up-gv-ket">Seandainya standar upah harian diubah dan semua parameter lain tetap. Pool Cutting & Finishing, Admin dan Subkon tidak bergantung pada standar ini.' + (D.ringkasan.ongkosSubkon ? ' Totalnya memuat bayaran subkon.' : '') + '</div>';
-}
-
-/* 6. Dua cara hitung borongan */
-function upGvBorongan_(D) {
-  const B = D.borongan;
-  let h = upGvJudul_("Dua cara hitung borongan " + upEsc_(upNamaPeriode_(D.periode)));
-  if (!B) return h + '<div class="up-gv-kosong" id="up-gv-borongan-kosong">Perbandingan tidak tersedia untuk periode ini (lihat Mutu data).</div>';
-  const baris = (B.baris || []).map(function (x) {
-    return '<tr>' + upGvSel_(upEsc_(x.divisi || "(kosong)")) + upGvSel_(upGvAngka_(x.baris), 1) + upGvSel_(upGvAngka_(x.pcs), 1) + upGvSel_(upGvRp_(x.A), 1) + upGvSel_(upGvRp_(x.B), 1) + upGvSel_(upGvRpTanda_(x.A - x.B), 1) +
-      upGvSel_(upGvAngka_(x.pcsTanpaTarif), 1) + upGvSel_(upGvRp_(x.nilaiTanpaTarif), 1) + upGvSel_(upGvAngka_(x.pcsTarifTanpaCT), 1) + upGvSel_(upGvRp_(x.nilaiTarifTanpaCT), 1) + '</tr>';
-  });
-  return h + upGvTabel_("up-gv-t-borongan", [["Divisi"], ["Baris laporan", 1], ["Pcs", 1], ["A: menit x tarif menit", 1], ["B: pcs x tarif pcs", 1], ["A - B", 1], ["Pcs tanpa tarif pcs", 1], ["Nilai A-nya", 1], ["Pcs bertarif tanpa CT", 1], ["Nilai B-nya", 1]], baris)
-       +
-    '<div class="up-gv-ket">Laporan harian ' + upEsc_(upGvTgl_(B.dari)) + ' - ' + upEsc_(upGvTgl_(B.sampai)) + ' (jendela umum periode), semua pelapor. Cara A = menit SMV x ' + (B.tarifPerMenit ? "Rp " + upGvAngka_(B.tarifPerMenit, 2) : "-") +
-    ' per menit; cara B = Output x Tarif per Pcs di SD Tarif Borongan yang berlaku pada tanggal laporannya. Selisih A - B hanya berarti untuk baris yang punya KEDUANYA: dua kolom terakhir menyebut yang hanya punya salah satunya.</div>';
-}
-
-/* 7. Tren antar periode */
-function upGvTren_(D) {
-  const baris = (D.tren || []).map(function (t) {
-    return '<tr>' + upGvSel_(upEsc_(upNamaPeriode_(t.periode)) + (t.uji ? ' <span class="up-gv-tanda">uji</span>' : "") + (t.tanpaSubkon ? ' <span class="up-gv-tanda">tanpa bayaran subkon</span>' : "")) + upGvSel_(upGvRp_(t.omset), 1) + upGvSel_(upGvPersen_(t.bebanV3Persen), 1) + upGvSel_(upGvPersen_(t.bebanResmiPersen), 1) +
-      upGvSel_(t.rataHariV3 === null || t.rataHariV3 === undefined ? "-" : upGvRp_(t.rataHariV3), 1) + upGvSel_(t.rataHariResmi === null || t.rataHariResmi === undefined ? "-" : upGvRp_(t.rataHariResmi), 1) +
-      upGvSel_((t.efisiensi || []).map(function (e) { return upEsc_(e.lokasi) + " " + upGvPersen_(e.efisiensi * 100); }).join(" &middot; ") || "-") + '</tr>';
-  });
-  return upGvJudul_("Tren antar periode") +
-    upGvTabel_("up-gv-t-tren", [["Periode"], ["Omset gabungan", 1], ["Beban v3, % omset", 1], ["Beban resmi, % omset", 1], ["Rata operator per hari v3", 1], ["Rata operator per hari resmi", 1], ["Efisiensi line"]], baris) +
-    '<div class="up-gv-ket">Hanya periode yang sudah dihitung. Periode uji ikut ditampilkan dan ditandai.' + ((D.tren || []).some(function (t) { return t.tanpaSubkon; }) ? ' Yang bertanda "tanpa bayaran subkon" dihitung sebelum bayaran subkon ikut, jadi persennya tidak bisa dibandingkan; hitung ulang periodenya.' : '') + '</div>';
-}
-
-/* Mutu data + parameter yang dipakai (asal tiap nilai) */
-function upGvMutu_(D) {
-  const baris = (D.mutu || []).map(function (m) {
-    return '<tr>' + upGvSel_("<b>" + upEsc_(m.jenis) + "</b>") + upGvSel_(upGvAngka_(m.jumlah), 1) + upGvSel_(m.nilai === null || m.nilai === undefined ? "-" : upGvRp_(m.nilai), 1) + upGvSel_(upEsc_(m.catatan)) + '</tr>';
-  });
-  const P = D.parameter || {}, S = D.parameterSumber || {};
-  const par = Object.keys(P).map(function (k) {
-    return '<tr>' + upGvSel_(upEsc_(k)) + upGvSel_(P[k] === null || P[k] === undefined ? '<span class="up-gv-samar">kosong</span>' : upGvAngka_(P[k], Number(P[k]) % 1 ? 2 : 0), 1) + upGvSel_(upEsc_(S[k] || "bawaan")) + '</tr>';
-  });
-  return upGvJudul_("Mutu data " + upEsc_(upNamaPeriode_(D.periode))) +
-    (baris.length ? upGvTabel_("up-gv-t-mutu", [["Hal"], ["Jumlah", 1], ["Nilai", 1], ["Catatan"]], baris) : '<div class="up-gv-kosong" id="up-gv-mutu-kosong">Tidak ada catatan mutu data untuk periode ini.</div>') +
-    upGvJudul_("Parameter yang dipakai hitungan ini") +
-    upGvTabel_("up-gv-t-parameter", [["Parameter"], ["Nilai", 1], ["Asal"]], par) +
-    '<div class="up-gv-ket">Parameter diubah dengan MENAMBAH baris ber-Berlaku Sejak di sheet SD Parameter Gaji v3 Beta (mis. 2027 01), bukan menimpa baris lama; hasil periode yang sudah dihitung menyimpan parameter yang dipakainya.</div>';
-}
-
-/* ============================================================================
- * PERKIRAAN GAJI -- tab "Perkiraan" (butuh gs >= @588, perkiraan-gaji.js; Femri 29 Des 2026, "ya, bangun tab Perkiraan gaji").
- * Gaji satu periode dikira dari data SIMPRO sendiri, tanpa menunggu lembar gaji HCM diisi. HANYA MEMBACA: tidak ada tombol yang menulis,
- * tidak ada slip, dan tidak dicetak. Labelnya selalu tampil; angka di sini bukan dasar transfer.
- * Rute getPerkiraanGaji menjawab periode berjalan dan tiga sebelumnya. Periode bersama yang di luar itu tidak ditolak: server menjawab
- * periode terakhir yang selesai dan menandainya `luar`, lalu bedanya disebut di layar (#up-pg-lain) dan tombol periode menulis yang tampil.
- * Hitungannya bisa lebih dari semenit; server menyimpannya 30 menit, dan "Hitung ulang" (payload.segar) membuang simpanan itu.
- * ========================================================================== */
-const UP_PG_LABEL = "PERKIRAAN – bukan slip gaji";
 /**
- * BONUS LINE JAHIT (31 Des 2026, gs komponen-gaji.js kgBonusLine_): persen tiap line satu periode, tingkat yang tercapai, dan jaraknya ke tingkat berikutnya. Dipakai tab Komponen
- * gaji dan tab Perkiraan; BL = bonusLine di jawabannya (tidak ada = aturannya belum berlaku atau dimatikan: tidak digambar sama sekali). Persennya sama dengan pilihan Bulanan di
+ * BONUS LINE JAHIT (31 Des 2026, gs komponen-gaji.js kgBonusLine_): persen tiap line satu periode, tingkat yang tercapai, dan jaraknya ke tingkat berikutnya. Dipakai langkah Komponen
+ * gaji di tab Gajian; BL = bonusLine di jawabannya (tidak ada = aturannya belum berlaku atau dimatikan: tidak digambar sama sekali). Persennya sama dengan pilihan Bulanan di
  * Laporan Harian, tab Produktivitas. berjalan = periodenya belum selesai, jadi "belum lengkap" bukan hal yang perlu ditunggu.
  */
 function upBonusLineHtml_(BL, id, berjalan) {
@@ -2631,206 +2006,32 @@ function upBonusLineHtml_(BL, id, berjalan) {
     (baris ? '<ul class="up-bl-daftar">' + baris + '</ul>' : '<p class="up-bl-kosong">Belum ada line yang punya hari masuk di periode ini.</p>') +
     '<p class="up-bl-kaki">Persen line = menit jadi barang dari jam kerjanya, sama dengan Laporan Harian, tab Produktivitas, pilihan Bulanan. ' + (tk ? "Tingkatnya: " + tk + " dari upah hasil tiap operator jahitnya. " : "") + 'Angkanya diatur di <a href="/p/master.html">Data Master</a>, bagian Aturan gaji.</p></div>';
 }
-const UP_PG_RINCI = ["Koreksi kehadiran", "Premi tepat waktu", "Hadir penuh", "Skill", "Masa kerja", "Bonus tim", "Nominasi", "Hari masuk yang lupa absen", "Cuti dan sakit", "Lembur", "Bonus line"];
 /* tanda per orang: [teks di baris, penjelasan di rincian]. Urutannya urutan tampil. */
 const UP_PG_TANDA = [
   ["tanpaTarif", "tarif belum ada", "Belum punya tarif: belum pernah ada di lembar gaji HCM, atau ejaan namanya belum dipadankan di Data Master. Upah dasarnya Rp 0."],
   ["baru", "orang baru", "Orang jahit yang belum punya baris gaji: memakai tarif bawaan."],
   ["tarifLama", "tarif lama", "Tarifnya dari periode yang lebih lama daripada periode lalu."],
-  ["tanpaWaktu", "laporan tanpa waktu", "Sebagian laporannya belum punya waktu proses, jadi upah hasilnya kurang dari yang seharusnya."],
-  ["tanpaAbsen", "tanpa absen", "Bertarif per hari hadir tetapi tidak punya absen di rentang ini."],
-  ["tanpaLapor", "tanpa laporan", "Masuk kerja dan bertarif hasil, tetapi tidak ada laporan harian atas namanya."],
-  ["feeKira", "fee dikira", "Fee subkon dikira dari perbandingan fee terhadap upah hasil jahit lokasinya di periode terakhir yang dihitung HCM."],
   ["feeTidak", "fee tidak dikira", "Pernah mendapat fee subkon, tetapi perbandingannya tidak bisa dipakai. Fee ditulis Rp 0."],
-  ["rentang", "rentang lain", "Rentang tanggalnya mengikuti baris gajinya di HCM, bukan 26 sampai 25."],
-  ["barisGanda", "dua baris gaji", "Punya lebih dari satu baris gaji di HCM periode ini; perkiraan memakai baris utamanya."],
-  ["nolHCM", "nol di HCM", "Barisnya ada di lembar gaji HCM periode ini, tetapi nilainya masih nol."],
-  ["bukanHCM", "tanpa baris HCM", "HCM sudah menghitung periode ini, tetapi orang ini tidak punya baris di lembar gajinya."]
+  ["barisGanda", "dua baris gaji", "Punya lebih dari satu baris gaji di HCM periode ini; yang dihitung baris utamanya."]
 ];
-let UP_PG = { data: null, periode: "", ingin: "", memuat: false, minta: 0, galat: "", buka: {}, cari: "" };
 
-function upPgWadah_() {
-  let el = document.getElementById("up-kira");
-  if (el) return el;
-  const j = document.getElementById("up-hasil"); if (!j || !j.parentNode) return null;
-  el = document.createElement("div"); el.id = "up-kira";
-  j.parentNode.appendChild(el);
-  return el;
-}
-/** Ambil perkiraan satu periode ("" = periode terakhir yang selesai). segar = server menghitung ulang. Jawaban permintaan LAMA dibuang. */
-function upPgMuat(periode, ingin, segar) {
-  if (!upPgWadah_()) return;
-  const nomor = ++UP_PG.minta;
-  UP_PG.memuat = true; UP_PG.galat = ""; UP_PG.periode = periode || ""; UP_PG.ingin = ingin === undefined ? UP_PG.periode : ingin;
-  upPgRender_();
-  return fetch(UP_API_URL, { method: "POST", body: JSON.stringify({ idToken: UP_ID_TOKEN, action: "getPerkiraanGaji", payload: { periode: periode || "", segar: segar ? 1 : 0 } }) })
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (nomor !== UP_PG.minta) return;
-      UP_PG.memuat = false;
-      if (!d || !d.success) { UP_PG.galat = (d && d.error) || "Gagal memuat perkiraan gaji."; UP_PG.ingin = ""; }   // memilih periode yang sama lagi = mencoba lagi
-      else { if (!UP_PG.data || UP_PG.data.periode !== d.periode) UP_PG.buka = {}; UP_PG.data = d; UP_PG.periode = d.periode || ""; }
-    }, function () {
-      if (nomor !== UP_PG.minta) return;
-      UP_PG.memuat = false;
-      UP_PG.galat = "Tidak bisa menghubungi server -- periksa sambungan lalu coba lagi."; UP_PG.ingin = "";
-    })
-    .then(function () { if (nomor === UP_PG.minta) { upPgRender_(); upMasuk_("kira"); } });
-}
-function upPgSegar() { if (UP_PG.memuat || !UP_PG.data) return; upRgMuat_(UP_PG.data.periode, true); upPgMuat(UP_PG.data.periode, UP_PG.ingin, true); }   // baris ringkas ikut dibaca lagi: keduanya membaca lembar gaji yang sama
-/** Isi tab saat dibuka atau periodenya diganti. Periode bersama yang di luar jangkauan tidak diminta lagi tiap tab dibuka (lihat upGvIsi_). */
-function upPgIsi_() {
-  const D = UP_PG.data, p = UP_PERIODE;
-  if (!D && ((!UP_PG.memuat && !UP_PG.galat) || UP_PG.ingin !== p)) { upPgMuat(p); return; }
-  if (D && p && UP_PG.ingin !== p && (D.daftarPeriode || []).some(function (x) { return x.periode === p; })) { upPgMuat(p); return; }
-  upPgRender_();
-}
-function upPgBuka(i) { UP_PG.buka[i] = !UP_PG.buka[i]; upPgDaftar_(); }
-function upPgCari(v) { UP_PG.cari = String(v || ""); upPgDaftar_(); }
-function upPgRender_() {
-  const wadah = upPgWadah_();
-  if (!wadah) return;
-  let html;
-  try { html = upPgHtml_(); }
-  catch (e) { html = '<div class="up-gv-label" id="up-pg-label">' + upEsc_(UP_PG_LABEL) + '</div><div class="up-gv-kosong up-gv-awas" id="up-pg-cacat">Data sudah diterima tetapi gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
-  const cari = document.getElementById("up-pg-cari"), fokus = cari && document.activeElement === cari;
-  wadah.innerHTML = '<div class="up-kartu">' + html + '</div>';
-  upLekat_(document.getElementById("up-pg-tabel"));
-  if (fokus) { const baru = document.getElementById("up-pg-cari"); if (baru) baru.focus({ preventScroll: true }); }
-  upPeriodeTampil_();
-}
-/** Hanya daftar orangnya: dipanggil saat mengetik di kotak cari, mengurutkan, mengelompokkan, atau membuka rincian, supaya kotak carinya tidak digambar ulang. */
-function upPgDaftar_() {
-  const el = document.getElementById("up-pg-daftar"); if (!el || !UP_PG.data) return;
-  let html;
-  try { html = upPgTabel_(UP_PG.data); }
-  catch (e) { html = '<div class="up-gv-kosong up-gv-awas" id="up-pg-cacat">Daftarnya gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
-  upToPasang_(el, html);
-}
 function upPgWaktu_(s) { const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/.exec(String(s || "")); return m ? upGvTgl_(m[1]) + " pukul " + m[2] + "." + m[3] : ""; }
-function upPgJumlahTanda_(D) {
-  const n = {}; (D.baris || []).forEach(function (x) { Object.keys(x.tanda || {}).forEach(function (t) { n[t] = n[t] || { orang: 0, isi: 0 }; n[t].orang++; n[t].isi += Number(x.tanda[t]) || 0; }); });
-  return n;
-}
-/** Hal yang perlu diketahui sebelum angkanya dipercaya: [kunci, kalimat]. */
-function upPgCatatan_(D) {
-  const I = D.info || {}, T = upPgJumlahTanda_(D), c = [], org = function (t) { return T[t] ? T[t].orang : 0; }, A = upGvAngka_;
-  if (D.berjalan) c.push(["berjalan", "Periode ini masih berjalan: dihitung sampai " + upGvTgl_(D.dihitungSampai) + ". Premi dan bonus dihitung seolah periodenya berakhir di tanggal itu."]);
-  // selisih sehari saja bisa hari Minggu; dua hari atau lebih baru disebut
-  if (I.absensiSampai && (Date.parse(D.dihitungSampai) - Date.parse(I.absensiSampai)) / 864e5 >= 2) c.push(["absensi", "Absensi terakhir yang tersalin bertanggal " + upGvTgl_(I.absensiSampai) + ". Kalau sesudahnya ada hari kerja, hari itu belum terhitung."]);
-  if (I.laporanSampai && I.laporanSampai < D.dihitungSampai) c.push(["laporan", "Laporan harian baru terhitung sampai " + upGvTgl_(I.laporanSampai) + " (ringkasannya dihitung tiap pagi). Upah hasil sesudah tanggal itu belum masuk."]);
-  if (org("tanpaTarif")) c.push(["tanpaTarif", A(org("tanpaTarif")) + " orang belum punya tarif, jadi upah dasarnya Rp 0. Mereka belum pernah ada di lembar gaji HCM, atau ejaan namanya belum dipadankan di Data Master."]);
-  if (org("baru")) c.push(["baru", A(org("baru")) + " orang jahit baru memakai tarif bawaan " + upGvRp_(I.tarifJahit) + " per 7 jam hasil."]);
-  if (org("tarifLama")) c.push(["tarifLama", A(org("tarifLama")) + " orang memakai tarif dari periode yang lebih lama daripada periode lalu."]);
-  if (org("tanpaWaktu")) c.push(["tanpaWaktu", A(T.tanpaWaktu.isi) + " baris laporan milik " + A(org("tanpaWaktu")) + " orang belum punya waktu proses. Upah hasil mereka kurang dari yang seharusnya sampai waktunya diisi."]);
-  if (org("tanpaAbsen")) c.push(["tanpaAbsen", A(org("tanpaAbsen")) + " orang bertarif per hari hadir tidak punya absen di rentang ini."]);
-  if (org("tanpaLapor")) c.push(["tanpaLapor", A(org("tanpaLapor")) + " orang jahit masuk kerja tetapi tidak punya laporan harian."]);
-  if (org("feeKira")) c.push(["feeKira", "Fee subkon " + A(org("feeKira")) + " orang dikira dari perbandingan periode terakhir, bukan dari rumus: rumus resminya belum ada di SIMPRO."]);
-  if (org("feeTidak")) c.push(["feeTidak", "Fee subkon " + A(org("feeTidak")) + " orang tidak bisa dikira dan ditulis Rp 0."]);
-  if (org("rentang")) c.push(["rentang", A(org("rentang")) + " orang memakai rentang tanggal sendiri, mengikuti baris gajinya di HCM."]);
-  if (I.komponen && !I.komponen.ada) c.push(["komponen", "Penyesuaian dan Tambahan belum bisa dikira" + (I.komponen.sebab ? ": " + I.komponen.sebab : "") + "."]);
-  if (I.komponen && I.komponen.tunggu) c.push(["tunggu", A(I.komponen.tunggu) + " usulan kehadiran masih menunggu disetujui di Laporan Harian, tab Kehadiran. Lembur dan cutinya belum ikut dihitung."]);
-  if (I.kasbon && I.kasbon.galat) c.push(["kasbon", "Buku Kasbon tidak terbaca, jadi potongan belum dikira."]);
-  else if (I.kasbon && !I.kasbon.aktif && !I.barisHCM) c.push(["kasbon", "Buku Kasbon belum dipakai, jadi potongan belum dikira."]);
-  if (I.tidakAktif) c.push(["tidakAktif", A(I.tidakAktif) + " orang punya baris gaji sebelumnya tetapi tidak masuk dan tidak melapor di periode ini. Mereka tidak ditampilkan."]);
-  if (I.pelaporLain && I.pelaporLain.orang) c.push(["pelaporLain", A(I.pelaporLain.orang) + " nama di laporan harian tidak punya absen dan tidak dikenal (" + A(I.pelaporLain.menit) + " menit hasil). Mereka tidak dihitung; kalau itu salah eja, padankan namanya di Data Master."]);
-  if (I.dikecualikan) c.push(["dikecualikan", A(I.dikecualikan) + " baris gaji milik yang ditandai bukan karyawan tidak dihitung."]);
-  c.push(["tarif", "Tarif tiap orang diambil dari baris gajinya yang terakhir di HCM. Kalau tarifnya diubah di sana untuk periode ini, angkanya ikut bergeser."]);
-  if (!I.barisHCM) c.push(["rentang2625", "Selama HCM belum mengisi periode ini, rentangnya 26 sampai 25. HCM bisa memakai rentang lain untuk lokasi tertentu."]);
-  return c;
-}
-function upPgHtml_() {
-  const D = UP_PG.data;
-  let h = '<div class="up-gv-label" id="up-pg-label">' + upEsc_(UP_PG_LABEL) + '</div>';
-  if (!D && UP_PG.memuat) return h + '<div class="rjd-muat" id="up-pg-memuat"><span class="rjd-muat-teks">Menghitung perkiraan gaji. Bisa sampai dua menit...</span><span class="rjd-muat-jahit"></span></div>';
-  if (!D) return h + '<div class="up-gv-kosong up-gv-awas" id="up-pg-galat">' + upEsc_(UP_PG.galat || "Belum ada data.") + ' <button type="button" class="up-btn up-btn-kecil up-btn-putih" onclick="upPgMuat(UP_PG.periode)">Coba lagi</button></div>';
-  const I = D.info || {}, R = D.ringkas || {}, nama = upEsc_(upNamaPeriode_(D.periode));
-  h += '<div class="up-gv-ket" id="up-pg-pengantar">Gaji ' + nama + ' (' + upEsc_(upRentangTeks_({ dari: D.mulai, sampai: D.sampai })) + ') dikira dari absensi, laporan harian, dan tarif di baris gaji terakhir tiap orang. ' +
-    'Yang resmi tetap lembar gaji HCM. Slip, buku kas, dan buku kasbon tidak berubah oleh apa pun di tab ini.</div>';
-  if (UP_PERIODE && D.periode !== UP_PERIODE && !UP_PG.memuat && !(D.daftarPeriode || []).some(function (x) { return x.periode === UP_PERIODE; }))
-    h += '<div class="up-gv-ket up-gv-awas" id="up-pg-lain">' + upEsc_(upNamaPeriode_(UP_PERIODE)) + ' di luar jangkauan perkiraan (periode berjalan dan ' + upGvAngka_(D.jangkauan || 3) + ' periode sebelumnya). Yang tampil ' + nama + '.</div>';
-  const data = [D.dihitung ? "Dihitung " + upPgWaktu_(D.dihitung) : "", I.absensiSampai ? "absensi sampai " + upGvTgl_(I.absensiSampai) : "", I.laporanSampai ? "laporan harian sampai " + upGvTgl_(I.laporanSampai) : ""].filter(Boolean).join(" · ");
-  h += '<div class="up-slip-bilah" id="up-pg-bilah"><button type="button" class="up-btn up-btn-kecil up-btn-putih" id="up-pg-segar" onclick="upPgSegar()"' + (UP_PG.memuat ? " disabled" : "") + '>' + (UP_PG.memuat ? "Menghitung (bisa sampai dua menit)" : "Hitung ulang") + '</button>' +
-    '<span class="up-pg-data" id="up-pg-data">' + upEsc_(data) + '</span></div>';
-  if (UP_PG.memuat) h += '<div class="up-gv-ket" id="up-pg-memuat">Menghitung... angka di bawah masih milik ' + (nama || "periode sebelumnya") + ' dari hitungan terakhir.</div>';
-  if (UP_PG.galat) h += '<div class="up-gv-ket up-gv-awas" id="up-pg-galat">' + upEsc_(UP_PG.galat) + '</div>';
-  if (D.kosong) return h + '<div class="up-gv-kosong" id="up-pg-kosong">' + upEsc_(D.kosong) + '</div>';
-  const kotak = function (id, kelas, judul, angka, sub) { return '<div class="up-kotak' + kelas + '" data-kotak="' + id + '"><span>' + judul + '</span><b>' + angka + '</b><span>' + sub + '</span></div>'; };
-  // Dua jumlah berdampingan (31 Des 2026): komponen gaji yang belum ditetapkan tidak dibayar, jadi satu jumlah yang memuatnya terbaca seperti
-  // HCM kurang membayar. Yang ditebalkan = yang berlaku: tanpa komponen, kecuali komponen periode itu sudah ditetapkan.
-  const tetap = !!(I.komponen && I.komponen.ditetapkan), sub = upGvAngka_(R.orang) + " orang" + (D.berjalan ? ", sampai " + upEsc_(upGvTgl_(D.dihitungSampai)) : "");
-  h += '<div class="up-ringkas" id="up-pg-ringkas">' + kotak("tanpa", tetap ? "" : " up-kotak-utama", tetap ? "Tanpa komponen" : "Cara sekarang (tanpa komponen)", upGvRp_(R.tanpaKomponen), sub) +
-    kotak("total", tetap ? " up-kotak-utama" : "", tetap ? "Dengan komponen" : "Kalau komponen dipakai", upGvRp_(R.total), tetap ? "sudah ditetapkan" : "komponen belum ditetapkan") +
-    kotak("hasil", "", "Upah hasil jahit", upGvRp_(R.produktivitas), "dari laporan harian") +
-    kotak("hadir", "", "Upah kehadiran dan harian", upGvRp_((R.kehadiran || 0) + (R.harian || 0) + (R.tunjangan || 0)), upGvAngka_(R.hadir) + " hari hadir") +
-    kotak("tambahan", "", "Komponen gaji", upGvRpTanda_((R.penyesuaian || 0) + (R.tambahan || 0)), "premi, lembur, cuti, bonus tim") +
-    (R.fee ? kotak("fee", "", "Fee subkon", upGvRp_(R.fee), "dikira dari periode lalu") : "") +
-    kotak("potongan", "", "Potongan", upGvRp_(R.potongan), I.barisHCM ? "dari HCM dan Buku Kasbon" : "usulan Buku Kasbon") + '</div>';
-  h += upBonusLineHtml_(D.bonusLine, "up-pg-line", !!D.berjalan);
-  const B = D.banding, Hc = I.hcm || {};
-  if (B) h += '<div class="up-gv-ket" id="up-pg-banding">Lembar gaji HCM punya <b>' + upGvAngka_(Hc.baris) + '</b> baris untuk periode ini: <b>' + upGvAngka_(Hc.bernilai) + '</b> bernilai dan <b>' + upGvAngka_(Hc.nol) + '</b> nol' + (Hc.dikecualikan ? ', ' + upGvAngka_(Hc.dikecualikan) + ' bukan karyawan' : '') + ', sama dengan tab Gajian. ' +
-    'Upah dasar <b>' + upGvAngka_(B.cocok) + '</b> orang cocok dengan HCM (beda sampai Rp 1.000) dan <b>' + upGvAngka_(B.orang - B.cocok) + '</b> berbeda; selisihnya <b>' + (B.dasar ? upGvRpTanda_(B.dasar) : "Rp 0") + '</b>. ' +
-    (B.komponen ? 'Selisih komponen gaji <b>' + upGvRpTanda_(B.komponen) + '</b>' + (tetap ? '.' : ': komponen periode ini belum ditetapkan, jadi memang belum ada di HCM.') : 'Komponen gajinya sama dengan HCM.') +
-    (B.tanpaBaris ? ' <b>' + upGvAngka_(B.tanpaBaris) + '</b> orang di sini tidak punya baris di HCM.' : '') + '</div>';
-  h += '<ul class="up-pg-catatan" id="up-pg-catatan">' + upPgCatatan_(D).map(function (c) { return '<li data-catatan="' + c[0] + '">' + upEsc_(c[1]) + '</li>'; }).join("") + '</ul>';
-  h += upToBilah_("kira", "up-pg-cari", UP_PG.cari, "upPgCari");
-  return h + '<div id="up-pg-daftar">' + upPgTabel_(D) + '</div>';
-}
-function upPgHadirRp_(x) { return x.upah[0] + x.upah[2] + x.upah[3]; }
-function upPgKomponen_(x) { return x.penyesuaian + x.tambahan; }
-function upPgTabel_(D) {
-  const B = !!D.banding, cari = UP_PG.cari.trim(), tampil = upToCocok_(D.baris, cari);
-  if (!tampil.length) return '<div class="up-gv-kosong" id="up-pg-tanpa">' + (cari ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
-  const kolom = [["nama", "Nama"], ["hadir", "Hadir", 1], ["hasil", "Upah hasil", 1], ["hadirRp", "Upah hadir", 1], ["fee", "Fee", 1], ["potongan", "Potongan", 1], ["komponen", "Komponen", 1], ["total", "Total", 1]].concat(B ? [["hcm", "HCM", 1], ["selisih", "Selisih", 1]] : []);
-  const sel = upGvSel_, nol = function (n) { return n ? upGvRp_(n) : "-"; }, jumlah = function (daftar, f) { return daftar.reduce(function (s, o) { return s + (Number(f(o.x)) || 0); }, 0); };
-  const hadirMenit = function (h, m) { return upGvAngka_(h) + (m ? '<span class="up-pg-anak">' + upGvAngka_(m) + ' mnt</span>' : ''); };
-  // satu kolom, dua baris: yang besar selisih upah dasar (itu yang dinilai cocok atau tidak), yang kecil selisih komponen gaji
-  const selisih = function (b, jumlah) { return '<span class="up-pg-dasar ' + (jumlah ? "" : Math.abs(b[0]) > 1000 ? "up-pg-beda" : "up-gv-tetap") + '">' + (b[0] ? upGvRpTanda_(b[0]) : "sama") + '</span>' + (b[1] ? '<span class="up-pg-anak">komponen ' + upGvRpTanda_(b[1]) + '</span>' : ''); };
-  const kaki = function (kelas, judul, daftar) {
-    const hcm = jumlah(daftar, function (x) { return x.hcm ? x.hcm[3] : 0; }), dasar = jumlah(daftar, function (x) { return x.beda ? x.beda[0] : 0; }), komp = jumlah(daftar, function (x) { return x.beda ? x.beda[1] : 0; });
-    return '<tr class="' + kelas + '">' + sel(judul) + sel(hadirMenit(jumlah(daftar, function (x) { return x.hadir; }), jumlah(daftar, function (x) { return x.menit; })), 1) + sel(upGvRp_(jumlah(daftar, function (x) { return x.upah[1]; })), 1) +
-      sel(upGvRp_(jumlah(daftar, upPgHadirRp_)), 1) + sel(nol(jumlah(daftar, function (x) { return x.fee; })), 1) + sel(nol(jumlah(daftar, function (x) { return x.potongan; })), 1) + sel(upGvRpTanda_(jumlah(daftar, upPgKomponen_)), 1) +
-      sel("<b>" + upGvRp_(jumlah(daftar, function (x) { return x.total; })) + "</b>", 1) + (B ? sel(upGvRp_(hcm), 1) + sel(selisih([dasar, komp], true), 1) : "") + '</tr>';
-  };
-  const baris = function (o) {
-    const x = o.x, T = x.tanda || {}, buka = !!UP_PG.buka[o.i], k = upPgKomponen_(x);
-    const chip = UP_PG_TANDA.filter(function (t) { return T[t[0]]; }).map(function (t) { return '<span class="up-pg-chip" data-tanda="' + t[0] + '">' + upEsc_(t[0] === "tanpaWaktu" ? upGvAngka_(T.tanpaWaktu) + " " + t[1] : t[1]) + '</span>'; }).join("");
-    const tempat = [x.lokasi || "lokasi belum diketahui", x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ");   // selalu keduanya: di tengah kelompok yang panjang, judul kelompoknya sudah tergulung
-    return '<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' +
-      sel('<button type="button" class="up-pg-nama" data-k="orang-' + o.i + '" aria-expanded="' + buka + '" onclick="upPgBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + tempat + '</span>' + chip) +
-      sel(hadirMenit(x.hadir, x.menit), 1) + sel(nol(x.upah[1]), 1) + sel(nol(upPgHadirRp_(x)), 1) + sel(nol(x.fee), 1) + sel(nol(x.potongan), 1) + sel(k ? upGvRpTanda_(k) : "-", 1) + sel("<b>" + upGvRp_(x.total) + "</b>", 1) +
-      (B ? sel(x.hcm ? upGvRp_(x.hcm[3]) : "-", 1) + sel(x.beda ? selisih(x.beda) : "-", 1) : "") + '</tr>' +
-      (buka ? '<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="' + kolom.length + '">' + upPgRinci_(D, x) + '</td></tr>' : "");
-  };
-  return upGvTabel_("up-pg-tabel", upToKepala_("kira", kolom), upToBaris_("kira", kolom, tampil, baris, kaki), kaki("up-to-total", cari ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel") +
-    '<div class="up-gv-ket" id="up-pg-ket">Klik judul kolom untuk mengurutkan, klik nama untuk melihat tarif dan rinciannya. Upah hasil = menit hasil x 60 / 25.200 x tarif hasil; upah hadir = hari hadir x tarif kehadiran, harian, dan tunjangan.' + ' Komponen = Penyesuaian dan Tambahan (premi, lembur, cuti, bonus), sudah termasuk di Total.' + (B ? ' Kolom HCM = total orang itu di lembar gaji HCM. Selisih dipecah dua: upah dasar, lalu komponen yang belum ada di HCM.' : '') + '</div>';
-}
-function upPgRinci_(D, x) {
-  const T = x.tanda || {}, b = [], dari = x.tarifDari === "bawaan" ? "bawaan orang jahit baru" : x.tarifDari ? "dari gajian " + upNamaPeriode_(x.tarifDari) : "belum ada";
-  b.push(["Tarif", "(" + dari + ") hasil " + upGvRp_(x.tarif[1]) + " per 7 jam, kehadiran " + upGvRp_(x.tarif[0]) + ", harian " + upGvRp_(x.tarif[2]) + ", tunjangan " + upGvRp_(x.tarif[3]) + " per hari hadir"]);
-  b.push(["Upah dasar", "hasil " + upGvRp_(x.upah[1]) + ", kehadiran " + upGvRp_(x.upah[0]) + ", harian " + upGvRp_(x.upah[2]) + ", tunjangan " + upGvRp_(x.upah[3])]);
-  if (x.rentang) b.push(["Rentang", upRentangTeks_({ dari: x.rentang[0], sampai: x.rentang[1] })]);
-  if (x.rinci) b.push(["Penyesuaian dan Tambahan", x.rinci.map(function (n, i) { return n ? (UP_PG_RINCI[i] || "Lainnya") + " " + upGvRpTanda_(n) : ""; }).filter(Boolean).join(", ")]);
-  if (x.fee) b.push(["Fee subkon", upGvRp_(x.fee) + " = " + upGvAngka_(T.feeKira, 1) + "% dari upah hasil jahit lokasinya, perbandingan gajian " + upNamaPeriode_(x.feeDari)]);
-  if (x.hcm) b.push(["Di HCM", "subtotal " + upGvRp_(x.hcm[0]) + ", fee " + upGvRp_(x.hcm[1]) + ", potongan " + upGvRp_(x.hcm[2]) + ", total " + upGvRp_(x.hcm[3]) + ", " + upGvAngka_(x.hcm[4]) + " hari hadir"]);
-  UP_PG_TANDA.forEach(function (t) { if (T[t[0]]) b.push(["Catatan", t[2]]); });
-  return '<dl class="up-pg-dl">' + b.map(function (r) { return '<div><dt>' + upEsc_(r[0]) + '</dt><dd>' + upEsc_(r[1]) + '</dd></div>'; }).join("") + '</dl>';
-}
 
 /* ============================================================================
  * SKEMA GAJI BARU -- tab "Skema baru" (butuh gs yang punya getGajiSkemaBaru, skema-baru.js; Femri 31 Des 2026, "buatkan simulasi baru ini di Simpro").
  * RANCANGAN-GAJI-BARU.md dihitung dengan data asli satu periode, disandingkan dengan yang dibayar sekarang. USULAN: slip, buku kas, komponen gaji, dan lembar gaji HCM tidak berubah oleh apa pun di
  * sini. Yang ditulis hanya daftar jabatan dan tangga (bagian Jabatan, simpanGolonganGaji), dan daftar itu hanya dipakai simulasi ini. Labelnya tampil di tiap keadaan, dan panelnya tidak ikut dicetak.
- * Lima bagian: ringkasan, orang, jabatan, absen, aturan. Semua angka dihitung server; angka aturan yang dicoba dikirim bersama permintaan dan tidak pernah disimpan. Selama ada yang dicoba, tiap bagian
+ * Enam bagian: ringkasan, orang, jabatan, absen, tepat (uang tepat waktu, hadir 07.30), aturan. Semua angka dihitung server; angka aturan yang dicoba dikirim bersama permintaan dan tidak pernah disimpan. Selama ada yang dicoba, tiap bagian
  * menyebutkannya (#up-sk-dicoba), supaya hasil percobaan tidak terbaca sebagai rancangannya.
  * ========================================================================== */
 const UP_SK_LABEL = "USULAN SKEMA BARU – bukan slip gaji";
-const UP_SK_SUB = [["ringkasan", "Ringkasan"], ["orang", "Per orang"], ["jabatan", "Jabatan"], ["absen", "Absen"], ["aturan", "Aturan"]];
-/** [kunci, nama, satuan, penjelasan]; satuan rp / persen / hari. Kelompoknya bagian yang memakainya. */
+const UP_SK_SUB = [["ringkasan", "Ringkasan"], ["orang", "Per orang"], ["jabatan", "Jabatan"], ["absen", "Absen"], ["tepat", "Tepat waktu"], ["aturan", "Aturan"]];
+/** [kunci, nama, satuan, penjelasan]; satuan rp / persen / hari / jam / menit; jam disimpan sebagai menit sejak 00.00. Kelompoknya bagian yang memakainya. */
 const UP_SK_ATURAN = [
   ["Operator jahit", [["tarifJahit", "Tarif jahit", "rp", "untuk tiap 7 jam hasil menurut SMV"], ["jaminan", "Jaminan paling sedikit", "rp", "per hari masuk"], ["hariMin", "Syarat jaminan", "hari", "masuk paling sedikit"]]],
   ["Kepala line", [["feeDasar", "Fee biasa", "persen", "dari seluruh upah jahit line-nya"], ["feeTinggi", "Fee tinggi", "persen", "kalau line-nya mencapai syarat"], ["ambangLine", "Syarat produktivitas line", "persen", "paling sedikit"], ["batasPermak", "Syarat permak", "persen", "di bawah angka ini; kosong = belum dipakai"]]],
   ["Cutting, Finishing, Helper", [["porsiHarian", "Bagian tetap", "persen", "dari upah hariannya"], ["bagianOmset", "Bagian omset", "persen", "dibagi menurut hari masuk"]]],
+  ["Tepat waktu", [["tepat", "Uang tepat waktu", "rp", "per hari, untuk semua bagian; 0 = tidak dipakai"], ["jamHadir", "Jam hadir", "jam", "bukan jam mulai kerja; upah tetap dihitung dari 08.00"], ["tepatLonggar", "Kelonggaran", "menit", "sesudah jam hadir masih dihitung tepat waktu"]]],
   ["Bonus bersama", [["batas", "Batas gaji dan subkon", "persen", "dari omset; separuh sisanya dibagi"], ["bonusMaks", "Bonus paling banyak", "persen", "dari gaji masing-masing"]]]
 ];
 let UP_SK = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, minta: 0, galat: "", buka: {}, cari: "", ketik: {}, isi: {}, simpan: false, pesan: null };
@@ -2896,9 +2097,12 @@ function upSkDaftar_() {
 }
 /** Angka tanpa nol di belakang koma: 13,33 / 15 / 120.000. */
 function upSkAngka_(n) { return n === null || n === undefined ? "" : Number(n).toLocaleString("id-ID", { maximumFractionDigits: 2 }); }
+function upSkJenis_(k) { const a = UP_SK_ATURAN.reduce(function (s, g) { return s.concat(g[1]); }, []).filter(function (x) { return x[0] === k; })[0]; return a ? a[2] : ""; }
+/** Angka satu aturan seperti yang tertulis di kotaknya. */
+function upSkTulis_(k, n) { return upSkJenis_(k) === "jam" ? upSkJamTeks_(n) : upSkAngka_(n); }
 function upSkSatuan_(k, n) {
-  const a = UP_SK_ATURAN.reduce(function (s, g) { return s.concat(g[1]); }, []).filter(function (x) { return x[0] === k; })[0];
-  return n === null ? "tidak dipakai" : a && a[2] === "rp" ? upGvRp_(n) : upSkAngka_(n) + (a && a[2] === "hari" ? " hari" : "%");
+  const s = upSkJenis_(k); if (n === null) return "tidak dipakai";
+  return s === "rp" ? upGvRp_(n) : s === "jam" ? "pukul " + upSkJamTeks_(n) : upSkAngka_(n) + (s === "hari" || s === "menit" ? " " + s : "%");
 }
 function upSkNamaAturan_(k) { let n = k; UP_SK_ATURAN.forEach(function (g) { g[1].forEach(function (x) { if (x[0] === k) n = x[1]; }); }); return n; }
 function upSkBagi_(n, omset) { return omset > 0 ? upGvPersen_(n / omset * 100) : "-"; }
@@ -2921,7 +2125,7 @@ function upSkHtml_() {
   h += '<div class="up-chip-deret" id="up-sk-sub" role="group" aria-label="Bagian simulasi">' + UP_SK_SUB.map(function (s) {
     const ya = UP_SK.sub === s[0]; return '<button type="button" class="up-chip' + (ya ? " active" : "") + '" id="up-sk-chip-' + s[0] + '" data-sub="' + s[0] + '" aria-pressed="' + ya + '" onclick="upSkGantiSub(&quot;' + s[0] + '&quot;)">' + s[1] + (lencana[s[0]] ? " <b>" + upGvAngka_(lencana[s[0]]) + "</b>" : "") + '</button>';
   }).join("") + '</div>';
-  return h + '<div id="up-sk-isi" data-sub="' + UP_SK.sub + '">' + ({ ringkasan: upSkRingkasan_, orang: upSkOrang_, jabatan: upSkJabatan_, absen: upSkAbsen_, aturan: upSkAturan_ }[UP_SK.sub])(D) + '</div>';
+  return h + '<div id="up-sk-isi" data-sub="' + UP_SK.sub + '">' + ({ ringkasan: upSkRingkasan_, orang: upSkOrang_, jabatan: upSkJabatan_, absen: upSkAbsen_, tepat: upSkTepat_, aturan: upSkAturan_ }[UP_SK.sub])(D) + '</div>';
 }
 
 /** Hal yang perlu diketahui sebelum angkanya dipercaya: [kunci, kalimat]. */
@@ -2930,6 +2134,7 @@ function upSkCatatan_(D) {
   if (D.berjalan) c.push(["berjalan", "Periode ini masih berjalan: dihitung sampai " + upGvTgl_(D.dihitungSampai) + ". Jaminan dan bonus baru bisa dinilai sesudah periodenya selesai."]);
   c.push(["sumber", D.sumber === "hcm" ? "Sisi sekarang = lembar gaji HCM sebelum potongan kasbon." : "HCM belum menghitung periode ini, jadi sisi sekarang memakai perkiraan SIMPRO" + (I.komponen ? ", termasuk komponen gajinya." : ".")]);
   if (R.tanpaGolongan) c.push(["tanpaGolongan", A(R.tanpaGolongan) + " orang yang digaji harian belum diberi jabatan dan tangga. Upah hariannya dipakai apa adanya, jadi biaya skema barunya bisa lebih besar dari yang tampil."]);
+  if (R.golonganTurun) c.push(["golonganTurun", A(R.golonganTurun) + " orang upah harian menurut tangganya di bawah upahnya sekarang, dan simulasi ini memakai upah tangganya. Kalau upah mereka dipertahankan, gaji skema baru bertambah " + upGvRp_(R.golonganTahan) + "."]);
   if (R.hariPeriksa) c.push(["periksa", A(R.hariPeriksa) + " hari absen jamnya belum bisa dipercaya (lihat bagian Absen). Selama belum dibetulkan, harinya dihitung penuh dan tidak dipotong."]);
   if (D.aturan.batasPermak === null) c.push(["permak", "Syarat permak untuk fee tinggi belum dipakai karena batasnya belum ditetapkan. Yang dinilai baru produktivitas line."]);
   if (I.lineSampai && I.lineSampai < D.dihitungSampai) c.push(["line", "Produktivitas line baru terhitung sampai " + upGvTgl_(I.lineSampai) + "."]);
@@ -2938,7 +2143,9 @@ function upSkCatatan_(D) {
   if (I.diSubkon) c.push(["diSubkon", A(I.diSubkon) + " orang yang tercatat di tempat subkon tidak ditampilkan; yang dihitung bayaran subkonnya."]);
   if (I.tunggu) c.push(["tunggu", A(I.tunggu) + " usulan kehadiran masih menunggu disetujui, jadi belum ikut dihitung."]);
   if (I.terpotong) c.push(["terpotong", "Ringkasan laporan harian tidak memuat seluruh periode ini, jadi omsetnya bisa kurang."]);
-  c.push(["tidakIkut", "Lembur, premi, dan bonus line tidak dihitung di skema baru. Potongan kasbon tidak ikut di kedua sisi."]);
+  if (R.kasbonLebih) c.push(["kasbonLebih", A(R.kasbonLebih) + " orang potongan kasbonnya lebih besar daripada gaji skema barunya."]);
+  if (R.kasbon === 0) c.push(["tanpaKasbon", "Tidak ada potongan kasbon di periode ini, jadi yang diterima sama dengan gajinya."]);
+  c.push(["tidakIkut", "Premi lama dan bonus line memang tidak ada di skema baru" + (D.aturan.tepat ? "; premi tepat waktu digantikan uang tepat waktu" : "") + ". Lembur tetap dibayar, tetapi belum dihitung di simulasi ini."]);
   (I.galat || []).forEach(function (g) { c.push(["galat", g]); });
   return c;
 }
@@ -2955,8 +2162,10 @@ function upSkRingkasan_(D) {
   h += '<div class="up-gv-judul">Terhadap omset</div>' + upGvTabel_("up-sk-t-omset", [["Hal"], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], [b2("Omset", R.omset, R.omset), b2("Gaji orang RJD", R.kini, R.baru), b2("Bayaran subkon", R.subkon, R.subkon), b2("Sisa sesudah gaji dan subkon", R.omset - R.kini - R.subkon, R.omset - R.baru - R.subkon, true),
     '<tr>' + sel("Gaji dan subkon dari omset") + sel(upSkBagi_(R.kini + R.subkon, R.omset), 1) + sel(upSkBagi_(R.baru + R.subkon, R.omset) + hp(poin), 1) + sel(poin, 1) + '</tr>'], "", "up-sk-t") +
     '<div class="up-gv-ket">Sisanya masih harus menutup bahan, listrik, transport, sewa, dan biaya lain.</div>';
-  const isi = [["Upah jahit menurut SMV", R.hasil, "operator dan kepala line"], ["Upah harian operator untuk tugas lain", R.lain, "operator dan kepala line"], ["Tambahan jaminan", R.jaminan, upGvAngka_(R.dijamin) + " orang"], ["Fee kepala line", R.fee, "kepala line"], ["Upah harian", R.harian, "Cutting, Finishing, Helper, Admin"], ["Potongan terlambat dan pulang cepat", -R.potong, upGvAngka_(R.dipotong) + " orang"], ["Bagian omset", R.bagian, "Cutting, Finishing, Helper"], ["Bonus bersama", R.bonus, "semua orang"]];
+  const isi = [["Upah jahit menurut SMV", R.hasil, "operator dan kepala line"], ["Upah harian operator untuk tugas lain", R.lain, "operator dan kepala line"], ["Tambahan jaminan", R.jaminan, upGvAngka_(R.dijamin) + " orang"], ["Fee kepala line", R.fee, "kepala line"], ["Upah harian", R.harian, "Cutting, Finishing, Helper, Admin"], ["Potongan terlambat dan pulang cepat", -R.potong, upGvAngka_(R.dipotong) + " orang"], ["Bagian omset", R.bagian, "Cutting, Finishing, Helper"], ["Uang tepat waktu", R.tepat, upGvAngka_(R.tepatOrang) + " orang"], ["Bonus bersama", R.bonus, "semua orang"]];
   h += '<div class="up-gv-judul">Isi gaji skema baru</div>' + upGvTabel_("up-sk-t-isi", [["Bagian"], ["Jumlah", 1], ["Untuk"]], isi.filter(function (x) { return x[1]; }).map(function (x) { return '<tr>' + sel(x[0]) + sel(x[1] < 0 ? upGvRpTanda_(x[1]) : rp(x[1]), 1) + sel(x[2]) + '</tr>'; }), '<tr>' + sel("Jumlah") + sel(rp(R.baru), 1) + sel("") + '</tr>', "up-sk-t");
+  if (R.kasbon) h += '<div class="up-gv-judul">Yang diterima sesudah potongan kasbon</div>' + upGvTabel_("up-sk-t-terima", [["Hal"], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], [b2("Gaji", R.kini, R.baru), '<tr>' + sel("Potongan kasbon") + sel(upGvRpTanda_(-R.kasbon), 1) + sel(upGvRpTanda_(-R.kasbon) + hp(warna(0)), 1) + sel(warna(0), 1) + '</tr>', b2("Diterima", R.kini - R.kasbon, R.baru - R.kasbon, true)], "", "up-sk-t") +
+    '<div class="up-gv-ket" id="up-sk-terima-ket">Kasbon ' + upGvAngka_(R.berkasbon) + ' orang, menurut ' + (D.sumber === "hcm" ? "lembar gaji HCM" : "usulan Buku Kasbon") + '. Cicilannya tidak bergantung pada skema gaji, jadi sama di kedua sisi.</div>';
   h += '<div class="up-gv-judul">Per kelompok</div>' + upGvTabel_("up-sk-t-kelompok", [["Kelompok"], ["Orang", 1], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], (D.kelompok || []).map(function (k) { return '<tr data-kelompok="' + k.k + '">' + sel(upEsc_(k.nama) + hp(upGvAngka_(k.orang) + " orang")) + sel(upGvAngka_(k.orang), 1) + sel(rp(k.kini), 1) + sel(rp(k.baru) + hp(warna(k.baru - k.kini)), 1) + sel(warna(k.baru - k.kini), 1) + '</tr>'; }), "", "up-sk-t");
   const S = { sedikit: "hari masuknya masih sedikit", tanpaAbsen: "sebagian besar tanpa absensi", tidakAda: "belum ada hitungannya" };
   h += '<div class="up-gv-judul">Per line</div>' + upGvTabel_("up-sk-t-line", [["Line"], ["Produktivitas", 1], ["Permak", 1], ["Upah jahit", 1], ["Fee", 1], ["Jumlah fee", 1]], (D.line || []).map(function (l) {
@@ -2968,20 +2177,21 @@ function upSkRingkasan_(D) {
 
 // ---------------------------------------------------------------- per orang
 function upSkPokok_(x) { return x.hasil + x.lain + x.harian - x.potong; }
-function upSkTambah_(x) { return x.jaminan + x.fee + x.bagian + x.bonus; }
+function upSkTambah_(x) { return x.jaminan + x.fee + x.bagian + x.tepat + x.bonus; }
 function upSkOrang_(D) { return upToBilah_("skema", "up-sk-cari", UP_SK.cari, "upSkCari") + '<div id="up-sk-daftar">' + upSkTabel_(D) + '</div>'; }
 function upSkTabel_(D) {
   const cari = UP_SK.cari.trim(), tampil = upToCocok_(D.baris, cari); if (!tampil.length) return '<div class="up-gv-kosong" id="up-sk-tanpa">' + (cari ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
   const kolom = [["nama", "Nama"], ["hadir", "Hari", 1], ["pokok", "Upah", 1], ["tambah", "Tambahan", 1], ["total", "Skema baru", 1], ["kini", "Sekarang", 1], ["selisih", "Selisih", 1]], sel = upGvSel_, nol = function (n) { return n ? upGvRp_(n) : "-"; }, jml = function (d, f) { return d.reduce(function (s, o) { return s + f(o.x); }, 0); };
   const beda = function (n) { return '<span class="' + (n > 1000 ? "up-gv-naik" : n < -1000 ? "up-gv-turun" : "up-gv-tetap") + '">' + (n ? upGvRpTanda_(n) : "sama") + '</span>'; };
-  const kaki = function (kelas, judul, d) { return '<tr class="' + kelas + '">' + sel(judul) + sel(upGvAngka_(jml(d, function (x) { return x.hadir; })), 1) + sel(nol(jml(d, upSkPokok_)), 1) + sel(nol(jml(d, upSkTambah_)), 1) + sel("<b>" + upGvRp_(jml(d, function (x) { return x.total; })) + "</b>", 1) + sel(upGvRp_(jml(d, function (x) { return x.kini; })), 1) + sel(beda(jml(d, function (x) { return x.selisih; })), 1) + '</tr>'; };
+  const terima = function (gaji, kasbon) { return kasbon ? '<span class="up-pg-anak">diterima ' + upGvRp_(gaji - kasbon) + '</span>' : ""; }, kb = function (x) { return x.kasbon || 0; };
+  const kaki = function (kelas, judul, d) { const a = jml(d, function (x) { return x.total; }), b = jml(d, function (x) { return x.kini; }), k = jml(d, kb); return '<tr class="' + kelas + '">' + sel(judul) + sel(upGvAngka_(jml(d, function (x) { return x.hadir; })), 1) + sel(nol(jml(d, upSkPokok_)), 1) + sel(nol(jml(d, upSkTambah_)), 1) + sel("<b>" + upGvRp_(a) + "</b>" + terima(a, k), 1) + sel(upGvRp_(b) + terima(b, k), 1) + sel(beda(jml(d, function (x) { return x.selisih; })), 1) + '</tr>'; };
   const baris = function (o) {
     const x = o.x, buka = !!UP_SK.buka[o.i], chip = [x.jaminan ? "jaminan" : "", x.potong ? "potongan jam" : "", x.tarif !== undefined && !x.gol ? "belum ada jabatan" : "", x.periksa ? x.periksa.length + " absen diperiksa" : ""].filter(Boolean);
-    return '<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' + sel('<button type="button" class="up-pg-nama" data-k="orang-' + o.i + '" aria-expanded="' + buka + '" onclick="upSkBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + [x.lokasi || "lokasi belum diketahui", x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] : x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ") + '</span><span class="up-pg-lok up-sk-hp">skema baru <b>' + upGvRp_(x.total) + '</b>, ' + beda(x.selisih) + '</span>' + chip.map(function (c) { return '<span class="up-pg-chip">' + upEsc_(c) + '</span>'; }).join("")) +
-      sel(upGvAngka_(x.hadir), 1) + sel(nol(upSkPokok_(x)), 1) + sel(nol(upSkTambah_(x)), 1) + sel("<b>" + upGvRp_(x.total) + "</b>", 1) + sel(upGvRp_(x.kini), 1) + sel(beda(x.selisih), 1) + '</tr>' + (buka ? '<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="7">' + upSkRinci_(D, x) + '</td></tr>' : "");
+    return '<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' + sel('<button type="button" class="up-pg-nama" data-k="orang-' + o.i + '" aria-expanded="' + buka + '" onclick="upSkBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + [x.lokasi || "lokasi belum diketahui", x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] : x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ") + '</span><span class="up-pg-lok up-sk-hp">skema baru <b>' + upGvRp_(x.total) + '</b>, ' + beda(x.selisih) + (x.kasbon ? '<br>diterima <b>' + upGvRp_(x.total - x.kasbon) + '</b>' : "") + '</span>' + chip.map(function (c) { return '<span class="up-pg-chip">' + upEsc_(c) + '</span>'; }).join("")) +
+      sel(upGvAngka_(x.hadir), 1) + sel(nol(upSkPokok_(x)), 1) + sel(nol(upSkTambah_(x)), 1) + sel("<b>" + upGvRp_(x.total) + "</b>" + terima(x.total, kb(x)), 1) + sel(upGvRp_(x.kini) + terima(x.kini, kb(x)), 1) + sel(beda(x.selisih), 1) + '</tr>' + (buka ? '<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="7">' + upSkRinci_(D, x) + '</td></tr>' : "");
   };
   return upGvTabel_("up-sk-tabel", upToKepala_("skema", kolom), upToBaris_("skema", kolom, tampil, baris, kaki), kaki("up-to-total", cari ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel") +
-    '<div class="up-gv-ket" id="up-sk-ket">Klik nama untuk melihat hitungannya, klik judul kolom untuk mengurutkan. Upah = upah jahit atau upah harian, sesudah potongan jam. Tambahan = jaminan, fee, bagian omset, dan bonus bersama.</div>';
+    '<div class="up-gv-ket" id="up-sk-ket">Klik nama untuk melihat hitungannya, klik judul kolom untuk mengurutkan. Upah = upah jahit atau upah harian, sesudah potongan jam. Tambahan = jaminan, fee, bagian omset, uang tepat waktu, dan bonus bersama. Diterima = sesudah potongan kasbon.</div>';
 }
 function upSkRinci_(D, x) {
   const A = D.aturan, b = [], rp = upGvRp_, n = upGvAngka_, m = function (v) { return n(v) + " menit"; };
@@ -2993,7 +2203,9 @@ function upSkRinci_(D, x) {
   if (x.harian || x.tarif !== undefined) b.push(["Upah harian", (x.gol ? x.gol[0] + ", tangga " + x.gol[1] + ": " + rp(x.gol[2]) : "jabatan belum diisi") + "; sekarang " + rp(x.tarif) + "; dipakai " + rp(x.upah) + (x.kel === "dk" ? " x " + upSkAngka_(A.porsiHarian) + "%" : "") + " x " + n(x.hadir) + " hari = " + rp(x.harian)]);
   if (x.potong) b.push(["Potongan jam", "terlambat " + m(x.jam[0]) + (x.jam[1] ? ", diganti sore " + m(x.jam[1]) : "") + (x.jam[2] ? ", pulang cepat " + m(x.jam[2]) : "") + "; dipotong " + m(x.menitKurang) + " di " + n(x.hariKurang) + " hari = " + rp(x.potong)]);
   if (x.bagian) b.push(["Bagian omset", upSkAngka_(A.bagianOmset) + "% omset, dibagi menurut hari masuk = " + rp(x.bagian)]);
+  if (x.tepat) b.push(["Uang tepat waktu", n(x.pagi[0]) + " dari " + n(x.pagi[1]) + " hari x " + rp(A.tepat) + " = " + rp(x.tepat)]);
   if (x.bonus) b.push(["Bonus bersama", upSkAngka_(D.ringkas.bonusPersen) + "% = " + rp(x.bonus)]);
+  if (x.kasbon) b.push(["Potongan kasbon", rp(x.kasbon) + ", sama di kedua sisi. Diterima " + rp(x.total - x.kasbon) + "; sekarang " + rp(x.kini - x.kasbon)]);
   if (x.periksa) b.push(["Absen", n(x.periksa.length) + " hari perlu diperiksa, dihitung penuh dulu"]);
   UP_PG_TANDA.forEach(function (t) { if ((x.catatan || []).indexOf(t[0]) !== -1) b.push(["Catatan", t[2]]); });
   return '<dl class="up-pg-dl">' + b.map(function (r) { return '<div><dt>' + upEsc_(r[0]) + '</dt><dd>' + upEsc_(r[1]) + '</dd></div>'; }).join("") + '</dl>';
@@ -3008,7 +2220,7 @@ function upSkSelTangga_(D, x, i) {
   const p = upSkPilihan_(x); if (!p.jabatan) return "&#8211;";
   return '<select id="up-sk-tg-' + i + '" aria-label="Tangga ' + upEsc_(x.nama) + '" onchange="upSkUbah(' + i + ',&quot;tangga&quot;,this.value)"' + (UP_SK.simpan ? " disabled" : "") + '><option value="">Pilih tangga</option>' + D.golongan[D.jabatan[p.jabatan]].map(function (u, n) { return '<option value="' + (n + 1) + '"' + (Number(p.tangga) === n + 1 ? " selected" : "") + '>Tangga ' + (n + 1) + ', ' + upGvRp_(u) + '</option>'; }).join("") + '</select>';
 }
-function upSkPakai_(D, x) { const u = upSkUpahGol_(D, upSkPilihan_(x)); return '<b>' + upGvRp_(Math.max(x.tarif || 0, u)) + '</b>' + (u ? '<span class="up-pg-anak">' + (u > x.tarif ? "naik " + upGvRp_(u - x.tarif) : u < x.tarif ? "tetap upahnya sekarang" : "sama") + '</span>' : ""); }
+function upSkPakai_(D, x) { const u = upSkUpahGol_(D, upSkPilihan_(x)); return '<b>' + upGvRp_(u || x.tarif || 0) + '</b>' + (u ? '<span class="up-pg-anak' + (u < x.tarif ? " up-gv-turun" : "") + '">' + (u > x.tarif ? "naik " + upGvRp_(u - x.tarif) : u < x.tarif ? "turun " + upGvRp_(x.tarif - u) : "sama") + '</span>' : ""); }
 function upSkBar_() {
   const n = Object.keys(UP_SK.isi).length, P = UP_SK.pesan;
   return (P ? '<div class="up-slip-pesan ' + (P.galat ? "up-galat" : "up-slip-ok") + '" id="up-sk-pesan" role="status">' + upEsc_(P.teks) + '</div>' : "") + '<button type="button" class="up-btn up-btn-kecil" id="up-sk-simpan" onclick="upSkSimpan()"' + (n && !UP_SK.simpan && !UP_SK.memuat ? "" : " disabled") + '>' + (UP_SK.simpan ? "Menyimpan..." : n ? "Simpan " + n + " orang" : "Simpan") + '</button>' +
@@ -3016,7 +2228,7 @@ function upSkBar_() {
 }
 function upSkJabatan_(D) {
   const orang = D.baris.map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return o.x.tarif !== undefined; }).sort(function (a, b) { return (a.x.gol ? 1 : 0) - (b.x.gol ? 1 : 0) || a.x.divisi.localeCompare(b.x.divisi, "id") || a.x.nama.localeCompare(b.x.nama, "id"); }), sel = upGvSel_;
-  let h = '<div class="up-gv-ket" id="up-sk-jab-ket">Jabatan menentukan golongan, tangga menentukan upah hariannya. Upah yang sudah lebih tinggi tidak diturunkan. Daftar ini hanya dipakai simulasi: menyimpannya tidak mengubah gaji siapa pun.</div>';
+  let h = '<div class="up-gv-ket" id="up-sk-jab-ket">Jabatan menentukan golongan, tangga menentukan upah hariannya. Simulasi memakai upah tangga itu, juga kalau di bawah upahnya sekarang. Daftar ini hanya dipakai simulasi: menyimpannya tidak mengubah gaji siapa pun.</div>';
   if (!orang.length) return h + '<div class="up-gv-kosong">Tidak ada orang yang digaji harian di periode ini.</div>';
   h += '<div class="up-slip-bilah" id="up-sk-bar">' + upSkBar_() + '</div>';
   h += upGvTabel_("up-sk-t-jabatan", [["Nama"], ["Upah harian sekarang", 1], ["Jabatan"], ["Tangga"], ["Dipakai simulasi", 1]], orang.map(function (o) {
@@ -3069,18 +2281,41 @@ function upSkAbsen_(D) {
   return h;
 }
 
+// ---------------------------------------------------------------- uang tepat waktu
+/** Hari yang absen masuknya sampai jam hadir, dan uangnya. Jam hadir (07.30) terpisah dari jam mulai kerja (08.00): tidak ada upah atau potongan yang ikut bergeser. */
+function upSkTepat_(D) {
+  const R = D.ringkas, A = D.aturan, sel = upGvSel_, rp = upGvRp_, n = upGvAngka_, jam = upSkJamTeks_, batas = jam(A.jamHadir + A.tepatLonggar), kotak = function (kelas, id, judul, angka, sub) { return '<div class="up-kotak' + kelas + '" data-kotak="' + id + '"><span>' + judul + '</span><b>' + angka + '</b><span>' + sub + '</span></div>'; };
+  const bagi = function (a, b) { return b ? upGvPersen_(a / b * 100) : "-"; }, sering = function (a, b) { return n(a) + " dari " + n(b) + '<span class="up-pg-anak">' + bagi(a, b) + ' hari</span>'; };
+  let h = '<div class="up-gv-ket" id="up-sk-tepat-ket">' + (A.tepat ? rp(A.tepat) + " untuk tiap hari yang absen masuknya paling lambat pukul " + batas : "Uang tepat waktu sedang tidak dipakai (Rp 0 per hari). Harinya tetap dihitung, dengan batas absen pukul " + batas) + '. Berlaku untuk semua bagian, sebagai pengganti premi tepat waktu yang lama. Angkanya bisa dicoba di bagian Aturan.</div>';
+  if (!R.tepatDinilai) return h + '<div class="up-gv-kosong" id="up-sk-tepat-kosong">Belum ada jam absen yang bisa dinilai di periode ini.</div>';
+  h += '<div class="up-ringkas" id="up-sk-tepat-ringkas">' + kotak("", "hari", "Hari tepat waktu", n(R.tepatHari) + " dari " + n(R.tepatDinilai), bagi(R.tepatHari, R.tepatDinilai) + " dari semua hari masuk") + kotak(" up-kotak-utama", "uang", "Uang tepat waktu", rp(R.tepat), n(R.tepatOrang) + " orang") +
+    kotak("", "batas", "Absen paling lambat", batas, "hadir " + jam(A.jamHadir) + ", longgar " + n(A.tepatLonggar) + " menit") + kotak("", "penuh", "Kalau semua hari tepat waktu", rp(A.tepat * R.tepatDinilai), "biaya paling besar") + '</div>';
+  h += '<div class="up-gv-judul">Per tempat</div>' + upGvTabel_("up-sk-t-tempat", [["Tempat"], ["Tepat waktu", 1], ["Biasanya masuk", 1], ["Uang", 1]], (D.tempat || []).map(function (t) {
+    return '<tr>' + sel(upEsc_(t.nama || "Tempat belum diketahui") + '<span class="up-pg-lok">' + n(t.orang) + ' orang</span>') + sel(sering(t.tepat, t.hari), 1) + sel(jam(t.tengah), 1) + sel(t.rupiah ? rp(t.rupiah) : "-", 1) + '</tr>';
+  }), "", "up-sk-t");
+  const orang = D.baris.filter(function (x) { return x.pagi; }).sort(function (a, b) { return b.pagi[0] - a.pagi[0] || a.pagi[2] - b.pagi[2] || a.nama.localeCompare(b.nama, "id"); });
+  h += '<div class="up-gv-judul">Per orang</div>' + upGvTabel_("up-sk-t-tepat", [["Nama"], ["Tepat waktu", 1], ["Biasanya masuk", 1], ["Uang", 1]], orang.map(function (x) {
+    return '<tr>' + sel('<span class="up-to-nama">' + upEsc_(x.nama) + '</span><span class="up-pg-lok">' + [x.lokasi || "lokasi belum diketahui", x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] : x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ") + '</span>') + sel(sering(x.pagi[0], x.pagi[1]), 1) + sel(jam(x.pagi[2]), 1) + sel(x.tepat ? rp(x.tepat) : "-", 1) + '</tr>';
+  }), "", "up-sk-t");
+  const c = [["absen", "Yang dibaca jam absennya, bukan jam datangnya. Kalau absen baru ditekan sesudah kegiatan pagi, harinya terbaca belum tepat waktu."], ["jam", "Jam mulai kerja tetap 08.00. Yang lewat dari jam hadir hanya tidak mendapat uang hari itu; upahnya tidak dipotong karenanya."], ["dasar", "Dibayar di atas upah dan jaminan. Hari libur tidak dinilai, dan hari yang kerjanya di bawah 3,5 jam tidak mendapat uang ini."]];
+  if (R.tepatSore) c.push(["sore", n(R.tepatSore) + " hari shift sore belum dinilai karena jam hadirnya belum ditentukan."]);
+  if (R.tanpaJam) c.push(["tanpaJam", n(R.tanpaJam) + " orang tidak punya jam absen di periode ini, jadi belum bisa mendapat uang tepat waktu."]);
+  return h + '<ul class="up-pg-catatan" id="up-sk-tepat-catatan">' + c.map(function (x) { return '<li data-catatan="' + x[0] + '">' + upEsc_(x[1]) + '</li>'; }).join("") + '</ul>';
+}
+
 // ---------------------------------------------------------------- aturan yang bisa dicoba
-/** Teks kotak -> angka; "" = kosong, null = tidak terbaca. Rupiah: titik pemisah ribuan. Persen dan hari: titik dibaca sebagai koma ("13.5" bukan 135). */
+/** Teks kotak -> angka; "" = kosong, null = tidak terbaca. Rupiah: titik pemisah ribuan. Persen, hari, dan menit: titik dibaca sebagai koma ("13.5" bukan 135). Jam: "7.30" dan "07:30" = 450. */
 function upSkBaca_(teks, satuan) {
   let t = String(teks || "").replace(/[\s%]|rp/gi, ""); if (!t) return "";
+  if (satuan === "jam") { const m = /^(\d{1,2})(?:[.:,](\d{2}))?$/.exec(t); return m && Number(m[1]) < 24 && Number(m[2] || 0) < 60 ? Number(m[1]) * 60 + Number(m[2] || 0) : null; }
   t = satuan === "rp" ? t.replace(/\./g, "").replace(",", ".") : t.replace(",", "."); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 }
 function upSkAturan_(D) {
-  const sibuk = UP_SK.memuat || UP_SK.simpan, tengah = function (s) { return s === "rp" ? "Rp" : s === "hari" ? "hari" : "%"; };
+  const sibuk = UP_SK.memuat || UP_SK.simpan, depan = { rp: "Rp", jam: "pukul" }, belakang = { persen: "%", hari: "hari", menit: "menit" };
   let h = '<div class="up-gv-ket" id="up-sk-aturan-ket">Ubah angkanya untuk melihat akibatnya. Angka percobaan tidak disimpan dan tidak mengubah rancangannya.</div><form id="up-sk-form" onsubmit="upSkHitung(); return false;"><div class="up-sk-aturan">' + UP_SK_ATURAN.map(function (g) {
     return '<fieldset><legend>' + g[0] + '</legend>' + g[1].map(function (a) {
-      const k = a[0], isi = UP_SK.ketik[k] !== undefined ? UP_SK.ketik[k] : upSkAngka_(D.aturan[k]), beda = (D.dicoba || []).indexOf(k) !== -1;
-      return '<label for="up-sk-a-' + k + '"' + (beda ? ' class="up-sk-beda"' : "") + '><span>' + a[1] + '</span><span class="up-sk-kotak">' + (a[2] === "rp" ? '<i>Rp</i>' : "") + '<input type="text" inputmode="decimal" autocomplete="off" id="up-sk-a-' + k + '" data-aturan="' + k + '" value="' + upEsc_(isi) + '" oninput="UP_SK.ketik[this.dataset.aturan] = this.value"' + (sibuk ? " disabled" : "") + '>' + (a[2] === "rp" ? "" : '<i>' + tengah(a[2]) + '</i>') + '</span><small>' + a[3] + (beda ? "; rancangan: " + upSkSatuan_(k, D.bawaan[k]) : "") + '</small></label>';
+      const k = a[0], isi = UP_SK.ketik[k] !== undefined ? UP_SK.ketik[k] : upSkTulis_(k, D.aturan[k]), beda = (D.dicoba || []).indexOf(k) !== -1;
+      return '<label for="up-sk-a-' + k + '"' + (beda ? ' class="up-sk-beda"' : "") + '><span>' + a[1] + '</span><span class="up-sk-kotak">' + (depan[a[2]] ? '<i>' + depan[a[2]] + '</i>' : "") + '<input type="text" inputmode="decimal" autocomplete="off" id="up-sk-a-' + k + '" data-aturan="' + k + '" value="' + upEsc_(isi) + '" oninput="UP_SK.ketik[this.dataset.aturan] = this.value"' + (sibuk ? " disabled" : "") + '>' + (belakang[a[2]] ? '<i>' + belakang[a[2]] + '</i>' : "") + '</span><small>' + a[3] + (beda ? "; rancangan: " + upSkSatuan_(k, D.bawaan[k]) : "") + '</small></label>';
     }).join("") + '</fieldset>';
   }).join("") + '</div>' + (UP_SK.pesan ? '<div class="up-slip-pesan up-galat" id="up-sk-pesan" role="status">' + upEsc_(UP_SK.pesan.teks) + '</div>' : "") + '<div class="up-slip-bilah"><button type="submit" class="up-btn up-btn-kecil" id="up-sk-hitung"' + (sibuk ? " disabled" : "") + '>' + (UP_SK.memuat ? "Menghitung..." : "Hitung dengan angka ini") + '</button></div></form>';
   const per = {}; Object.keys(D.jabatan).forEach(function (j) { (per[D.jabatan[j]] = per[D.jabatan[j]] || []).push(j); });
@@ -3090,9 +2325,9 @@ function upSkAturan_(D) {
 function upSkHitung() {
   const D = UP_SK.data; if (!D || UP_SK.memuat || UP_SK.simpan) return;
   const coba = upSkCoba_(), salah = []; UP_SK_ATURAN.forEach(function (g) { g[1].forEach(function (a) {
-    const k = a[0], t = UP_SK.ketik[k]; if (t === undefined || t === upSkAngka_(D.aturan[k])) return;   // tidak disentuh: angka penuhnya (13,3333) tetap dipakai, bukan yang tertulis
+    const k = a[0], t = UP_SK.ketik[k]; if (t === undefined || t === upSkTulis_(k, D.aturan[k])) return;   // tidak disentuh: angka penuhnya (13,3333) tetap dipakai, bukan yang tertulis
     const v = upSkBaca_(t, a[2]); if (v === null || (v === "" && k !== "batasPermak")) { salah.push(a[1]); return; }
-    if (t.trim() === upSkAngka_(D.bawaan[k])) delete coba[k]; else coba[k] = v === "" ? null : v;
+    if (t.trim() === upSkTulis_(k, D.bawaan[k])) delete coba[k]; else coba[k] = v === "" ? null : v;
   }); });
   UP_SK.pesan = salah.length ? { galat: true, teks: "Angkanya belum terbaca: " + salah.join(", ") + "." } : null; if (salah.length) { upSkRender_(); return; }
   return upSkMuat(D.periode, UP_SK.ingin, false, coba);

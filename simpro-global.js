@@ -3223,12 +3223,6 @@ var RJD_AREA_HALAMAN = {
   "/p/pecah-proses.html":  "produksi",   // 26 Des 2026: idem; finance tidak ikut melihatnya
   "/p/subkon.html":   "keuangan",   // 21 Des 2026: nota pembayaran subkon; memuat tarif dan nilai bayar
   "/p/master.html":        "keuangan",   // 17 Des 2026: Data Master; kontak dan pembayaran klien dibuka owner, admin, dan finance
-  // v172: Upah Borongan BELUM DIPUBLIKASIKAN ke tim. Sistem tarifnya masih
-  // disetel (Master Operator belum dibuat, CT masih terangkat oleh magang),
-  // dan halaman upah yang dibuka sebelum angkanya benar akan menimbulkan
-  // pertanyaan yang tidak bisa dijawab -- lalu kepercayaan pada angkanya
-  // hilang sebelum sempat dipakai.
-  //
   // Areanya "penggajian" -- area TERSENDIRI, bukan menumpang "keuangan".
   // Upah per operator adalah data ORANG: peran admin/CS punya area keuangan
   // dan memang perlu (tagihan, harga), tapi upah rekan kerja hal berbeda.
@@ -3721,6 +3715,8 @@ var RJD_JAGA_HALAMAN = {
   "/p/master.html":       "keuangan",
   // 21 Des 2026: nota pembayaran subkon. Siapa boleh membuat, membayar, dan menyetujui ditegakkan server (nsHak_ di nota-subkon.js).
   "/p/subkon.html":  "keuangan",
+  // 31 Des 2026: Upah & Gaji tinggal pekerjaan pemilik dan finance. Dulu sengaja tidak dijaga karena kepala line punya tab Upah borongan di sana.
+  "/p/upah.html":    "penggajian",
   // v245: SOP Lantai Produksi. Dokumen internal (alur, aturan tahap, skenario)
   // -- nol rupiah, semua staf internal boleh baca, seperti jadwal. Halaman ini
   // sudah memanggil rjdJagaHalaman sejak awal tapi tidak pernah didaftarkan,
@@ -6920,7 +6916,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-nota-subkon", "/p/subkon.html", "Nota Subkon", "bayar subkon, bayar makloon, makloon, nota makloon, nota jahit luar, konveksi luar, tagihan subkon, utang subkon, dp subkon, uang muka subkon, setoran subkon, setujui nota", []],
   ["hal-omset", "/p/laporan-omset.html", "Omset & HPP", "laporan omset, laporan spt, pajak, pph, spt tahunan", []],
   ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
-  ["hal-upah", "/p/upah.html", "Upah & Gaji", "upah borongan, gajian, slip, penggajian, payroll", []],
+  ["hal-upah", "/p/upah.html", "Upah & Gaji", "gajian, slip, penggajian, payroll", []],
   ["hal-kalkulator", "/p/kalkulator-harga.html", "Harga & Penawaran", "kalkulator harga, harga jual, hpp", []],
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
@@ -7005,22 +7001,12 @@ var RJD_CARI_TUJUAN = [
   ["upah-tab-gajian", "/p/upah.html", "Upah & Gaji \u203A Gajian", "gajian hcm, impor gaji, bayar gaji, release, kasbon gajian, penggajian, payroll, gaji tunai, transfer gaji", [["f", "upPilihTab", "gajian"]], {"p": "full|finance"}],
   ["upah-tab-komponen", "/p/upah.html", "Upah & Gaji \u203A Gajian \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
   ["upah-tab-slip", "/p/upah.html", "Upah & Gaji \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
-  ["upah-tab-upah", "/p/upah.html", "Upah & Gaji \u203A Upah borongan", "tarif, per operator, periode upah, upah operator, upah jahit", [["f", "upPilihTab", "upah"]]],
-  ["upah-tab-kira", "/p/upah.html", "Upah & Gaji \u203A Perkiraan", "perkiraan gaji, kira-kira gaji, hitung gaji dari simpro, gaji sebelum hcm, estimasi gaji, gaji periode berjalan, proyeksi gaji", [["f", "upPilihTab", "kira"]], {"p": "full|finance"}],
-  ["upah-skema", "/p/upah.html", "Upah & Gaji \u203A Skema baru", "skema gaji baru, simulasi skema baru, usulan gaji, rancangan gaji, golongan, jaminan, fee kepala line, bagian omset, bonus bersama", [["f", "upPilihTab", "skema"]], {"p": "full|finance"}],
+  ["upah-skema", "/p/upah.html", "Upah & Gaji \u203A Skema baru", "skema gaji baru, simulasi skema baru, simulasi gaji, perkiraan gaji, usulan gaji, rancangan gaji, golongan, jaminan, fee kepala line, bagian omset, bonus bersama", [["f", "upPilihTab", "skema"]], {"p": "full|finance"}],
   ["upah-skema-orang", "/p/upah.html", "Upah & Gaji \u203A Skema baru \u203A Per orang", "gaji skema baru per orang", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "orang"]], {"p": "full|finance"}],
   ["upah-skema-jabatan", "/p/upah.html", "Upah & Gaji \u203A Skema baru \u203A Jabatan", "golongan jabatan, tangga, upah harian, penempatan jabatan", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "jabatan"]], {"p": "full|finance"}],
   ["upah-skema-absen", "/p/upah.html", "Upah & Gaji \u203A Skema baru \u203A Absen", "absen perlu diperiksa, jam masuk belum benar, lupa absen", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "absen"]], {"p": "full|finance"}],
+  ["upah-skema-tepat", "/p/upah.html", "Upah & Gaji \u203A Skema baru \u203A Tepat waktu", "uang tepat waktu, premi tepat waktu, hadir pagi, jam hadir 07.30, rajin masuk", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "tepat"]], {"p": "full|finance"}],
   ["upah-skema-aturan", "/p/upah.html", "Upah & Gaji \u203A Skema baru \u203A Aturan", "coba angka gaji, tarif jahit, jaminan, batas gaji, persen omset", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "aturan"]], {"p": "full|finance"}],
-  ["upah-v3", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3", "simulasi gaji v3, peta tarif, komponen v3", [["f", "upPilihTab", "v3"]], {"p": "full|finance"}],
-  ["upah-v3-ringkasan", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Ringkasan", "simulasi gaji ringkasan", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "ringkasan"]], {"p": "full|finance"}],
-  ["upah-v3-komponen", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Komponen v3", "simulasi gaji komponen v3", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "komponen"]], {"p": "full|finance"}],
-  ["upah-v3-sewing", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Sewing per lokasi", "simulasi gaji sewing per lokasi", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "sewing"]], {"p": "full|finance"}],
-  ["upah-v3-orang", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Per orang", "simulasi gaji per orang", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "orang"]], {"p": "full|finance"}],
-  ["upah-v3-peta", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Peta Tarif", "simulasi gaji peta tarif", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "peta"]], {"p": "full|finance"}],
-  ["upah-v3-borongan", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Dua cara borongan", "simulasi gaji dua cara borongan", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "borongan"]], {"p": "full|finance"}],
-  ["upah-v3-tren", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Tren", "simulasi gaji tren", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "tren"]], {"p": "full|finance"}],
-  ["upah-v3-mutu", "/p/upah.html", "Upah & Gaji \u203A Simulasi v3 \u203A Mutu data", "simulasi gaji mutu data", [["f", "upPilihTab", "v3"], ["f", "upGvGantiSub", "mutu"]], {"p": "full|finance"}],
   ["dashboard-perhatian", "/p/dashboard.html", "Dashboard \u203A Urusan", "perlu perhatian, terlambat, order telat, deadline, harus dibereskan", [["f", "dbGoToTab", "urusan"]]],
   ["dashboard-perjalanan", "/p/dashboard.html", "Dashboard \u203A Perjalanan order", "tahap produksi, posisi order, order di tahap mana, distribusi tahap, papan order", [["f", "dbGoToTab", "perjalanan"]]],
   ["dashboard-klien", "/p/dashboard.html", "Dashboard \u203A Laporan", "piutang per klien, ringkasan klien, outstanding, per klien", [["f", "dbGoToTab", "laporan"]]],
@@ -7079,13 +7065,12 @@ var RJD_CARI_TUJUAN = [
  * tampak sejak template, jadi penanda "isinya tampak" saja membuat tujuan Invoice / Pengiriman dijalankan terlalu dini: fungsinya belum ada
  * (kabar galat), atau pembayarannya diminta tanpa token. IV_DAFTAR / KR_DAFTAR baru terdefinisi (null lalu daftar) sesudah satpam lolos,
  * dan tetap null kalau daftarnya gagal dimuat -- tab lain halaman itu tetap bisa dituju.
- * Upah: halamannya tidak dijaga satpam, jadi bilah tabnya bisa ada SEBELUM perannya diketahui (peran tersimpan berumur 1 jam) -- dan
- * upPilihTab menolak tab selain "upah" tanpa kabar sampai upPenuh_ benar. Yang ditunggu perannya, bukan cuma bilahnya.
+ * Upah: upPilihTab menolak tanpa kabar sampai upPenuh_ benar, jadi yang ditunggu perannya juga, bukan cuma bilahnya.
  */
 var RJD_CARI_SIAP = {
   "/p/produksi.html":         function () { return window.SP_SUDAH_MENDARAT === true; },
   "/p/kas.html":              function () { return typeof KS_DATA !== "undefined" && !!KS_DATA && !!document.getElementById("ks-tabbilah"); },
-  "/p/upah.html":             function () { return !!document.getElementById("up-tabbilah") && (upPenuh_() || !!window.UP_DATA); },
+  "/p/upah.html":             function () { return !!document.getElementById("up-tabbilah") && upPenuh_(); },
   "/p/dashboard.html":        function () { return rjdCariTampak_("#db-results"); },
   "/p/invoice.html":          function () { return window.IV_DAFTAR !== undefined && rjdCariTampak_("#iv-isi"); },
   "/p/pengiriman.html":       function () { return window.KR_DAFTAR !== undefined && rjdCariTampak_("#kr-isi"); },
