@@ -329,12 +329,26 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
 .lh-app table.lhk-tb:not(.lh-tb) td { white-space: nowrap; }
 .lh-app .lhk-tb td b { font-weight: 600; }
 .lh-app .lhk-tb td small { display: block; font-size: 12px; line-height: 16px; color: var(--lunak); }
-.lh-app .lhk-tb th button { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lh-app .lhk-tb th button { display: inline-flex; align-items: center; gap: 3px; min-height: 37px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .lh-app .lhk-tb th[aria-sort]:not([aria-sort=none]) button { color: var(--navy); }
-.lh-app .lhk-tb th svg { width: 13px; height: 13px; }
+.lh-app .lhk-tb th svg { flex: none; width: 12px; height: 12px; opacity: .4; }
+.lh-app .lhk-tb th[aria-sort]:not([aria-sort=none]) svg { opacity: 1; color: var(--bata); }
 .lh-app .lhk-tb th[aria-sort=ascending] svg { transform: rotate(180deg); }
+.lh-app .lhk-tb th.lh-k button { flex-direction: row-reverse; }   /* panahnya di kiri: tulisannya tetap rata kanan dengan angkanya */
+/* Judul kolom dan judul kelompok tetap terlihat waktu digulir (31 Des 2026). Tabel ini tidak pernah menggulir ke samping, jadi cukup dari CSS; Daily Report memakai salinan (lekat di JS).
+   68 = tinggi kepala halaman, 106 = 68 + 38 judul kolomnya. Garis selnya dipisah (separate): garis yang digabung tertinggal waktu selnya menempel. */
+.lh-app .lh-kdf .lhk-tb { border-collapse: separate; border-spacing: 0; }
+.lh-app .lh-kdf .lhk-tb th { position: sticky; top: 68px; z-index: 3; box-sizing: border-box; height: 38px; padding-top: 0; padding-bottom: 0; }
+.lh-app .lh-kdf .lhk-tb tr.lh-gt td { position: sticky; top: 106px; z-index: 2; border-top-color: var(--tipis); border-bottom: 1px solid var(--garis); }
+.lh-app .lh-kdf .lhk-tb tr.lh-gt td.lh-k { font-weight: 600; color: var(--navy); }
+.lh-app .lh-kdf .lhk-tb :is(tbody tr:first-child, tr.lh-gt + tr) td { border-top: 0; }
+.lh-app table.lhk-tb:not(.lh-tb) td.lhk-nm { white-space: normal; }
+.lh-app .lhk-nm .lh-lun { white-space: nowrap; }
+@media (min-width: 1240px) { .lh-app .lhk-nm:has(.lh-lun:not(:empty)) { min-width: 198px; } }   /* nama biasa dan lokasinya muat sebaris; nama yang sangat panjang tetap turun ke baris kedua, bukan mendorong tabelnya keluar kartu */
 .lh-app .lhk-tb td:last-child, .lh-app .lhk-tb th:last-child { padding-right: 16px; }
 .lh-app .lhk-dl { padding-bottom: 4px; }
+@media (min-width: 1000px) and (max-width: 1239px) { .lh-app .lhk-tgl.ha-tgl { flex-basis: 228px; } }
+@media (max-width: 999px) { .lh-app .lh-kdf > .lh-g { position: sticky; top: 68px; z-index: 2; background: var(--krim2); } }
 .lh-app .lhk-kal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding: 12px 12px 6px; font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; text-align: center; }
 .lh-app .lhk-kal > b { color: var(--lunak); font-weight: 600; padding-bottom: 3px; }
 .lh-app .lhk-kal div { min-height: 54px; padding: 4px 0; border-radius: 7px; color: #5F6673; }
@@ -489,7 +503,16 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
 .lh-app .pd-bl span { flex: 1; text-align: center; }
 .lh-app .pd-o { background: #FBFCFE; border-top: 1px solid var(--garis); }
 .lh-app .pd-o .lh-r { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 14px; }
-.lh-app .pd-o .lh-r:first-child { border-top: 0; }
+.lh-app .pd-kpl { position: sticky; top: 68px; z-index: 2; display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 0 14px; background: var(--krim2); border-bottom: 1px solid var(--garis); font-size: 12.5px; color: var(--lunak); }
+.lh-app .pd-kpl button { display: inline-flex; align-items: center; gap: 3px; min-height: 38px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--lunak); }
+.lh-app .pd-kpl svg { flex: none; width: 12px; height: 12px; opacity: .4; }
+.lh-app .pd-kpl [aria-pressed=true] { color: var(--navy); }
+.lh-app .pd-kpl [aria-pressed=true] svg { opacity: 1; color: var(--bata); }
+.lh-app .pd-kpl .pd-naik svg { transform: rotate(180deg); }
+.lh-app .pd-jd { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+.lh-app .pd-jd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh-app .pd-kpl + .lh-r { border-top: 0; }
+.lh-app .pd-o .lh-r .lh-lun { font-weight: 400; }
 .lh-app .pd-o .pd-jam { grid-column: 1 / -1; margin: 5px 0 3px; height: 8px; }
 .lh-app .pd-o .lh-r small:empty { display: none; }
 .lh-app .pd-br { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 99px; background: #EAEEF6; font-size: 12px; line-height: 18px; font-weight: 600; color: #33476B; white-space: nowrap; }
@@ -509,6 +532,7 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
 .lh-app .pd-bd .pd-kol > i.w { margin-left: 7px; }
 .lh-app .pd-bd .pd-sb { padding: 3px 16px 8px; }
 .lh-app .pd-bd .pd-leg { padding: 0 16px 14px; }
+.lh-app .pd-bd th { position: sticky; top: 0; z-index: 1; }
 .lh-app .pd-bd td small { display: block; font-size: 12.5px; line-height: 17px; color: var(--lunak); }
 .lh-app .pd-bd td.lh-k { vertical-align: top; }
 .lh-app .pd-bd td:last-child, .lh-app .pd-bd th:last-child { padding-right: 16px; }
@@ -539,8 +563,13 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh
   .lh-app .pd-l > .pd-kol { grid-column: 2; grid-row: 1 / span 2; align-self: end; margin: 0; height: 48px; }
   .lh-app .pd-l > .pd-sb { grid-column: 2; grid-row: 3; }
   .lh-app .pd-l > .pd-jam { margin-top: 6px; }
-  .lh-app .pd-o .lh-r { grid-template-columns: 225px minmax(0, 1fr) 46px 128px; align-items: center; column-gap: 16px; }
+  .lh-app .pd-o .lh-r { grid-template-columns: 225px minmax(0, 1fr) 62px 112px; align-items: center; column-gap: 16px; }
   .lh-app .pd-o .pd-jam { grid-column: 2; grid-row: 1; margin: 0; }
+  .lh-app .pd-kpl { display: grid; grid-template-columns: 225px minmax(0, 1fr) 62px 112px; column-gap: 16px; }
+  .lh-app .pd-kpl > .pd-jr { grid-area: 1 / 3; }
+  .lh-app .pd-kpl > .pd-jz { grid-area: 1 / 4; }
+  .lh-app .pd-kpl > :is(.pd-jr, .pd-jz) { flex-direction: row-reverse; justify-self: end; }
+  .lh-app .pd-o .pd-kb { display: none; }
   .lh-app .pd-o .lh-r i { grid-column: 3; }
   .lh-app .pd-o .lh-r small { grid-column: 4; text-align: right; }
 }
