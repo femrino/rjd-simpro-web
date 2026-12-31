@@ -172,14 +172,23 @@
 @media print { .lh-app .lh-lekat { display: none; } }
 .lh-app .lh-tb .lh-gt span { display: inline-block; position: sticky; left: 0; padding: 0 16px; }
 /* Daily Report (29 Des 2026, susunannya dari gambar Femri). Tabelnya hanya digambar di laptop; di HP satu baris laporan satu kotak */
-.lh-app .lh-jdl .lh-balik, .lh-app .lh-jdl .lh-tbh { display: none; }
+.lh-app .lh-jdl .lh-balik, .lh-app .lh-jdl :is(.lh-tbh, .lh-snk) { display: none; }
 .lh-dr .lh-jdl { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
 .lh-dr .lh-jdl h1 { font-size: 26px; line-height: 34px; }
 .lh-app.lh-dr .lh-jdl .lh-balik { display: inline-flex; grid-column: 1 / -1; justify-self: start; align-items: center; gap: 3px; min-height: 32px; margin: -8px 0 0 -4px; padding: 0 8px 0 0; border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--lunak); }
 #lh-app.lh-dr :is(.il-staf, #lh-kabar) { display: none; }
-body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl .lh-tbh { display: block; }
+body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl :is(.lh-tbh, .lh-snk) { display: block; }
 .lh-app .lh-btn.lh-utm { border-color: var(--navy); background: var(--navy); color: #fff; }
-.lh-app .lh-jdl .lh-tbh { min-height: 40px; border-radius: 10px; font-size: 14px; }
+.lh-app .lh-jdl :is(.lh-tbh, .lh-snk) { min-height: 40px; border-radius: 10px; font-size: 14px; }
+/* Sinkron sekarang: di HP sebaris sendiri di bawah judul (judul, tombol Tambah, dan ini tidak muat sebaris), di layar lebar di kiri tombol Tambah. Hasilnya menetap di bawahnya */
+.lh-app .lh-jdl .lh-snk { order: 1; grid-column: 1 / -1; justify-self: start; margin-top: 10px; }
+.lh-app .lh-jdl #lh-snk { order: 2; grid-column: 1 / -1; margin-top: 8px; }
+.lh-app .lh-jdl #lh-snk:empty { display: none; }
+.lh-app .lh-jdl [data-lh="sinkron"]:disabled { opacity: .6; cursor: default; }
+@media (min-width: 600px) {
+  .lh-dr .lh-jdl { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .lh-app .lh-jdl .lh-snk { order: 0; grid-column: auto; margin-top: 0; }
+}
 .lh-dr .lh-alat { gap: 10px 8px; }
 .lh-app.lh-dr .lh-cari { flex: 1 1 0; max-width: none; }
 .lh-app .lh-srt { flex: none; min-height: 40px; border-radius: 99px; }

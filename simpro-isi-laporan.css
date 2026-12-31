@@ -166,6 +166,6 @@
 #il-kbr:empty { display: none; }
 
 /* pintunya di halaman Laporan Harian: dua tombol pemilik dan admin, dan tombol di kotak masuk */
-.lh-app .il-staf { display: none; gap: 8px; margin-top: 10px; }
+.lh-app .il-staf { display: none; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 body:is([data-peran="full"], [data-peran="admin"]) .lh-app .il-staf { display: flex; }
 .lh-kotak-login .il-pintu { width: 100%; min-height: 48px; margin: 0 0 14px; padding: 0 18px; border: 1px solid #172134; border-radius: 12px; background: #172134; color: #fff; font: 600 15px/20px Inter, system-ui, sans-serif; cursor: pointer; }
