@@ -2158,12 +2158,129 @@ function upGvTgl_(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
   return m ? Number(m[3]) + " " + UP_BULAN_PENDEK[Number(m[2]) - 1] + " " + m[1] : String(iso || "");
 }
-function upGvTabel_(id, kepala, baris, kaki) {
+function upGvTabel_(id, kepala, baris, kaki, kelas) {
   if (!baris.length) return '<div class="up-gv-kosong" id="' + id + '-kosong">Tidak ada baris.</div>';
-  return '<div class="up-tabelwrap"><table class="up-tabel up-gv-tabel" id="' + id + '"><thead><tr>' + kepala.map(function (k) { return '<th' + (k[1] ? ' class="num"' : "") + '>' + k[0] + '</th>'; }).join("") +
+  return '<div class="up-tabelwrap"><table class="up-tabel up-gv-tabel' + (kelas ? " " + kelas : "") + '" id="' + id + '"><thead><tr>' + kepala.map(function (k) { return '<th' + (k[1] ? ' class="num"' : "") + (k[2] || "") + '>' + k[0] + '</th>'; }).join("") +
     '</tr></thead><tbody>' + baris.join("") + '</tbody>' + (kaki ? '<tfoot>' + kaki + '</tfoot>' : "") + '</table></div>';
 }
 function upGvSel_(v, angka) { return '<td' + (angka ? ' class="num"' : "") + '>' + v + '</td>'; }
+/* ============================================================================
+ * TABEL ORANG (31 Des 2026, Femri: "header tabel dibuat tetap terlihat ketika digulir kebawah, lalu datanya bisa diurutkan dan dikelompokkan berdasar lokasi
+ * maupun divisi") -- milik dua tabel: Perkiraan (t = "kira") dan Simulasi v3 bagian Per orang (t = "v3").
+ *  - Klik judul kolom = urutkan; klik lagi = arahnya dibalik. Urutannya DI DALAM kelompok; kelompoknya sendiri selalu urut abjad, jadi letaknya tidak meloncat.
+ *  - Kelompok: divisi, lokasi, keduanya, atau tanpa. Tiap kelompok punya baris jumlahnya sendiri. Pilihannya bertahan selama halaman terbuka.
+ *  - Kepala yang menempel = SALINAN judul kolom di luar pembungkus tabel (upLekat_), bukan position:sticky di <th>: pembungkusnya menggulir ke samping, dan kotak
+ *    yang menggulir mengurung sticky di dalamnya. Judul aslinya tetap di tempat dan tetap yang dibaca pembaca layar dan papan ketik; salinannya hanya untuk mata dan mouse.
+ * Tabel lain di Simulasi v3 sengaja tidak ikut: barisnya sedikit dan bukan per orang.
+ * ============================================================================ */
+const UP_TO = { kira: { k: "nama", a: 1, g: "divisi" }, v3: { k: "selisih", a: 1, g: "divisi" } };   // k = kolom, a = 1 naik / -1 turun, g = kelompok
+const UP_TO_KELOMPOK = [["divisi", "Divisi"], ["lokasi", "Lokasi"], ["dua", "Lokasi dan divisi"], ["", "Tanpa kelompok"]];
+/** Nilai yang diurutkan per kolom; null = tidak punya angka, selalu di bawah ke arah mana pun. */
+const UP_TO_NILAI = {
+  kira: { nama: function (x) { return x.nama; }, hadir: function (x) { return x.hadir; }, hasil: function (x) { return x.upah[1]; }, hadirRp: function (x) { return upPgHadirRp_(x); }, fee: function (x) { return x.fee; },
+    potongan: function (x) { return x.potongan; }, komponen: function (x) { return upPgKomponen_(x); }, total: function (x) { return x.total; }, hcm: function (x) { return x.hcm ? x.hcm[3] : null; }, selisih: function (x) { return x.beda ? x.beda[0] : null; } },
+  v3: { nama: function (x) { return x.nama; }, masa: function (x) { return x.masaKerja; }, hari: function (x) { return x.hari; }, hasil: function (x) { return x.upahHasil; }, lain: function (x) { return upGvLain_(x); },
+    v3: function (x) { return x.gajiV3; }, resmi: function (x) { return x.resmi; }, selisih: function (x) { return x.selisih; } }
+};
+/** Urutan yang berlaku untuk kolom yang tampil: kolom HCM dan Selisih tidak selalu ada, dan mengurutkan menurut kolom yang tidak terlihat hanya membingungkan. */
+function upToAktif_(t, kolom) { const S = UP_TO[t]; return kolom.some(function (c) { return c[0] === S.k; }) ? { k: S.k, a: S.a } : { k: "nama", a: 1 }; }
+/** kolom = [[kunci, judul, angka?]] menjadi kepala upGvTabel_: judulnya tombol, dan kolom yang sedang dipakai mengurutkan membawa aria-sort. */
+function upToKepala_(t, kolom) {
+  const A = upToAktif_(t, kolom);
+  return kolom.map(function (c) {
+    return ['<button type="button" class="up-to-urut" data-k="' + c[0] + '" onclick="upToUrutkan(&quot;' + t + '&quot;,&quot;' + c[0] + '&quot;)">' + c[1] + '</button>', c[2], ' aria-sort="' + (c[0] !== A.k ? "none" : A.a > 0 ? "ascending" : "descending") + '"'];
+  });
+}
+function upToUrut_(daftar, ambil, a) {
+  const kosong = function (v) { return v === null || v === undefined || v === ""; };
+  return daftar.map(function (o, n) { return { o: o, n: n, v: ambil(o.x) }; }).sort(function (p, q) {
+    if (kosong(p.v) || kosong(q.v)) return kosong(p.v) && kosong(q.v) ? p.n - q.n : kosong(p.v) ? 1 : -1;
+    return (typeof p.v === "string" ? p.v.localeCompare(q.v, "id", { sensitivity: "base" }) : p.v - q.v) * a || p.n - q.n;   // seri: urutan dari server
+  }).map(function (p) { return p.o; });
+}
+/** daftar = [{x, i}] menjadi [{judul, isi}]; yang lokasi atau divisinya kosong di paling atas, supaya kekurangannya terlihat. */
+function upToKelompok_(daftar, g) {
+  if (!g) return [{ judul: "", isi: daftar }];
+  const peta = new Map();
+  daftar.forEach(function (o) {
+    const l = String(o.x.lokasi || ""), d = String(o.x.divisi || ""), kunci = (g === "divisi" ? [d] : g === "lokasi" ? [l] : [l, d]), id = kunci.join("|");
+    if (!peta.has(id)) peta.set(id, { kunci: kunci, isi: [], judul: (g === "divisi" ? "" : l || "Lokasi belum diketahui") + (g === "dua" ? " · " : "") + (g === "lokasi" ? "" : d || "Divisi belum diketahui") });
+    peta.get(id).isi.push(o);
+  });
+  return Array.from(peta.values()).sort(function (p, q) { return p.kunci[0].localeCompare(q.kunci[0], "id") || (p.kunci[1] || "").localeCompare(q.kunci[1] || "", "id"); });
+}
+/** Isi tabel: baris jumlah tiap kelompok, lalu orangnya. baris(o) dan jumlah(kelas, judul, daftar) milik tabelnya. */
+function upToBaris_(t, kolom, daftar, baris, jumlah) {
+  const S = UP_TO[t], A = upToAktif_(t, kolom), h = [];
+  upToKelompok_(daftar, S.g).forEach(function (K) {
+    if (S.g) h.push(jumlah("up-to-grup", upEsc_(K.judul) + ' <span>' + upGvAngka_(K.isi.length) + ' orang</span>', K.isi));
+    upToUrut_(K.isi, UP_TO_NILAI[t][A.k], A.a).forEach(function (o) { h.push(baris(o)); });
+  });
+  return h;
+}
+function upToCocok_(daftar, cari) {
+  const q = String(cari || "").trim().toLowerCase();
+  return (daftar || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return !q || (o.x.nama + " " + o.x.divisi + " " + o.x.lokasi).toLowerCase().indexOf(q) !== -1; });
+}
+/** Kotak cari dan pilihan kelompok di atas tabelnya. */
+function upToBilah_(t, idCari, cari, aksi) {
+  return '<div class="up-to-bilah"><label class="up-pg-cari">Cari nama, divisi, atau lokasi<input type="search" id="' + idCari + '" autocomplete="off" value="' + upEsc_(cari) + '" oninput="' + aksi + '(this.value)"></label>' +
+    '<div class="up-to-kelompok" id="up-to-kelompok-' + t + '" role="group" aria-label="Kelompokkan menurut"><span>Kelompokkan menurut</span><div class="up-chip-deret">' + UP_TO_KELOMPOK.map(function (g) {
+      const ya = UP_TO[t].g === g[0]; return '<button type="button" class="up-chip' + (ya ? " active" : "") + '" data-kelompok="' + g[0] + '" aria-pressed="' + ya + '" onclick="upToKelompokkan(&quot;' + t + '&quot;,&quot;' + g[0] + '&quot;)">' + g[1] + '</button>';
+    }).join("") + '</div></div></div>';
+}
+function upToWadah_(t) { return document.getElementById(t === "kira" ? "up-pg-daftar" : "up-gv-daftar"); }
+function upToGambar_(t) { if (t === "kira") upPgDaftar_(); else upGvDaftar_(); }
+function upToUrutkan(t, k) {
+  const S = UP_TO[t], el = upToWadah_(t), kol = el && el.querySelector('.up-tabelwrap thead [data-k="' + k + '"]'), arah = kol ? kol.parentNode.getAttribute("aria-sort") : "none";   // dari yang TAMPIL: S.k bisa kolom yang sedang tidak ada
+  S.a = arah === "ascending" ? -1 : arah === "descending" ? 1 : k === "nama" ? 1 : -1; S.k = k;   // klik pertama: angka terbesar dulu, nama dari A
+  const lekat = !!(el && el.querySelector(".up-lekat.lekat"));
+  upToGambar_(t);
+  if (lekat) upLekatKeAwal_(el);   // diurutkan dari tengah tabel: yang dicari ada di puncaknya
+}
+function upToKelompokkan(t, g) {
+  UP_TO[t].g = g;
+  document.querySelectorAll("#up-to-kelompok-" + t + " .up-chip").forEach(function (b) { const ya = b.dataset.kelompok === g; b.classList.toggle("active", ya); b.setAttribute("aria-pressed", String(ya)); });
+  upToGambar_(t);
+}
+/** Mengganti isi daftar tanpa kehilangan tempat: geseran ke samping dan fokus papan ketik (judul kolom, nama orang) dikembalikan. */
+function upToPasang_(el, html) {
+  const w = el.querySelector(".up-tabelwrap"), geser = w ? w.scrollLeft : 0, f = document.activeElement, kunci = f && f.dataset && w && w.contains(f) ? f.dataset.k : "";
+  el.innerHTML = html;
+  const b = el.querySelector(".up-tabelwrap"); if (!b) return;
+  upLekat_(b.querySelector("table"));
+  if (geser) b.scrollLeft = geser;
+  const tuju = kunci ? b.querySelector('[data-k="' + kunci + '"]') : null; if (tuju) tuju.focus({ preventScroll: true });
+}
+/** Judul kolom yang menempel di bawah kartu tab selama tabelnya digulir. Aman dipanggil dengan null; peramban tanpa ResizeObserver tetap memakai judul aslinya. */
+function upLekat_(tabel) {
+  if (!tabel || !tabel.tHead || typeof ResizeObserver !== "function") return;
+  const w = tabel.parentNode, k = document.createElement("div"), d = document.createElement("div"), s = document.createElement("table");
+  k.className = "up-lekat-wadah"; d.className = "up-lekat"; d.setAttribute("aria-hidden", "true"); s.className = "up-tabel up-to-tabel";
+  s.appendChild(tabel.tHead.cloneNode(true)); s.querySelectorAll("button").forEach(function (b) { b.tabIndex = -1; });
+  d.appendChild(s); w.parentNode.insertBefore(k, w); k.appendChild(d); k.appendChild(w);
+  const asli = tabel.tHead.rows[0], tiru = s.tHead.rows[0];
+  const ukur = function () {
+    const lebar = tabel.getBoundingClientRect().width, tinggi = asli.getBoundingClientRect().height, bilah = document.getElementById("up-tabbilah");
+    if (!lebar) return;   // tabnya sedang tertutup; ukurannya dibaca lagi waktu dibuka
+    s.style.width = lebar + "px"; tiru.style.height = tinggi + "px"; d.style.height = tinggi + "px"; w.style.marginTop = -tinggi + "px";   // di pembungkusnya, bukan di salinannya: jarak negatif milik yang sticky membuatnya menggantung setinggi dirinya sesudah tabelnya habis
+    Array.prototype.forEach.call(asli.cells, function (c, i) { tiru.cells[i].style.width = c.getBoundingClientRect().width + "px"; });
+    if (bilah && bilah.offsetHeight) d.style.top = (parseFloat(getComputedStyle(bilah).top) || 0) + bilah.offsetHeight - 1 + "px";
+    d.scrollLeft = w.scrollLeft; upLekatGulir_();
+  };
+  ukur();   // langsung, bukan menunggu pengamatnya: sebelum diukur salinannya masih makan tempat setinggi dirinya, dan upLekatKeAwal_ menggulir terlalu jauh
+  const ro = new ResizeObserver(ukur); ro.observe(w); ro.observe(tabel); Array.prototype.forEach.call(asli.cells, function (c) { ro.observe(c); });   // selnya juga: huruf yang tiba belakangan menggeser kolom tanpa mengubah lebar tabel
+  const ikut = function (dari, ke) { dari.addEventListener("scroll", function () { if (Math.abs(ke.scrollLeft - dari.scrollLeft) > 1) ke.scrollLeft = dari.scrollLeft; }, { passive: true }); };
+  ikut(w, d); ikut(d, w);
+  if (!UP_LEKAT_SIAP) { UP_LEKAT_SIAP = true; window.addEventListener("scroll", upLekatGulir_, { passive: true }); }
+}
+let UP_LEKAT_SIAP = false;
+/** Kelas lekat = salinannya sedang menggantung di atas baris: sudutnya disiku dan berbayang. */
+function upLekatGulir_() { document.querySelectorAll(".up-lekat").forEach(function (d) { d.classList.toggle("lekat", d.getBoundingClientRect().top > d.nextElementSibling.getBoundingClientRect().top + 1); }); }
+function upLekatKeAwal_(el) {
+  const d = el.querySelector(".up-lekat"); if (!d) return;
+  window.scrollBy({ top: d.nextElementSibling.getBoundingClientRect().top - (parseFloat(getComputedStyle(d).top) || 0), behavior: "instant" });
+}
 function upGvWadah_() {
   let el = document.getElementById("up-v3");
   if (el) return el;
@@ -2174,7 +2291,7 @@ function upGvWadah_() {
 }
 
 const UP_GV_LABEL = "SIMULASI v3 – bukan slip gaji";
-let UP_GV = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, hitung: false, minta: 0, galat: "", pesanHitung: "" };
+let UP_GV = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, hitung: false, minta: 0, galat: "", pesanHitung: "", cari: "" };
 
 function upGvLabel_() { return (UP_GV.data && UP_GV.data.label) || UP_GV_LABEL; }
 function upGvCap_() { return ' <span class="up-gv-cap">' + upEsc_(upGvLabel_()) + '</span>'; }
@@ -2246,6 +2363,7 @@ function upGvRender_() {
   try { html = upGvHtml_(); }
   catch (e) { html = '<div class="up-gv-label" id="up-gv-label">' + upEsc_(UP_GV_LABEL) + '</div><div class="up-gv-kosong up-gv-awas" id="up-gv-cacat">Data sudah diterima tetapi gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
   wadah.innerHTML = '<div class="up-kartu">' + html + '</div>';
+  upLekat_(document.getElementById("up-gv-t-orang"));
   upPeriodeTampil_();
 }
 
@@ -2357,25 +2475,54 @@ function upGvMasaKerja_(x, D) {
     (x.jeda > 2 ? ' &middot; <span class="up-gv-samar" data-mk-jeda="' + upEsc_(x.jeda) + '">jeda ' + upGvAngka_(x.jeda) + '</span>' : "") + '</span>';
 }
 
-/* 4. Per orang -- hanya bila server mengirimnya (owner & finance) */
+/* 4. Per orang -- hanya bila server mengirimnya (owner & finance). 31 Des 2026: 17 kolom jadi 8, karena Gaji v3, Gaji resmi, dan Selisih terpotong di kanan di
+   layar laptop. Lokasi, divisi, dan peran turun ke bawah nama; menit di bawah hari; per hari di bawah Gaji v3; status di bawah Selisih. Bonus line, jaminan, fee
+   leader, dan bagian pool jadi satu kolom yang menyebut asalnya: tiap orang hampir selalu hanya punya satu di antaranya. */
+const UP_GV_LAIN = [["bonus", "bonus line"], ["jaminan", "jaminan"], ["feeLeader", "fee leader"], ["pool", "bagian pool"]];
+const UP_GV_KOLOM = [["nama", "Nama"], ["masa", "Masa kerja", 1], ["hari", "Hari", 1], ["hasil", "Upah hasil", 1], ["lain", "Komponen lain", 1], ["v3", "Gaji v3", 1], ["resmi", "Gaji resmi", 1], ["selisih", "Selisih", 1]];
+function upGvLain_(x) { return UP_GV_LAIN.reduce(function (s, k) { return s + (Number(x[k[0]]) || 0); }, 0); }
 function upGvOrang_(D) {
-  let h = upGvJudul_("Per orang " + upEsc_(upNamaPeriode_(D.periode)));
+  const h = upGvJudul_("Per orang " + upEsc_(upNamaPeriode_(D.periode)));
   if (!D.bolehOrang || !D.perOrang) return h + '<div class="up-gv-kosong" id="up-gv-orang-tertutup">Rincian per orang hanya untuk owner dan finance.</div>';
-  const baris = D.perOrang.map(function (x) {
-    return '<tr data-status="' + upEsc_(x.status) + '">' + upGvSel_(upEsc_(x.nama)) + upGvSel_(upEsc_(x.lokasi)) + upGvSel_(upEsc_(x.divisi)) + upGvSel_(upEsc_(x.peran)) +
-      upGvSel_(upGvMasaKerja_(x, D), 1) + upGvSel_(upGvAngka_(x.hari), 1) + upGvSel_(upGvAngka_(x.menit), 1) +
-      upGvSel_(upGvRp_(x.upahHasil), 1) + upGvSel_(upGvRp_(x.bonus), 1) + upGvSel_(upGvRp_(x.jaminan), 1) + upGvSel_(upGvRp_(x.feeLeader), 1) + upGvSel_(upGvRp_(x.pool), 1) +
-      upGvSel_("<b>" + upGvRp_(x.gajiV3) + "</b>", 1) + upGvSel_(upGvRp_(x.resmi), 1) + upGvSel_(upGvRpTanda_(x.selisih), 1) + upGvSel_('<span class="up-gv-status up-gv-' + upEsc_(x.status) + '">' + upEsc_(x.status) + '</span>') +
-      upGvSel_(x.perHariV3 === null || x.perHariV3 === undefined ? "-" : upGvRp_(x.perHariV3), 1) + '</tr>';
-  });
-  return h + upGvTabel_("up-gv-t-orang", [["Nama"], ["Lokasi"], ["Divisi"], ["Peran"], ["Masa kerja", 1], ["Hari", 1], ["Menit SMV", 1], ["Upah hasil", 1], ["Bonus line", 1], ["Jaminan", 1], ["Fee leader", 1], ["Bagian pool", 1],
-    ["Gaji v3", 1], ["Gaji resmi", 1], ["Selisih", 1], ["Status"], ["v3 per hari", 1]], baris) +
-    '<div class="up-gv-ket" id="up-gv-orang-ket">Terurut dari yang paling turun. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. ' + (D.masaKerja ?
+  return h + upToBilah_("v3", "up-gv-cari", UP_GV.cari, "upGvCari") + '<div id="up-gv-daftar">' + upGvOrangTabel_(D) + '</div>' +
+    '<div class="up-gv-ket" id="up-gv-orang-ket">Klik judul kolom untuk mengurutkan; mula-mula yang paling turun di atas. Angka ini SIMULASI: bukan slip, bukan dasar pembayaran. ' +
+      'Komponen lain = bonus line, jaminan, fee leader, dan bagian pool. Bagian pool yang lebih kecil dari lantainya diganti lantai, jadi Gaji v3-nya bisa lebih besar. Admin dan subkon memakai gaji resmi. ' + (D.masaKerja ?
       'Masa kerja = jumlah periode gaji sejak periode pertama orang itu di HCM Gaji Karyawan yang berabsensi atau berbruto (periode pertama = 0; belum pernah aktif = 0). ' +
       '"&ge;" = periode pertamanya adalah periode tertua di HCM (' + upEsc_(D.masaKerja.mulai || "-") + '), jadi masa kerja sebenarnya bisa lebih lama. ' +
       '"jeda" = pernah tidak aktif lebih dari 2 periode; masa kerja tetap dihitung dari kemunculan pertama. Jaminan Belajar hanya untuk operator bermasa kerja 0-2.' :
       'Masa kerja "tidak diketahui" = Tanggal Masuk kosong di SD Master Operator, dan orang itu tidak mendapat Jaminan Belajar (aturan lama -- lihat catatan di atas).') + '</div>';
 }
+function upGvOrangTabel_(D) {
+  const tampil = upToCocok_(D.perOrang, UP_GV.cari), sel = upGvSel_;
+  if (!tampil.length) return '<div class="up-gv-kosong" id="up-gv-orang-tanpa">' + (UP_GV.cari.trim() ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang di periode ini.") + '</div>';
+  const nol = function (n) { return n ? upGvRp_(n) : "-"; }, anak = function (s) { return '<span class="up-pg-anak">' + s + '</span>'; };
+  const lain = function (x) {   // satu asal: angkanya di atas, namanya di bawah; lebih dari satu: jumlahnya di atas, tiap asal dengan angkanya di bawah
+    const ada = UP_GV_LAIN.filter(function (k) { return x[k[0]]; });
+    return nol(upGvLain_(x)) + ada.map(function (k) { return anak(k[1] + (ada.length > 1 ? " " + upGvRp_(x[k[0]]) : "")); }).join("");
+  };
+  const hari = function (x) { return upGvAngka_(x.hari) + (x.menit ? anak(upGvAngka_(x.menit) + " mnt") : ""); };
+  const jumlah = function (kelas, judul, daftar) {
+    const J = {}; ["hari", "menit", "upahHasil", "bonus", "jaminan", "feeLeader", "pool", "gajiV3", "resmi", "selisih"].forEach(function (k) { J[k] = daftar.reduce(function (s, o) { return s + (Number(o.x[k]) || 0); }, 0); });
+    return '<tr class="' + kelas + '">' + sel(judul) + sel("-", 1) + sel(hari(J), 1) + sel(nol(J.upahHasil), 1) + sel(lain(J), 1) + sel("<b>" + upGvRp_(J.gajiV3) + "</b>", 1) + sel(upGvRp_(J.resmi), 1) + sel(upGvRpTanda_(J.selisih), 1) + '</tr>';
+  };
+  const baris = function (o) {
+    const x = o.x;
+    return '<tr data-orang="' + o.i + '" data-status="' + upEsc_(x.status) + '">' + sel('<span class="up-to-nama">' + upEsc_(x.nama) + '</span><span class="up-pg-lok">' + [x.lokasi, x.divisi, x.peran].filter(Boolean).map(upEsc_).join(" &middot; ") + '</span>') +
+      sel(upGvMasaKerja_(x, D), 1) + sel(hari(x), 1) + sel(nol(x.upahHasil), 1) + sel(lain(x), 1) +
+      sel("<b>" + upGvRp_(x.gajiV3) + "</b>" + (x.perHariV3 === null || x.perHariV3 === undefined ? "" : anak(upGvRp_(x.perHariV3) + " per hari")), 1) + sel(upGvRp_(x.resmi), 1) +
+      sel(upGvRpTanda_(x.selisih) + '<span class="up-pg-anak up-gv-status up-gv-' + upEsc_(x.status) + '">' + upEsc_(x.status) + '</span>', 1) + '</tr>';
+  };
+  return upGvTabel_("up-gv-t-orang", upToKepala_("v3", UP_GV_KOLOM), upToBaris_("v3", UP_GV_KOLOM, tampil, baris, jumlah), jumlah("up-to-total", UP_GV.cari.trim() ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel");
+}
+/** Hanya daftar orangnya: kotak cari dan pilihan kelompoknya tidak digambar ulang. */
+function upGvDaftar_() {
+  const el = document.getElementById("up-gv-daftar"); if (!el || !UP_GV.data || !UP_GV.data.perOrang) return;
+  let html;
+  try { html = upGvOrangTabel_(UP_GV.data); }
+  catch (e) { html = '<div class="up-gv-kosong up-gv-awas" id="up-gv-cacat">Daftarnya gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
+  upToPasang_(el, html);
+}
+function upGvCari(v) { UP_GV.cari = String(v || ""); upGvDaftar_(); }
 
 /* 5. Peta Tarif -- hanya bila server mengirimnya (owner & finance) */
 function upGvPeta_(D) {
@@ -2528,14 +2675,17 @@ function upPgRender_() {
   catch (e) { html = '<div class="up-gv-label" id="up-pg-label">' + upEsc_(UP_PG_LABEL) + '</div><div class="up-gv-kosong up-gv-awas" id="up-pg-cacat">Data sudah diterima tetapi gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
   const cari = document.getElementById("up-pg-cari"), fokus = cari && document.activeElement === cari;
   wadah.innerHTML = '<div class="up-kartu">' + html + '</div>';
+  upLekat_(document.getElementById("up-pg-tabel"));
   if (fokus) { const baru = document.getElementById("up-pg-cari"); if (baru) baru.focus({ preventScroll: true }); }
   upPeriodeTampil_();
 }
-/** Hanya daftar orangnya: dipanggil saat mengetik di kotak cari atau membuka rincian, supaya kotak carinya tidak digambar ulang. */
+/** Hanya daftar orangnya: dipanggil saat mengetik di kotak cari, mengurutkan, mengelompokkan, atau membuka rincian, supaya kotak carinya tidak digambar ulang. */
 function upPgDaftar_() {
   const el = document.getElementById("up-pg-daftar"); if (!el || !UP_PG.data) return;
-  try { el.innerHTML = upPgTabel_(UP_PG.data); }
-  catch (e) { el.innerHTML = '<div class="up-gv-kosong up-gv-awas" id="up-pg-cacat">Daftarnya gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
+  let html;
+  try { html = upPgTabel_(UP_PG.data); }
+  catch (e) { html = '<div class="up-gv-kosong up-gv-awas" id="up-pg-cacat">Daftarnya gagal ditampilkan (' + upEsc_(String(e && e.message || e)) + '). Ini cacat tampilan, bukan gangguan jaringan.</div>'; }
+  upToPasang_(el, html);
 }
 function upPgWaktu_(s) { const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/.exec(String(s || "")); return m ? upGvTgl_(m[1]) + " pukul " + m[2] + "." + m[3] : ""; }
 function upPgJumlahTanda_(D) {
@@ -2603,38 +2753,37 @@ function upPgHtml_() {
     (B.komponen ? 'Selisih komponen gaji <b>' + upGvRpTanda_(B.komponen) + '</b>' + (tetap ? '.' : ': komponen periode ini belum ditetapkan, jadi memang belum ada di HCM.') : 'Komponen gajinya sama dengan HCM.') +
     (B.tanpaBaris ? ' <b>' + upGvAngka_(B.tanpaBaris) + '</b> orang di sini tidak punya baris di HCM.' : '') + '</div>';
   h += '<ul class="up-pg-catatan" id="up-pg-catatan">' + upPgCatatan_(D).map(function (c) { return '<li data-catatan="' + c[0] + '">' + upEsc_(c[1]) + '</li>'; }).join("") + '</ul>';
-  h += '<div class="up-slip-bilah"><label class="up-pg-cari">Cari nama, divisi, atau lokasi<input type="search" id="up-pg-cari" autocomplete="off" value="' + upEsc_(UP_PG.cari) + '" oninput="upPgCari(this.value)"></label></div>';
+  h += upToBilah_("kira", "up-pg-cari", UP_PG.cari, "upPgCari");
   return h + '<div id="up-pg-daftar">' + upPgTabel_(D) + '</div>';
 }
+function upPgHadirRp_(x) { return x.upah[0] + x.upah[2] + x.upah[3]; }
+function upPgKomponen_(x) { return x.penyesuaian + x.tambahan; }
 function upPgTabel_(D) {
-  const B = !!D.banding, q = UP_PG.cari.trim().toLowerCase(), kol = B ? 10 : 8;
-  const semua = (D.baris || []).map(function (x, i) { return { x: x, i: i }; }), tampil = semua.filter(function (o) { return !q || (o.x.nama + " " + o.x.divisi + " " + o.x.lokasi).toLowerCase().indexOf(q) !== -1; });
-  if (!tampil.length) return '<div class="up-gv-kosong" id="up-pg-tanpa">' + (q ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
+  const B = !!D.banding, cari = UP_PG.cari.trim(), tampil = upToCocok_(D.baris, cari);
+  if (!tampil.length) return '<div class="up-gv-kosong" id="up-pg-tanpa">' + (cari ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
+  const kolom = [["nama", "Nama"], ["hadir", "Hadir", 1], ["hasil", "Upah hasil", 1], ["hadirRp", "Upah hadir", 1], ["fee", "Fee", 1], ["potongan", "Potongan", 1], ["komponen", "Komponen", 1], ["total", "Total", 1]].concat(B ? [["hcm", "HCM", 1], ["selisih", "Selisih", 1]] : []);
   const sel = upGvSel_, nol = function (n) { return n ? upGvRp_(n) : "-"; }, jumlah = function (daftar, f) { return daftar.reduce(function (s, o) { return s + (Number(f(o.x)) || 0); }, 0); };
-  const hadirRp = function (x) { return x.upah[0] + x.upah[2] + x.upah[3]; }, tb = function (x) { return x.penyesuaian + x.tambahan; };
   const hadirMenit = function (h, m) { return upGvAngka_(h) + (m ? '<span class="up-pg-anak">' + upGvAngka_(m) + ' mnt</span>' : ''); };
   // satu kolom, dua baris: yang besar selisih upah dasar (itu yang dinilai cocok atau tidak), yang kecil selisih komponen gaji
   const selisih = function (b, jumlah) { return '<span class="up-pg-dasar ' + (jumlah ? "" : Math.abs(b[0]) > 1000 ? "up-pg-beda" : "up-gv-tetap") + '">' + (b[0] ? upGvRpTanda_(b[0]) : "sama") + '</span>' + (b[1] ? '<span class="up-pg-anak">komponen ' + upGvRpTanda_(b[1]) + '</span>' : ''); };
   const kaki = function (kelas, judul, daftar) {
     const hcm = jumlah(daftar, function (x) { return x.hcm ? x.hcm[3] : 0; }), dasar = jumlah(daftar, function (x) { return x.beda ? x.beda[0] : 0; }), komp = jumlah(daftar, function (x) { return x.beda ? x.beda[1] : 0; });
     return '<tr class="' + kelas + '">' + sel(judul) + sel(hadirMenit(jumlah(daftar, function (x) { return x.hadir; }), jumlah(daftar, function (x) { return x.menit; })), 1) + sel(upGvRp_(jumlah(daftar, function (x) { return x.upah[1]; })), 1) +
-      sel(upGvRp_(jumlah(daftar, hadirRp)), 1) + sel(nol(jumlah(daftar, function (x) { return x.fee; })), 1) + sel(nol(jumlah(daftar, function (x) { return x.potongan; })), 1) + sel(upGvRpTanda_(jumlah(daftar, tb)), 1) +
+      sel(upGvRp_(jumlah(daftar, upPgHadirRp_)), 1) + sel(nol(jumlah(daftar, function (x) { return x.fee; })), 1) + sel(nol(jumlah(daftar, function (x) { return x.potongan; })), 1) + sel(upGvRpTanda_(jumlah(daftar, upPgKomponen_)), 1) +
       sel("<b>" + upGvRp_(jumlah(daftar, function (x) { return x.total; })) + "</b>", 1) + (B ? sel(upGvRp_(hcm), 1) + sel(selisih([dasar, komp], true), 1) : "") + '</tr>';
   };
-  const baris = []; let divisi = null;
-  tampil.forEach(function (o) {
-    const x = o.x, T = x.tanda || {}, buka = !!UP_PG.buka[o.i];
-    if (x.divisi !== divisi) { divisi = x.divisi; baris.push(kaki("up-pg-grup", upEsc_(divisi || "Divisi belum diketahui") + ' <span>' + upGvAngka_(tampil.filter(function (y) { return y.x.divisi === divisi; }).length) + ' orang</span>', tampil.filter(function (y) { return y.x.divisi === divisi; }))); }
+  const baris = function (o) {
+    const x = o.x, T = x.tanda || {}, buka = !!UP_PG.buka[o.i], k = upPgKomponen_(x);
     const chip = UP_PG_TANDA.filter(function (t) { return T[t[0]]; }).map(function (t) { return '<span class="up-pg-chip" data-tanda="' + t[0] + '">' + upEsc_(t[0] === "tanpaWaktu" ? upGvAngka_(T.tanpaWaktu) + " " + t[1] : t[1]) + '</span>'; }).join("");
-    baris.push('<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' +
-      sel('<button type="button" class="up-pg-nama" aria-expanded="' + buka + '" onclick="upPgBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + upEsc_(x.lokasi || "lokasi belum diketahui") + '</span>' + chip) +
-      sel(hadirMenit(x.hadir, x.menit), 1) + sel(nol(x.upah[1]), 1) + sel(nol(hadirRp(x)), 1) + sel(nol(x.fee), 1) + sel(nol(x.potongan), 1) + sel(tb(x) ? upGvRpTanda_(tb(x)) : "-", 1) + sel("<b>" + upGvRp_(x.total) + "</b>", 1) +
-      (B ? sel(x.hcm ? upGvRp_(x.hcm[3]) : "-", 1) + sel(x.beda ? selisih(x.beda) : "-", 1) : "") + '</tr>');
-    if (buka) baris.push('<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="' + kol + '">' + upPgRinci_(D, x) + '</td></tr>');
-  });
-  return upGvTabel_("up-pg-tabel", [["Nama"], ["Hadir", 1], ["Upah hasil", 1], ["Upah hadir", 1], ["Fee", 1], ["Potongan", 1], ["Komponen", 1], ["Total", 1]].concat(B ? [["HCM", 1], ["Selisih", 1]] : []),
-    baris, kaki("up-pg-total", q ? "Jumlah yang tampil" : "Jumlah", tampil)) +
-    '<div class="up-gv-ket" id="up-pg-ket">Klik nama untuk melihat tarif dan rinciannya. Upah hasil = menit hasil x 60 / 25.200 x tarif hasil; upah hadir = hari hadir x tarif kehadiran, harian, dan tunjangan.' + ' Komponen = Penyesuaian dan Tambahan (premi, lembur, cuti, bonus), sudah termasuk di Total.' + (B ? ' Kolom HCM = total orang itu di lembar gaji HCM. Selisih dipecah dua: upah dasar, lalu komponen yang belum ada di HCM.' : '') + '</div>';
+    const tempat = [x.lokasi || "lokasi belum diketahui", x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ");   // selalu keduanya: di tengah kelompok yang panjang, judul kelompoknya sudah tergulung
+    return '<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' +
+      sel('<button type="button" class="up-pg-nama" data-k="orang-' + o.i + '" aria-expanded="' + buka + '" onclick="upPgBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + tempat + '</span>' + chip) +
+      sel(hadirMenit(x.hadir, x.menit), 1) + sel(nol(x.upah[1]), 1) + sel(nol(upPgHadirRp_(x)), 1) + sel(nol(x.fee), 1) + sel(nol(x.potongan), 1) + sel(k ? upGvRpTanda_(k) : "-", 1) + sel("<b>" + upGvRp_(x.total) + "</b>", 1) +
+      (B ? sel(x.hcm ? upGvRp_(x.hcm[3]) : "-", 1) + sel(x.beda ? selisih(x.beda) : "-", 1) : "") + '</tr>' +
+      (buka ? '<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="' + kolom.length + '">' + upPgRinci_(D, x) + '</td></tr>' : "");
+  };
+  return upGvTabel_("up-pg-tabel", upToKepala_("kira", kolom), upToBaris_("kira", kolom, tampil, baris, kaki), kaki("up-to-total", cari ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel") +
+    '<div class="up-gv-ket" id="up-pg-ket">Klik judul kolom untuk mengurutkan, klik nama untuk melihat tarif dan rinciannya. Upah hasil = menit hasil x 60 / 25.200 x tarif hasil; upah hadir = hari hadir x tarif kehadiran, harian, dan tunjangan.' + ' Komponen = Penyesuaian dan Tambahan (premi, lembur, cuti, bonus), sudah termasuk di Total.' + (B ? ' Kolom HCM = total orang itu di lembar gaji HCM. Selisih dipecah dua: upah dasar, lalu komponen yang belum ada di HCM.' : '') + '</div>';
 }
 function upPgRinci_(D, x) {
   const T = x.tanda || {}, b = [], dari = x.tarifDari === "bawaan" ? "bawaan orang jahit baru" : x.tarifDari ? "dari gajian " + upNamaPeriode_(x.tarifDari) : "belum ada";
