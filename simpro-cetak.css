@@ -1140,3 +1140,40 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
 .ck-rg-lap i { box-sizing: border-box; display: grid; place-items: center; min-height: 24px; margin-left: -1px; border: 1px solid var(--ink); background: #EEF1F6; font: 600 11px/14px 'Archivo', sans-serif; font-style: normal; overflow: hidden; }
 @media (max-width: 640px) { .ck-rg-lap { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; } }
 @media print { .ck-rg-lap i, .ck-rg-tbl tr.ck-lc-kaki td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .ck-rg-dok .ck-lc-wrap { overflow: visible; } }
+
+/* ============================================================
+   KARTU ABSEN (31 Des 2026): sepuluh kartu 85,6 x 54 mm per lembar A4, di halaman bernama kmslabel (margin 8 mm; isi 194 x 281 mm).
+   Lembarnya 6 + 5 x 54 = 276 mm, cadangan 5 mm supaya tidak terdorong ke halaman berikutnya. Garis putus-putus = garis potong.
+   ============================================================ */
+.ck-ka-alat { max-width: 190mm; margin: 0 auto 18px; }
+.ck-ka-alat h2 { font-family: 'Archivo', sans-serif; font-size: 20px; font-weight: 800; margin: 0 0 12px; }
+.ck-ka-alat p { font-size: 13px; line-height: 1.5; color: var(--ink-soft); margin: 10px 0 0; }
+.ck-ka-lokasi { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck-ka-lokasi button { font: 600 13px 'Inter', sans-serif; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); cursor: pointer; }
+.ck-ka-lokasi button span { font-weight: 500; opacity: .65; margin-left: 2px; }
+.ck-ka-lokasi button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ck-ka-lokasi button:focus-visible, .ck-ka-baris input:focus-visible { outline: 2px solid var(--thread); outline-offset: 2px; }
+.ck-ka-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
+.ck-ka-baris input { flex: 1 1 240px; max-width: 380px; min-width: 0; font: 500 16px 'Inter', sans-serif; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); }
+.ck-ka-baris b { font-size: 13px; }
+.ck-ka-awas { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: #FCF3E3; color: #7A4F14; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ck-ka-wadah { overflow-x: auto; padding: 1px 0; }
+.ck-ka-kosong { max-width: 190mm; margin: 0 auto; padding: 28px 16px; text-align: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: var(--ink-soft); }
+.ck-ka-lembar { display: grid; grid-template-columns: repeat(2, 85.6mm); grid-template-rows: 6mm; grid-auto-rows: 54mm; justify-content: center; width: 190mm; margin: 0 auto 8mm; padding-bottom: 4mm; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.ck-ka-tepi { grid-column: 1 / -1; font: 500 10px/6mm 'Inter', sans-serif; color: #5B6675; }
+.ck-ka-kartu { box-sizing: border-box; border: 1px dashed #9AA3AE; display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #172134; }
+.ck-ka-pita { height: 9mm; flex: none; padding: 0 4mm; display: flex; align-items: center; justify-content: space-between; background: #172134; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ck-ka-pita b { font: 900 12px 'Archivo', sans-serif; letter-spacing: -.01em; }
+.ck-ka-pita span { font: 500 10px 'Inter', sans-serif; }
+.ck-ka-isi { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 1mm; padding: 0 1mm 0 4mm; }
+.ck-ka-orang { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3mm; }
+.ck-ka-nama { font: 800 17px/1.2 'Archivo', sans-serif; overflow-wrap: break-word; }
+.ck-ka-nama.ck-ka-sedang { font-size: 15px; } .ck-ka-nama.ck-ka-kecil { font-size: 12.5px; }
+.ck-ka-no { font: 500 15px 'IBM Plex Mono', monospace; color: #172134; }
+.ck-ka-qr { width: 42mm; height: 42mm; flex: none; display: block; }
+@media print {
+  .ck-ka-wadah { overflow: visible; padding: 0; }
+  .ck-ka-lembar { page: kmslabel; margin: 0 auto; padding: 0; box-shadow: none; break-after: page; break-inside: avoid; }
+  .ck-ka-lembar:last-child { break-after: auto; }
+  .ck-scr-main:has(.ck-ka-lembar) { margin-top: 0 !important; }
+}

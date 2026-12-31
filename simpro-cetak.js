@@ -145,15 +145,17 @@ function ckFetchData(){
     // nota pembayaran subkon (21 Des 2026, butuh gs >= @535): ?id= nomor NSK-... atau ID draf.
     "notasubkon",
     // lembar gelar (26 Des 2026): marker mana digelar berapa lapis per warna, untuk meja cutting. ?id= = ID Purchase Order, ?kw= kain|warna yang dipilih dulu.
-    "rencanagelar"];
+    "rencanagelar",
+    // kartu absen ber-QR (31 Des 2026): tanpa ?id=, daftar orangnya dari getKartuAbsen; ?lokasi= boleh kosong.
+    "kartuabsen"];
   // "rekapline" identitasnya di ?line=, BUKAN ?id= -- dokumennya milik LINE,
   // bukan milik satu order. Jadi syarat CK_ID sengaja dilonggarkan khusus dia.
-  const punyaIdentitas = CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
+  const punyaIdentitas = CK_JENIS === "kartuabsen" ? true : CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
   if(!CK_JENIS || !punyaIdentitas || jenisValid.indexOf(CK_JENIS) === -1){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { rencanagelar: "getMarkerPO", sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
+  const CK_ACTION_MAP = { kartuabsen: "getKartuAbsen", rencanagelar: "getMarkerPO", sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   if(CK_JENIS === "spk" && CK_SPK_BANYAK.length){ ckFetchSPKBanyak_(); return; }
   fetch(CK_API_URL, {
@@ -186,6 +188,7 @@ function ckFetchData(){
       else if(CK_JENIS === "packing") ckRenderPacking(data.data);
       else if(CK_JENIS === "slipgaji") ckRenderSlipGaji(data);   // rute ini menjawab medannya di tingkat atas, bukan di data.data
       else if(CK_JENIS === "notasubkon") ckRenderNotaSubkon(data.nota);
+      else if(CK_JENIS === "kartuabsen") ckRenderKartuAbsen(data);
       else if(CK_JENIS === "rencanagelar") ckRenderRencanaGelar(data);   // getMarkerPO: medannya di tingkat atas
       else { CK_SPK_DATA = data.data; ckRenderSPK(); }
     }catch(errRender){
@@ -3901,4 +3904,102 @@ function ckSgUnduhSemua(){
   // huruf halaman dimuat dulu (alasan yang sama dengan ckSgBlob_)
   try { if (document.fonts && document.fonts.ready && document.fonts.ready.then) { document.fonts.ready.then(mulai, mulai); return; } } catch (err) {}
   mulai();
+}
+
+/**
+ * ============================================================
+ * KARTU ABSEN -- ?jenis=kartuabsen [&lokasi=Piyungan]   (Femri 31 Des 2026, butuh gs dengan kartu-absen.js)
+ * ============================================================
+ * Sepuluh kartu per lembar A4, ukuran kartu bank (85,6 x 54 mm) supaya pas di kantong laminasi dan gantungan yang dijual umum. Tiap lokasi mulai di lembar baru dan
+ * namanya hanya di tepi lembar, bukan di kartu: orang yang pindah lokasi tidak perlu kartu baru.
+ * QR-nya digambar di sini, tidak lewat layanan luar: nomor karyawan tidak dikirim ke mana pun. Isinya nomor saja ("RJD.031").
+ */
+const CK_KA = { data: null, lokasi: ckGetQueryParam("lokasi") || "", cari: "" };
+
+/**
+ * QR versi 1 (21 x 21), koreksi H (tetap terbaca walau sekitar sepertiganya kotor atau tergores), huruf besar dan angka, paling banyak 10 huruf. Mengembalikan 21 baris berisi 0/1.
+ * Hanya bentuk ini yang didukung, karena nomor karyawan selalu muat; yang tidak muat atau berhuruf lain = galat, bukan QR yang salah.
+ */
+function ckQr_(teks){
+  const ABJAD = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:", n = 21, t = String(teks);
+  if (!t || t.length > 10 || t.split("").some(function(c){ return ABJAD.indexOf(c) === -1; })) throw new Error("Nomor " + t + " tidak bisa dibuat QR.");
+  let bit = "0010"; const tulis = function(v, p){ bit += ("00000000000" + v.toString(2)).slice(-p); };
+  tulis(t.length, 9);
+  for (let i = 0; i < t.length; i += 2) { const a = ABJAD.indexOf(t[i]); if (i + 1 < t.length) tulis(a * 45 + ABJAD.indexOf(t[i + 1]), 11); else tulis(a, 6); }
+  bit += "0000".slice(0, 72 - bit.length); while (bit.length % 8) bit += "0";
+  const data = []; for (let i = 0; i < bit.length; i += 8) data.push(parseInt(bit.slice(i, i + 8), 2));
+  for (let i = 0; data.length < 9; i++) data.push(i % 2 ? 17 : 236);
+  // Reed-Solomon: 17 huruf koreksi di atas GF(256), polinom 0x11D
+  const kali = function(a, b){ let h = 0; for (; b; b >>= 1) { if (b & 1) h ^= a; a = a & 128 ? (a << 1) ^ 285 : a << 1; } return h; };
+  let g = [1], akar = 1; for (let i = 0; i < 17; i++) { const b = g.concat([0]); g.forEach(function(x, j){ b[j + 1] ^= kali(x, akar); }); g = b; akar = kali(akar, 2); }
+  const sisa = data.concat(Array(17).fill(0)); for (let i = 0; i < 9; i++) { const f = sisa[i]; if (f) g.forEach(function(x, j){ sisa[i + j] ^= kali(x, f); }); }
+  const aliran = data.concat(sisa.slice(9)).map(function(x){ return ("0000000" + x.toString(2)).slice(-8); }).join("");
+  // pola tetap: tiga kotak sudut, garis titik, satu titik gelap; tetap[][] = tidak boleh ditimpa data
+  const m = [], tetap = []; for (let i = 0; i < n; i++) { m.push(Array(n).fill(0)); tetap.push(Array(n).fill(false)); }
+  const pasang = function(b, k, v){ if (b < 0 || k < 0 || b >= n || k >= n) return; m[b][k] = v ? 1 : 0; tetap[b][k] = true; };
+  [[0, 0], [0, 14], [14, 0]].forEach(function(s){ for (let b = -1; b < 8; b++) for (let k = -1; k < 8; k++) { const j = Math.max(Math.abs(b - 3), Math.abs(k - 3)); pasang(s[0] + b, s[1] + k, j !== 2 && j !== 4); } });
+  for (let i = 8; i < 13; i++) { pasang(6, i, i % 2 === 0); pasang(i, 6, i % 2 === 0); }
+  const format = function(topeng){   // tingkat H = 10, lalu nomor topeng, BCH(15,5), dibalik dengan 101010000010010
+    let v = (2 << 3 | topeng) << 10; for (let i = 14; i >= 10; i--) if (v >> i & 1) v ^= 1335 << (i - 10);
+    v = ((2 << 3 | topeng) << 10 | v) ^ 21522;
+    for (let i = 0; i < 15; i++) { const b = v >> i & 1; pasang(i < 6 ? i : i < 8 ? i + 1 : 6 + i, 8, b); pasang(8, i < 8 ? n - 1 - i : i === 8 ? 7 : 14 - i, b); }
+    pasang(13, 8, 1);
+  };
+  format(0);
+  let ke = 0; const isi = [];
+  for (let k = n - 1, naik = true; k > 0; k -= 2, naik = !naik) { if (k === 6) k--; for (let i = 0; i < n; i++) { const b = naik ? n - 1 - i : i; for (let c = k; c > k - 2; c--) if (!tetap[b][c]) isi.push([b, c, Number(aliran[ke++] || 0)]); } }
+  const TOPENG = [function(b, k){ return (b + k) % 2; }, function(b){ return b % 2; }, function(b, k){ return k % 3; }, function(b, k){ return (b + k) % 3; }, function(b, k){ return (Math.floor(b / 2) + Math.floor(k / 3)) % 2; },
+    function(b, k){ return b * k % 2 + b * k % 3; }, function(b, k){ return (b * k % 2 + b * k % 3) % 2; }, function(b, k){ return ((b + k) % 2 + b * k % 3) % 2; }];
+  const pakai = function(i){ format(i); isi.forEach(function(x){ m[x[0]][x[1]] = x[2] ^ (TOPENG[i](x[0], x[1]) ? 0 : 1); }); };
+  const nilai = function(){   // makin kecil makin mudah dibaca pemindai
+    let v = 0, gelap = 0; const garis = [];
+    for (let i = 0; i < n; i++) { garis.push(m[i].join(""), m.map(function(b){ return b[i]; }).join("")); m[i].forEach(function(x){ gelap += x; }); }
+    garis.forEach(function(s){ (s.match(/0{5,}|1{5,}/g) || []).forEach(function(x){ v += x.length - 2; }); for (let i = 0; i <= n - 11; i++) { const x = s.slice(i, i + 11); if (x === "10111010000" || x === "00001011101") v += 40; } });
+    for (let b = 1; b < n; b++) for (let k = 1; k < n; k++) if (m[b][k] === m[b - 1][k] && m[b][k] === m[b][k - 1] && m[b][k] === m[b - 1][k - 1]) v += 3;
+    return v + Math.floor(Math.abs(gelap / (n * n) * 20 - 10)) * 10;
+  };
+  let pilih = 0, kecil = Infinity; for (let i = 0; i < 8; i++) { pakai(i); const v = nilai(); if (v < kecil) { kecil = v; pilih = i; } }
+  pakai(pilih); return m;
+}
+/** Tepi putih empat kotak ikut digambar: tanpa itu banyak pemindai menolak membaca. */
+function ckQrSvg_(teks){
+  const m = ckQr_(teks); let d = "";
+  m.forEach(function(b, y){ for (let x = 0; x < b.length; x++) { if (!b[x]) continue; let p = 1; while (b[x + p]) p++; d += "M" + (x + 4) + " " + (y + 4) + "h" + p + "v1h-" + p + "z"; x += p; } });
+  return '<svg class="ck-ka-qr" viewBox="0 0 29 29" shape-rendering="crispEdges" role="img" aria-label="QR ' + rjdEscapeHtml_(teks) + '"><path fill="#fff" d="M0 0h29v29H0z"/><path fill="#000" d="' + d + '"/></svg>';
+}
+
+function ckKaRapi_(s){ return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+/** Yang dicetak = yang tampil. Kotak cari boleh berisi beberapa nama atau nomor dipisah koma: "ratna, RJD.014". */
+function ckKaTampil_(){
+  const kata = CK_KA.cari.split(",").map(ckKaRapi_).filter(Boolean);
+  return CK_KA.data.orang.filter(function(x){ return (!CK_KA.lokasi || ckKaRapi_(x.l) === ckKaRapi_(CK_KA.lokasi)) && (!kata.length || kata.some(function(k){ return ckKaRapi_(x.n + " " + x.id).indexOf(k) !== -1; })); });
+}
+function ckKaLokasi_(){ const o = {}; CK_KA.data.orang.forEach(function(x){ o[x.l] = (o[x.l] || 0) + 1; }); return Object.keys(o).map(function(l){ return [l, o[l]]; }); }
+function ckKaKartuHtml_(x){
+  const e = rjdEscapeHtml_, p = x.n.length;
+  return '<div class="ck-ka-kartu" data-id="' + e(x.id) + '"><div class="ck-ka-pita"><b>RJD APPAREL</b><span>Kartu absen</span></div><div class="ck-ka-isi"><div class="ck-ka-orang"><b class="ck-ka-nama' + (p > 30 ? ' ck-ka-kecil' : p > 20 ? ' ck-ka-sedang' : '') + '">' + e(x.n) +
+    '</b><span class="ck-ka-no">' + e(x.id) + '</span></div>' + ckQrSvg_(x.id) + '</div></div>';
+}
+function ckKaIsi_(){
+  const e = rjdEscapeHtml_, ada = ckKaTampil_(), per = {}; ada.forEach(function(x){ (per[x.l] = per[x.l] || []).push(x); });
+  let lembar = []; Object.keys(per).forEach(function(l){ const a = per[l], n = Math.ceil(a.length / 10); for (let i = 0; i < n; i++) lembar.push('<div class="ck-ka-lembar"><div class="ck-ka-tepi">' + e(l || "Tanpa lokasi") + ', lembar ' + (i + 1) + ' dari ' + n + '</div>' + a.slice(i * 10, i * 10 + 10).map(ckKaKartuHtml_).join("") + '</div>'); });
+  const hit = document.getElementById("ck-ka-hitung"); if (hit) hit.textContent = ada.length + " kartu, " + lembar.length + " lembar A4";
+  Array.prototype.forEach.call(document.querySelectorAll("#ck-ka-lokasi button"), function(b){ b.setAttribute("aria-pressed", ckKaRapi_(b.getAttribute("data-lokasi")) === ckKaRapi_(CK_KA.lokasi) ? "true" : "false"); });
+  document.getElementById("ck-ka-lembar").innerHTML = lembar.length ? lembar.join("") : '<div class="ck-ka-kosong">Tidak ada kartu yang cocok. Ganti lokasinya atau kosongkan pencariannya.</div>';
+  const cetak = document.getElementById("ck-print-btn"); if (cetak) cetak.disabled = !ada.length;
+}
+function ckKaPilih(l){ CK_KA.lokasi = l; ckKaIsi_(); }
+function ckKaCari(v){ CK_KA.cari = v; ckKaIsi_(); }
+function ckRenderKartuAbsen(d){
+  const e = rjdEscapeHtml_, L = (CK_KA.data = d, ckKaLokasi_()), awas = [], sebut = function(a){ return a.map(e).join(", "); };
+  if (CK_KA.lokasi && !L.some(function(x){ return ckKaRapi_(x[0]) === ckKaRapi_(CK_KA.lokasi); })) CK_KA.lokasi = "";
+  if (d.kembar.length) awas.push(["kembar", "Satu nomor dipakai lebih dari satu orang, jadi kartunya tidak dibuat: " + d.kembar.map(function(k){ return e(k[0]) + " (" + sebut(k[1]) + ")"; }).join("; ") + "."]);
+  if (d.tanpaNomor.length) awas.push(["nomor", d.tanpaNomor.length + " orang belum punya nomor karyawan, jadi kartunya belum bisa dibuat: " + sebut(d.tanpaNomor) + "."]);
+  if (d.belumAda.length) awas.push(["belum", d.belumAda.length + " nama absen dalam " + d.absenHari + " hari terakhir tetapi tidak ada di daftar orang aktif: " + sebut(d.belumAda) + ". Bisa orang baru, bisa siswa PKL."]);
+  if (d.absenGalat) awas.push(["absen", "Absensi tidak terbaca, jadi orang baru yang belum ada di daftar tidak bisa disebut di sini."]);
+  document.getElementById("ck-isi").innerHTML = '<div class="ck-ka-alat ck-no-print"><h2>Kartu absen</h2><div class="ck-ka-lokasi" id="ck-ka-lokasi" role="group" aria-label="Lokasi">' +
+    [["", d.orang.length]].concat(L.filter(function(x){ return x[0]; })).map(function(x){ return '<button type="button" data-lokasi="' + e(x[0]) + '" onclick="ckKaPilih(this.getAttribute(\'data-lokasi\'))">' + (x[0] ? e(x[0]) : "Semua lokasi") + ' <span>' + x[1] + '</span></button>'; }).join("") + '</div>' +
+    '<div class="ck-ka-baris"><input id="ck-ka-cari" type="search" placeholder="Nama atau nomor, pisahkan dengan koma" aria-label="Cari nama atau nomor" value="' + e(CK_KA.cari) + '" oninput="ckKaCari(this.value)"/><b id="ck-ka-hitung" role="status"></b></div>' +
+    '<p>Yang dicetak hanya kartu yang tampil di bawah. Di dialog cetak pilih kertas A4 dan skala 100%. Isi QR-nya hanya nomor karyawan.</p>' + awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div><div class="ck-ka-wadah" id="ck-ka-lembar"></div>';
+  document.title = "Kartu absen -- RJD Apparel"; ckKaIsi_();
 }

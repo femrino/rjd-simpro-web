@@ -658,3 +658,6 @@ body:is([data-peran="full"], [data-peran="admin"]) .lh-app.lh-dr .lh-jdl :is(.lh
 @media (hover: hover) { .lh-pkr:not(:has(:checked)):hover { background: #F8F6F1; } }
 #lh-pkl-b .rjd-ml-aksi { position: static; padding-top: 12px; }
 .lh-app .lh-aksi.lh-dua .lh-btn { text-align: center; padding: 0 10px; }
+/* tab Kehadiran, pemilik dan admin: tautan ke lembar kartu absen (/p/cetak.html?jenis=kartuabsen, 31 Des 2026) */
+.lh-app .lh-kartu-absen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 2px 4px; font-size: 12.5px; line-height: 18px; color: var(--lunak); }
+.lh-app .lh-kartu-absen .lh-btn { display: inline-flex; align-items: center; text-decoration: none; }
