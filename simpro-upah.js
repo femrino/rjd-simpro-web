@@ -2048,8 +2048,10 @@ const UP_SK_SYARAT = {
   "Finance": ["Catatannya diperiksa sebelum dipakai", "Kas, tagihan, dan gaji tercatat benar sendiri; saldo cocok dengan bank", "Bisa menutup bulan dan menyiapkan laporannya"],
   "Penjahit sampel": ["Menjahit model yang mudah dengan arahan", "Menyelesaikan sampel sendiri sesuai ukuran", "Bisa semua model; atau mengajari operator cara menjahitnya"],
   "Staf perencanaan": ["Menghitung dengan contoh", "Menyusun kebutuhan dan jadwal sendiri", "Bisa menggantikan PPIC"],
+  "Asisten kepala line": ["Membantu sesuai perintah", "Menggantikan kepala line sehari penuh: membagi kerja, menghitung terima dan setor", "Siap memegang satu line sendiri; atau mengajari operator baru"],
   "Pola dan sampel": ["Mengubah pola yang sudah ada dengan arahan", "Membuat pola baru dan ukurannya sendiri", "Bisa membuat marker yang hemat kain; atau mengajari orang lain"],
-  "Kepala cutting, kepala finishing": ["Pembagian kerjanya masih dibantu", "Mengatur orang, jadwal, dan hasil bagiannya sendiri", "Punya wakil yang siap menggantikan; atau bisa memimpin bagian lain"],
+  "Kepala cutting": ["Jadwal dan pembagian kerjanya masih dibantu", "Mengatur orang, jadwal potong, dan catatan kainnya sendiri", "Punya wakil yang siap menggantikan; atau bisa memimpin bagian lain"],
+  "Koordinator finishing": ["Pembagian kerjanya masih dibantu", "Membagi kerja finishing sendiri dan mengikuti jadwal produksi", "Punya wakil yang siap menggantikan; atau bisa memimpin bagian lain"],
   "Kepala line harian": ["Pembagian kerjanya masih dibantu", "Membagi kerja dan mengejar target harian line sendiri", "Punya wakil yang siap menggantikan; atau bisa memimpin line lain"],
   "PPIC": ["Jadwalnya masih diperiksa", "Membagi order ke line sendiri, dan tahu lebih dulu order yang akan terlambat", "Punya pengganti; atau bisa mengatur ulang jadwal tanpa mengorbankan order lain"],
   "Kepala produksi": ["Keputusan hariannya masih dibantu pemilik", "Semua line dan bagian berjalan tanpa pemilik turun tangan", "Punya pengganti; atau berhasil menurunkan biaya atau permak"]
@@ -2265,12 +2267,12 @@ function upSkJabatan_(D) {
   if (!orang.length) return h + '<div class="up-gv-kosong">Tidak ada orang yang digaji harian di periode ini.</div>';
   h += '<div class="up-slip-bilah" id="up-sk-bar">' + upSkBar_() + '</div>';
   h += upGvTabel_("up-sk-t-jabatan", [["Nama"], ["Upah harian sekarang", 1], ["Jabatan"], ["Tangga"], ["Dipakai simulasi", 1]], orang.map(function (o) {
-    const x = o.x, p = upSkPilihan_(x), jahit = upSkJahit_(x), nama = jahit ? [D.kepalaHarian] : Object.keys(D.jabatan);
+    const x = o.x, p = upSkPilihan_(x), jahit = upSkJahit_(x), nama = jahit ? D.jahitHarian : Object.keys(D.jabatan);
     return '<tr data-jabatan="' + o.i + '"' + (UP_SK.isi[x.nama] ? ' class="up-sk-ubah"' : "") + '>' + sel('<span class="up-to-nama">' + upEsc_(x.nama) + '</span><span class="up-pg-lok">' + upEsc_((x.lokasi || "lokasi belum diketahui") + " · " + (x.divisi || "divisi belum diketahui")) + '</span>') + sel(upGvRp_(x.tarif), 1) +
       sel('<select id="up-sk-jb-' + o.i + '" aria-label="Jabatan ' + upEsc_(x.nama) + '" onchange="upSkUbah(' + o.i + ',&quot;jabatan&quot;,this.value)"' + (UP_SK.simpan ? " disabled" : "") + '><option value="">' + (jahit ? "Operator jahit" : "Belum ditentukan") + '</option>' + nama.map(function (j) { return '<option value="' + upEsc_(j) + '"' + (j === p.jabatan ? " selected" : "") + '>' + upEsc_(j) + '</option>'; }).join("") + '</select>') +
       '<td data-sel="tangga">' + upSkSelTangga_(D, x, o.i) + '</td><td class="num" data-sel="pakai">' + upSkPakai_(D, x) + '</td></tr>';
   }), "", "up-sk-t");
-  return h + '<div class="up-gv-ket"><b>Tangga 1</b> masih perlu diawasi, <b>tangga 2</b> bisa bekerja sendiri, <b>tangga 3</b> bisa mengajari orang lain atau menguasai satu tugas lain di bagiannya. <button type="button" class="up-sk-tautan" id="up-sk-ke-syarat" onclick="upSkKeSyarat()">Syarat tiap jabatan</button>. Orang jahit yang digaji harian hanya bisa dijadikan ' + upEsc_(String(D.kepalaHarian).toLowerCase()) + '.</div>';
+  return h + '<div class="up-gv-ket"><b>Tangga 1</b> masih perlu diawasi, <b>tangga 2</b> bisa bekerja sendiri, <b>tangga 3</b> bisa mengajari orang lain atau menguasai satu tugas lain di bagiannya. <button type="button" class="up-sk-tautan" id="up-sk-ke-syarat" onclick="upSkKeSyarat()">Syarat tiap jabatan</button>. Orang jahit yang digaji harian hanya bisa dijadikan ' + upEsc_(D.jahitHarian.join(' atau ').toLowerCase()) + '.</div>';
 }
 /** Satu pilihan diubah: yang digambar ulang hanya barisnya dan bilah Simpan, supaya letak gulir dan fokusnya tetap. */
 function upSkUbah(i, apa, v) {
