@@ -620,7 +620,7 @@ details.up-sisa > .up-slip-ringkas { margin: 6px 0 0; }
   .up-hp.up-kg-tabel > tbody > tr > td:first-child::before { content: none; }
 }
 
-/* ---------- label, judul, dan tabel simulasi (up-gv-*; lahir di Simulasi v3 yang dihapus 31 Des 2026, sekarang milik Skema baru) ----------
+/* ---------- label, judul, dan tabel simulasi (up-gv-*; lahir di Simulasi v3 yang dihapus 31 Des 2026, sekarang milik tab Hitung gaji) ----------
    Pita label terlihat di SETIAP keadaan tab ini. Panelnya tidak dicetak: tidak boleh ada keluaran
    simulasi tanpa label. */
 .up-gv-label { margin: 0 0 12px; padding: 10px 14px; border: 2px solid var(--terra, #B4552D); border-radius: 10px; background: #F9EFEA; color: #8A3B1E; font-size: 14px; font-weight: 800; letter-spacing: .04em; text-align: center; text-transform: uppercase; }
@@ -720,7 +720,7 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
 /* SKEMA GAJI BARU (#up-skema; simpro-upah.js, SKEMA GAJI BARU). Tabel orangnya memakai aturan .up-to-tabel di atas; yang di sini hanya milik tab ini. */
 /* periode yang gajinya memakai skema baru: labelnya bukan peringatan lagi */
 .up-gv-label.up-gv-label-resmi { border-color: #2F6F4F; background: #EAF4EE; color: #1E5238; }
-/* kartu Slip gaji di tab Skema baru */
+/* kartu Slip gaji di tab Hitung gaji */
 .up-sk-slip { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--navy, #17212F); border-radius: 12px; background: #fff; }
 .up-sk-slip-utama > span { font-size: 12px; font-weight: 600; color: var(--ink-soft, #5F6B7A); }
 .up-sk-slip-utama > p { margin: 3px 0 0; font-size: 15px; line-height: 1.5; color: var(--navy, #17212F); }
@@ -828,4 +828,38 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
   #up-sk-t-syarat > tbody > tr > td:nth-child(2)::before { content: "Tangga 1"; }
   #up-sk-t-syarat > tbody > tr > td:nth-child(3)::before { content: "Tangga 2"; }
   #up-sk-t-syarat > tbody > tr > td:nth-child(4)::before { content: "Tangga 3"; }
+}
+
+/* ---------- cara bayar dan rekening per orang, di langkah Bayar (up-cb-*, 1 Jan 2027) ---------- */
+.up-cb { margin: 14px 0; }
+.up-cb-kepala { box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #E5E0D6); border-radius: 10px; background: #fff; color: inherit; font-family: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.up-cb-kepala > span { min-width: 0; }
+.up-cb-kepala > span > b { display: block; }
+.up-cb-kepala > span > span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-soft, #5F6B7A); }
+.up-cb-kepala::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin: -4px 4px 0 2px; border-right: 1.8px solid var(--ink-soft, #5F6B7A); border-bottom: 1.8px solid var(--ink-soft, #5F6B7A); transform: rotate(45deg); }
+.up-cb-kepala[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+:is(.up-cb-kepala, .up-cb-taut, .up-cb select, .up-cb textarea):focus-visible { outline: 2px solid var(--navy, #17212F); outline-offset: 2px; }
+#up-cb-isi { padding-top: 12px; }
+#up-cb-bilah { align-items: center; }
+#up-cb-bilah > .up-slip-pesan { flex: 1 1 100%; margin: 0; }
+#up-cb-baru > .up-slip-bilah { margin: 10px 0 0; }
+#up-cb-tabel select { min-width: 104px; padding: 7px 9px; border: 1px solid var(--line, #E5E0D6); border-radius: 8px; background: #fff; color: inherit; font-family: inherit; font-size: 13px; }
+#up-cb-tabel tr.up-cb-ubah > td { background: #FFF8EC; }
+.up-cb-rek { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.up-cb-an { display: block; }
+.up-cb-kosong { color: #8A5D1F; }
+.up-cb-taut { padding: 4px 0; border: 0; background: none; color: var(--navy, #17212F); font-family: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.up-cb-taut:disabled { opacity: .5; cursor: default; }
+.up-cb-label { display: block; margin: 0 0 6px; max-width: 72ch; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft, #5F6B7A); }
+#up-cb-teks { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line, #E5E0D6); border-radius: 9px; background: #fff; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; }
+.up-cb-hasil { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
+.up-cb-hasil > li { padding: 5px 0; border-bottom: 1px solid var(--line-soft, #EFEBE2); overflow-wrap: anywhere; }
+.up-cb-hasil > li.up-cb-awas { color: #8A5D1F; }
+@media (max-width: 640px) {
+  #up-cb-tabel select, #up-cb-teks { font-size: 16px; }   /* di bawah 16 px Safari iPhone membesarkan layar waktu kotaknya disentuh */
+  #up-cb-tabel > tbody > tr > td:first-child { display: block; text-align: left; }
+  #up-cb-tabel > tbody > tr > td:first-child::before { content: none; }
+  #up-cb-tabel > tbody > tr > td > select { justify-self: end; }
+  .up-cb-rek { justify-content: flex-end; }
+  .up-cb-taut { padding: 8px 0; }
 }

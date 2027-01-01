@@ -149,21 +149,23 @@ function ckFetchData(){
     // kartu absen ber-QR (31 Des 2026): tanpa ?id=, daftar orangnya dari getKartuAbsen; ?lokasi= boleh kosong.
     "kartuabsen",
     // contoh gaji skema baru (1 Jan 2027): ?periode= seperti slip gaji, datanya dari getGajiSkemaBaru.
-    "contohgaji"];
+    "contohgaji",
+    // rekap gaji satu periode (1 Jan 2027): ?periode= seperti slip gaji; tabel untuk dicetak, Excel, dan berkas payroll BCA.
+    "rekapgaji"];
   // "rekapline" identitasnya di ?line=, BUKAN ?id= -- dokumennya milik LINE,
   // bukan milik satu order. Jadi syarat CK_ID sengaja dilonggarkan khusus dia.
-  const punyaIdentitas = CK_JENIS === "kartuabsen" ? true : CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" || CK_JENIS === "contohgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
+  const punyaIdentitas = CK_JENIS === "kartuabsen" ? true : CK_JENIS === "rekapline" ? !!CK_LINE : (CK_JENIS === "slipgaji" || CK_JENIS === "contohgaji" || CK_JENIS === "rekapgaji" ? /^\d{4} \d{2}$/.test(CK_SG_PERIODE) : !!CK_ID);
   if(!CK_JENIS || !punyaIdentitas || jenisValid.indexOf(CK_JENIS) === -1){
     ckTampilkanError("Link tidak lengkap/valid -- buka halaman ini lewat tombol Cetak di Portal Klien atau Dashboard, bukan diketik manual.");
     return;
   }
-  const CK_ACTION_MAP = { contohgaji: "getGajiSkemaBaru", kartuabsen: "getKartuAbsen", rencanagelar: "getMarkerPO", sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
+  const CK_ACTION_MAP = { rekapgaji: "getSlipGajiCetak", contohgaji: "getGajiSkemaBaru", kartuabsen: "getKartuAbsen", rencanagelar: "getMarkerPO", sjumum: "getSJUmumCetak", invoice: "getInvoiceCetak", proforma: "getProformaCetak", suratjalan: "getSuratJalanCetak", konfirmasiorder: "getKonfirmasiOrderCetak", spk: "getSPKCetak", rekapline: "getRekapLineCetak", sjpotongan: "getSuratJalanPotonganCetak", laporancutting: "getLaporanCuttingCetak", laporanproduksi: "getLaporanProduksi", packing: "getPackingCetak", slipgaji: "getSlipGajiCetak", notasubkon: "getNotaSubkonCetak" };
   const action = CK_ACTION_MAP[CK_JENIS];
   if(CK_JENIS === "spk" && CK_SPK_BANYAK.length){ ckFetchSPKBanyak_(); return; }
   fetch(CK_API_URL, {
     method: "POST",
     body: JSON.stringify({ idToken: CK_ID_TOKEN, action: action, id: CK_ID, line: CK_LINE || "", batch: CK_BATCH || "", idPurchaseOrder: CK_JENIS === "rencanagelar" ? CK_ID : undefined,
-      payload: CK_JENIS === "slipgaji" ? { periode: CK_SG_PERIODE, idGajian: CK_SG_GAJIAN, idSlip: CK_SG_SLIP, belum: ckGetQueryParam("dibayar") !== "1" } : CK_JENIS === "contohgaji" ? { periode: CK_SG_PERIODE, aturan: ckCgCoba_() } : undefined })
+      payload: CK_JENIS === "slipgaji" ? { periode: CK_SG_PERIODE, idGajian: CK_SG_GAJIAN, idSlip: CK_SG_SLIP, belum: ckGetQueryParam("dibayar") !== "1" } : CK_JENIS === "rekapgaji" ? { periode: CK_SG_PERIODE, belum: true } : CK_JENIS === "contohgaji" ? { periode: CK_SG_PERIODE, aturan: ckCgCoba_() } : undefined })
   })
   .then(function(r){ return r.json(); })
   .then(function(data){
@@ -192,6 +194,7 @@ function ckFetchData(){
       else if(CK_JENIS === "notasubkon") ckRenderNotaSubkon(data.nota);
       else if(CK_JENIS === "kartuabsen") ckRenderKartuAbsen(data);
       else if(CK_JENIS === "contohgaji") ckRenderContohGaji(data);
+      else if(CK_JENIS === "rekapgaji") ckRenderRekapGaji(data);
       else if(CK_JENIS === "rencanagelar") ckRenderRencanaGelar(data);   // getMarkerPO: medannya di tingkat atas
       else { CK_SPK_DATA = data.data; ckRenderSPK(); }
     }catch(errRender){
@@ -3711,7 +3714,7 @@ function ckRenderSlipGaji(d){
       '<span class="sg-aksi-ket" id="sg-zip-ket"></span></div>' : '') + awas + '</div>';
   document.getElementById("ck-isi").innerHTML = kepala + (slip.length
     ? '<div class="sg-lembar" id="sg-lembar"></div>'
-    : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar. Slip skema baru bisa dicetak begitu dibuat di Upah &amp; Gaji, tab Skema baru.</div>');
+    : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar. Slip dari SIMPRO bisa dicetak begitu dibuat di Upah &amp; Gaji, tab Hitung gaji.</div>');
   if (slip.length) ckSgIsi_();
   document.title = "Slip gaji " + d.periode + " -- RJD Apparel";
 }
@@ -4112,6 +4115,8 @@ function ckCgModel_(D, x){
 }
 const CK_CG_KAKI = "Lembur dan cuti yang sudah disetujui ikut dihitung.";
 function ckCgResmi_(){ const D = CK_CG.data; return !!(D && D.resmi && D.resmi.berlaku); }
+/** Sebutan di lembar: periode yang dibayar menurut SIMPRO tidak menyebut "skema baru" lagi (Femri 1 Jan 2027). */
+function ckCgSebut_(){ return ckCgResmi_() ? { isi: "Isi gaji", jumlah: "Gaji", kolom: "Berlaku", terima: "Yang diterima" } : { isi: "Isi gaji skema baru", jumlah: "Gaji skema baru", kolom: "Skema baru", terima: "Yang diterima dengan skema baru" }; }
 function ckCgTanda_(){ return ckCgResmi_() ? "Lembar pembanding, bukan slip gaji. Slip gajinya dicetak terpisah." : "Contoh hitungan, bukan slip gaji. Angkanya masih bisa berubah sebelum skema baru dipakai."; }
 /** Jabatan dan tangganya, dipakai lembar pembanding dan slip gaji. */
 function ckCgBagian_(x, lain){ return x.kel === "op" ? "Operator jahit" : x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] + ", tangga " + x.gol[1] : x.divisi || lain || "belum ditentukan"; }
@@ -4122,35 +4127,35 @@ function ckCgCocok_(semua, cari){
 }
 
 function ckCgLembarHtml_(o, i){
-  const m = ckCgModel_(CK_CG.data, o.x), e = rjdEscapeHtml_, minus = function(v){ return (v < 0 ? "&minus;" : "") + ckSgRp_(Math.abs(v)); };
+  const m = ckCgModel_(CK_CG.data, o.x), e = rjdEscapeHtml_, N = ckCgSebut_(), minus = function(v){ return (v < 0 ? "&minus;" : "") + ckSgRp_(Math.abs(v)); };
   const isi = m.baris.map(function(b){ return '<tr data-bagian="' + b.k + '"><td>' + e(b.label) + '</td><td class="num">' + minus(b.nilai) + '</td></tr>' + (b.sub ? '<tr class="sg-sub"><td colspan="2">' + e(b.sub) + '</td></tr>' : ''); }).join("");
   const dua = function(label, a, b, kelas){ return '<tr' + (kelas ? ' class="' + kelas + '"' : '') + '><td>' + label + '</td><td class="num">' + minus(a) + '</td><td class="num">' + minus(b) + '</td></tr>'; };
   return '<section class="sg-slip cg-lembar' + (m.baris.length > 7 ? ' sg-padat' : '') + '" data-i="' + i + '" data-orang="' + e(m.nama) + '">' +
     '<div class="sg-aksi ck-no-print"><button type="button" class="sg-btn" data-aksi="cetak" onclick="ckSgCetakSatu(' + i + ')">Cetak lembar ini</button>' +
       '<button type="button" class="sg-btn" data-aksi="gambar" onclick="ckSgUnduhGambar(' + i + ')">Unduh gambar</button>' +
       '<button type="button" class="sg-btn sg-btn-bagi" data-aksi="bagi" onclick="ckSgBagikan(' + i + ')">Bagikan</button><span class="sg-aksi-ket" id="sg-ket-' + i + '" role="status"></span></div>' +
-    '<div class="sg-kepala"><div><div class="ck-dok-brand">RJD <span>APPAREL</span></div><small>Hanya untuk yang bersangkutan</small></div><div class="sg-judul">' + (ckCgResmi_() ? 'PERBANDINGAN GAJI<small>cara lama dan skema baru</small>' : 'CONTOH GAJI<small>skema baru</small>') + '</div></div>' +
+    '<div class="sg-kepala"><div><div class="ck-dok-brand">RJD <span>APPAREL</span></div><small>Hanya untuk yang bersangkutan</small></div><div class="sg-judul">' + (ckCgResmi_() ? 'PERBANDINGAN GAJI<small>cara lama dan yang berlaku</small>' : 'CONTOH GAJI<small>skema baru</small>') + '</div></div>' +
     '<div class="cg-tanda">' + e(ckCgTanda_()) + '</div>' +
     '<div class="sg-identitas"><div><span>Nama</span><b class="sg-nama">' + e(m.nama) + '</b></div><div><span>Dihitung dari periode</span><b>' + e(m.periode) + '</b></div><div><span>Bagian</span><b>' + e(m.bagian) + '</b></div><div><span>Hari masuk</span><b>' + e(m.hadir) + '</b></div>' +
       '<div><span>Lokasi</span><b>' + e(m.lokasi) + '</b></div><div><span>Absen sampai ' + e(m.jam) + '</span><b>' + e(m.tepat) + '</b></div></div>' +
-    '<div class="sg-dua"><div><h4>Isi gaji skema baru</h4><table class="sg-tabel" data-blok="isi">' + isi + '<tr class="sg-jumlah"><td>Gaji skema baru</td><td class="num">' + minus(m.total) + '</td></tr></table></div>' +
-      '<div><h4>Dibanding ' + (CK_CG.data.resmi && CK_CG.data.resmi.berlaku ? 'cara lama' : 'sekarang') + '</h4><table class="sg-tabel cg-banding" data-blok="banding"><thead><tr><th scope="col"><span class="cg-sr">Hal</span></th><th scope="col">' + e(m.sumber) + '</th><th scope="col">Skema baru</th></tr></thead><tbody>' + dua("Gaji", m.kini, m.total) +
+    '<div class="sg-dua"><div><h4>' + N.isi + '</h4><table class="sg-tabel" data-blok="isi">' + isi + '<tr class="sg-jumlah"><td>' + N.jumlah + '</td><td class="num">' + minus(m.total) + '</td></tr></table></div>' +
+      '<div><h4>Dibanding ' + (CK_CG.data.resmi && CK_CG.data.resmi.berlaku ? 'cara lama' : 'sekarang') + '</h4><table class="sg-tabel cg-banding" data-blok="banding"><thead><tr><th scope="col"><span class="cg-sr">Hal</span></th><th scope="col">' + e(m.sumber) + '</th><th scope="col">' + N.kolom + '</th></tr></thead><tbody>' + dua("Gaji", m.kini, m.total) +
         dua("Potongan kasbon", m.kasbon ? -m.kasbon : 0, m.kasbon ? -m.kasbon : 0) + dua("Diterima", m.terimaKini, m.terima, "sg-jumlah") + '</tbody></table>' +
         (m.catatan.length ? '<h4>Catatan</h4><ul class="cg-catatan">' + m.catatan.map(function(c){ return '<li>' + e(c) + '</li>'; }).join("") + '</ul>' : '') + '</div></div>' +
-    '<div class="sg-terima" data-arah="' + m.arah + '"><div><b>Yang diterima dengan skema baru</b><small>' + e(m.beda) + '</small></div><div class="sg-angka">' + e(ckCgRp_(m.terima)) + '</div></div>' +
+    '<div class="sg-terima" data-arah="' + m.arah + '"><div><b>' + N.terima + '</b><small>' + e(m.beda) + '</small></div><div class="sg-angka">' + e(ckCgRp_(m.terima)) + '</div></div>' +
     '<div class="sg-kaki"><div>' + e(CK_CG_KAKI) + '</div><div>Dihitung SIMPRO ' + e(ckTglIndo_(CK_CG.data.dihitung)) + '</div></div></section>';
 }
 /** Gambar untuk HP: pelukis yang sama dengan slip gaji, dengan tanda "bukan slip gaji" di pitanya. */
 function ckCgGambar_(o){
-  const m = ckCgModel_(CK_CG.data, o.x), b = [], rp = function(v){ return (v < 0 ? "-" : "") + ckSgRp_(Math.abs(v)); }, ruang = CK_SG_UKUR.L - 2 * CK_SG_UKUR.PX - 14;
+  const m = ckCgModel_(CK_CG.data, o.x), b = [], N = ckCgSebut_(), rp = function(v){ return (v < 0 ? "-" : "") + ckSgRp_(Math.abs(v)); }, ruang = CK_SG_UKUR.L - 2 * CK_SG_UKUR.PX - 14;
   const sub = function(teks){ const l = ckSgBungkus_(teks, "400 12px " + CK_SG_UKUR.F, ruang); l.forEach(function(t, i){ b.push({ t: "sub", label: t, akhir: i === l.length - 1 }); }); };
-  b.push({ t: "judul", label: "ISI GAJI SKEMA BARU - " + m.hadir.toUpperCase() + " MASUK" });
+  b.push({ t: "judul", label: N.isi.toUpperCase() + " - " + m.hadir.toUpperCase() + " MASUK" });
   m.baris.forEach(function(x){ b.push({ t: "baris", label: x.label, nilai: rp(x.nilai), garis: !x.sub }); if (x.sub) sub(x.sub); });
-  b.push({ t: "jumlah", label: "Gaji skema baru", nilai: rp(m.total) });
-  b.push({ t: "judul", label: ckCgResmi_() ? "DIBANDING CARA LAMA" : "DIBANDING SEKARANG", kiri: m.sumber, kanan: "Skema baru" });
+  b.push({ t: "jumlah", label: N.jumlah, nilai: rp(m.total) });
+  b.push({ t: "judul", label: ckCgResmi_() ? "DIBANDING CARA LAMA" : "DIBANDING SEKARANG", kiri: m.sumber, kanan: N.kolom });
   b.push({ t: "baris", label: "Gaji", kiri: rp(m.kini), nilai: rp(m.total) }, { t: "baris", label: "Potongan kasbon", kiri: rp(m.kasbon ? -m.kasbon : 0), nilai: rp(m.kasbon ? -m.kasbon : 0) }, { t: "jumlah", label: "Diterima", kiri: rp(m.terimaKini), nilai: rp(m.terima) });
   if (m.catatan.length) { b.push({ t: "judul", label: "CATATAN" }); m.catatan.forEach(sub); }
-  return ckSgLukis_({ judul: ckCgResmi_() ? "Perbandingan gaji" : "Contoh gaji skema baru", sub: [m.nama, m.bagian, m.periode].join(" - "), tanda: "BUKAN SLIP GAJI", kotak: ["Yang diterima dengan skema baru", ckCgRp_(m.terima), m.beda], baris: b,
+  return ckSgLukis_({ judul: ckCgResmi_() ? "Perbandingan gaji" : "Contoh gaji skema baru", sub: [m.nama, m.bagian, m.periode].join(" - "), tanda: "BUKAN SLIP GAJI", kotak: [N.terima, ckCgRp_(m.terima), m.beda], baris: b,
     kaki: [ckCgTanda_(), CK_CG_KAKI] });
 }
 
@@ -4172,7 +4177,7 @@ function ckCgCari(v){ if (CK_SG_ZIP_JALAN) { document.getElementById("ck-cg-cari
 function ckRenderContohGaji(D){
   const e = rjdEscapeHtml_, L = {}; CK_CG.data = D; (D.baris || []).forEach(function(x){ L[x.lokasi] = (L[x.lokasi] || 0) + 1; });
   if (D.kosong || !(D.baris || []).length) { document.getElementById("ck-isi").innerHTML = '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada yang bisa dihitung untuk periode ' + e(D.periode) + (D.kosong ? ": " + e(D.kosong) : ".") + '</div>'; return; }
-  const dicoba = ckCgDicoba_(D), awas = [], resmi = ckCgResmi_(), judul = resmi ? "Perbandingan gaji cara lama dan skema baru" : "Contoh gaji skema baru";
+  const dicoba = ckCgDicoba_(D), awas = [], resmi = ckCgResmi_(), judul = resmi ? "Perbandingan gaji cara lama dan yang berlaku" : "Contoh gaji skema baru";
   if (resmi && !dicoba.length && D.resmi.ada && D.resmi.ada.slip) awas.push(["slip", 'Ini lembar pembanding. Slip gajinya sudah jadi: <a href="/p/cetak.html?jenis=slipgaji&amp;periode=' + encodeURIComponent(D.periode) + '">buka slip gaji</a>.']);
   if (D.luar) awas.push(["luar", "Periode " + e(CK_SG_PERIODE) + " tidak bisa dihitung, jadi yang tampil periode " + e(D.periode) + "."]);
   if (D.berjalan) awas.push(["berjalan", "Periode ini belum selesai. Angkanya baru sampai " + e(ckTglIndo_(D.dihitungSampai)) + ", jadi belum cocok untuk dibagikan."]);
@@ -4184,4 +4189,163 @@ function ckRenderContohGaji(D){
     '<p>Yang dicetak dan diunduh hanya lembar yang tampil di bawah, dua lembar per kertas A4.</p>' + awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>' +
     '<div class="sg-lembar" id="sg-lembar"></div>';
   document.title = judul + " " + D.periode + " -- RJD Apparel"; ckCgIsi_();
+}
+
+/**
+ * ============================================================
+ * REKAP GAJI -- ?jenis=rekapgaji&periode=2026%2012   (Femri 1 Jan 2027: "supaya bisa di-download ke Excel atau PDF", lalu "supaya nanti bisa di-upload ke payroll BCA"; butuh gs cara-bayar-gaji.js)
+ * ============================================================
+ * Satu tabel per periode, satu baris per slip: isi gajinya, potongan kasbon, yang diterima, dan cara bayarnya. Kolomnya dari model baris yang sama dengan slip gaji (ckSgModel_), jadi rekap dan
+ * slipnya tidak pernah berbeda angka; baris yang rinciannya tidak berjumlah bruto mendapat kolom "Lainnya", tidak hilang diam-diam.
+ *   PDF    = dialog cetak peramban, kertas mendatar.
+ *   Excel  = .xlsx yang ditulis di sini (pembungkus ZIP milik gambar slip, tanpa pustaka). Jumlahnya rumus, nilainya ikut disimpan.
+ *   Payroll BCA (getPayrollGaji): disiapkan dulu dan disebut siapa yang TIDAK ikut, baru bisa diunduh. Nomor rekening lengkap hanya ada di berkasnya, tidak pernah digambar di halaman. Yang
+ *            belum dan yang sudah dibayar tidak pernah satu berkas. Kolomnya yang diminta aplikasi konverter BCA; urutannya dicocokkan di aplikasi itu.
+ */
+const CK_RKG_URUT = ["Upah jahit", "Upah harian tugas lain", "Tambahan jaminan", "Tambahan sampai upah dasar", "Fee kepala line", "Upah harian", "Tunjangan penyesuaian", "Potongan jam", "Bagian omset", "Uang tepat waktu", "Lembur", "Cuti", "Bonus bersama",
+  "Upah kehadiran", "Upah produktivitas", "Tunjangan", "Penyesuaian", "Tambahan", "Fee leader"];
+const CK_RKG_AKHIR = ["Lainnya", "Tanpa rincian", "Sudah dibayar sebelumnya"];
+const CK_RKG_CARA = ["Transfer", "Tunai", "Ditabung"];
+let CK_RKG = null;   // { d, baris, kolom, jumlah, payroll, sibuk }
+
+function ckRkgCara_(o){ return o.belum ? (o.rencana || "belum dipilih") : o.cara === "tunai" ? "Tunai" : o.cara === "ditabung" ? "Ditabung" : "Transfer"; }
+function ckRkgBulat_(n){ return Math.round(n * 100) / 100; }
+function ckRkgSusun_(d){
+  const ada = {}, letak = function(k){ const i = CK_RKG_URUT.indexOf(k), j = CK_RKG_AKHIR.indexOf(k); return i !== -1 ? i : j !== -1 ? 1000 + j : 500; };
+  const baris = (d.slip || []).map(function(o){
+    const m = ckSgModel_(o), isi = {}; let jml = 0;
+    m.pendapatan.forEach(function(x){ if (!x.nilai) return; isi[x.label] = ckRkgBulat_((isi[x.label] || 0) + x.nilai); jml += x.nilai; });
+    const sisa = ckRkgBulat_(m.bruto - jml); if (sisa) { const k = m.pendapatan.length ? "Lainnya" : "Tanpa rincian"; isi[k] = ckRkgBulat_((isi[k] || 0) + sisa); }
+    Object.keys(isi).forEach(function(k){ ada[k] = true; });
+    return { idSlip: o.idSlip, idGajian: o.idGajian || "", nama: String(o.nama || ""), bagian: String(m.bagian || ""), lokasi: String(o.lokasi || ""), hadir: Number(o.hadir) || 0, isi: isi, bruto: m.bruto, potongan: m.potongan, bulat: m.pembulatan, terima: m.diterima, cara: ckRkgCara_(o), belum: !!o.belum, tanggal: o.belum ? "" : String(o.tanggalBayar || "") };
+  }).sort(function(a, b){ return a.lokasi.localeCompare(b.lokasi, "id") || a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }); });
+  return { d: d, baris: baris, kolom: Object.keys(ada).sort(function(a, b){ return letak(a) - letak(b) || a.localeCompare(b, "id"); }), payroll: null, sibuk: false };
+}
+function ckRkgJumlah_(daftar, kolom){
+  const j = { orang: daftar.length, hadir: 0, isi: {}, bruto: 0, potongan: 0, bulat: 0, terima: 0 }; kolom.forEach(function(k){ j.isi[k] = 0; });
+  daftar.forEach(function(b){ kolom.forEach(function(k){ j.isi[k] = ckRkgBulat_(j.isi[k] + (b.isi[k] || 0)); }); ["hadir", "bruto", "potongan", "bulat", "terima"].forEach(function(k){ j[k] = ckRkgBulat_(j[k] + b[k]); }); }); return j;
+}
+/** Kolom tabel dan Excel: [judul, jenis, ambil(baris), kunci]. jenis: teks | angka. */
+function ckRkgKolom_(R){
+  return [["Nama", "teks", function(b){ return b.nama; }], ["Bagian", "teks", function(b){ return b.bagian; }], ["Lokasi", "teks", function(b){ return b.lokasi; }], ["Hari", "angka", function(b){ return b.hadir; }, "hadir"]]
+    .concat(R.kolom.map(function(k){ return [k, "angka", function(b){ return b.isi[k] || 0; }, "isi:" + k]; }), [["Gaji", "angka", function(b){ return b.bruto; }, "bruto"], ["Potongan kasbon", "angka", function(b){ return -b.potongan; }, "potongan"]],
+      R.baris.some(function(b){ return b.bulat; }) ? [["Pembulatan", "angka", function(b){ return b.bulat; }, "bulat"]] : [], [["Diterima", "angka", function(b){ return b.terima; }, "terima"], ["Cara bayar", "teks", function(b){ return b.cara; }], ["Tanggal bayar", "teks", function(b){ return b.belum ? "belum dibayar" : ckTglIndo_(b.tanggal); }]]);
+}
+function ckRkgNilai_(j, k){ return k.slice(0, 4) === "isi:" ? j.isi[k.slice(4)] : k === "potongan" ? -j.potongan : j[k]; }
+function ckRkgTabelHtml_(R){
+  const e = rjdEscapeHtml_, lokasi = []; R.baris.forEach(function(b){ if (lokasi.indexOf(b.lokasi) === -1) lokasi.push(b.lokasi); });
+  // yang sama di semua baris tidak diulang per baris: lokasinya sudah di baris kelompok, "belum dibayar" sudah di kepala dokumen. Excel-nya tetap lengkap.
+  const K = ckRkgKolom_(R).filter(function(k){ return !(k[0] === "Lokasi" && lokasi.length > 1) && !(k[0] === "Tanggal bayar" && R.baris.every(function(b){ return b.belum; })); }), depan = K.findIndex(function(k){ return k[0] === "Hari"; }), ang = function(v){ return v ? (v < 0 ? "&minus;" : "") + ckSgRp_(Math.abs(v)) : "&ndash;"; }, tebal = { Gaji: 1, Diterima: 1 };
+  const jumlah = function(kelas, judul, j){ return '<tr class="' + kelas + '">' + K.map(function(k, i){ return i === 0 ? '<th scope="row" colspan="' + depan + '">' + judul + '</th>' : i < depan ? '' : k[1] === "angka" ? '<td class="num">' + ang(ckRkgNilai_(j, k[3])) + '</td>' : '<td></td>'; }).join("") + '</tr>'; };
+  return '<div class="rkg-gulir"><table class="rkg-tabel" id="rkg-tabel"><thead><tr>' + K.map(function(k){ return '<th scope="col"' + (k[1] === "angka" ? ' class="num"' : '') + '>' + e(k[0]) + '</th>'; }).join("") + '</tr></thead>' + lokasi.map(function(l){
+    const isi = R.baris.filter(function(b){ return b.lokasi === l; });
+    return '<tbody>' + (lokasi.length > 1 ? jumlah("rkg-grup", e(l || "Lokasi belum diketahui") + ' <span>' + isi.length + ' orang</span>', ckRkgJumlah_(isi, R.kolom)) : '') + isi.map(function(b){ return '<tr data-slip="' + e(b.idSlip) + '">' + K.map(function(k){ const v = k[2](b); return k[1] === "angka" ? '<td class="num' + (tebal[k[0]] ? ' rkg-tebal' : '') + '">' + ang(v) + '</td>' : '<td>' + e(v) + '</td>'; }).join("") + '</tr>'; }).join("") + '</tbody>';
+  }).join("") + '<tbody>' + jumlah("rkg-total", 'Jumlah <span>' + R.baris.length + ' orang</span>', ckRkgJumlah_(R.baris, R.kolom)) + '</tbody></table></div>';
+}
+/** Jumlah per cara bayar: yang dicocokkan dengan uang keluar. */
+function ckRkgPerCara_(R){
+  const cara = CK_RKG_CARA.concat(R.baris.map(function(b){ return b.cara; }).filter(function(c, i, a){ return CK_RKG_CARA.indexOf(c) === -1 && a.indexOf(c) === i; }));
+  return cara.map(function(c){ const isi = R.baris.filter(function(b){ return b.cara === c; }); return { cara: c, orang: isi.length, terima: ckRkgBulat_(isi.reduce(function(s, b){ return s + b.terima; }, 0)) }; }).filter(function(x){ return x.orang; });
+}
+function ckRkgPilihan_(R){
+  const p = [], id = {}; if (R.baris.some(function(b){ return b.belum && b.cara === "Transfer"; })) p.push(["", "Yang belum dibayar"]);
+  R.baris.forEach(function(b){ if (!b.belum && b.cara === "Transfer" && b.idGajian && !id[b.idGajian]) { id[b.idGajian] = true; p.push([b.idGajian, "Sudah dibayar " + ckTglIndo_(b.tanggal) + " (" + b.idGajian + ")"]); } });
+  return p;
+}
+function ckRenderRekapGaji(d){
+  const e = rjdEscapeHtml_, R = CK_RKG = ckRkgSusun_(d), J = ckRkgJumlah_(R.baris, R.kolom), belum = R.baris.filter(function(b){ return b.belum; }).length, periode = R.baris.length ? ckSgPeriodeTeks_(d.slip[0]) : d.periode;
+  ckLcfHalaman_(R.baris.length > 0); document.title = "Rekap gaji " + d.periode + " -- RJD Apparel";
+  if (!R.baris.length) { document.getElementById("ck-isi").innerHTML = '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji untuk periode ' + e(d.periode) + '. Slipnya dibuat di Upah &amp; Gaji, tab Hitung gaji.</div>'; return; }
+  const P = ckRkgPilihan_(R), cara = ckRkgPerCara_(R), kotak = function(k, l, v, s){ return '<div data-kotak="' + k + '"><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
+  document.getElementById("ck-isi").innerHTML = '<div class="ck-ka-alat ck-no-print" id="rkg-alat"><h2>Rekap gaji, periode ' + e(d.periode) + '</h2><p>' + (belum ? (belum === R.baris.length ? 'Semuanya belum dibayar.' : belum + ' dari ' + R.baris.length + ' orang belum dibayar.') : 'Semuanya sudah dibayar.') + ' Untuk PDF: tombol Cetak di atas, lalu pilih Simpan sebagai PDF. Kertasnya sudah mendatar.</p>' +
+    '<div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="rkg-excel" onclick="ckRkgExcel()">Unduh Excel</button>' + (P.length > 1 ? '<label class="rkg-pilih">Berkas payroll untuk <select id="rkg-untuk" onchange="ckRkgGanti()">' + P.map(function(x){ return '<option value="' + e(x[0]) + '">' + e(x[1]) + '</option>'; }).join("") + '</select></label>' : '') +
+      (P.length ? '<button type="button" class="sg-btn" id="rkg-bca" onclick="ckRkgSiapkan()">Siapkan berkas payroll BCA</button>' : '') + '<span class="sg-aksi-ket" id="rkg-ket" role="status"></span></div><div id="rkg-payroll"></div>' +
+    (d.peringatan || []).map(function(x){ return '<div class="ck-ka-awas">' + e(x) + '</div>'; }).join("") + '</div>' +
+    '<div class="ck-dok rkg-dok" id="rkg-dok">' + ckHeaderHtml("REKAP GAJI", "Periode " + e(periode), "Dicetak " + e(ckTglIndo_(d.dicetak || "")) + (belum === R.baris.length ? ", belum dibayar" : "")) +
+    '<div class="rkg-ringkas" id="rkg-ringkas">' + kotak("gaji", "Gaji", ckCgRp_(J.bruto), J.orang + " orang") + kotak("potongan", "Potongan kasbon", ckCgRp_(-J.potongan)) + kotak("terima", "Diterima", ckCgRp_(J.terima)) + cara.map(function(c){ return kotak("cara-" + c.cara, e(c.cara), ckCgRp_(c.terima), c.orang + " orang"); }).join("") + '</div>' +
+    ckRkgTabelHtml_(R) + '<div class="ck-dok-ttd rkg-ttd"><div class="kolom">Disiapkan oleh,<div class="garis"></div><div class="nama-ttd">Keuangan</div></div><div class="kolom">Disetujui oleh,<div class="garis"></div><div class="nama-ttd">Pemilik</div></div></div></div>';
+}
+function ckRkgKet_(teks, galat){ const k = document.getElementById("rkg-ket"); if (k) { k.textContent = teks || ""; k.className = "sg-aksi-ket" + (galat ? " sg-galat" : ""); } }
+function ckRkgUnduh_(blob, nama){ const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = nama; a.className = "hidden"; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 4000); }
+
+// ---------------------------------------------------------------- Excel
+const CK_RKG_GAYA = { biasa: 0, judul: 1, kepala: 2, angka: 3, angkaTebal: 4, tebal: 5, teks: 6 };
+function ckRkgHuruf_(n){ let s = ""; for (let i = n + 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; }
+function ckRkgXml_(s){ return rjdEscapeHtml_(String(s === null || s === undefined ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")); }
+/** Satu sel: teks, angka, atau { f: rumus, v: nilainya }. Nomor rekening dikirim sebagai teks, jadi nol di depannya tetap ada. */
+function ckRkgSel_(v, kolom, baris, gaya){
+  const r = ' r="' + ckRkgHuruf_(kolom) + baris + '"' + (gaya ? ' s="' + gaya + '"' : '');
+  if (v === null || v === undefined || v === "") return gaya ? '<c' + r + '/>' : '';
+  if (typeof v === "object") return '<c' + r + '><f>' + ckRkgXml_(v.f) + '</f><v>' + v.v + '</v></c>';
+  return typeof v === "number" ? '<c' + r + '><v>' + v + '</v></c>' : '<c' + r + ' t="inlineStr"><is><t xml:space="preserve">' + ckRkgXml_(v) + '</t></is></c>';
+}
+/** lembar = [{ nama, lebar: [..], beku: [kolom, baris], saring: "A4:S75", baris: [[nilai, gaya], ...] per baris }] -> Blob .xlsx */
+function ckRkgXlsx_(lembar, kini){
+  const enk = new TextEncoder(), kepala = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', berkas = [], tambah = function(nama, isi){ berkas.push({ nama: nama, data: enk.encode(kepala + isi) }); };
+  tambah("[Content_Types].xml", '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    lembar.map(function(l, i){ return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join("") + '</Types>');
+  tambah("_rels/.rels", '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + NS + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  tambah("xl/workbook.xml", '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + NS + 'officeDocument/2006/relationships"><sheets>' + lembar.map(function(l, i){ return '<sheet name="' + ckRkgXml_(l.nama) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join("") + '</sheets>' +
+    (lembar.some(function(l){ return l.saring; }) ? '<definedNames>' + lembar.map(function(l, i){ return l.saring ? '<definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">\'' + ckRkgXml_(l.nama) + '\'!' + l.saring.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2") + '</definedName>' : ''; }).join("") + '</definedNames>' : '') + '</workbook>');
+  tambah("xl/_rels/workbook.xml.rels", '<Relationships xmlns="' + NS + 'package/2006/relationships">' + lembar.map(function(l, i){ return '<Relationship Id="rId' + (i + 1) + '" Type="' + NS + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join("") +
+    '<Relationship Id="rId' + (lembar.length + 1) + '" Type="' + NS + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  tambah("xl/styles.xml", '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="13"/><name val="Arial"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0EBE0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>');
+  lembar.forEach(function(l, i){
+    const B = l.beku;
+    tambah("xl/worksheets/sheet" + (i + 1) + ".xml", '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main">' + (l.mendatar ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0">' + (B ? '<pane' + (B[0] ? ' xSplit="' + B[0] + '"' : '') + ' ySplit="' + B[1] + '" topLeftCell="' + ckRkgHuruf_(B[0]) + (B[1] + 1) + '" activePane="' + (B[0] ? "bottomRight" : "bottomLeft") + '" state="frozen"/>' : '') + '</sheetView></sheetViews>' +
+      '<cols>' + l.lebar.map(function(w, n){ return '<col min="' + (n + 1) + '" max="' + (n + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + '</cols><sheetData>' + l.baris.map(function(b, n){ return '<row r="' + (n + 1) + '">' + b.map(function(s, k){ return s ? ckRkgSel_(s[0], k, n + 1, s[1]) : ''; }).join("") + '</row>'; }).join("") + '</sheetData>' +
+      (l.saring ? '<autoFilter ref="' + l.saring + '"/>' : '') + (l.mendatar ? '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + '</worksheet>');
+  });
+  return new Blob([ckSgZip_(berkas, kini)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function ckRkgExcelIsi_(R){
+  const G = CK_RKG_GAYA, K = ckRkgKolom_(R), J = ckRkgJumlah_(R.baris, R.kolom), awal = 5, akhir = awal + R.baris.length - 1, h = ckRkgHuruf_, letak = function(nama){ return K.findIndex(function(k){ return k[0] === nama; }); }, iGaji = letak("Gaji"), iTerima = letak("Diterima"), iCara = letak("Cara bayar"), iHari = 3;
+  const isi = R.baris.map(function(b, n){ const r = awal + n; return K.map(function(k, i){ const v = k[2](b); return i === iGaji && iGaji > iHari + 1 ? [{ f: "SUM(" + h(iHari + 1) + r + ":" + h(iGaji - 1) + r + ")", v: v }, G.angka] : i === iTerima ? [{ f: "SUM(" + h(iGaji) + r + ":" + h(iTerima - 1) + r + ")", v: v }, G.angkaTebal] : [v, k[1] === "angka" ? G.angka : G.biasa]; }); });
+  const total = K.map(function(k, i){ return i === 0 ? ["Jumlah", G.tebal] : k[1] === "angka" ? [{ f: "SUM(" + h(i) + awal + ":" + h(i) + akhir + ")", v: ckRkgNilai_(J, k[3]) }, G.angkaTebal] : null; });
+  const rekap = { nama: "Rekap gaji", mendatar: true, beku: [1, awal - 1], saring: "A" + (awal - 1) + ":" + h(K.length - 1) + akhir, lebar: K.map(function(k, i){ return i === 0 ? 26 : i === 1 ? 24 : k[1] === "angka" ? (i === iHari ? 7 : 13) : 14; }),
+    baris: [[["Rekap gaji RJD Apparel, periode " + ckSgPeriodeTeks_(R.d.slip[0]), G.judul]], [["Dari SIMPRO " + ckTglIndo_(R.d.dicetak || "") + ". Jumlah dalam rupiah.", G.biasa]], [], K.map(function(k){ return [k[0], G.kepala]; })].concat(isi, [total]) };
+  const rentang = function(i){ return "'Rekap gaji'!$" + h(i) + "$" + awal + ":$" + h(i) + "$" + akhir; }, kelompok = function(judul, kolom, daftar){
+    return [[[judul, G.kepala], ["Orang", G.kepala], ["Diterima", G.kepala]]].concat(daftar.map(function(x, n){ return [[x.nama, G.biasa], [{ f: "COUNTIF(" + rentang(kolom) + ",A" + x.baris + ")", v: x.orang }, G.angka], [{ f: "SUMIF(" + rentang(kolom) + ",A" + x.baris + "," + rentang(iTerima) + ")", v: x.terima }, G.angka]]; }));
+  };
+  const perCara = ckRkgPerCara_(R).map(function(c, n){ return { nama: c.cara, orang: c.orang, terima: c.terima, baris: 4 + n }; }), lok = []; R.baris.forEach(function(b){ if (b.lokasi && lok.indexOf(b.lokasi) === -1) lok.push(b.lokasi); });
+  const mulai = 4 + perCara.length + 2, perLokasi = lok.map(function(l, n){ const x = R.baris.filter(function(b){ return b.lokasi === l; }); return { nama: l, orang: x.length, terima: ckRkgBulat_(x.reduce(function(s, b){ return s + b.terima; }, 0)), baris: mulai + n }; });
+  return [rekap, { nama: "Ringkasan", lebar: [26, 10, 18], baris: [[["Ringkasan gaji, periode " + R.d.periode, G.judul]], []].concat(kelompok("Cara bayar", iCara, perCara), [[]], kelompok("Lokasi", 2, perLokasi)) }];
+}
+function ckRkgNama_(awalan, ujung){ const aman = function(s){ return String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }; return awalan + aman(CK_RKG.d.periode) + (ujung ? "-" + aman(ujung) : "") + ".xlsx"; }
+function ckRkgExcel(){
+  if (!CK_RKG || !CK_RKG.baris.length) return;
+  try { const nama = ckRkgNama_("rekap-gaji-"); ckRkgUnduh_(ckRkgXlsx_(ckRkgExcelIsi_(CK_RKG)), nama); ckRkgKet_("Diunduh: " + nama, false); } catch (err) { console.error("Excel gagal dibuat:", err); ckRkgKet_("Excel gagal dibuat: " + (err && err.message ? err.message : err), true); }
+}
+
+// ---------------------------------------------------------------- payroll BCA
+function ckRkgPayrollHtml_(p){
+  const e = rjdEscapeHtml_, siapa = function(d){ return d.map(function(x){ return e(x); }).join(", "); }, awas = [];
+  if (p.tanpa.length) awas.push(["tanpa", '<b>' + p.tanpa.length + ' orang belum punya nomor rekening</b>, jadi tidak ikut: ' + siapa(p.tanpa.map(function(x){ return x[0] + " (" + ckCgRp_(x[1]) + ")"; })) + '. Isi di Upah &amp; Gaji, tab Gajian, langkah Bayar.']);
+  if (p.lain.length) awas.push(["lain", '<b>' + p.lain.length + ' orang rekeningnya bukan BCA</b>, jadi ditransfer terpisah: ' + siapa(p.lain.map(function(x){ return x.nama + " (" + x.bank + ", " + ckCgRp_(x.jumlah) + ")"; })) + '.']);
+  if (p.ditolak) awas.push(["ditolak", '<b>' + p.ditolak + ' slip belum bisa dibayar</b>, jadi tidak ikut. Sebabnya ada di Upah &amp; Gaji, tab Gajian, langkah Bayar.']);
+  return '<div class="rkg-payroll" data-dibayar="' + (p.dibayar ? 1 : 0) + '"><p><b id="rkg-pay-jumlah">' + p.baris.length + ' orang, ' + ckCgRp_(p.jumlah) + '</b> ' + (p.baris.length ? 'masuk berkas payroll' + (p.dibayar ? ', untuk gajian yang sudah dicatat dibayar' : '') + '.' : 'yang bisa masuk berkas payroll.') + '</p>' +
+    (p.baris.length ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn sg-btn-utama" id="rkg-pay-unduh" onclick="ckRkgPayrollUnduh()">Unduh berkas (' + p.baris.length + ' orang)</button></div><p>Isinya Excel berisi nomor rekening lengkap. Buka lewat aplikasi konverter BCA untuk dijadikan berkas unggahan KlikBCA Bisnis, dan cocokkan jumlahnya sebelum disetujui.</p>' : '') +
+    awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>';
+}
+/** Pilihannya diganti: hasil yang lama milik pilihan lain, jadi dibuang. */
+function ckRkgGanti(){ CK_RKG.payroll = null; document.getElementById("rkg-payroll").innerHTML = ""; ckRkgKet_(""); }
+function ckRkgSiapkan(){
+  const R = CK_RKG; if (!R || R.sibuk) return; const s = document.getElementById("rkg-untuk"), b = document.getElementById("rkg-bca"), untuk = s ? s.value : (ckRkgPilihan_(R)[0] || [""])[0], isian = { periode: R.d.periode }; if (untuk) isian.idGajian = untuk;
+  R.sibuk = true; b.disabled = true; if (s) s.disabled = true; ckRkgGanti(); ckRkgKet_("Menyiapkan...");
+  const usai = function(teks, galat){ R.sibuk = false; b.disabled = false; if (s) s.disabled = false; ckRkgKet_(teks, galat); };
+  return fetch(CK_API_URL, { method: "POST", body: JSON.stringify({ idToken: CK_ID_TOKEN, action: "getPayrollGaji", payload: isian }) }).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.success) { usai(d.error || "Berkasnya belum bisa disiapkan.", true); return; }
+    R.payroll = d; document.getElementById("rkg-payroll").innerHTML = ckRkgPayrollHtml_(d); usai("");
+  }, function(){ usai("Tidak sampai ke server. Coba lagi.", true); });
+}
+function ckRkgPayrollIsi_(p){
+  const G = CK_RKG_GAYA, per = p.periode.replace(" ", ""), ket = "Gaji " + p.periode, dua = function(n){ return ("00" + n).slice(-3); };
+  return [{ nama: "Payroll", beku: [0, 1], lebar: [16, 13, 19, 30, 15, 18], baris: [["Transaction ID", "Transfer Type", "Credited Account", "Receiver Name", "Amount", "Remark"].map(function(k){ return [k, G.kepala]; })].concat(p.baris.map(function(b, n){ return [[per + "-" + dua(n + 1), G.teks], ["BCA", G.teks], [b.no, G.teks], [b.atasNama, G.teks], [b.jumlah, G.angka], [ket, G.teks]]; })) }];
+}
+function ckRkgPayrollUnduh(){
+  const p = CK_RKG && CK_RKG.payroll; if (!p || !p.baris.length || CK_RKG.sibuk) return;
+  try { const nama = ckRkgNama_("payroll-bca-", p.idGajian); ckRkgUnduh_(ckRkgXlsx_(ckRkgPayrollIsi_(p)), nama); ckRkgKet_("Diunduh: " + nama, false); } catch (err) { console.error("Berkas payroll gagal dibuat:", err); ckRkgKet_("Berkasnya gagal dibuat: " + (err && err.message ? err.message : err), true); }
 }
