@@ -3281,7 +3281,7 @@ var RJD_AREA_HALAMAN = {
 var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/kalkulator-harga.html", "Harga & Penawaran"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/laporan-harian.html#daily", "Daily Report"], ["/p/laporan-harian.html", "Laporan Harian"], ["/p/pecah-proses.html", "Pecah Proses"], ["/p/mesin.html", "Mesin"]]],
-  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Upah & Gaji"], ["/p/laporan-omset.html", "Omset & HPP"]]],
+  ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Gaji"], ["/p/laporan-omset.html", "Omset & HPP"]]],
   ["Lainnya", [["/p/master.html", "Data Master"], ["/p/dokumen-aturan.html", "Dokumen"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 /**
@@ -3719,7 +3719,7 @@ var RJD_JAGA_HALAMAN = {
   "/p/master.html":       "keuangan",
   // 21 Des 2026: nota pembayaran subkon. Siapa boleh membuat, membayar, dan menyetujui ditegakkan server (nsHak_ di nota-subkon.js).
   "/p/subkon.html":  "keuangan",
-  // 31 Des 2026: Upah & Gaji tinggal pekerjaan pemilik dan finance. Dulu sengaja tidak dijaga karena kepala line punya tab Upah borongan di sana.
+  // 31 Des 2026: halaman Gaji tinggal pekerjaan pemilik dan finance. Dulu sengaja tidak dijaga karena kepala line punya tab Upah borongan di sana.
   "/p/upah.html":    "penggajian",
   // v245: SOP Lantai Produksi. Dokumen internal (alur, aturan tahap, skenario)
   // -- nol rupiah, semua staf internal boleh baca, seperti jadwal. Halaman ini
@@ -6864,7 +6864,7 @@ function rjdMasuk_(akar, peta) {
  *
  * SIMPRO sudah 16 halaman dengan tab, subtab dan kartu di dalamnya; orang harus MENGINGAT di halaman dan tab mana sebuah
  * pekerjaan tinggal. Kotak ini menjawab "di mana X?": ketik topik (kasbon, opname, slip gaji, surat jalan) -> daftar TUJUAN
- * (mis. "Upah & Gaji > Slip gaji") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
+ * (mis. "Gaji > Rekening") -> pilih -> halaman itu terbuka LANGSUNG di tab/kartu yang dimaksud. Kotak kosong
  * menampilkan yang DISEMATKAN, lima yang TERAKHIR DIBUKA (lewat kotak ini maupun klik tab biasa), lalu daftar halaman.
  *
  * Daftar di bawah hanya mengenal TEMPAT. DATA (nomor PO, invoice, surat jalan, klien) dicari di kotak yang sama lewat blok PENCARIAN DATA.
@@ -6921,7 +6921,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-omset", "/p/laporan-omset.html", "Omset & HPP", "laporan omset, laporan spt, pajak, pph, spt tahunan", []],
   ["hal-dokumen", "/p/dokumen-aturan.html", "Dokumen & Aturan", "dokumen, aturan, tata tertib, peraturan, struktur organisasi, bagan organisasi, job desk, jobdesk, tugas jabatan, kpi, uang tepat waktu, golongan, tangga, pengumuman, siapa lapor ke siapa", [], {"l": 1}],
   ["hal-sop", "/p/sop.html", "SOP Produksi", "panduan, alur kerja, aturan, bantuan", []],
-  ["hal-upah", "/p/upah.html", "Upah & Gaji", "gajian, slip, penggajian, payroll", []],
+  ["hal-upah", "/p/upah.html", "Gaji", "upah, upah dan gaji, gajian, slip gaji, buat slip, cetak slip, bayar gaji, hitung gaji, penggajian, payroll bca, rekap gaji, transfer gaji, gaji tunai, cara bayar gaji, perkiraan gaji, gaji dari omset", []],
   ["hal-kalkulator", "/p/kalkulator-harga.html", "Harga & Penawaran", "kalkulator harga, harga jual, hpp", []],
   ["hal-order", "/p/order.html", "Form Order", "order baru, ajukan order", []],
   ["hal-tracking", "/p/tracking.html", "Portal Klien", "tracking, lacak pesanan", []],
@@ -7003,15 +7003,9 @@ var RJD_CARI_TUJUAN = [
   ["kas-stok-opname", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Opname", "stok opname", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "opname"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
   ["kas-stok-saldo", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Saldo", "stok saldo", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "saldo"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
   ["kas-stok-mutasi", "/p/kas.html", "Buku Kas \u203A Pembelian & stok \u203A Stok & persediaan \u203A Mutasi", "stok mutasi", [["f", "ksPilihTab", "beli"], ["f", "ksStokTab", "mutasi"], ["f", "ksStokMuat"], ["g", "#ks-stok"]], {"p": "full|finance"}],
-  ["upah-tab-gajian", "/p/upah.html", "Upah & Gaji \u203A Gajian", "gajian hcm, impor gaji, cara bayar gaji, rekening karyawan, nomor rekening gaji, rekap gaji, payroll bca, excel gaji, bayar gaji, release, kasbon gajian, penggajian, payroll, gaji tunai, transfer gaji", [["f", "upPilihTab", "gajian"]], {"p": "full|finance"}],
-  ["upah-tab-komponen", "/p/upah.html", "Upah & Gaji \u203A Gajian \u203A Komponen gaji", "tunjangan, potongan gaji, absensi, absen, premi, hadir penuh, skill, masa kerja, bonus tim, kalender kerja, hari libur", [["f", "upPilihTab", "komponen"]], {"p": "full|finance"}],
-  ["upah-tab-slip", "/p/upah.html", "Upah & Gaji \u203A Slip gaji", "buat draf slip, bayar slip, thr, payroll, unduh slip, cetak slip", [["f", "upPilihTab", "slip"]], {"p": "full|finance"}],
-  ["upah-skema", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji", "hitung gaji, skema baru, skema gaji baru, simulasi skema baru, simulasi gaji, perkiraan gaji, usulan gaji, rancangan gaji, golongan, jaminan, fee kepala line, bagian omset, bonus bersama", [["f", "upPilihTab", "skema"]], {"p": "full|finance"}],
-  ["upah-skema-orang", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji \u203A Per orang", "gaji skema baru per orang", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "orang"]], {"p": "full|finance"}],
-  ["upah-skema-jabatan", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji \u203A Jabatan", "golongan jabatan, tangga, upah harian, penempatan jabatan", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "jabatan"]], {"p": "full|finance"}],
-  ["upah-skema-absen", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji \u203A Absen", "absen perlu diperiksa, jam masuk belum benar, lupa absen", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "absen"]], {"p": "full|finance"}],
-  ["upah-skema-tepat", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji \u203A Tepat waktu", "uang tepat waktu, premi tepat waktu, hadir pagi, jam hadir 07.30, rajin masuk", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "tepat"]], {"p": "full|finance"}],
-  ["upah-skema-aturan", "/p/upah.html", "Upah & Gaji \u203A Hitung gaji \u203A Aturan", "coba angka gaji, tarif jahit, jaminan, batas gaji, persen omset", [["f", "upPilihTab", "skema"], ["f", "upSkGantiSub", "aturan"]], {"p": "full|finance"}],
+  ["gaji-jabatan", "/p/upah.html", "Gaji \u203A Jabatan dan tangga", "jabatan karyawan, golongan jabatan, tangga, grading, upah harian, penempatan jabatan, ganti jabatan", [["f", "upBuka", "jabatan"]], {"p": "full|finance"}],
+  ["gaji-aturan", "/p/upah.html", "Gaji \u203A Tarif dan aturan", "tarif jahit, coba angka gaji, simulasi gaji, skema gaji, jaminan, upah dasar, fee kepala line, bagian omset, bonus bersama, uang tepat waktu, syarat tangga, batas gaji", [["f", "upBuka", "aturan"]], {"p": "full|finance"}],
+  ["gaji-rekening", "/p/upah.html", "Gaji \u203A Rekening", "rekening karyawan, nomor rekening gaji, tempel rekening", [["f", "upBuka", "rekening"]], {"p": "full|finance"}],
   ["dashboard-perhatian", "/p/dashboard.html", "Dashboard \u203A Urusan", "perlu perhatian, terlambat, order telat, deadline, harus dibereskan", [["f", "dbGoToTab", "urusan"]]],
   ["dashboard-perjalanan", "/p/dashboard.html", "Dashboard \u203A Perjalanan order", "tahap produksi, posisi order, order di tahap mana, distribusi tahap, papan order", [["f", "dbGoToTab", "perjalanan"]]],
   ["dashboard-klien", "/p/dashboard.html", "Dashboard \u203A Laporan", "piutang per klien, ringkasan klien, outstanding, per klien", [["f", "dbGoToTab", "laporan"]]],
@@ -7070,12 +7064,12 @@ var RJD_CARI_TUJUAN = [
  * tampak sejak template, jadi penanda "isinya tampak" saja membuat tujuan Invoice / Pengiriman dijalankan terlalu dini: fungsinya belum ada
  * (kabar galat), atau pembayarannya diminta tanpa token. IV_DAFTAR / KR_DAFTAR baru terdefinisi (null lalu daftar) sesudah satpam lolos,
  * dan tetap null kalau daftarnya gagal dimuat -- tab lain halaman itu tetap bisa dituju.
- * Upah: upPilihTab menolak tanpa kabar sampai upPenuh_ benar, jadi yang ditunggu perannya juga, bukan cuma bilahnya.
+ * Gaji: kerangkanya (#up-hal) baru dibuat sesudah satpam lolos dan perannya dikenali, jadi ia penandanya.
  */
 var RJD_CARI_SIAP = {
   "/p/produksi.html":         function () { return window.SP_SUDAH_MENDARAT === true; },
   "/p/kas.html":              function () { return typeof KS_DATA !== "undefined" && !!KS_DATA && !!document.getElementById("ks-tabbilah"); },
-  "/p/upah.html":             function () { return !!document.getElementById("up-tabbilah") && upPenuh_(); },
+  "/p/upah.html":             function () { return !!document.getElementById("up-hal") && upPenuh_(); },
   "/p/dashboard.html":        function () { return rjdCariTampak_("#db-results"); },
   "/p/invoice.html":          function () { return window.IV_DAFTAR !== undefined && rjdCariTampak_("#iv-isi"); },
   "/p/pengiriman.html":       function () { return window.KR_DAFTAR !== undefined && rjdCariTampak_("#kr-isi"); },
@@ -7093,7 +7087,7 @@ var RJD_CARI_SIAP = {
 var RJD_CARI_KINI = {
   "/p/produksi.html":      function () { return ["spSwitchTab", typeof pdTabKini_ === "function" ? pdTabKini_() : typeof hbTabKini_ === "function" ? hbTabKini_() : window.SP_TAB]; },   // Rincian, Kiriman, Laporan = tombol di dalam order (simpro-halaman-baca.js)
   "/p/kas.html":           function () { return ["ksPilihTab", KS_TAB]; },
-  "/p/upah.html":          function () { return ["upPilihTab", UP_TAB]; },
+  "/p/upah.html":          function () { return ["upBuka", UP_BUKA]; },   // halaman gajinya sendiri = hal-upah, tanpa langkah
   "/p/jadwal.html":        function () { return ["jmGantiMode", JM_LIHAT.mode]; },
   "/p/laporan-harian.html": function () { return ["lhBukaTab", lhTabKini_()]; },
   "/p/pecah-proses.html":  function () { return ["ppBukaTab", ppTabKini_()]; },

@@ -3707,14 +3707,14 @@ function ckRenderSlipGaji(d){
   const awas = (d.peringatan || []).map(function(x){ return '<div class="sg-awas">' + e(x) + '</div>'; }).join("");
   const kepala = '<div class="sg-bilah ck-no-print" id="sg-bilah"><b>Slip gaji periode ' + e(d.periode) + '</b> &mdash; ' + slip.length + ' slip (' + lingkup + ').' +
     (d.belumDibayar ? ' <span class="sg-belum">' + d.belumDibayar + ' slip periode ini BELUM dibayar dan tidak dicetak.</span>' : '') +
-    (belum ? ' <span id="sg-tunggu">' + (belum === slip.length ? (belum > 1 ? 'Semuanya' : 'Slip ini') : belum + ' di antaranya') + ' menunggu pembayaran. Sesudah pembayarannya dicatat di tab Gajian, tanggal dan cara bayarnya ikut tertulis di slip.</span>' : '') +
+    (belum ? ' <span id="sg-tunggu">' + (belum === slip.length ? (belum > 1 ? 'Semuanya' : 'Slip ini') : belum + ' di antaranya') + ' menunggu pembayaran. Sesudah pembayarannya dicatat di halaman Gaji, tanggal dan cara bayarnya ikut tertulis di slip.</span>' : '') +
     (slip.length ? ' Tombol Cetak di atas mencetak ' + (saring ? 'yang tampil' : 'semuanya') + ' (dua slip per lembar A4); pilih "Simpan sebagai PDF" di dialog cetak untuk berkas PDF.' : '') + saring +
     // lebih dari satu slip: semua gambarnya sekaligus dalam satu ZIP (satu slip = tombol Unduh gambar di slipnya sudah cukup)
     (slip.length > 1 ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="sg-zip-btn" onclick="ckSgUnduhSemua()">Unduh semua gambar (ZIP, ' + slip.length + ' slip)</button>' +
       '<span class="sg-aksi-ket" id="sg-zip-ket"></span></div>' : '') + awas + '</div>';
   document.getElementById("ck-isi").innerHTML = kepala + (slip.length
     ? '<div class="sg-lembar" id="sg-lembar"></div>'
-    : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar. Slip dari SIMPRO bisa dicetak begitu dibuat di Upah &amp; Gaji, tab Hitung gaji.</div>');
+    : '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji yang sudah DIBAYAR untuk ' + lingkup + ' periode ' + e(d.periode) + '. Slip baru bisa dicetak sesudah gajiannya dibayar. Mulai periode Desember 2026 slipnya bisa dicetak begitu dibuat di halaman Gaji.</div>');
   if (slip.length) ckSgIsi_();
   document.title = "Slip gaji " + d.periode + " -- RJD Apparel";
 }
@@ -4255,7 +4255,7 @@ function ckRkgPilihan_(R){
 function ckRenderRekapGaji(d){
   const e = rjdEscapeHtml_, R = CK_RKG = ckRkgSusun_(d), J = ckRkgJumlah_(R.baris, R.kolom), belum = R.baris.filter(function(b){ return b.belum; }).length, periode = R.baris.length ? ckSgPeriodeTeks_(d.slip[0]) : d.periode;
   ckLcfHalaman_(R.baris.length > 0); document.title = "Rekap gaji " + d.periode + " -- RJD Apparel";
-  if (!R.baris.length) { document.getElementById("ck-isi").innerHTML = '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji untuk periode ' + e(d.periode) + '. Slipnya dibuat di Upah &amp; Gaji, tab Hitung gaji.</div>'; return; }
+  if (!R.baris.length) { document.getElementById("ck-isi").innerHTML = '<div class="ck-dok sg-kosong" id="sg-kosong">Belum ada slip gaji untuk periode ' + e(d.periode) + '. Slipnya dibuat di halaman Gaji.</div>'; return; }
   const P = ckRkgPilihan_(R), cara = ckRkgPerCara_(R), kotak = function(k, l, v, s){ return '<div data-kotak="' + k + '"><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
   document.getElementById("ck-isi").innerHTML = '<div class="ck-ka-alat ck-no-print" id="rkg-alat"><h2>Rekap gaji, periode ' + e(d.periode) + '</h2><p>' + (belum ? (belum === R.baris.length ? 'Semuanya belum dibayar.' : belum + ' dari ' + R.baris.length + ' orang belum dibayar.') : 'Semuanya sudah dibayar.') + ' Untuk PDF: tombol Cetak di atas, lalu pilih Simpan sebagai PDF. Kertasnya sudah mendatar.</p>' +
     '<div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="rkg-excel" onclick="ckRkgExcel()">Unduh Excel</button>' + (P.length > 1 ? '<label class="rkg-pilih">Berkas payroll untuk <select id="rkg-untuk" onchange="ckRkgGanti()">' + P.map(function(x){ return '<option value="' + e(x[0]) + '">' + e(x[1]) + '</option>'; }).join("") + '</select></label>' : '') +
@@ -4323,9 +4323,9 @@ function ckRkgExcel(){
 // ---------------------------------------------------------------- payroll BCA
 function ckRkgPayrollHtml_(p){
   const e = rjdEscapeHtml_, siapa = function(d){ return d.map(function(x){ return e(x); }).join(", "); }, awas = [];
-  if (p.tanpa.length) awas.push(["tanpa", '<b>' + p.tanpa.length + ' orang belum punya nomor rekening</b>, jadi tidak ikut: ' + siapa(p.tanpa.map(function(x){ return x[0] + " (" + ckCgRp_(x[1]) + ")"; })) + '. Isi di Upah &amp; Gaji, tab Gajian, langkah Bayar.']);
+  if (p.tanpa.length) awas.push(["tanpa", '<b>' + p.tanpa.length + ' orang belum punya nomor rekening</b>, jadi tidak ikut: ' + siapa(p.tanpa.map(function(x){ return x[0] + " (" + ckCgRp_(x[1]) + ")"; })) + '. Isi di halaman Gaji, Pengaturan gaji, Rekening.']);
   if (p.lain.length) awas.push(["lain", '<b>' + p.lain.length + ' orang rekeningnya bukan BCA</b>, jadi ditransfer terpisah: ' + siapa(p.lain.map(function(x){ return x.nama + " (" + x.bank + ", " + ckCgRp_(x.jumlah) + ")"; })) + '.']);
-  if (p.ditolak) awas.push(["ditolak", '<b>' + p.ditolak + ' slip belum bisa dibayar</b>, jadi tidak ikut. Sebabnya ada di Upah &amp; Gaji, tab Gajian, langkah Bayar.']);
+  if (p.ditolak) awas.push(["ditolak", '<b>' + p.ditolak + ' slip belum bisa dibayar</b>, jadi tidak ikut. Sebabnya ada di halaman Gaji.']);
   return '<div class="rkg-payroll" data-dibayar="' + (p.dibayar ? 1 : 0) + '"><p><b id="rkg-pay-jumlah">' + p.baris.length + ' orang, ' + ckCgRp_(p.jumlah) + '</b> ' + (p.baris.length ? 'masuk berkas payroll' + (p.dibayar ? ', untuk gajian yang sudah dicatat dibayar' : '') + '.' : 'yang bisa masuk berkas payroll.') + '</p>' +
     (p.baris.length ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn sg-btn-utama" id="rkg-pay-unduh" onclick="ckRkgPayrollUnduh()">Unduh berkas (' + p.baris.length + ' orang)</button></div><p>Isinya Excel berisi nomor rekening lengkap. Buka lewat aplikasi konverter BCA untuk dijadikan berkas unggahan KlikBCA Bisnis, dan cocokkan jumlahnya sebelum disetujui. Nomor transaksinya dari nomor slip, jadi tetap sama walau diunduh lagi. Kalau BCA menolak karena nomornya sudah dipakai, slip itu sudah pernah dikirim. Slip yang dibuat ulang bernomor baru dan tidak akan ditolak, jadi periksa dulu Status Transaksi KlikBCA sebelum mengunggah lagi.</p>' : '') +
     awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>';

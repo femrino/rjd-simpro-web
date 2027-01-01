@@ -409,8 +409,8 @@ function hiKartuLembur(d, T) {
     return `<div class="ha-o"><div><b>${e(z.n)}</b> <span class="lh-lun">${e(z.l)}</span><small>${[x.d && e(x.d), lewat && (j ? j[2] === null ? "belum absen pulang" : "pulang " + jm(j[2]) : "tidak ada absennya"), hiBorong(x.d) && (d.isi.aturan.premi > 0 ? `premi Rp ${A(d.isi.aturan.premi)} per jam` : "upahnya dari hasil")].filter(Boolean).join(", ")}</small></div>${hiSt(!lewat ? "" : x.st === "tunggu" ? "belum dihitung" : m ? `<b>${lama(m)}</b>` : j && j[2] !== null ? hiNol(d, o, i) : "belum dihitung")}</div>`; }).join("")}</div>`; }).join("")}</div>`;
 }
 const hiAdaLembur = (d, t) => !!d.isi && d.isi.daftar.some(x => x.jn === "lembur" && x.t === t);
-/** Gajinya sudah ditetapkan di Upah & Gaji: yang tampil tetap lengkap, tombol isinya tidak ada. */
-const hiTerkunci = d => d.isi.tetap ? `<div class="lh-kartu" id="lh-terkunci"><div class="lh-ksg"><b>Gaji periode ini sudah ditetapkan</b>Kehadirannya tidak bisa diubah lagi. Kalau ada yang keliru, penetapannya dibatalkan dulu di Upah &amp; Gaji.</div></div>` : "";
+/** Gajinya sudah ditetapkan (cara lama, sebelum periode 2026 12): yang tampil tetap lengkap, tombol isinya tidak ada. */
+const hiTerkunci = d => d.isi.tetap ? `<div class="lh-kartu" id="lh-terkunci"><div class="lh-ksg"><b>Gaji periode ini sudah ditetapkan</b>Kehadirannya tidak bisa diubah lagi.</div></div>` : "";
 const hiKiri = (d, i, T) => { const u = hiTerkunci(d) + hiUsulan(d), p = i !== -1 && T <= d.utuh ? hiPerlu(d, i) : ""; return (d.isi.atur ? u + p : p + u) + hiKartuLembur(d, T); };
 /** Kolom Catatan satu orang di tampilan Harian. asli = tulisan dari tanda absensinya sendiri. */
 function hiCatatan(d, o, i, asli, telat) {
@@ -1015,7 +1015,7 @@ function tepi() { const g = $(".lh-gsr"); if (g) g.classList.toggle("lh-ada", g.
  * Judul kolom yang tetap terlihat waktu digulir, dengan judul kelompok yang sedang dibaca di bawahnya (31 Des 2026). Yang tampil SALINANNYA, di luar .lh-gsr: yang asli tidak bisa
  * menempel ke layar karena .lh-gsr menggulir ke samping. Lebar kolomnya sama karena tabelnya sama (colgroup, min-width) dan wadahnya selebar .lh-gsr. Salinannya setinggi nol di alirannya
  * dan baru dibuat begitu judul aslinya tergulung; didorong naik di ujung bawah tabel supaya tidak menggantung di atas tombol "Tampilkan lagi". Di HP kartunya tanpa judul kolom: yang menempel
- * judul kelompoknya, cukup dari CSS. Halaman Upah & Gaji punya yang serupa (upLekat_), dengan kolom yang lebarnya ikut isi.
+ * judul kelompoknya, cukup dari CSS. Halaman Gaji memakai judul tabel yang menempel dari CSS saja (.up-orang th).
  */
 function lekat() {
   const d = $(".lh-lekat"); if (!d) return; const w = d.nextElementSibling, t = w.firstElementChild, a = d.getBoundingClientRect().top, r = t.getBoundingClientRect(), on = a > r.top && a < r.bottom; d.classList.toggle("lh-nempel", on); if (!on) return;
