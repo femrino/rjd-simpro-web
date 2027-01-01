@@ -247,6 +247,7 @@ body:has(#up-hal) header.hero { display: none; }
 .up-aturan > .up-tombol { justify-content: flex-end; }
 .up-aturan > .up-galat { margin-bottom: 10px; }
 .up-coba { border-color: #EBD9A6; }
+.up-coba > .up-tombol { justify-content: flex-end; margin-top: 12px; }
 .up-syarat-isi { margin-top: 12px; }
 .up-syarat-isi details { border-top: 1px solid var(--line-soft); }
 .up-syarat-isi summary { padding: 10px 0; font: 600 13.5px 'Inter', sans-serif; }
