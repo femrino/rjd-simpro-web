@@ -4093,6 +4093,7 @@ function ckCgBaris_(A, x, persen, slip){   // slip = dicetak di slip gaji: yang 
   taruh("lembur", "Lembur", x.lembur, n(x.menitLembur) + " menit yang sudah disetujui");
   taruh("cuti", "Cuti", x.cuti, n(x.hariCuti) + " hari, dibayar dari rata-rata hasilnya");
   taruh("bonus", "Bonus bersama", x.bonus, n(persen) + "% dari gaji, sama persennya untuk semua");
+  (x.sesuai || []).forEach(function(s){ taruh("sesuai", "Penyesuaian", Number(s[1]) || 0, s[2]); });   // penyesuaian-gaji.js: [id, rupiah bertanda, alasan]
   taruh("lainnya", "Lainnya", x.total - b.reduce(function(s, y){ return s + y.nilai; }, 0));
   return b;
 }
