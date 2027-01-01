@@ -3972,9 +3972,12 @@ function ckKaRapi_(s){ return String(s || "").toLowerCase().replace(/\s+/g, " ")
 /** Yang dicetak = yang tampil. Kotak cari boleh berisi beberapa nama atau nomor dipisah koma: "ratna, RJD.014". */
 function ckKaTampil_(){
   const kata = CK_KA.cari.split(",").map(ckKaRapi_).filter(Boolean);
-  return CK_KA.data.orang.filter(function(x){ return (!CK_KA.lokasi || ckKaRapi_(x.l) === ckKaRapi_(CK_KA.lokasi)) && (!kata.length || kata.some(function(k){ return ckKaRapi_(x.n + " " + x.id).indexOf(k) !== -1; })); });
+  return ckKaOrang_().filter(function(x){ return (!CK_KA.lokasi || ckKaRapi_(x.l) === ckKaRapi_(CK_KA.lokasi)) && (!kata.length || kata.some(function(k){ return ckKaRapi_(x.n + " " + x.id).indexOf(k) !== -1; })); });
 }
-function ckKaLokasi_(){ const o = {}; CK_KA.data.orang.forEach(function(x){ o[x.l] = (o[x.l] || 0) + 1; }); return Object.keys(o).map(function(l){ return [l, o[l]]; }); }
+/** Yang tidak absen lama disisihkan sampai diminta (x.a dari gs >= @602; jawaban lama tanpa itu = semuanya tampil). */
+function ckKaOrang_(){ return CK_KA.semua ? CK_KA.data.orang : CK_KA.data.orang.filter(function(x){ return x.a !== 0; }); }
+function ckKaSemua(v){ CK_KA.semua = !!v; ckRenderKartuAbsen(CK_KA.data); const c = document.getElementById("ck-ka-semua"); if (c) c.focus(); }
+function ckKaLokasi_(){ const o = {}; ckKaOrang_().forEach(function(x){ o[x.l] = (o[x.l] || 0) + 1; }); return Object.keys(o).map(function(l){ return [l, o[l]]; }); }
 function ckKaKartuHtml_(x){
   const e = rjdEscapeHtml_, p = x.n.length;
   return '<div class="ck-ka-kartu" data-id="' + e(x.id) + '"><div class="ck-ka-pita"><b>RJD APPAREL</b><span>Kartu absen</span></div><div class="ck-ka-isi"><div class="ck-ka-orang"><b class="ck-ka-nama' + (p > 30 ? ' ck-ka-kecil' : p > 20 ? ' ck-ka-sedang' : '') + '">' + e(x.n) +
@@ -3985,21 +3988,22 @@ function ckKaIsi_(){
   let lembar = []; Object.keys(per).forEach(function(l){ const a = per[l], n = Math.ceil(a.length / 10); for (let i = 0; i < n; i++) lembar.push('<div class="ck-ka-lembar"><div class="ck-ka-tepi">' + e(l || "Tanpa lokasi") + ', lembar ' + (i + 1) + ' dari ' + n + '</div>' + a.slice(i * 10, i * 10 + 10).map(ckKaKartuHtml_).join("") + '</div>'); });
   const hit = document.getElementById("ck-ka-hitung"); if (hit) hit.textContent = ada.length + " kartu, " + lembar.length + " lembar A4";
   Array.prototype.forEach.call(document.querySelectorAll("#ck-ka-lokasi button"), function(b){ b.setAttribute("aria-pressed", ckKaRapi_(b.getAttribute("data-lokasi")) === ckKaRapi_(CK_KA.lokasi) ? "true" : "false"); });
-  document.getElementById("ck-ka-lembar").innerHTML = lembar.length ? lembar.join("") : '<div class="ck-ka-kosong">Tidak ada kartu yang cocok. Ganti lokasinya atau kosongkan pencariannya.</div>';
+  document.getElementById("ck-ka-lembar").innerHTML = lembar.length ? lembar.join("") : '<div class="ck-ka-kosong">Tidak ada kartu yang cocok. Ganti lokasinya atau kosongkan pencariannya.' + (ckKaOrang_().length < CK_KA.data.orang.length ? ' Orang yang sudah lama tidak absen baru ikut dicari kalau kotaknya dicentang.' : '') + '</div>';
   const cetak = document.getElementById("ck-print-btn"); if (cetak) cetak.disabled = !ada.length;
 }
 function ckKaPilih(l){ CK_KA.lokasi = l; ckKaIsi_(); }
 function ckKaCari(v){ CK_KA.cari = v; ckKaIsi_(); }
 function ckRenderKartuAbsen(d){
-  const e = rjdEscapeHtml_, L = (CK_KA.data = d, ckKaLokasi_()), awas = [], sebut = function(a){ return a.map(e).join(", "); };
+  const e = rjdEscapeHtml_, L = (CK_KA.data = d, ckKaLokasi_()), lama = d.orang.filter(function(x){ return x.a === 0; }).length, awas = [], sebut = function(a){ return a.map(e).join(", "); };
   if (CK_KA.lokasi && !L.some(function(x){ return ckKaRapi_(x[0]) === ckKaRapi_(CK_KA.lokasi); })) CK_KA.lokasi = "";
   if (d.kembar.length) awas.push(["kembar", "Satu nomor dipakai lebih dari satu orang, jadi kartunya tidak dibuat: " + d.kembar.map(function(k){ return e(k[0]) + " (" + sebut(k[1]) + ")"; }).join("; ") + "."]);
   if (d.tanpaNomor.length) awas.push(["nomor", d.tanpaNomor.length + " orang belum punya nomor karyawan, jadi kartunya belum bisa dibuat: " + sebut(d.tanpaNomor) + "."]);
   if (d.belumAda.length) awas.push(["belum", d.belumAda.length + " nama absen dalam " + d.absenHari + " hari terakhir tetapi tidak ada di daftar orang aktif: " + sebut(d.belumAda) + ". Bisa orang baru, bisa siswa PKL."]);
   if (d.absenGalat) awas.push(["absen", "Absensi tidak terbaca, jadi orang baru yang belum ada di daftar tidak bisa disebut di sini."]);
   document.getElementById("ck-isi").innerHTML = '<div class="ck-ka-alat ck-no-print"><h2>Kartu absen</h2><div class="ck-ka-lokasi" id="ck-ka-lokasi" role="group" aria-label="Lokasi">' +
-    [["", d.orang.length]].concat(L.filter(function(x){ return x[0]; })).map(function(x){ return '<button type="button" data-lokasi="' + e(x[0]) + '" onclick="ckKaPilih(this.getAttribute(\'data-lokasi\'))">' + (x[0] ? e(x[0]) : "Semua lokasi") + ' <span>' + x[1] + '</span></button>'; }).join("") + '</div>' +
+    [["", ckKaOrang_().length]].concat(L.filter(function(x){ return x[0]; })).map(function(x){ return '<button type="button" data-lokasi="' + e(x[0]) + '" onclick="ckKaPilih(this.getAttribute(\'data-lokasi\'))">' + (x[0] ? e(x[0]) : "Semua lokasi") + ' <span>' + x[1] + '</span></button>'; }).join("") + '</div>' +
     '<div class="ck-ka-baris"><input id="ck-ka-cari" type="search" placeholder="Nama atau nomor, pisahkan dengan koma" aria-label="Cari nama atau nomor" value="' + e(CK_KA.cari) + '" oninput="ckKaCari(this.value)"/><b id="ck-ka-hitung" role="status"></b></div>' +
+    (lama ? '<label class="ck-ka-lama"><input id="ck-ka-semua" type="checkbox"' + (CK_KA.semua ? ' checked' : '') + ' onchange="ckKaSemua(this.checked)"/> Ikutkan ' + lama + ' orang yang tidak absen ' + d.masukHari + ' hari terakhir</label>' : '') +
     '<p>Yang dicetak hanya kartu yang tampil di bawah. Di dialog cetak pilih kertas A4 dan skala 100%. Isi QR-nya hanya nomor karyawan.</p>' + awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div><div class="ck-ka-wadah" id="ck-ka-lembar"></div>';
   document.title = "Kartu absen -- RJD Apparel"; ckKaIsi_();
 }

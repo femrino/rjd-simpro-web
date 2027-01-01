@@ -724,6 +724,13 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
 #up-sk-t-line { min-width: 620px; }
 #up-sk-t-jabatan { min-width: 760px; }
 #up-sk-t-golongan { min-width: 520px; }
+#up-sk-t-syarat { min-width: 540px; table-layout: fixed; }
+#up-sk-t-syarat > thead > tr > th:first-child { width: 19%; }
+#up-sk-t-syarat > tbody > tr > td, #up-sk-t-syarat > tbody > tr > td b { white-space: normal; line-height: 1.5; }
+#up-sk-t-syarat > tbody > tr.up-sk-gol > th { padding: 9px 14px; background: #F6F1E7; color: var(--navy, #17212F); font-size: 12.5px; font-weight: 700; text-align: left; }
+.up-sk-belum { color: #8A5A00; }
+#up-sk-syarat { scroll-margin-top: 90px; outline: none; }
+.up-sk-tautan { padding: 0; border: 0; background: none; color: var(--thread, #C2410C); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .up-sk-t > tbody > tr > td { vertical-align: top; }
 .up-sk-t select { width: 100%; min-width: 150px; max-width: 260px; padding: 7px 9px; border: 1px solid var(--line, #E5E0D6); border-radius: 9px; background: #fff; color: var(--ink, #17212F); font-family: inherit; font-size: 13px; }
 .up-sk-t select:focus-visible, .up-sk-kotak > input:focus-visible { outline: 2px solid var(--thread, #C2410C); outline-offset: 1px; }
@@ -754,9 +761,10 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
   #up-skema .up-kotak:nth-child(odd) + .up-kotak-utama { grid-column: auto; }
   .up-sk-t .up-to-nama { white-space: normal; }
   .up-sk-hp { display: block; }
-  :is(#up-sk-t-omset, #up-sk-t-terima) td b { white-space: normal; }
-  :is(#up-sk-t-omset, #up-sk-t-terima) td.num b { white-space: nowrap; }
-  :is(#up-sk-t-omset, #up-sk-t-terima, #up-sk-t-kelompok) :is(th, td):last-child, #up-sk-t-kelompok :is(th, td):nth-child(2) { display: none; }
+  .up-sk-hari { border-radius: 12px; white-space: normal; }   /* tanggal tahun lalu membawa tahunnya: pilnya boleh dua baris, bukan melewati tepi layar */
+  :is(#up-sk-t-omset, #up-sk-t-terima, #up-sk-t-banding) td b { white-space: normal; }
+  :is(#up-sk-t-omset, #up-sk-t-terima, #up-sk-t-banding) td.num b { white-space: nowrap; }
+  :is(#up-sk-t-omset, #up-sk-t-terima, #up-sk-t-banding, #up-sk-t-kelompok) :is(th, td):last-child, #up-sk-t-kelompok :is(th, td):nth-child(2) { display: none; }
   :is(#up-sk-t-jabatan, #up-sk-t-absen0, #up-sk-t-absen1, #up-sk-t-line, #up-sk-t-golongan, #up-sk-t-tempat, #up-sk-t-tepat) { display: block; min-width: 0; }
   :is(#up-sk-t-jabatan, #up-sk-t-absen0, #up-sk-t-absen1, #up-sk-t-line, #up-sk-t-golongan, #up-sk-t-tempat, #up-sk-t-tepat) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   :is(#up-sk-t-jabatan, #up-sk-t-absen0, #up-sk-t-absen1, #up-sk-t-line, #up-sk-t-golongan, #up-sk-t-tempat, #up-sk-t-tepat) > tbody { display: block; }
@@ -790,4 +798,16 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
   #up-sk-t-golongan > tbody > tr > td:nth-child(2)::before { content: "Tangga 1"; }
   #up-sk-t-golongan > tbody > tr > td:nth-child(3)::before { content: "Tangga 2"; }
   #up-sk-t-golongan > tbody > tr > td:nth-child(4)::before { content: "Tangga 3"; }
+  #up-sk-t-syarat, #up-sk-t-syarat > tbody { display: block; min-width: 0; }
+  #up-sk-t-syarat > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #up-sk-t-syarat > tbody > tr { display: block; padding: 11px 12px; border-bottom: 1px solid var(--line, #E5E0D6); }
+  #up-sk-t-syarat > tbody > tr.up-sk-gol { padding: 0; }
+  #up-sk-t-syarat > tbody > tr.up-sk-gol > th { display: block; padding: 8px 12px; border: 0; }
+  #up-sk-t-syarat > tbody > tr:last-child { border-bottom: 0; }
+  #up-sk-t-syarat > tbody > tr > td { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 0 10px; padding: 3px 0; border: 0; background: none; }
+  #up-sk-t-syarat > tbody > tr > td:first-child, #up-sk-t-syarat > tbody > tr > td.up-sk-belum { display: block; }
+  #up-sk-t-syarat > tbody > tr > td:not(:first-child):not(.up-sk-belum)::before { color: var(--ink-soft, #5F6B7A); font-size: 11.5px; line-height: 1.7; }
+  #up-sk-t-syarat > tbody > tr > td:nth-child(2)::before { content: "Tangga 1"; }
+  #up-sk-t-syarat > tbody > tr > td:nth-child(3)::before { content: "Tangga 2"; }
+  #up-sk-t-syarat > tbody > tr > td:nth-child(4)::before { content: "Tangga 3"; }
 }

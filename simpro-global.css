@@ -1690,20 +1690,20 @@ body:not([data-peran]) .rjd-menu-panel a:is([href='/p/kas.html'], [href='/p/cutt
  * Tiap selektor berawalan .rjd-menu-panel.rjd-menu-susun: <b:skin> template menggayakan ".rjd-menu-panel a:hover" (0,2,1) dan memuatnya
  * sebelum atau sesudah berkas ini tergantung halamannya, jadi yang setara dengannya tidak cukup.
  *
- * Tinggi baris mengikuti layar supaya menu owner (20 baris: "Lainnya" berdua-dua) muat tanpa digulir: 256 px = kepala, kaki, dan empat nama
- * kelompok. Di HP tidak pernah di bawah 26 px (38 sampai halaman Mesin, 35 sampai Data Master, 33 sampai Nota Subkon, 31 sampai Laporan Harian, 29 sampai Pecah Proses, 28 sampai Daily Report, 29 Des 2026); di laptop bertetikus boleh 21 px. Akun yang halamannya paling banyak sepuluh mendapat baris sampai 50 px.
+ * Tinggi baris mengikuti layar supaya menu owner (21 baris sejak halaman Dokumen, 1 Jan 2027: "Lainnya" berdua-dua) muat tanpa digulir: 256 px = kepala, kaki, dan empat nama
+ * kelompok. Di HP tidak pernah di bawah 25 px (38 sampai halaman Mesin, 35 sampai Data Master, 33 sampai Nota Subkon, 31 sampai Laporan Harian, 29 sampai Pecah Proses, 28 sampai Daily Report, 27 sampai Dokumen & Aturan); di laptop bertetikus boleh 20 px. Akun yang halamannya paling banyak sepuluh mendapat baris sampai 50 px.
  * ============================================================ */
 .rjd-menu-panel.rjd-menu-susun {
-  --baris: clamp(26px, calc((100vh - 256px) / 20), 46px);
+  --baris: clamp(25px, calc((100vh - 256px) / 21), 46px);
   box-sizing: border-box; width: min(360px, 88vw); height: 100vh; padding: 0; gap: 0; overflow: hidden; background: var(--cream); color: var(--navy);
   font: 400 14px/20px 'Inter', 'Public Sans', sans-serif; letter-spacing: normal; text-align: left; text-transform: none; animation-duration: .22s;
 }
-@supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun { --baris: clamp(26px, calc((100dvh - 256px) / 20), 46px); height: 100dvh; } }
+@supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun { --baris: clamp(25px, calc((100dvh - 256px) / 21), 46px); height: 100dvh; } }
 @media (min-width: 720px) and (pointer: fine) {
-  .rjd-menu-panel.rjd-menu-susun { --baris: clamp(21px, calc((100vh - 256px) / 20), 46px); }
+  .rjd-menu-panel.rjd-menu-susun { --baris: clamp(20px, calc((100vh - 256px) / 21), 46px); }
 }
 .rjd-menu-panel.rjd-menu-susun.rjd-menu-sedikit { --baris: clamp(38px, calc((100vh - 240px) / 10), 50px); }   /* 10 halaman tetap muat di laptop pendek */
-.rjd-menu-panel.rjd-menu-susun.rjd-menu-sedang { --baris: clamp(29px, calc((100vh - 256px) / var(--jumlah-baris, 12)), 46px); }   /* 11 sampai 15 halaman; jumlah barisnya dari rjdRapikanMenu_ */
+.rjd-menu-panel.rjd-menu-susun.rjd-menu-sedang { --baris: clamp(29px, calc((100vh - 256px) / var(--jumlah-baris, 12)), 46px); }   /* 11 sampai 16 halaman; jumlah barisnya dari rjdRapikanMenu_ */
 @supports (height: 100dvh) { .rjd-menu-panel.rjd-menu-susun.rjd-menu-sedang { --baris: clamp(29px, calc((100dvh - 256px) / var(--jumlah-baris, 12)), 46px); } }
 .rjd-menu-panel.rjd-menu-susun svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rjd-menu-panel.rjd-menu-susun :is(a, button) { box-sizing: border-box; margin: 0; font-family: inherit; letter-spacing: normal; text-transform: none; cursor: pointer; }

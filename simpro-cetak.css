@@ -1156,6 +1156,8 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
 .ck-ka-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
 .ck-ka-baris input { flex: 1 1 240px; max-width: 380px; min-width: 0; font: 500 16px 'Inter', sans-serif; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); }
 .ck-ka-baris b { font-size: 13px; }
+.ck-ka-lama { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.ck-ka-lama input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
 .ck-ka-awas { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: #FCF3E3; color: #7A4F14; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .ck-ka-wadah { overflow-x: auto; padding: 1px 0; }
 .ck-ka-kosong { max-width: 190mm; margin: 0 auto; padding: 28px 16px; text-align: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: var(--ink-soft); }

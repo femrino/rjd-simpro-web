@@ -2028,12 +2028,32 @@ const UP_SK_LABEL = "USULAN SKEMA BARU – bukan slip gaji";
 const UP_SK_SUB = [["ringkasan", "Ringkasan"], ["orang", "Per orang"], ["jabatan", "Jabatan"], ["absen", "Absen"], ["tepat", "Tepat waktu"], ["aturan", "Aturan"]];
 /** [kunci, nama, satuan, penjelasan]; satuan rp / persen / hari / jam / menit; jam disimpan sebagai menit sejak 00.00. Kelompoknya bagian yang memakainya. */
 const UP_SK_ATURAN = [
-  ["Operator jahit", [["tarifJahit", "Tarif jahit", "rp", "untuk tiap 7 jam hasil menurut SMV"], ["jaminan", "Jaminan paling sedikit", "rp", "per hari masuk"], ["hariMin", "Syarat jaminan", "hari", "masuk paling sedikit"]]],
+  ["Operator jahit", [["tarifJahit", "Tarif jahit", "rp", "untuk tiap 7 jam hasil menurut SMV"], ["jaminan", "Jaminan paling sedikit", "rp", "per hari masuk"], ["hariMin", "Syarat jaminan", "hari", "masuk paling sedikit"],
+    ["dasar1", "Upah dasar tangga 1", "rp", "per hari masuk; hasil di bawah 40% target; 0 = tidak dipakai"], ["dasar2", "Upah dasar tangga 2", "rp", "hasil 40 sampai 60% target"], ["dasar3", "Upah dasar tangga 3", "rp", "hasil 60% ke atas"], ["dasarMin", "Syarat upah dasar", "persen", "hasil paling sedikit dari target"]]],
   ["Kepala line", [["feeDasar", "Fee biasa", "persen", "dari seluruh upah jahit line-nya"], ["feeTinggi", "Fee tinggi", "persen", "kalau line-nya mencapai syarat"], ["ambangLine", "Syarat produktivitas line", "persen", "paling sedikit"], ["batasPermak", "Syarat permak", "persen", "di bawah angka ini; kosong = belum dipakai"]]],
   ["Cutting, Finishing, Helper", [["porsiHarian", "Bagian tetap", "persen", "dari upah hariannya"], ["bagianOmset", "Bagian omset", "persen", "dibagi menurut hari masuk"]]],
   ["Tepat waktu", [["tepat", "Uang tepat waktu", "rp", "per hari, untuk semua bagian; 0 = tidak dipakai"], ["jamHadir", "Jam hadir", "jam", "bukan jam mulai kerja; upah tetap dihitung dari 08.00"], ["tepatLonggar", "Kelonggaran", "menit", "sesudah jam hadir masih dihitung tepat waktu"]]],
   ["Bonus bersama", [["batas", "Batas gaji dan subkon", "persen", "dari omset; separuh sisanya dibagi"], ["bonusMaks", "Bonus paling banyak", "persen", "dari gaji masing-masing"]]]
 ];
+/** Syarat tangga 1, 2, 3 tiap jabatan (usulan 1 Jan 2027, RANCANGAN-GAJI-BARU.md "Syarat tiap tangga menurut jabatan"). Kuncinya sama persis dengan GSB_JABATAN di server; jabatan baru di sana = satu baris di sini. */
+const UP_SK_SYARAT = {
+  "Helper": ["Masih ditunjukkan apa yang harus dikerjakan", "Tahu urutan kerjanya sendiri; potongan dan aksesoris tidak tertukar", "Bisa juga trimming, lipat, atau packing; atau mengajari helper baru"],
+  "Trimming, lipat, packing": ["Hasilnya masih diperiksa ulang", "Rapi dan jumlahnya benar tanpa diperiksa ulang", "Bisa ketiganya; atau mengajari orang baru"],
+  "Steaming, lubang dan pasang kancing": ["Memakai alat sambil didampingi", "Memakai alatnya sendiri; tidak ada bekas setrika atau kancing yang bergeser", "Bisa steaming dan mesin kancing; atau mengajari orang baru"],
+  "Gelar kain, loading": ["Menggelar sambil didampingi", "Gelaran rata, jumlah lapis dan catatan per roll benar", "Bisa menggelar dan loading; atau mengajari orang baru"],
+  "Gudang": ["Mencatat sambil didampingi", "Barang masuk dan keluar tercatat hari itu juga, dan cocok waktu dihitung", "Memberi tahu sebelum bahan kurang; atau mengajari orang baru"],
+  "QC": ["Keputusannya masih diperiksa", "Memutuskan lolos atau permak sendiri, dan semuanya tercatat", "Bisa memeriksa potong, jahit, dan finishing; atau mengajari QC baru"],
+  "Admin produksi": ["Isiannya masih dibetulkan orang lain", "Data hari itu lengkap dan benar tanpa ditagih", "Menemukan sendiri data yang janggal; atau bisa menggantikan admin lain"],
+  "Potong": ["Memotong pola yang mudah sambil diawasi", "Memotong semua pola sendiri dengan ukuran tepat", "Bisa juga mengatur gelaran supaya hemat kain; atau mengajari orang baru"],
+  "Finance": ["Catatannya diperiksa sebelum dipakai", "Kas, tagihan, dan gaji tercatat benar sendiri; saldo cocok dengan bank", "Bisa menutup bulan dan menyiapkan laporannya"],
+  "Penjahit sampel": ["Menjahit model yang mudah dengan arahan", "Menyelesaikan sampel sendiri sesuai ukuran", "Bisa semua model; atau mengajari operator cara menjahitnya"],
+  "Staf perencanaan": ["Menghitung dengan contoh", "Menyusun kebutuhan dan jadwal sendiri", "Bisa menggantikan PPIC"],
+  "Pola dan sampel": ["Mengubah pola yang sudah ada dengan arahan", "Membuat pola baru dan ukurannya sendiri", "Bisa membuat marker yang hemat kain; atau mengajari orang lain"],
+  "Kepala cutting, kepala finishing": ["Pembagian kerjanya masih dibantu", "Mengatur orang, jadwal, dan hasil bagiannya sendiri", "Punya wakil yang siap menggantikan; atau bisa memimpin bagian lain"],
+  "Kepala line harian": ["Pembagian kerjanya masih dibantu", "Membagi kerja dan mengejar target harian line sendiri", "Punya wakil yang siap menggantikan; atau bisa memimpin line lain"],
+  "PPIC": ["Jadwalnya masih diperiksa", "Membagi order ke line sendiri, dan tahu lebih dulu order yang akan terlambat", "Punya pengganti; atau bisa mengatur ulang jadwal tanpa mengorbankan order lain"],
+  "Kepala produksi": ["Keputusan hariannya masih dibantu pemilik", "Semua line dan bagian berjalan tanpa pemilik turun tangan", "Punya pengganti; atau berhasil menurunkan biaya atau permak"]
+};
 let UP_SK = { data: null, periode: "", ingin: "", sub: "ringkasan", memuat: false, minta: 0, galat: "", buka: {}, cari: "", ketik: {}, isi: {}, simpan: false, pesan: null };
 
 function upSkWadah_() {
@@ -2134,7 +2154,7 @@ function upSkCatatan_(D) {
   if (D.berjalan) c.push(["berjalan", "Periode ini masih berjalan: dihitung sampai " + upGvTgl_(D.dihitungSampai) + ". Jaminan dan bonus baru bisa dinilai sesudah periodenya selesai."]);
   c.push(["sumber", D.sumber === "hcm" ? "Sisi sekarang = lembar gaji HCM sebelum potongan kasbon." : "HCM belum menghitung periode ini, jadi sisi sekarang memakai perkiraan SIMPRO" + (I.komponen ? ", termasuk komponen gajinya." : ".")]);
   if (R.tanpaGolongan) c.push(["tanpaGolongan", A(R.tanpaGolongan) + " orang yang digaji harian belum diberi jabatan dan tangga. Upah hariannya dipakai apa adanya, jadi biaya skema barunya bisa lebih besar dari yang tampil."]);
-  if (R.golonganTurun) c.push(["golonganTurun", A(R.golonganTurun) + " orang upah harian menurut tangganya di bawah upahnya sekarang, dan simulasi ini memakai upah tangganya. Kalau upah mereka dipertahankan, gaji skema baru bertambah " + upGvRp_(R.golonganTahan) + "."]);
+  if (R.dijaga) c.push(["dijaga", A(R.dijaga) + " orang upah harian menurut tangganya di bawah upahnya sekarang. Selisihnya dibayar sebagai tunjangan penyesuaian, " + upGvRp_(R.jaga) + ", dan habis sendiri waktu tangganya naik."]);
   if (R.hariPeriksa) c.push(["periksa", A(R.hariPeriksa) + " hari absen jamnya belum bisa dipercaya (lihat bagian Absen). Selama belum dibetulkan, harinya dihitung penuh dan tidak dipotong."]);
   if (D.aturan.batasPermak === null) c.push(["permak", "Syarat permak untuk fee tinggi belum dipakai karena batasnya belum ditetapkan. Yang dinilai baru produktivitas line."]);
   if (I.lineSampai && I.lineSampai < D.dihitungSampai) c.push(["line", "Produktivitas line baru terhitung sampai " + upGvTgl_(I.lineSampai) + "."]);
@@ -2162,11 +2182,12 @@ function upSkRingkasan_(D) {
   h += '<div class="up-gv-judul">Terhadap omset</div>' + upGvTabel_("up-sk-t-omset", [["Hal"], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], [b2("Omset", R.omset, R.omset), b2("Gaji orang RJD", R.kini, R.baru), b2("Bayaran subkon", R.subkon, R.subkon), b2("Sisa sesudah gaji dan subkon", R.omset - R.kini - R.subkon, R.omset - R.baru - R.subkon, true),
     '<tr>' + sel("Gaji dan subkon dari omset") + sel(upSkBagi_(R.kini + R.subkon, R.omset), 1) + sel(upSkBagi_(R.baru + R.subkon, R.omset) + hp(poin), 1) + sel(poin, 1) + '</tr>'], "", "up-sk-t") +
     '<div class="up-gv-ket">Sisanya masih harus menutup bahan, listrik, transport, sewa, dan biaya lain.</div>';
-  const isi = [["Upah jahit menurut SMV", R.hasil, "operator dan kepala line"], ["Upah harian operator untuk tugas lain", R.lain, "operator dan kepala line"], ["Tambahan jaminan", R.jaminan, upGvAngka_(R.dijamin) + " orang"], ["Fee kepala line", R.fee, "kepala line"], ["Upah harian", R.harian, "Cutting, Finishing, Helper, Admin"], ["Potongan terlambat dan pulang cepat", -R.potong, upGvAngka_(R.dipotong) + " orang"], ["Bagian omset", R.bagian, "Cutting, Finishing, Helper"], ["Uang tepat waktu", R.tepat, upGvAngka_(R.tepatOrang) + " orang"], ["Bonus bersama", R.bonus, "semua orang"]];
+  const isi = [["Upah jahit menurut SMV", R.hasil, "operator dan kepala line"], ["Upah harian operator untuk tugas lain", R.lain, "operator dan kepala line"], ["Tambahan jaminan", R.jaminan, upGvAngka_(R.dijamin) + " orang"], ["Tambahan sampai upah dasar", R.lantai || 0, upGvAngka_(R.dilantai || 0) + " orang"], ["Fee kepala line", R.fee, "kepala line"], ["Upah harian", R.harian, "Cutting, Finishing, Helper, Admin"], ["Tunjangan penyesuaian", R.jaga || 0, upGvAngka_(R.dijaga || 0) + " orang"], ["Potongan terlambat dan pulang cepat", -R.potong, upGvAngka_(R.dipotong) + " orang"], ["Bagian omset", R.bagian, "Cutting, Finishing, Helper"], ["Uang tepat waktu", R.tepat, upGvAngka_(R.tepatOrang) + " orang"], ["Bonus bersama", R.bonus, "semua orang"]];
   h += '<div class="up-gv-judul">Isi gaji skema baru</div>' + upGvTabel_("up-sk-t-isi", [["Bagian"], ["Jumlah", 1], ["Untuk"]], isi.filter(function (x) { return x[1]; }).map(function (x) { return '<tr>' + sel(x[0]) + sel(x[1] < 0 ? upGvRpTanda_(x[1]) : rp(x[1]), 1) + sel(x[2]) + '</tr>'; }), '<tr>' + sel("Jumlah") + sel(rp(R.baru), 1) + sel("") + '</tr>', "up-sk-t");
   if (R.kasbon) h += '<div class="up-gv-judul">Yang diterima sesudah potongan kasbon</div>' + upGvTabel_("up-sk-t-terima", [["Hal"], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], [b2("Gaji", R.kini, R.baru), '<tr>' + sel("Potongan kasbon") + sel(upGvRpTanda_(-R.kasbon), 1) + sel(upGvRpTanda_(-R.kasbon) + hp(warna(0)), 1) + sel(warna(0), 1) + '</tr>', b2("Diterima", R.kini - R.kasbon, R.baru - R.kasbon, true)], "", "up-sk-t") +
     '<div class="up-gv-ket" id="up-sk-terima-ket">Kasbon ' + upGvAngka_(R.berkasbon) + ' orang, menurut ' + (D.sumber === "hcm" ? "lembar gaji HCM" : "usulan Buku Kasbon") + '. Cicilannya tidak bergantung pada skema gaji, jadi sama di kedua sisi.</div>';
   h += '<div class="up-gv-judul">Per kelompok</div>' + upGvTabel_("up-sk-t-kelompok", [["Kelompok"], ["Orang", 1], ["Sekarang", 1], ["Skema baru", 1], ["Selisih", 1]], (D.kelompok || []).map(function (k) { return '<tr data-kelompok="' + k.k + '">' + sel(upEsc_(k.nama) + hp(upGvAngka_(k.orang) + " orang")) + sel(upGvAngka_(k.orang), 1) + sel(rp(k.kini), 1) + sel(rp(k.baru) + hp(warna(k.baru - k.kini)), 1) + sel(warna(k.baru - k.kini), 1) + '</tr>'; }), "", "up-sk-t");
+  h += upSkBanding_(D, b2, sel);
   const S = { sedikit: "hari masuknya masih sedikit", tanpaAbsen: "sebagian besar tanpa absensi", tidakAda: "belum ada hitungannya" };
   h += '<div class="up-gv-judul">Per line</div>' + upGvTabel_("up-sk-t-line", [["Line"], ["Produktivitas", 1], ["Permak", 1], ["Upah jahit", 1], ["Fee", 1], ["Jumlah fee", 1]], (D.line || []).map(function (l) {
     return '<tr data-line="' + upEsc_(l.nama) + '">' + sel(upEsc_(l.nama)) + sel(l.persen === null ? '&#8211;<span class="up-pg-anak">' + upEsc_(S[l.sebab] || "belum dinilai") + '</span>' : upGvPersen_(l.persen), 1) + sel(l.permak === null ? "belum diperiksa" : upGvPersen_(l.permak) + '<span class="up-pg-anak">' + upGvAngka_(l.cacat) + ' dari ' + upGvAngka_(l.periksa) + '</span>', 1) + sel(rp(l.upah), 1) +
@@ -2175,9 +2196,18 @@ function upSkRingkasan_(D) {
   return h + '<ul class="up-pg-catatan" id="up-sk-catatan">' + upSkCatatan_(D).map(function (c) { return '<li data-catatan="' + c[0] + '">' + upEsc_(c[1]) + '</li>'; }).join("") + '</ul>';
 }
 
+/** Operator jahit dibayar borongan saja, disandingkan dengan yang memakai upah dasar. Kedua angkanya dari server (gsbBanding_); server lama tidak mengirimnya, dan bagiannya tidak tampil. */
+function upSkBanding_(D, b2, sel) {
+  const B = D.banding, A = D.aturan, rp = upGvRp_, n = upGvAngka_; if (!B || !B.batas || !B.dasar.orang) return "";
+  const p = B.borongan, d = B.dasar, orang = function (a, b) { const s = b - a, t = '<span class="' + (s < 0 ? "up-gv-naik" : s > 0 ? "up-gv-turun" : "up-gv-tetap") + '">' + (s ? (s > 0 ? "+" : "-") + n(Math.abs(s)) + " orang" : "sama") + '</span>'; return '<tr>' + sel("Operator di bawah " + rp(B.batas) + " per hari masuk") + sel(n(a) + " orang", 1) + sel(n(b) + " orang" + '<span class="up-pg-anak up-sk-hp">' + t + '</span>', 1) + sel(t, 1) + '</tr>'; };
+  const persen = '<tr>' + sel("Gaji dan subkon dari omset") + sel(upSkBagi_(p.baru + D.ringkas.subkon, D.ringkas.omset), 1) + sel(upSkBagi_(d.baru + D.ringkas.subkon, D.ringkas.omset), 1) + sel("", 1) + '</tr>';
+  return '<div class="up-gv-judul">Operator jahit: borongan saja atau dengan upah dasar</div>' + upGvTabel_("up-sk-t-banding", [["Hal"], ["Borongan", 1], ["Upah dasar", 1], ["Selisih", 1]], [b2("Diterima " + n(d.orang) + " operator", p.gaji, d.gaji), b2("Tambahan di luar hasil jahit", p.tambah, d.tambah), orang(p.rendah, d.rendah), persen], "", "up-sk-t") +
+    '<div class="up-gv-ket" id="up-sk-banding-ket">Dengan upah dasar, ' + (B.naik ? '<b>' + n(B.naik) + '</b> operator naik' + (p.bonus > d.bonus ? ', tetapi bonus bersama semua orang berkurang ' + rp(p.bonus - d.bonus) + ' karena sebagian sisanya terpakai' : ' dan tidak ada yang turun') : 'tidak ada operator yang berubah') + '. Upah dasarnya ' + [A.dasar1, A.dasar2, A.dasar3].map(rp).join(", ") + ' per hari masuk menurut tangga, untuk yang hasilnya paling sedikit ' + upSkAngka_(A.dasarMin) + '% target. Yang dibayar yang lebih besar antara itu dan hasil jahitnya. Tangganya masih diperkirakan dari hasil, belum dinilai. Angka lain di halaman ini memakai upah dasar.</div>';
+}
+
 // ---------------------------------------------------------------- per orang
 function upSkPokok_(x) { return x.hasil + x.lain + x.harian - x.potong; }
-function upSkTambah_(x) { return x.jaminan + x.fee + x.bagian + x.tepat + x.bonus; }
+function upSkTambah_(x) { return x.jaminan + (x.lantai || 0) + x.fee + (x.jaga || 0) + x.bagian + x.tepat + x.bonus; }
 function upSkOrang_(D) { return upToBilah_("skema", "up-sk-cari", UP_SK.cari, "upSkCari") + '<div id="up-sk-daftar">' + upSkTabel_(D) + '</div>'; }
 function upSkTabel_(D) {
   const cari = UP_SK.cari.trim(), tampil = upToCocok_(D.baris, cari); if (!tampil.length) return '<div class="up-gv-kosong" id="up-sk-tanpa">' + (cari ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
@@ -2186,21 +2216,24 @@ function upSkTabel_(D) {
   const terima = function (gaji, kasbon) { return kasbon ? '<span class="up-pg-anak">diterima ' + upGvRp_(gaji - kasbon) + '</span>' : ""; }, kb = function (x) { return x.kasbon || 0; };
   const kaki = function (kelas, judul, d) { const a = jml(d, function (x) { return x.total; }), b = jml(d, function (x) { return x.kini; }), k = jml(d, kb); return '<tr class="' + kelas + '">' + sel(judul) + sel(upGvAngka_(jml(d, function (x) { return x.hadir; })), 1) + sel(nol(jml(d, upSkPokok_)), 1) + sel(nol(jml(d, upSkTambah_)), 1) + sel("<b>" + upGvRp_(a) + "</b>" + terima(a, k), 1) + sel(upGvRp_(b) + terima(b, k), 1) + sel(beda(jml(d, function (x) { return x.selisih; })), 1) + '</tr>'; };
   const baris = function (o) {
-    const x = o.x, buka = !!UP_SK.buka[o.i], chip = [x.jaminan ? "jaminan" : "", x.potong ? "potongan jam" : "", x.tarif !== undefined && !x.gol ? "belum ada jabatan" : "", x.periksa ? x.periksa.length + " absen diperiksa" : ""].filter(Boolean);
+    const x = o.x, buka = !!UP_SK.buka[o.i], chip = [x.jaminan ? "jaminan" : "", x.lantai ? "upah dasar" : "", x.potong ? "potongan jam" : "", x.tarif !== undefined && !x.gol ? "belum ada jabatan" : "", x.periksa ? x.periksa.length + " absen diperiksa" : ""].filter(Boolean);
     return '<tr data-orang="' + o.i + '"' + (buka ? ' class="up-pg-terbuka"' : "") + '>' + sel('<button type="button" class="up-pg-nama" data-k="orang-' + o.i + '" aria-expanded="' + buka + '" onclick="upSkBuka(' + o.i + ')">' + upEsc_(x.nama) + '</button><span class="up-pg-lok">' + [x.lokasi || "lokasi belum diketahui", x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] : x.divisi || "divisi belum diketahui"].map(upEsc_).join(" &middot; ") + '</span><span class="up-pg-lok up-sk-hp">skema baru <b>' + upGvRp_(x.total) + '</b>, ' + beda(x.selisih) + (x.kasbon ? '<br>diterima <b>' + upGvRp_(x.total - x.kasbon) + '</b>' : "") + '</span>' + chip.map(function (c) { return '<span class="up-pg-chip">' + upEsc_(c) + '</span>'; }).join("")) +
       sel(upGvAngka_(x.hadir), 1) + sel(nol(upSkPokok_(x)), 1) + sel(nol(upSkTambah_(x)), 1) + sel("<b>" + upGvRp_(x.total) + "</b>" + terima(x.total, kb(x)), 1) + sel(upGvRp_(x.kini) + terima(x.kini, kb(x)), 1) + sel(beda(x.selisih), 1) + '</tr>' + (buka ? '<tr class="up-rinci up-pg-rinci" data-rinci="' + o.i + '"><td colspan="7">' + upSkRinci_(D, x) + '</td></tr>' : "");
   };
   return upGvTabel_("up-sk-tabel", upToKepala_("skema", kolom), upToBaris_("skema", kolom, tampil, baris, kaki), kaki("up-to-total", cari ? "Jumlah yang tampil" : "Jumlah", tampil), "up-to-tabel") +
-    '<div class="up-gv-ket" id="up-sk-ket">Klik nama untuk melihat hitungannya, klik judul kolom untuk mengurutkan. Upah = upah jahit atau upah harian, sesudah potongan jam. Tambahan = jaminan, fee, bagian omset, uang tepat waktu, dan bonus bersama. Diterima = sesudah potongan kasbon.</div>';
+    '<div class="up-gv-ket" id="up-sk-ket">Klik nama untuk melihat hitungannya, klik judul kolom untuk mengurutkan. Upah = upah jahit atau upah harian, sesudah potongan jam. Tambahan = jaminan, upah dasar, fee, bagian omset, uang tepat waktu, dan bonus bersama. Diterima = sesudah potongan kasbon.</div>';
 }
 function upSkRinci_(D, x) {
   const A = D.aturan, b = [], rp = upGvRp_, n = upGvAngka_, m = function (v) { return n(v) + " menit"; };
   if (x.hasil || x.kel === "op" || x.kel === "kl") b.push(["Upah jahit", m(x.menit) + " menurut SMV x " + rp(A.tarifJahit) + " per 7 jam = " + rp(x.hasil)]);
   if (x.lain) b.push(["Upah harian tugas lain", rp(x.lain) + ", sama dengan yang sekarang"]);
   if (x.jaminan) b.push(["Tambahan jaminan", rp(A.jaminan) + " x " + n(x.hadir - (x.pendek || 0)) + " hari = " + rp(A.jaminan * (x.hadir - (x.pendek || 0))) + "; hasilnya kurang " + rp(x.jaminan)]);
-  if (x.pendek) b.push(["Hari yang terlalu pendek", n(x.pendek) + " hari kerjanya di bawah 3,5 jam, tidak dihitung untuk jaminan"]);
+  if (x.lantai) b.push(["Tambahan sampai upah dasar", "hasilnya " + upSkAngka_(x.capai) + "% target, tangga " + x.dasarOp[0] + ": " + rp(x.dasarOp[1]) + " x " + n(x.hadir - (x.pendek || 0)) + " hari = " + rp(x.dasarOp[1] * (x.hadir - (x.pendek || 0))) + "; hasilnya kurang " + rp(x.lantai)]);
+  else if (x.dasarOp) b.push(["Upah dasar", x.dasarOp[2] ? "hasilnya " + upSkAngka_(x.capai) + "% target, sudah di atas upah dasar " + rp(x.dasarOp[1]) + " per hari" : "hasilnya " + upSkAngka_(x.capai) + "% target, belum mencapai syarat " + upSkAngka_(A.dasarMin) + "%"]);
+  if (x.pendek) b.push(["Hari yang terlalu pendek", n(x.pendek) + " hari kerjanya di bawah 3,5 jam, tidak dihitung untuk jaminan dan upah dasar"]);
   if (x.fee) b.push(["Fee kepala line", upSkAngka_(x.feePersen) + "% dari upah jahit seluruh line = " + rp(x.fee)]);
   if (x.harian || x.tarif !== undefined) b.push(["Upah harian", (x.gol ? x.gol[0] + ", tangga " + x.gol[1] + ": " + rp(x.gol[2]) : "jabatan belum diisi") + "; sekarang " + rp(x.tarif) + "; dipakai " + rp(x.upah) + (x.kel === "dk" ? " x " + upSkAngka_(A.porsiHarian) + "%" : "") + " x " + n(x.hadir) + " hari = " + rp(x.harian)]);
+  if (x.jaga) b.push(["Tunjangan penyesuaian", "upah lama " + rp(x.tarif) + ", upah tangganya " + rp(x.upah) + "; selisihnya " + rp(x.tarif - x.upah) + (x.kel === "dk" ? " x " + upSkAngka_(A.porsiHarian) + "%" : "") + " x " + n(x.hadir) + " hari" + (x.potong ? ", sesudah potongan jam" : "") + " = " + rp(x.jaga)]);
   if (x.potong) b.push(["Potongan jam", "terlambat " + m(x.jam[0]) + (x.jam[1] ? ", diganti sore " + m(x.jam[1]) : "") + (x.jam[2] ? ", pulang cepat " + m(x.jam[2]) : "") + "; dipotong " + m(x.menitKurang) + " di " + n(x.hariKurang) + " hari = " + rp(x.potong)]);
   if (x.bagian) b.push(["Bagian omset", upSkAngka_(A.bagianOmset) + "% omset, dibagi menurut hari masuk = " + rp(x.bagian)]);
   if (x.tepat) b.push(["Uang tepat waktu", n(x.pagi[0]) + " dari " + n(x.pagi[1]) + " hari x " + rp(A.tepat) + " = " + rp(x.tepat)]);
@@ -2220,7 +2253,7 @@ function upSkSelTangga_(D, x, i) {
   const p = upSkPilihan_(x); if (!p.jabatan) return "&#8211;";
   return '<select id="up-sk-tg-' + i + '" aria-label="Tangga ' + upEsc_(x.nama) + '" onchange="upSkUbah(' + i + ',&quot;tangga&quot;,this.value)"' + (UP_SK.simpan ? " disabled" : "") + '><option value="">Pilih tangga</option>' + D.golongan[D.jabatan[p.jabatan]].map(function (u, n) { return '<option value="' + (n + 1) + '"' + (Number(p.tangga) === n + 1 ? " selected" : "") + '>Tangga ' + (n + 1) + ', ' + upGvRp_(u) + '</option>'; }).join("") + '</select>';
 }
-function upSkPakai_(D, x) { const u = upSkUpahGol_(D, upSkPilihan_(x)); return '<b>' + upGvRp_(u || x.tarif || 0) + '</b>' + (u ? '<span class="up-pg-anak' + (u < x.tarif ? " up-gv-turun" : "") + '">' + (u > x.tarif ? "naik " + upGvRp_(u - x.tarif) : u < x.tarif ? "turun " + upGvRp_(x.tarif - u) : "sama") + '</span>' : ""); }
+function upSkPakai_(D, x) { const u = upSkUpahGol_(D, upSkPilihan_(x)); return '<b>' + upGvRp_(u || x.tarif || 0) + '</b>' + (u ? '<span class="up-pg-anak">' + (u > x.tarif ? "naik " + upGvRp_(u - x.tarif) : u < x.tarif ? "selisih " + upGvRp_(x.tarif - u) + " dijaga" : "sama") + '</span>' : ""); }
 function upSkBar_() {
   const n = Object.keys(UP_SK.isi).length, P = UP_SK.pesan;
   return (P ? '<div class="up-slip-pesan ' + (P.galat ? "up-galat" : "up-slip-ok") + '" id="up-sk-pesan" role="status">' + upEsc_(P.teks) + '</div>' : "") + '<button type="button" class="up-btn up-btn-kecil" id="up-sk-simpan" onclick="upSkSimpan()"' + (n && !UP_SK.simpan && !UP_SK.memuat ? "" : " disabled") + '>' + (UP_SK.simpan ? "Menyimpan..." : n ? "Simpan " + n + " orang" : "Simpan") + '</button>' +
@@ -2228,7 +2261,7 @@ function upSkBar_() {
 }
 function upSkJabatan_(D) {
   const orang = D.baris.map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return o.x.tarif !== undefined; }).sort(function (a, b) { return (a.x.gol ? 1 : 0) - (b.x.gol ? 1 : 0) || a.x.divisi.localeCompare(b.x.divisi, "id") || a.x.nama.localeCompare(b.x.nama, "id"); }), sel = upGvSel_;
-  let h = '<div class="up-gv-ket" id="up-sk-jab-ket">Jabatan menentukan golongan, tangga menentukan upah hariannya. Simulasi memakai upah tangga itu, juga kalau di bawah upahnya sekarang. Daftar ini hanya dipakai simulasi: menyimpannya tidak mengubah gaji siapa pun.</div>';
+  let h = '<div class="up-gv-ket" id="up-sk-jab-ket">Jabatan menentukan golongan, tangga menentukan upah hariannya. Kalau upah tangganya di bawah upahnya sekarang, selisihnya dibayar sebagai tunjangan penyesuaian. Daftar ini hanya dipakai simulasi: menyimpannya tidak mengubah gaji siapa pun.</div>';
   if (!orang.length) return h + '<div class="up-gv-kosong">Tidak ada orang yang digaji harian di periode ini.</div>';
   h += '<div class="up-slip-bilah" id="up-sk-bar">' + upSkBar_() + '</div>';
   h += upGvTabel_("up-sk-t-jabatan", [["Nama"], ["Upah harian sekarang", 1], ["Jabatan"], ["Tangga"], ["Dipakai simulasi", 1]], orang.map(function (o) {
@@ -2237,7 +2270,7 @@ function upSkJabatan_(D) {
       sel('<select id="up-sk-jb-' + o.i + '" aria-label="Jabatan ' + upEsc_(x.nama) + '" onchange="upSkUbah(' + o.i + ',&quot;jabatan&quot;,this.value)"' + (UP_SK.simpan ? " disabled" : "") + '><option value="">' + (jahit ? "Operator jahit" : "Belum ditentukan") + '</option>' + nama.map(function (j) { return '<option value="' + upEsc_(j) + '"' + (j === p.jabatan ? " selected" : "") + '>' + upEsc_(j) + '</option>'; }).join("") + '</select>') +
       '<td data-sel="tangga">' + upSkSelTangga_(D, x, o.i) + '</td><td class="num" data-sel="pakai">' + upSkPakai_(D, x) + '</td></tr>';
   }), "", "up-sk-t");
-  return h + '<div class="up-gv-ket"><b>Tangga 1</b> masih perlu diawasi, <b>tangga 2</b> bisa bekerja sendiri, <b>tangga 3</b> bisa mengajari orang lain. Orang jahit yang digaji harian hanya bisa dijadikan ' + upEsc_(String(D.kepalaHarian).toLowerCase()) + '.</div>';
+  return h + '<div class="up-gv-ket"><b>Tangga 1</b> masih perlu diawasi, <b>tangga 2</b> bisa bekerja sendiri, <b>tangga 3</b> bisa mengajari orang lain atau menguasai satu tugas lain di bagiannya. <button type="button" class="up-sk-tautan" id="up-sk-ke-syarat" onclick="upSkKeSyarat()">Syarat tiap jabatan</button>. Orang jahit yang digaji harian hanya bisa dijadikan ' + upEsc_(String(D.kepalaHarian).toLowerCase()) + '.</div>';
 }
 /** Satu pilihan diubah: yang digambar ulang hanya barisnya dan bilah Simpan, supaya letak gulir dan fokusnya tetap. */
 function upSkUbah(i, apa, v) {
@@ -2319,9 +2352,23 @@ function upSkAturan_(D) {
     }).join("") + '</fieldset>';
   }).join("") + '</div>' + (UP_SK.pesan ? '<div class="up-slip-pesan up-galat" id="up-sk-pesan" role="status">' + upEsc_(UP_SK.pesan.teks) + '</div>' : "") + '<div class="up-slip-bilah"><button type="submit" class="up-btn up-btn-kecil" id="up-sk-hitung"' + (sibuk ? " disabled" : "") + '>' + (UP_SK.memuat ? "Menghitung..." : "Hitung dengan angka ini") + '</button></div></form>';
   const per = {}; Object.keys(D.jabatan).forEach(function (j) { (per[D.jabatan[j]] = per[D.jabatan[j]] || []).push(j); });
-  h += '<div class="up-gv-judul">Golongan dan tangga, upah per hari</div>' + upGvTabel_("up-sk-t-golongan", [["Golongan"], ["Tangga 1", 1], ["Tangga 2", 1], ["Tangga 3", 1]], Object.keys(D.golongan).map(function (g) { return '<tr>' + upGvSel_('<b>' + upEsc_(g) + '</b> <span class="up-pg-lok">' + upEsc_((per[g] || []).join("; ")) + '</span>') + D.golongan[g].map(function (u) { return upGvSel_(upGvRp_(u), 1); }).join("") + '</tr>'; }), "", "up-sk-t");
-  return h + '<ul class="up-pg-catatan" id="up-sk-tetap"><li>Jam kerja yang digaji harian 08.00 sampai 16.00, istirahat pukul 12.00 sampai 13.00. Terlambat atau pulang cepat lebih dari 10 menit dipotong menurut menitnya.</li><li>Menit terlambat boleh diganti dengan bekerja sesudah pukul 16.00 di hari yang sama.</li><li>Operator dan kepala line tidak dipotong jam, karena dibayar menurut hasil. Hari kerja di bawah 3,5 jam tidak dihitung untuk jaminan.</li></ul>';
+  h += '<div class="up-gv-judul">Golongan dan tangga, upah per hari</div>' + upGvTabel_("up-sk-t-golongan", [["Golongan"], ["Tangga 1", 1], ["Tangga 2", 1], ["Tangga 3", 1]], Object.keys(D.golongan).map(function (g) { return '<tr>' + upGvSel_('<b>' + upEsc_(g) + '</b> <span class="up-pg-lok">' + upEsc_((per[g] || []).join("; ")) + '</span>') + D.golongan[g].map(function (u) { return upGvSel_(upGvRp_(u), 1); }).join("") + '</tr>'; }), "", "up-sk-t") + upSkSyarat_(D, per);
+  return h + '<div class="up-gv-judul">Jam kerja</div><ul class="up-pg-catatan" id="up-sk-tetap"><li>Jam kerja yang digaji harian 08.00 sampai 16.00, istirahat pukul 12.00 sampai 13.00. Terlambat atau pulang cepat lebih dari 10 menit dipotong menurut menitnya.</li><li>Menit terlambat boleh diganti dengan bekerja sesudah pukul 16.00 di hari yang sama.</li><li>Operator dan kepala line tidak dipotong jam, karena dibayar menurut hasil. Hari kerja di bawah 3,5 jam tidak dihitung untuk jaminan.</li></ul>';
 }
+/** Kapan seseorang di tangga 1, 2, atau 3: cara menilainya, lalu syarat tiap jabatan menurut golongannya. per = { golongan: [jabatan] }. */
+function upSkSyarat_(D, per) {
+  const c = [["naik", "Tangga 1 masih perlu diawasi, tangga 2 bisa bekerja sendiri, tangga 3 bisa mengajari orang lain atau menguasai satu tugas lain di bagiannya. Untuk tangga 3, salah satu syaratnya cukup."],
+    ["nilai", "Dinilai dua kali setahun, Januari dan Juli. Naik kalau syaratnya terpenuhi terus selama tiga bulan sebelumnya. Lama bekerja saja tidak menaikkan tangga."],
+    ["baru", "Orang baru mulai di tangga 1, kecuali sudah terbukti bisa bekerja sendiri. Golongan naik hanya kalau jabatannya berubah."],
+    ["porsi", "Cutting, Finishing, dan Helper menerima " + upSkAngka_(D.aturan.porsiHarian) + "% dari angka di atas, ditambah bagian omset."]];
+  return '<div class="up-gv-judul" id="up-sk-syarat" tabindex="-1">Kapan tangga 1, 2, dan 3</div><ul class="up-pg-catatan" id="up-sk-syarat-cara">' + c.map(function (x) { return '<li data-catatan="' + x[0] + '">' + upEsc_(x[1]) + '</li>'; }).join("") + '</ul>' +
+    upGvTabel_("up-sk-t-syarat", [["Jabatan"], ["Tangga 1"], ["Tangga 2"], ["Tangga 3"]], [].concat.apply([], Object.keys(D.golongan).map(function (g) {
+      return (per[g] || []).length ? ['<tr class="up-sk-gol"><th colspan="4" scope="colgroup">Golongan ' + upEsc_(g) + '</th></tr>'].concat(per[g].map(function (j) {
+        const s = UP_SK_SYARAT[j]; return '<tr>' + upGvSel_('<b>' + upEsc_(j) + '</b>') + (s ? s.map(function (t) { return upGvSel_(upEsc_(t)); }).join("") : '<td colspan="3" class="up-sk-belum">Syaratnya belum ditulis.</td>') + '</tr>';
+      })) : [];
+    })), "", "up-sk-t");
+}
+function upSkKeSyarat() { upSkGantiSub("aturan"); const e = document.getElementById("up-sk-syarat"); if (e) { e.scrollIntoView({ block: "start" }); e.focus({ preventScroll: true }); } }
 function upSkHitung() {
   const D = UP_SK.data; if (!D || UP_SK.memuat || UP_SK.simpan) return;
   const coba = upSkCoba_(), salah = []; UP_SK_ATURAN.forEach(function (g) { g[1].forEach(function (a) {
