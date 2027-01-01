@@ -2210,7 +2210,12 @@ function upSkBanding_(D, b2, sel) {
 // ---------------------------------------------------------------- per orang
 function upSkPokok_(x) { return x.hasil + x.lain + x.harian - x.potong; }
 function upSkTambah_(x) { return x.jaminan + (x.lantai || 0) + x.fee + (x.jaga || 0) + x.bagian + x.tepat + x.bonus; }
-function upSkOrang_(D) { return upToBilah_("skema", "up-sk-cari", UP_SK.cari, "upSkCari") + '<div id="up-sk-daftar">' + upSkTabel_(D) + '</div>'; }
+/** Lembar contoh gaji untuk dijelaskan ke orangnya (/p/cetak.html?jenis=contohgaji). Angka yang sedang dicoba ikut dibawa; nama orang di belakang tanda #, jadi tidak pernah terkirim ke server mana pun. */
+function upSkLembar_(D, nama) {
+  const c = upSkCoba_(), k = Object.keys(c).map(function (x) { return x + ":" + (c[x] === null ? "" : c[x]); }).join(",");
+  return '<a class="up-btn up-btn-kecil up-btn-putih up-sk-lembar" target="_blank" rel="noopener" href="' + upEsc_("/p/cetak.html?jenis=contohgaji&periode=" + encodeURIComponent(D.periode) + (k ? "&coba=" + encodeURIComponent(k) : "") + (nama ? "#orang=" + encodeURIComponent(nama) : "")) + '">' + (nama ? "Lembar contoh" : "Lembar contoh per orang") + '</a>';
+}
+function upSkOrang_(D) { return upToBilah_("skema", "up-sk-cari", UP_SK.cari, "upSkCari") + (D.baris.length ? '<div class="up-sk-lembar-baris">' + upSkLembar_(D) + '<span>Gaji sekarang dan skema baru berdampingan, satu lembar per orang, untuk dijelaskan sebelum skemanya dipakai.</span></div>' : "") + '<div id="up-sk-daftar">' + upSkTabel_(D) + '</div>'; }
 function upSkTabel_(D) {
   const cari = UP_SK.cari.trim(), tampil = upToCocok_(D.baris, cari); if (!tampil.length) return '<div class="up-gv-kosong" id="up-sk-tanpa">' + (cari ? "Tidak ada yang cocok dengan pencarian." : "Tidak ada orang yang bisa dihitung di periode ini.") + '</div>';
   const kolom = [["nama", "Nama"], ["hadir", "Hari", 1], ["pokok", "Upah", 1], ["tambah", "Tambahan", 1], ["total", "Skema baru", 1], ["kini", "Sekarang", 1], ["selisih", "Selisih", 1]], sel = upGvSel_, nol = function (n) { return n ? upGvRp_(n) : "-"; }, jml = function (d, f) { return d.reduce(function (s, o) { return s + f(o.x); }, 0); };
@@ -2243,7 +2248,7 @@ function upSkRinci_(D, x) {
   if (x.kasbon) b.push(["Potongan kasbon", rp(x.kasbon) + ", sama di kedua sisi. Diterima " + rp(x.total - x.kasbon) + "; sekarang " + rp(x.kini - x.kasbon)]);
   if (x.periksa) b.push(["Absen", n(x.periksa.length) + " hari perlu diperiksa, dihitung penuh dulu"]);
   UP_PG_TANDA.forEach(function (t) { if ((x.catatan || []).indexOf(t[0]) !== -1) b.push(["Catatan", t[2]]); });
-  return '<dl class="up-pg-dl">' + b.map(function (r) { return '<div><dt>' + upEsc_(r[0]) + '</dt><dd>' + upEsc_(r[1]) + '</dd></div>'; }).join("") + '</dl>';
+  return '<dl class="up-pg-dl">' + b.map(function (r) { return '<div><dt>' + upEsc_(r[0]) + '</dt><dd>' + upEsc_(r[1]) + '</dd></div>'; }).join("") + '</dl><div class="up-sk-lembar-satu">' + upSkLembar_(D, x.nama) + '</div>';
 }
 
 // ---------------------------------------------------------------- jabatan dan tangga

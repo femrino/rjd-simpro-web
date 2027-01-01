@@ -755,6 +755,9 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
 #up-skema .up-tabelwrap + .up-pg-catatan { margin-top: 16px; }
 .up-sk-t .up-to-nama { white-space: nowrap; }
 .up-sk-hp { display: none; }
+.up-sk-lembar-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--ink-soft, #5F6B7A); }
+.up-sk-lembar-baris > span { flex: 1 1 260px; }
+.up-sk-lembar-satu { position: sticky; left: 10px; width: max-content; margin-top: 8px; }
 /* HP: tabel ringkasan muat tanpa digeser (Selisih dan Orang pindah jadi baris kecil), Jabatan dan Absen disusun bertumpuk supaya kotak pilihannya tidak tersembunyi di samping */
 @media screen and (max-width: 620px) {
   #up-skema .up-kotak { padding: 10px 12px; }
