@@ -1041,6 +1041,7 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
  * identitasnya jadi satu kolom. */
 .sg-bilah { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.6; }
 .sg-belum { color: #8A2A12; font-weight: 700; }
+.sg-bilah .ck-ka-lokasi { margin-top: 12px; }
 .sg-bilah-aksi { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 8px; }
 .sg-btn:disabled { opacity: .55; cursor: progress; }
 .sg-awas { margin-top: 6px; padding: 6px 10px; background: #FCF3E3; border-left: 3px solid #EBCFA0; font-size: 12.5px; }
@@ -1159,6 +1160,7 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
 .ck-ka-lama { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; line-height: 1.4; cursor: pointer; }
 .ck-ka-lama input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
 .ck-ka-awas { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: #FCF3E3; color: #7A4F14; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ck-ka-awas a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .ck-ka-wadah { overflow-x: auto; padding: 1px 0; }
 .ck-ka-kosong { max-width: 190mm; margin: 0 auto; padding: 28px 16px; text-align: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: var(--ink-soft); }
 .ck-ka-lembar { display: grid; grid-template-columns: repeat(2, 85.6mm); grid-template-rows: 6mm; grid-auto-rows: 54mm; justify-content: center; width: 190mm; margin: 0 auto 8mm; padding-bottom: 4mm; background: #fff; box-shadow: 0 0 0 1px var(--line); }

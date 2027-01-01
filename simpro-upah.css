@@ -725,6 +725,7 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
 .up-sk-slip-utama > span { font-size: 12px; font-weight: 600; color: var(--ink-soft, #5F6B7A); }
 .up-sk-slip-utama > p { margin: 3px 0 0; font-size: 15px; line-height: 1.5; color: var(--navy, #17212F); }
 .up-sk-slip > .up-slip-bilah { margin: 12px 0 0; }
+.up-sk-slip > .up-slip-bilah > a { line-height: normal; }   /* tautan setinggi tombol di sebelahnya */
 .up-sk-slip > .up-slip-pesan { margin: 10px 0 0; }
 .up-sk-slip-ket { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line, #E5E0D6); font-size: 12.5px; line-height: 1.55; color: var(--ink-soft, #5F6B7A); }
 .up-sk-slip-ket > li + li { margin-top: 5px; }
