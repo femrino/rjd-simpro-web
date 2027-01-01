@@ -51,7 +51,7 @@ function upTombol_(teks, aksi, kelas, id, mati) { return '<button type="button" 
 function upTaut_(teks, alamat, kelas, id) { return '<a class="up-btn' + (kelas ? " " + kelas : "") + '"' + (id ? ' id="' + id + '"' : "") + ' target="_blank" rel="noopener" href="' + upEsc_(alamat) + '">' + teks + '</a>'; }
 /** Slip dan rekapnya dicetak di /p/cetak.html. Nama orang di belakang tanda #, jadi tidak pernah terkirim ke server mana pun. */
 function upAlamatSlip_(nama, idGajian) { return "/p/cetak.html?jenis=slipgaji&periode=" + encodeURIComponent(UP_H.per) + (idGajian ? "&gajian=" + encodeURIComponent(idGajian) : "") + (nama ? "#orang=" + encodeURIComponent(nama) : ""); }
-function upAlamatRekap_() { return "/p/cetak.html?jenis=rekapgaji&periode=" + encodeURIComponent(UP_H.per); }
+function upAlamatRekap_() { return "/p/cetak.html?jenis=rekapgaji&periode=" + encodeURIComponent(UP_H.per) + (UP_TAMPIL.kelompok === "divisi" ? "&kelompok=divisi" : ""); }   // rekapnya dibuka dengan kelompok yang sedang tampil
 
 // ---------------------------------------------------------------- masuk
 function upShow(id) {
@@ -129,7 +129,7 @@ const UP_MINTA = {
 const UP_SLIP = ["slip", "bayar"];
 function upBaru_(per) { return { per: per, hitung: null, slip: null, bayar: null, muat: {}, galat: {}, nomor: {}, tulis: 0, baca: {}, lapor: null, sibuk: "", ulang: "", pesan: null, orang: [], jauh: false }; }
 let UP_H = upBaru_(""), UP_BUKA = "gaji";
-const UP_TAMPIL = { lok: "", cari: "", kelompok: "lokasi", k: "nama", a: 1 };   // saringan dan urutan tabel orang; bertahan waktu periodenya diganti
+const UP_TAMPIL = { lok: "", cari: "", kelompok: "lokasi", k: "nama", a: 1 };   // kelompok = nama kolom orangnya (upSusunOrang_): lokasi, divisi, kerja, atau kosong; saringan dan urutan tabel orang; bertahan waktu periodenya diganti
 
 function upResmi_() { return UP_H.per >= UP_SEJAK; }
 /** Keadaan slip menurut hitungan server (grsLayar_); kosong selama hitungannya belum datang. */
@@ -222,12 +222,23 @@ function upSusunOrang_(H) {
     o.ada = S.length > 0; o.belum = S.some(function (s) { return s.belum; }); o.tahan = !!o.draf && o.draf.status === "ditahan"; o.tunggu = o.belum && !o.tahan; o.hitungan = isi ? isi.x : x; o.aturan = isi ? isi.aturan : D && D.aturan; o.bonusPersen = isi ? isi.bonusPersen : D && D.ringkas ? D.ringkas.bonusPersen : 0;
     o.gaji = o.ada ? jml("bruto") : x.total; o.kasbon = o.ada ? jml("potongan") : x.kasbon || 0; o.terima = o.ada ? jml("netto") : x.total - (x.kasbon || 0); o.sisa = S.reduce(function (t, s) { return t + (s.belum && !(o.tahan && s.idSlip === o.draf.idSlip) ? Number(s.netto) || 0 : 0); }, 0); o.dibayar = o.ada ? o.terima - o.sisa : 0;
     o.beda = !!x && o.ada && !upR_().jadi && D.sumber !== "kira" && Math.abs(x.total - o.gaji) > 1 ? (o.belum ? "ubah" : x.total < o.gaji ? "lebih" : "kurang") : "";   // yang sudah dibayar tidak diperbarui: lebihnya tidak dipotong, kurangnya dibuatkan slip sendiri
-    o.lokasi = String((o.hitungan && o.hitungan.lokasi) || (x && x.lokasi) || S.map(function (s) { return s.lokasi; }).filter(Boolean)[0] || ""); o.kerja = upKerja_(o.hitungan, akhir.bagian); o.capai = o.hitungan && o.hitungan.capai !== undefined ? o.hitungan.capai : null;
+    o.lokasi = String((o.hitungan && o.hitungan.lokasi) || (x && x.lokasi) || S.map(function (s) { return s.lokasi; }).filter(Boolean)[0] || ""); o.kerja = upKerja_(o.hitungan, akhir.bagian); o.divisi = upDivisi_(o.hitungan, akhir.bagian); o.capai = o.hitungan && o.hitungan.capai !== undefined ? o.hitungan.capai : null;
     o.hadir = o.hitungan ? o.hitungan.hadir : S.map(function (s) { return s.hadir; }).filter(function (v) { return v !== null && v !== undefined; }).pop();
   });
   return (upR_().jadi && H.slip ? out.filter(function (o) { return o.ada; }) : out).sort(function (a, b) { return a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }); });
 }
 function upKerja_(x, bagian) { return !x ? String(bagian || "") : x.gol ? x.gol[0] : x.kel === "kl" ? "Kepala line" : x.kel === "op" ? "Operator jahit" : x.divisi || String(bagian || ""); }
+/** Divisi tiap jabatan, urut seperti tampilnya. Salinan GM_DIVISI di server (gaji-mandiri.js), karena jawabannya tidak membawa daftar itu; rekap cetaknya punya salinan juga (CK_RKG_DIVISI). Ketiganya diubah bersama; jalan311 dan jalan312 membandingkannya. */
+const UP_DIVISI = {
+  "Sewing": ["Operator jahit", "Kepala line", "Kepala line harian", "Asisten kepala line"], "Cutting": ["Potong", "Gelar kain, loading", "Pola dan sampel", "Kepala cutting"],
+  "Finishing": ["QC", "Steaming, lubang dan pasang kancing", "Trimming, lipat, packing", "Koordinator finishing"], "Helper": ["Helper"],
+  "Admin & Manajemen": ["Admin produksi", "Finance", "PPIC", "Gudang", "Penjahit sampel", "Staf perencanaan", "Kepala produksi"]
+};
+/** Divisi dari jabatannya. Yang belum berjabatan, atau jabatannya tidak ada di daftar, memakai divisi di data gajinya. */
+function upDivisi_(x, bagian) {
+  const jabatan = !x ? "" : x.gol ? x.gol[0] : x.kel === "op" || x.kel === "kl" ? "Operator jahit" : "", tertulis = String((x && x.divisi) || bagian || "").trim(), D = Object.keys(UP_DIVISI);
+  return D.filter(function (d) { return UP_DIVISI[d].indexOf(jabatan) !== -1; })[0] || D.filter(function (d) { return d.toLowerCase() === tertulis.toLowerCase(); })[0] || tertulis;
+}
 function upOrang_(k) { return UP_H.orang.filter(function (o) { return o.k === k; })[0]; }
 /** Melapor hasil, tetapi tidak pernah absen dan belum pernah digaji: salah ketik, atau orang baru yang belum dipilihkan jabatannya. */
 function upAsing_(x) { return !!x && !x.gol && !x.jab && (x.catatan || []).indexOf("asing") !== -1; }
@@ -271,13 +282,13 @@ function upRangka_(h) {
   h.innerHTML = '<div id="up-hal"><div class="up-atas"><h1>Gaji</h1><div class="up-kanan"><div class="up-periode" id="up-periode"></div><button type="button" class="up-btn" id="up-atur-tombol" onclick="upBuka(UP_BUKA === &quot;gaji&quot; ? &quot;jabatan&quot; : &quot;gaji&quot;)"></button></div></div>' +
     '<ol class="up-jalan" id="up-jalan" aria-label="Tahap gajian"></ol><div id="up-kabar" role="status"></div>' +
     '<div id="up-gaji"><div id="up-angka"></div><div id="up-data"></div><div id="up-perlu"></div>' +
-    '<div class="up-bar hidden" id="up-bar"><div class="up-pil" id="up-pil" role="group" aria-label="Saring menurut lokasi"></div><div class="up-saring"><select id="up-kelompok" aria-label="Kelompok"><option value="lokasi">Per lokasi</option><option value="kerja">Per pekerjaan</option><option value="">Tanpa kelompok</option></select>' +
+    '<div class="up-bar hidden" id="up-bar"><div class="up-pil" id="up-pil" role="group" aria-label="Saring menurut lokasi"></div><div class="up-saring"><select id="up-kelompok" aria-label="Kelompok"><option value="lokasi">Per lokasi</option><option value="divisi">Per divisi</option><option value="kerja">Per pekerjaan</option><option value="">Tanpa kelompok</option></select>' +
     '<select id="up-urut" aria-label="Urutan">' + UP_URUT.map(function (u) { return '<option value="' + u[0] + '">Urut ' + u[1].toLowerCase() + '</option>'; }).join("") + '</select><input type="search" id="up-cari" placeholder="Cari nama" aria-label="Cari nama" autocomplete="off"></div></div>' +
     '<div id="up-tabel"></div><div id="up-bayaran"></div><div id="up-rincian"></div></div><div id="up-atur" class="hidden"></div><div class="up-aksi hidden" id="up-aksi" role="group" aria-label="Langkah berikutnya"></div></div>';
   upPeriodePasang_(document.getElementById("up-periode"));
   const el = function (id) { return document.getElementById(id); };
   el("up-cari").addEventListener("input", function () { UP_TAMPIL.cari = this.value; upGambarDaftar_(); });
-  el("up-kelompok").addEventListener("change", function () { UP_TAMPIL.kelompok = this.value; upGambarDaftar_(); });
+  el("up-kelompok").addEventListener("change", function () { UP_TAMPIL.kelompok = this.value; upGambarDaftar_(); const r = el("up-rekap"); if (r) r.href = upAlamatRekap_(); });
   el("up-urut").addEventListener("change", function () { upUrut(this.value, true); });
   el("up-pil").addEventListener("click", function (e) { const t = e.target.closest("[data-lok]"); if (t) { UP_TAMPIL.lok = t.dataset.lok; upGambarDaftar_(); } });
   el("up-tabel").addEventListener("click", function (e) { const u = e.target.closest("[data-urut]"), r = e.target.closest("tr[data-k]"); if (u) upUrut(u.dataset.urut); else if (r && !e.target.closest("a")) upLihat(r.dataset.k); });
@@ -440,7 +451,8 @@ function upTabel_() {
   const t = UP_TAMPIL, cari = t.cari.trim().toLowerCase(), nilai = function (o) { const v = t.k === "nama" ? null : o[t.k]; return v === null || v === undefined ? -1 : Number(v); };
   const d = UP_H.orang.filter(function (o) { return (!t.lok || (o.lokasi || "Belum diketahui") === t.lok) && (!cari || o.nama.toLowerCase().indexOf(cari) !== -1); }).sort(function (a, b) { const n = a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }); return t.k === "nama" ? n * t.a : (nilai(a) - nilai(b)) * t.a || n; });
   if (!d.length) return '<div class="up-kosong up-kotak" id="up-tanpa">Tidak ada nama yang cocok.</div>';
-  const grup = {}; d.forEach(function (o) { const g = !t.kelompok ? "" : t.kelompok === "kerja" ? o.kerja || "Belum diketahui" : o.lokasi || "Belum diketahui"; (grup[g] = grup[g] || []).push(o); });
+  const grup = {}; d.forEach(function (o) { const g = t.kelompok ? o[t.kelompok] || "Belum diketahui" : ""; (grup[g] = grup[g] || []).push(o); });
+  const urut = t.kelompok === "divisi" ? Object.keys(UP_DIVISI) : [], letak = function (g) { const i = urut.indexOf(g); return i === -1 ? urut.length : i; };
   const jml = function (a, k) { return upJumlah_(a, function (o) { return o[k]; }); }, sel = function (k, isi) { return '<td class="num" data-sel="' + k + '">' + isi + '</td>'; }, kosong = '<i class="up-nol">–</i>';
   const jumlah = function (kelas, judul, a) { const kb = jml(a, "kasbon"); return '<tr class="' + kelas + '"><td colspan="3">' + upEsc_(judul) + ' <span>' + upAngka_(a.length) + ' orang</span></td>' + sel("gaji", upRp_(jml(a, "gaji"))) + sel("kasbon", kb ? "-" + upRp_(kb) : kosong) + sel("terima", upRp_(jml(a, "terima"))) + '<td></td></tr>'; };
   const baris = function (o) {
@@ -449,7 +461,7 @@ function upTabel_() {
       sel("hadir", o.hadir === undefined ? kosong : upAngka_(o.hadir) + " hari") + sel("capai", o.capai === null ? kosong : upPersen_(o.capai, 0)) + sel("gaji", upRp_(o.gaji)) + sel("kasbon", o.kasbon ? "-" + upRp_(o.kasbon) : kosong) + sel("terima", '<b>' + upRp_(o.terima) + '</b>') + '<td data-sel="lewat">' + (upResmi_() && (!UP_H.bayar || !UP_H.slip) && !(o.ada && !o.belum) ? "" : upCaraHtml_(o)) + '</td></tr>';
   };
   return '<div class="up-kotak up-orang"><table><thead><tr>' + UP_URUT.map(function (u) { const ya = t.k === u[0]; return '<th' + (u[2] ? ' class="num"' : "") + ' aria-sort="' + (ya ? (t.a > 0 ? "ascending" : "descending") : "none") + '"><button type="button" data-urut="' + u[0] + '">' + u[1] + '</button></th>'; }).join("") + '<th>Dibayar lewat</th></tr></thead><tbody>' +
-    Object.keys(grup).sort(function (a, b) { return a.localeCompare(b, "id"); }).map(function (g) { return (t.kelompok ? jumlah("kel", g, grup[g]) : "") + grup[g].map(baris).join(""); }).join("") + '</tbody><tfoot>' + jumlah("total", t.lok || cari ? "Jumlah yang tampil" : "Jumlah", d) + '</tfoot></table></div>';
+    Object.keys(grup).sort(function (a, b) { return letak(a) - letak(b) || a.localeCompare(b, "id"); }).map(function (g) { return (t.kelompok ? jumlah("kel", g, grup[g]) : "") + grup[g].map(baris).join(""); }).join("") + '</tbody><tfoot>' + jumlah("total", t.lok || cari ? "Jumlah yang tampil" : "Jumlah", d) + '</tfoot></table></div>';
 }
 
 // ---------------------------------------------------------------- pembayaran periode ini
