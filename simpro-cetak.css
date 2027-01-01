@@ -1199,5 +1199,11 @@ body.ck-lcf-aktif .ck-scr-main { max-width: calc(297mm + 2px + 48px); }
   .cg-tanda { margin-top: 5px; padding: 3px 8px; font-size: 10.5px; }
   .cg-banding th { padding: 1.5px 0 1.5px 8px; font-size: 10px; }
   .cg-catatan { font-size: 10px; line-height: 1.35; }
+  .sg-padat.sg-slip .sg-tabel td { padding-top: 1px; padding-bottom: .5px; line-height: 1.18; }
+  .sg-slip.sg-padat { padding-top: 2.5mm; padding-bottom: 2.5mm; }
+  .sg-padat :is(.sg-identitas div, .sg-kepala small, .sg-kaki) { line-height: 1.2; }
+  .sg-padat .sg-identitas div { padding: 1px 0; }
+  .sg-padat .sg-terima { margin-top: 4px; padding-top: 3px; padding-bottom: 3px; line-height: 1.2; }
+  .sg-padat.sg-slip .sg-tabel tr.sg-sub td { padding-top: 0; padding-bottom: 1px; font-size: 9.5px; line-height: 1.15; }
   #sg-lembar:has(> .cg-lembar) { max-width: none; margin: 0; }
 }

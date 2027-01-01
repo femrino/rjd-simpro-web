@@ -718,6 +718,20 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
 @media (max-width: 620px) { .up-pg-dl > div { grid-template-columns: 1fr; gap: 0; } .up-pg-cari { max-width: none; } }
 
 /* SKEMA GAJI BARU (#up-skema; simpro-upah.js, SKEMA GAJI BARU). Tabel orangnya memakai aturan .up-to-tabel di atas; yang di sini hanya milik tab ini. */
+/* periode yang gajinya memakai skema baru: labelnya bukan peringatan lagi */
+.up-gv-label.up-gv-label-resmi { border-color: #2F6F4F; background: #EAF4EE; color: #1E5238; }
+/* kartu Slip gaji di tab Skema baru */
+.up-sk-slip { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--navy, #17212F); border-radius: 12px; background: #fff; }
+.up-sk-slip-utama > span { font-size: 12px; font-weight: 600; color: var(--ink-soft, #5F6B7A); }
+.up-sk-slip-utama > p { margin: 3px 0 0; font-size: 15px; line-height: 1.5; color: var(--navy, #17212F); }
+.up-sk-slip > .up-slip-bilah { margin: 12px 0 0; }
+.up-sk-slip > .up-slip-pesan { margin: 10px 0 0; }
+.up-sk-slip-ket { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line, #E5E0D6); font-size: 12.5px; line-height: 1.55; color: var(--ink-soft, #5F6B7A); }
+.up-sk-slip-ket > li + li { margin-top: 5px; }
+.up-sk-slip-ket > .up-sk-slip-awas { color: #8A3B1E; font-weight: 600; }
+.up-sk-slip-ket summary { cursor: pointer; }
+.up-sk-slip-ket details > ul { margin: 4px 0 6px; padding-left: 18px; font-weight: 400; color: var(--ink, #17212F); }
+.up-gj-baris-lama > td { background: #FFF8EC; }
 #up-sk-sub { margin: 0 0 14px; }
 #up-sk-tabel { min-width: 860px; }
 .up-sk-t { min-width: 0; }
@@ -779,7 +793,7 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) > .up-to-urut::after { 
   #up-sk-t-jabatan > tbody > tr > td[data-sel="tangga"]:not(:has(select)) { display: none; }
   #up-sk-t-jabatan select { min-width: 0; max-width: none; font-size: 16px; }   /* di bawah 16 px Safari iPhone membesarkan layar waktu kotaknya disentuh */
   #up-sk-t-jabatan > tbody > tr > td:last-child { grid-column: 1 / -1; text-align: left; }
-  #up-sk-t-jabatan > tbody > tr > td:last-child::before { content: "Dipakai simulasi "; color: var(--ink-soft, #5F6B7A); font-size: 12px; }
+  #up-sk-t-jabatan > tbody > tr > td:last-child::before { content: "Dipakai "; color: var(--ink-soft, #5F6B7A); font-size: 12px; }
   #up-sk-t-jabatan > tbody > tr > td:last-child .up-pg-anak { display: inline; margin-left: 6px; }
   :is(#up-sk-t-absen0, #up-sk-t-absen1) > tbody > tr > td:nth-child(2)::after { content: " hari"; }
   :is(#up-sk-t-absen0, #up-sk-t-absen1) > tbody > tr > td:last-child, :is(#up-sk-t-line, #up-sk-t-golongan, #up-sk-t-tempat, #up-sk-t-tepat) > tbody > tr > td:first-child { grid-column: 1 / -1; }

@@ -3603,6 +3603,8 @@ function ckRenderPacking(d){
  *   (C) gambar PNG per orang (tombol di tiap slip) untuk dikirim ke HP -- digambar langsung di <canvas>, tanpa pustaka.
  * Identitasnya ?periode=, BUKAN ?id= (pola rekapline). Server hanya mengirim slip berstatus Dibayar; yang belum dibayar disebut
  * jumlahnya di bilah atas. Slip tanpa rincian (HCM diubah sesudah gajian) dicetak dengan totalnya saja dan sebabnya.
+ * Slip dari skema baru (o.skema, gaji-resmi.js): barisnya dari ckCgBaris_, rumus yang sama dengan lembar contoh gaji, dan rinciannya milik slipnya sendiri. Slip yang hanya berisi kekurangan
+ * menulis yang sudah dibayar sebelumnya sebagai pengurang, jadi jumlahnya tetap bruto slip ini.
  * "Gaji diterima" = Release (uang yang benar-benar dibayarkan); selisihnya dari netto (pembulatan transfer) disebut bila ada.
  */
 const CK_SG_PERIODE = ckGetQueryParam("periode") || "";
@@ -3627,6 +3629,10 @@ function ckSgModel_(o){
     const rt = o.rinciTambahan || [];
     if (rt.length) pendapatan.forEach(function(x){ if (x.label === "Tambahan") x.sub = rt.map(function(y){ return String(y.label).charAt(0).toLowerCase() + String(y.label).slice(1) + " " + ckSgRp_(y.nilai); }).join(" - "); });
   }
+  if (o.skema) {
+    ckCgBaris_(o.skema.aturan, o.skema.x, o.skema.bonusPersen).forEach(function(b){ pendapatan.push({ label: b.label, nilai: b.nilai, sub: b.sub }); });
+    if (Number(o.skema.dulu)) pendapatan.push({ label: "Sudah dibayar sebelumnya", nilai: -Number(o.skema.dulu), sub: "slip ini hanya berisi kekurangannya" });
+  }
   const diterima = Number(o.release) || 0, bulat = Math.round((diterima - (Number(o.netto) || 0)) * 100) / 100;
   const tgl = ckTglIndo_(o.tanggalBayar);
   let cara = "Transfer bank", judul = "Gaji diterima";
@@ -3635,7 +3641,7 @@ function ckSgModel_(o){
   return {
     idSlip: o.idSlip, idGaji: o.idGaji, idGajian: o.idGajian, nama: o.nama, bagian: o.bagian, periode: ckSgPeriodeTeks_(o),
     hadir: o.hadir === null || o.hadir === undefined ? "-" : o.hadir + " hari", tanggalBayar: tgl,
-    pendapatan: pendapatan, tanpaRinci: r ? "" : (o.rinciSebab || "rincian tidak tersedia"), bruto: Number(o.bruto) || 0,
+    pendapatan: pendapatan, tanpaRinci: r || o.skema ? "" : (o.rinciSebab || "rincian tidak tersedia"), bruto: Number(o.bruto) || 0,
     potongan: Number(o.potongan) || 0, kasbon: o.kasbon || null,
     judulDiterima: judul, diterima: diterima, cara: cara + " - " + tgl, pembulatan: bulat,
     titipanSaldo: o.titipanSaldo === null || o.titipanSaldo === undefined ? null : Number(o.titipanSaldo)
@@ -3651,7 +3657,7 @@ function ckSgSlipHtml_(o, i){
     : '<tr class="sg-tanpa-rinci"><td colspan="2">Rincian tidak dicetak: ' + e(m.tanpaRinci) + '.</td></tr>';
   const kasbon = m.kasbon ? '<h4>Kasbon</h4><table class="sg-tabel" data-blok="kasbon">' + brs('Sisa sebelum gajian ini', ckSgRp_(m.kasbon.sebelum)) +
     brs('Dipotong gajian ini', minus(-m.kasbon.dipotong)) + brs('Sisa kasbon', ckSgRp_(m.kasbon.sisa), 'sg-jumlah') + '</table>' : '';
-  return '<section class="sg-slip" data-slip="' + e(m.idSlip) + '" data-i="' + i + '">' +
+  return '<section class="sg-slip' + (m.pendapatan.length > 5 ? ' sg-padat' : '') + '" data-slip="' + e(m.idSlip) + '" data-i="' + i + '">' +
     '<div class="sg-aksi ck-no-print"><button type="button" class="sg-btn" data-aksi="cetak" onclick="ckSgCetakSatu(' + i + ')">Cetak slip ini</button>' +
       '<button type="button" class="sg-btn" data-aksi="gambar" onclick="ckSgUnduhGambar(' + i + ')">Unduh gambar</button>' +
       '<button type="button" class="sg-btn sg-btn-bagi" data-aksi="bagi" onclick="ckSgBagikan(' + i + ')">Bagikan</button><span class="sg-aksi-ket" id="sg-ket-' + i + '"></span></div>' +
@@ -4045,15 +4051,12 @@ function ckCgDicoba_(D){
   return (D.dicoba || []).map(function(k){ const a = CK_CG_NAMA[k] || [k, ""], v = D.aturan[k]; return a[0] + " " + (v === null ? "kosong" : a[1] === "rp" ? ckCgRp_(v) : a[1] === "jam" ? ckCgJam_(v) : ckCgAngka_(v) + (a[1] === "%" ? "%" : " " + a[1])); });
 }
 
-/**
- * MODEL satu lembar, dipakai kertas dan gambar. Jumlah barisnya SELALU gaji skema baru orang itu: bagian yang belum dikenal halaman ini (server lebih baru) muncul sebagai "Lainnya", tidak hilang diam-diam.
- * Uang tepat waktu tetap ditulis walau nol selama paginya dinilai: itulah bagian yang bisa ia tambah sendiri.
- */
-function ckCgModel_(D, x){
-  const A = D.aturan, rp = ckCgRp_, n = ckCgAngka_, b = [], hari = x.hadir - (x.pendek || 0), porsi = x.kel === "dk" && A.porsiHarian !== 100 ? " x " + n(A.porsiHarian) + "%" : "", jam = ckCgJam_(A.jamHadir + (A.tepatLonggar || 0));
+/** Baris isi gaji skema baru satu orang, dipakai lembar contoh dan slip gajinya. A = aturan, x = baris hitungan server, persen = bonus bersama. Jumlahnya SELALU x.total (lihat ckCgModel_). */
+function ckCgBaris_(A, x, persen){
+  const rp = ckCgRp_, n = ckCgAngka_, b = [], hari = x.hadir - (x.pendek || 0), porsi = x.kel === "dk" && A.porsiHarian !== 100 ? " x " + n(A.porsiHarian) + "%" : "", jam = ckCgJam_(A.jamHadir + (A.tepatLonggar || 0));
   const taruh = function(k, label, nilai, sub){ if (nilai) b.push({ k: k, label: label, nilai: nilai, sub: sub || "" }); };
   taruh("hasil", "Upah jahit", x.hasil, "hasil senilai " + n(x.menit) + " menit kerja, " + rp(A.tarifJahit) + " tiap 7 jam");
-  taruh("lain", "Upah harian tugas lain", x.lain, "sama dengan yang sekarang");
+  taruh("lain", "Upah harian tugas lain", x.lain, "");
   taruh("jaminan", "Tambahan jaminan", x.jaminan, "supaya menjadi " + rp(A.jaminan) + " x " + n(hari) + " hari");
   taruh("lantai", "Tambahan sampai upah dasar", x.lantai, x.dasarOp ? "hasilnya " + n(x.capai) + "% target; upah dasar " + rp(x.dasarOp[1]) + " x " + n(hari) + " hari" : "");
   taruh("fee", "Fee kepala line", x.fee, n(Math.round((x.feePersen || 0) * 100) / 100) + "% dari upah jahit seluruh line");
@@ -4062,33 +4065,47 @@ function ckCgModel_(D, x){
   taruh("potong", "Potongan jam", -x.potong, "terlambat atau pulang cepat " + n(x.menitKurang) + " menit di " + n(x.hariKurang) + " hari");
   taruh("bagian", "Bagian omset", x.bagian, n(A.bagianOmset) + "% omset, dibagi menurut hari masuk");
   if (x.tepat || (x.pagi && A.tepat)) b.push({ k: "tepat", label: "Uang tepat waktu", nilai: x.tepat || 0, sub: x.pagi ? n(x.pagi[0]) + " dari " + n(x.pagi[1]) + " hari absen sampai " + jam + ", " + rp(A.tepat) + " per hari" : "" });
-  taruh("bonus", "Bonus bersama", x.bonus, n(D.ringkas.bonusPersen) + "% dari gaji, sama persennya untuk semua");
-  const lain = x.total - b.reduce(function(s, y){ return s + y.nilai; }, 0); taruh("lainnya", "Lainnya", lain);
+  taruh("lembur", "Lembur", x.lembur, n(x.menitLembur) + " menit yang sudah disetujui");
+  taruh("cuti", "Cuti", x.cuti, n(x.hariCuti) + " hari, dibayar dari rata-rata hasilnya");
+  taruh("bonus", "Bonus bersama", x.bonus, n(persen) + "% dari gaji, sama persennya untuk semua");
+  taruh("lainnya", "Lainnya", x.total - b.reduce(function(s, y){ return s + y.nilai; }, 0));
+  return b;
+}
+/**
+ * MODEL satu lembar, dipakai kertas dan gambar. Jumlah barisnya SELALU gaji skema baru orang itu: bagian yang belum dikenal halaman ini (server lebih baru) muncul sebagai "Lainnya", tidak hilang diam-diam.
+ * Uang tepat waktu tetap ditulis walau nol selama paginya dinilai: itulah bagian yang bisa ia tambah sendiri.
+ */
+function ckCgModel_(D, x){
+  const A = D.aturan, n = ckCgAngka_, jam = ckCgJam_(A.jamHadir + (A.tepatLonggar || 0)), b = ckCgBaris_(A, x, D.ringkas.bonusPersen);
   const kb = x.kasbon || 0, beda = x.total - x.kini, dicoba = ckCgDicoba_(D), catatan = [];
   if (D.berjalan) catatan.push("Periode ini belum selesai: baru dihitung sampai " + ckTglIndo_(D.dihitungSampai) + ".");
   if (x.periksa) catatan.push(n(x.periksa.length) + " hari absennya belum jelas, dihitung penuh dulu.");
+  if (x.menitKurang && !x.potong) catatan.push("Terlambat atau pulang cepat " + n(x.menitKurang) + " menit di " + n(x.hariKurang) + " hari, belum dipotong di periode ini.");
   if (x.pendek) catatan.push(n(x.pendek) + " hari kerjanya di bawah 3,5 jam, tidak ikut dihitung untuk jaminan dan upah dasar.");
   if (dicoba.length) catatan.push("Memakai angka percobaan: " + dicoba.join(", ") + ".");
+  const lama = D.resmi && D.resmi.berlaku ? "cara lama" : "yang sekarang";
   return { nama: x.nama, periode: ckSgPeriodeTeks_(D), bagian: x.kel === "op" ? "Operator jahit" : x.kel === "kl" ? "Kepala line" : x.gol ? x.gol[0] + ", tangga " + x.gol[1] : x.divisi || "belum ditentukan", lokasi: x.lokasi || "-", hadir: n(x.hadir) + " hari",
-    tepat: x.pagi ? n(x.pagi[0]) + " dari " + n(x.pagi[1]) + " hari" : "belum dinilai", jam: jam, baris: b, total: x.total, kini: x.kini, kasbon: kb, terima: x.total - kb, terimaKini: x.kini - kb, sumber: D.sumber === "hcm" ? "Sekarang" : "Sekarang (perkiraan)",
-    beda: Math.abs(beda) <= 1000 ? "sama dengan yang sekarang" : ckCgRp_(Math.abs(beda)) + (beda > 0 ? " lebih banyak daripada sekarang" : " lebih sedikit daripada sekarang"), arah: Math.abs(beda) <= 1000 ? "tetap" : beda > 0 ? "naik" : "turun", catatan: catatan };
+    tepat: x.pagi ? n(x.pagi[0]) + " dari " + n(x.pagi[1]) + " hari" : "belum dinilai", jam: jam, baris: b, total: x.total, kini: x.kini, kasbon: kb, terima: x.total - kb, terimaKini: x.kini - kb, sumber: D.resmi && D.resmi.berlaku ? "Cara lama" : D.sumber === "hcm" ? "Sekarang" : "Sekarang (perkiraan)",
+    beda: Math.abs(beda) <= 1000 ? "sama dengan " + lama : ckCgRp_(Math.abs(beda)) + (beda > 0 ? " lebih banyak daripada " : " lebih sedikit daripada ") + lama.replace("yang ", ""), arah: Math.abs(beda) <= 1000 ? "tetap" : beda > 0 ? "naik" : "turun", catatan: catatan };
 }
-const CK_CG_KAKI = "Lembur tetap dibayar, tetapi belum dihitung di contoh ini.";
+const CK_CG_KAKI = "Lembur dan cuti yang sudah disetujui ikut dihitung.";
+/** Periode yang sudah dibayar dengan skema baru: lembarnya penjelasan, slipnya menyusul sesudah dibayar. */
+function ckCgTanda_(){ const D = CK_CG.data; return D && D.resmi && D.resmi.berlaku ? "Contoh hitungan, bukan slip gaji. Slip gajinya diberikan sesudah dibayar." : "Contoh hitungan, bukan slip gaji. Angkanya masih bisa berubah sebelum skema baru dipakai."; }
 
 function ckCgLembarHtml_(o, i){
   const m = ckCgModel_(CK_CG.data, o.x), e = rjdEscapeHtml_, minus = function(v){ return (v < 0 ? "&minus;" : "") + ckSgRp_(Math.abs(v)); };
   const isi = m.baris.map(function(b){ return '<tr data-bagian="' + b.k + '"><td>' + e(b.label) + '</td><td class="num">' + minus(b.nilai) + '</td></tr>' + (b.sub ? '<tr class="sg-sub"><td colspan="2">' + e(b.sub) + '</td></tr>' : ''); }).join("");
   const dua = function(label, a, b, kelas){ return '<tr' + (kelas ? ' class="' + kelas + '"' : '') + '><td>' + label + '</td><td class="num">' + minus(a) + '</td><td class="num">' + minus(b) + '</td></tr>'; };
-  return '<section class="sg-slip cg-lembar" data-i="' + i + '" data-orang="' + e(m.nama) + '">' +
+  return '<section class="sg-slip cg-lembar' + (m.baris.length > 7 ? ' sg-padat' : '') + '" data-i="' + i + '" data-orang="' + e(m.nama) + '">' +
     '<div class="sg-aksi ck-no-print"><button type="button" class="sg-btn" data-aksi="cetak" onclick="ckSgCetakSatu(' + i + ')">Cetak lembar ini</button>' +
       '<button type="button" class="sg-btn" data-aksi="gambar" onclick="ckSgUnduhGambar(' + i + ')">Unduh gambar</button>' +
       '<button type="button" class="sg-btn sg-btn-bagi" data-aksi="bagi" onclick="ckSgBagikan(' + i + ')">Bagikan</button><span class="sg-aksi-ket" id="sg-ket-' + i + '" role="status"></span></div>' +
     '<div class="sg-kepala"><div><div class="ck-dok-brand">RJD <span>APPAREL</span></div><small>Hanya untuk yang bersangkutan</small></div><div class="sg-judul">CONTOH GAJI<small>skema baru</small></div></div>' +
-    '<div class="cg-tanda">Contoh hitungan, bukan slip gaji. Angkanya masih bisa berubah sebelum skema baru dipakai.</div>' +
+    '<div class="cg-tanda">' + e(ckCgTanda_()) + '</div>' +
     '<div class="sg-identitas"><div><span>Nama</span><b class="sg-nama">' + e(m.nama) + '</b></div><div><span>Dihitung dari periode</span><b>' + e(m.periode) + '</b></div><div><span>Bagian</span><b>' + e(m.bagian) + '</b></div><div><span>Hari masuk</span><b>' + e(m.hadir) + '</b></div>' +
       '<div><span>Lokasi</span><b>' + e(m.lokasi) + '</b></div><div><span>Absen sampai ' + e(m.jam) + '</span><b>' + e(m.tepat) + '</b></div></div>' +
     '<div class="sg-dua"><div><h4>Isi gaji skema baru</h4><table class="sg-tabel" data-blok="isi">' + isi + '<tr class="sg-jumlah"><td>Gaji skema baru</td><td class="num">' + minus(m.total) + '</td></tr></table></div>' +
-      '<div><h4>Dibanding sekarang</h4><table class="sg-tabel cg-banding" data-blok="banding"><thead><tr><th scope="col"><span class="cg-sr">Hal</span></th><th scope="col">' + e(m.sumber) + '</th><th scope="col">Skema baru</th></tr></thead><tbody>' + dua("Gaji", m.kini, m.total) +
+      '<div><h4>Dibanding ' + (CK_CG.data.resmi && CK_CG.data.resmi.berlaku ? 'cara lama' : 'sekarang') + '</h4><table class="sg-tabel cg-banding" data-blok="banding"><thead><tr><th scope="col"><span class="cg-sr">Hal</span></th><th scope="col">' + e(m.sumber) + '</th><th scope="col">Skema baru</th></tr></thead><tbody>' + dua("Gaji", m.kini, m.total) +
         dua("Potongan kasbon", m.kasbon ? -m.kasbon : 0, m.kasbon ? -m.kasbon : 0) + dua("Diterima", m.terimaKini, m.terima, "sg-jumlah") + '</tbody></table>' +
         (m.catatan.length ? '<h4>Catatan</h4><ul class="cg-catatan">' + m.catatan.map(function(c){ return '<li>' + e(c) + '</li>'; }).join("") + '</ul>' : '') + '</div></div>' +
     '<div class="sg-terima" data-arah="' + m.arah + '"><div><b>Yang diterima dengan skema baru</b><small>' + e(m.beda) + '</small></div><div class="sg-angka">' + e(ckCgRp_(m.terima)) + '</div></div>' +
@@ -4105,7 +4122,7 @@ function ckCgGambar_(o){
   b.push({ t: "baris", label: "Gaji", kiri: rp(m.kini), nilai: rp(m.total) }, { t: "baris", label: "Potongan kasbon", kiri: rp(m.kasbon ? -m.kasbon : 0), nilai: rp(m.kasbon ? -m.kasbon : 0) }, { t: "jumlah", label: "Diterima", kiri: rp(m.terimaKini), nilai: rp(m.terima) });
   if (m.catatan.length) { b.push({ t: "judul", label: "CATATAN" }); m.catatan.forEach(sub); }
   return ckSgLukis_({ judul: "Contoh gaji skema baru", sub: [m.nama, m.bagian, m.periode].join(" - "), tanda: "BUKAN SLIP GAJI", kotak: ["Yang diterima dengan skema baru", ckCgRp_(m.terima), m.beda], baris: b,
-    kaki: ["Contoh hitungan. Angkanya masih bisa berubah sebelum skema baru dipakai.", CK_CG_KAKI] });
+    kaki: [ckCgTanda_(), CK_CG_KAKI] });
 }
 
 /** Yang dicetak, diunduh, dan dibagikan = yang tampil. Kotak cari boleh berisi beberapa nama dipisah koma; nama lengkap yang persis sama mengalahkan yang hanya memuatnya ("Siti" tidak membawa "Siti Aminah"). */
@@ -4137,7 +4154,7 @@ function ckRenderContohGaji(D){
     [["", D.baris.length]].concat(Object.keys(L).filter(Boolean).sort().map(function(l){ return [l, L[l]]; })).map(function(x){ return '<button type="button" data-lokasi="' + e(x[0]) + '" onclick="ckCgPilih(this.getAttribute(\'data-lokasi\'))">' + (x[0] ? e(x[0]) : "Semua lokasi") + ' <span>' + x[1] + '</span></button>'; }).join("") + '</div>' +
     '<div class="ck-ka-baris"><input id="ck-cg-cari" type="search" placeholder="Nama, pisahkan dengan koma" aria-label="Cari nama" value="' + e(CK_CG.cari) + '" oninput="ckCgCari(this.value)"/><b id="ck-cg-hitung" role="status"></b></div>' +
     '<div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="sg-zip-btn" onclick="ckSgUnduhSemua()"></button><span class="sg-aksi-ket" id="sg-zip-ket" role="status"></span></div>' +
-    '<p>Yang dicetak dan diunduh hanya lembar yang tampil di bawah, dua lembar per kertas A4. Bagikan sesudah tarif jahit dan upah dasarnya diputuskan.</p>' + awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>' +
+    '<p>Yang dicetak dan diunduh hanya lembar yang tampil di bawah, dua lembar per kertas A4.</p>' + awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>' +
     '<div class="sg-lembar" id="sg-lembar"></div>';
   document.title = "Contoh gaji skema baru " + D.periode + " -- RJD Apparel"; ckCgIsi_();
 }
