@@ -317,6 +317,7 @@ body:has(#rkg-dok) .ck-scr-main { max-width: 1340px; }   /* tabelnya belasan kol
   .rkg-tabel { font-size: 8.5px; line-height: 1.25; }
   .rkg-tabel :is(th, td) { padding: 2px 4px; }
   .rkg-tabel tbody td:first-child { min-width: 128px; }
+  .rkg-tabel tr[data-slip] td:nth-child(2) { min-width: 84px; white-space: normal; }   /* nama jabatan yang panjang turun baris: satu baris utuh mendorong kolom terakhir keluar dari kertas */
   .rkg-tabel thead { display: table-header-group; }
   .rkg-tabel tr { break-inside: avoid; }
   .rkg-tabel tr.rkg-grup { break-after: avoid; }
