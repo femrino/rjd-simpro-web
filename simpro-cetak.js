@@ -4200,7 +4200,7 @@ function ckRenderContohGaji(D){
  *   PDF    = dialog cetak peramban, kertas mendatar.
  *   Excel  = .xlsx yang ditulis di sini (pembungkus ZIP milik gambar slip, tanpa pustaka). Jumlahnya rumus, nilainya ikut disimpan.
  *   Payroll BCA (getPayrollGaji): disiapkan dulu dan disebut siapa yang TIDAK ikut, baru bisa diunduh. Nomor rekening lengkap hanya ada di berkasnya, tidak pernah digambar di halaman. Yang
- *            belum dan yang sudah dibayar tidak pernah satu berkas. Kolomnya yang diminta aplikasi konverter BCA; urutannya dicocokkan di aplikasi itu.
+ *            belum dan yang sudah dibayar tidak pernah satu berkas. Kolomnya yang diminta aplikasi konverter BCA; urutannya dicocokkan di aplikasi itu. Nomor transaksinya dari nomor slip (ckRkgNomorTrx_).
  */
 const CK_RKG_URUT = ["Upah jahit", "Upah harian tugas lain", "Tambahan jaminan", "Tambahan sampai upah dasar", "Fee kepala line", "Upah harian", "Tunjangan penyesuaian", "Potongan jam", "Bagian omset", "Uang tepat waktu", "Lembur", "Cuti", "Bonus bersama",
   "Upah kehadiran", "Upah produktivitas", "Tunjangan", "Penyesuaian", "Tambahan", "Fee leader"];
@@ -4327,7 +4327,7 @@ function ckRkgPayrollHtml_(p){
   if (p.lain.length) awas.push(["lain", '<b>' + p.lain.length + ' orang rekeningnya bukan BCA</b>, jadi ditransfer terpisah: ' + siapa(p.lain.map(function(x){ return x.nama + " (" + x.bank + ", " + ckCgRp_(x.jumlah) + ")"; })) + '.']);
   if (p.ditolak) awas.push(["ditolak", '<b>' + p.ditolak + ' slip belum bisa dibayar</b>, jadi tidak ikut. Sebabnya ada di Upah &amp; Gaji, tab Gajian, langkah Bayar.']);
   return '<div class="rkg-payroll" data-dibayar="' + (p.dibayar ? 1 : 0) + '"><p><b id="rkg-pay-jumlah">' + p.baris.length + ' orang, ' + ckCgRp_(p.jumlah) + '</b> ' + (p.baris.length ? 'masuk berkas payroll' + (p.dibayar ? ', untuk gajian yang sudah dicatat dibayar' : '') + '.' : 'yang bisa masuk berkas payroll.') + '</p>' +
-    (p.baris.length ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn sg-btn-utama" id="rkg-pay-unduh" onclick="ckRkgPayrollUnduh()">Unduh berkas (' + p.baris.length + ' orang)</button></div><p>Isinya Excel berisi nomor rekening lengkap. Buka lewat aplikasi konverter BCA untuk dijadikan berkas unggahan KlikBCA Bisnis, dan cocokkan jumlahnya sebelum disetujui.</p>' : '') +
+    (p.baris.length ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn sg-btn-utama" id="rkg-pay-unduh" onclick="ckRkgPayrollUnduh()">Unduh berkas (' + p.baris.length + ' orang)</button></div><p>Isinya Excel berisi nomor rekening lengkap. Buka lewat aplikasi konverter BCA untuk dijadikan berkas unggahan KlikBCA Bisnis, dan cocokkan jumlahnya sebelum disetujui. Nomor transaksinya dari nomor slip, jadi tetap sama walau diunduh lagi. Kalau BCA menolak karena nomornya sudah dipakai, slip itu sudah pernah dikirim. Slip yang dibuat ulang bernomor baru dan tidak akan ditolak, jadi periksa dulu Status Transaksi KlikBCA sebelum mengunggah lagi.</p>' : '') +
     awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>';
 }
 /** Pilihannya diganti: hasil yang lama milik pilihan lain, jadi dibuang. */
@@ -4341,9 +4341,20 @@ function ckRkgSiapkan(){
     R.payroll = d; document.getElementById("rkg-payroll").innerHTML = ckRkgPayrollHtml_(d); usai("");
   }, function(){ usai("Tidak sampai ke server. Coba lagi.", true); });
 }
+/**
+ * Transaction ID satu slip: angka nomor slipnya ("SLP27010118300542-001" jadi "27010118300542001"). Aturan BCA: paling panjang 18, tidak boleh dipakai lagi dalam 3 bulan. Sampai v625 isinya nomor urut per berkas
+ * ("202612-001"): tiap unduhan mulai lagi dari 001, jadi berkas kedua memakai nomor orang lain dan slip yang terkirim dua kali tidak dikenali. "" = nomor slipnya tidak bisa dipakai.
+ * Slip yang dibatalkan lalu dibuat ulang bernomor baru, jadi yang itu tidak dikenali BCA; layarnya menyebutkannya.
+ * Selnya harus teks: 17 angka sebagai bilangan dibulatkan Excel, dan beberapa orang jadi bernomor sama.
+ */
+function ckRkgNomorTrx_(idSlip){ const a = String(idSlip || "").replace(/\D/g, ""); return /^\d{14,18}$/.test(a) ? a : ""; }
 function ckRkgPayrollIsi_(p){
-  const G = CK_RKG_GAYA, per = p.periode.replace(" ", ""), ket = "Gaji " + p.periode, dua = function(n){ return ("00" + n).slice(-3); };
-  return [{ nama: "Payroll", beku: [0, 1], lebar: [16, 13, 19, 30, 15, 18], baris: [["Transaction ID", "Transfer Type", "Credited Account", "Receiver Name", "Amount", "Remark"].map(function(k){ return [k, G.kepala]; })].concat(p.baris.map(function(b, n){ return [[per + "-" + dua(n + 1), G.teks], ["BCA", G.teks], [b.no, G.teks], [b.atasNama, G.teks], [b.jumlah, G.angka], [ket, G.teks]]; })) }];
+  const G = CK_RKG_GAYA, ket = "Gaji " + p.periode, milik = {};
+  const nomor = p.baris.map(function(b){
+    const t = ckRkgNomorTrx_(b.idSlip); if (!t) throw new Error("nomor slip " + b.nama + " (" + (b.idSlip || "kosong") + ") tidak bisa dijadikan nomor transaksi BCA.");
+    if (milik[t]) throw new Error("nomor slip " + b.nama + " sama dengan nomor slip " + milik[t] + "."); milik[t] = b.nama; return t;
+  });
+  return [{ nama: "Payroll", beku: [0, 1], lebar: [21, 13, 19, 30, 15, 18], baris: [["Transaction ID", "Transfer Type", "Credited Account", "Receiver Name", "Amount", "Remark"].map(function(k){ return [k, G.kepala]; })].concat(p.baris.map(function(b, n){ return [[nomor[n], G.teks], ["BCA", G.teks], [b.no, G.teks], [b.atasNama, G.teks], [b.jumlah, G.angka], [ket, G.teks]]; })) }];
 }
 function ckRkgPayrollUnduh(){
   const p = CK_RKG && CK_RKG.payroll; if (!p || !p.baris.length || CK_RKG.sibuk) return;
