@@ -1,0 +1,32 @@
+/* ============================================================
+   SIMPRO -- simpro-karyawan.css (2 Jan 2027)
+   Tambahan gaya halaman Karyawan (simpro-karyawan.js), dimuat SESUDAH simpro-mesin.css (kelas mn-) dan simpro-master.css (kelas dm-). Di sini hanya kelas ky-.
+   ============================================================ */
+.mn-app .ky-alat { display: flex; align-items: center; gap: 8px; } .mn-app .ky-alat .dm-cr { flex: 1; } .mn-app .ky-alat > .mn-btn { min-height: 44px; padding: 0 13px; }
+#ky-terlihat { display: flex; flex-direction: column; gap: 12px; } #ky-terlihat:empty, #ky-pils:empty { display: none; }
+.mn-app .ky-tg2 { margin: 0; font-size: 13px; line-height: 19px; color: var(--lunak); } .mn-app .ky-ket { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--tipis); font-size: 13px; line-height: 19px; color: var(--lunak); }
+.mn-app .ky-nt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 13px; line-height: 19px; color: var(--kuning); } .mn-app .ky-nt .mn-btn { flex: none; color: var(--navy); }
+#ky-terlihat .mn-kj p { font-size: 13px; line-height: 18px; color: var(--lunak); }
+/* ---------- belum terdaftar ---------- */
+.mn-app .ky-bl { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--tipis); } .mn-app .ky-bl b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; } .mn-app .ky-bl small { display: block; font-size: 13px; line-height: 18px; }
+.mn-app .ky-bl .mn-btn { min-height: 36px; }
+/* ---------- tanggal masuk diketik di daftarnya ---------- */
+.mn-app .ky-ir { display: grid; grid-template-columns: minmax(0, 1fr) 152px; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--tipis); } .mn-app .mn-g + .ky-ir { border-top: 0; } .mn-app .ky-ir small { display: block; font-size: 13px; line-height: 18px; }
+.mn-app .ky-ir .dm-nm { padding: 0; border: 0; background: none; font-size: 14.5px; line-height: 20px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.mn-app .ky-tg { width: 100%; height: 40px; padding: 0 10px; border: 1px solid #CFC8B9; border-radius: 9px; background: #fff; font-size: 16px; -webkit-appearance: none; appearance: none; } .mn-app .ky-tg::-webkit-date-and-time-value { text-align: left; }
+.mn-app .ky-tg.ky-ada { border-color: var(--navy); background: var(--biru); } .mn-app .ky-tg.ky-slh { border-color: var(--merah); background: #FBEEEB; } .mn-app .ky-tg:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.mn-app .dm-frm input[type=date] { -webkit-appearance: none; appearance: none; } .mn-app .dm-frm input[type=date]::-webkit-date-and-time-value { text-align: left; }
+.mn-app .ky-bc { display: block; margin-top: 3px; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--navy); } .mn-app .ky-bc:empty { display: none; } .mn-app .mn-fl > .ky-bc { margin: 4px 0 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--navy); }
+/* ---------- kartu ---------- */
+.mn-app .ky-nx { padding: 11px 13px 12px; border: 1px solid #BFD8C8; border-radius: 10px; background: #F1F8F3; font-size: 13.5px; line-height: 20px; } .mn-app .ky-nx b { font-weight: 600; } .mn-app .ky-nx ul { margin: 6px 0 0; padding-left: 18px; } .mn-app .ky-nx li + li { margin-top: 3px; }
+.mn-app .dm-awas a { color: inherit; font-weight: 600; } .mn-app .ky-rw { margin-bottom: -16px; } .mn-app .ky-rw p { grid-template-columns: 88px minmax(0, 1fr); } .mn-app .ky-rw .ky-is { color: var(--navy); } .mn-app .ky-rw small { display: block; font-size: 12.5px; line-height: 17px; }
+.mn-app .ky-kaki { align-items: center; justify-content: space-between; } .mn-app .ky-kaki .dm-mt { align-self: center; } .mn-app .dm-frm .mn-kaki.ky-kaki .mn-btn:not(:only-child) { flex: 0 0 auto; min-width: 120px; }
+.mn-app .ky-mr { border: 1px solid var(--garis); border-radius: 10px; overflow: hidden; } .mn-app .ky-mr > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; } .mn-app .ky-mr > div + div { border-top: 1px solid var(--tipis); } .mn-app .ky-mr b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; } .mn-app .ky-mr small { display: block; font-size: 13px; line-height: 18px; }
+@media (max-width: 999px) { .mn-app .ky-alat { flex-wrap: wrap; } .mn-app .ky-alat .dm-cr { flex: 1 1 100%; order: 2; } .mn-app .ky-atas { position: relative; } .mn-app .ky-alat > .mn-btn { position: absolute; right: 0; top: -4px; min-height: 36px; } }
+@media (min-width: 1000px) {
+  .mn-app .ky-alat .dm-cr { flex: none; width: 320px; } .mn-app .ky-alat > .mn-btn { min-height: 40px; } .mn-app .ky-ket { padding: 12px 18px; } .mn-app .ky-bl, .mn-app .ky-nt { padding-left: 18px; padding-right: 18px; } #ky-terlihat .mn-kj { padding: 14px 18px 12px; } #ky-terlihat .mn-r { padding-left: 18px; padding-right: 18px; }
+  #ky-terlihat:has(> #ky-belum):has(> #ky-masih) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 14px; } #ky-terlihat > .ky-nt { grid-column: 1 / -1; }
+  .mn-app .ky-tb .ky-tg { width: 160px; height: 34px; font-size: 13.5px; } .mn-app .ky-tb td { height: 42px; }
+}
+@media (min-width: 1300px) { .mn-app .ky-tb .ky-tg { width: 144px; } .mn-app .ky-tb .ky-bc:not(:empty) { display: inline-block; margin: 0 0 0 10px; white-space: nowrap; } }
+@media print { #ky-bar { display: none; } }

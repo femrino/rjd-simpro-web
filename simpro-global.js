@@ -36,7 +36,7 @@
 var RJD_SESI_HALAMAN = {
   "/p/produksi.html": "lantai", "/p/jadwal.html": "lantai", "/p/pengiriman.html": "lantai", "/p/cutting.html": "lantai", "/p/sop.html": "lantai", "/p/mesin.html": "lantai", "/p/laporan-harian.html": "lantai", "/p/pecah-proses.html": "lantai", "/p/dokumen-aturan.html": "lantai",
   "/p/kas.html": "kantor", "/p/invoice.html": "kantor", "/p/dashboard.html": "kantor", "/p/kalkulator-harga.html": "kantor",
-  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor", "/p/master.html": "kantor", "/p/subkon.html": "kantor"
+  "/p/laporan-omset.html": "kantor", "/p/upah.html": "kantor", "/p/order-list.html": "kantor", "/p/master.html": "kantor", "/p/subkon.html": "kantor", "/p/karyawan.html": "kantor"
 };
 // /p/cetak.html: kelas menurut jenis dokumennya -- invoice/proforma/konfirmasi order memanggil aksi keuangan (getInvoiceCetak dst.)
 var RJD_SESI_CETAK_KANTOR = { invoice: 1, proforma: 1, konfirmasiorder: 1, notasubkon: 1 };   // nota-subkon: halamannya sendiri juga kantor
@@ -3223,6 +3223,7 @@ var RJD_AREA_HALAMAN = {
   "/p/pecah-proses.html":  "produksi",   // 26 Des 2026: idem; finance tidak ikut melihatnya
   "/p/dokumen-aturan.html": "produksi",  // 1 Jan 2027: idem; finance membukanya lewat RJD_LIHAT_HALAMAN
   "/p/subkon.html":   "keuangan",   // 21 Des 2026: nota pembayaran subkon; memuat tarif dan nilai bayar
+  "/p/karyawan.html":      "keuangan",   // 2 Jan 2027: daftar karyawan; owner dan admin mengubah, finance melihat
   "/p/master.html":        "keuangan",   // 17 Des 2026: Data Master; kontak dan pembayaran klien dibuka owner, admin, dan finance
   // Areanya "penggajian" -- area TERSENDIRI, bukan menumpang "keuangan".
   // Upah per operator adalah data ORANG: peran admin/CS punya area keuangan
@@ -3282,7 +3283,7 @@ var RJD_MENU_SUSUNAN = [
   ["Order", [["/p/dashboard.html", "Dashboard"], ["/p/order-list.html", "Orderan"], ["/p/kalkulator-harga.html", "Harga & Penawaran"], ["/p/order.html", "Form Order"], ["/p/tracking.html", "Portal Klien"]]],
   ["Produksi", [["/p/produksi.html", "Produksi"], ["/p/cutting.html", "Cutting per roll"], ["/p/jadwal.html", "Jadwal Produksi"], ["/p/pengiriman.html", "Pengiriman"], ["/p/laporan-harian.html#daily", "Daily Report"], ["/p/laporan-harian.html", "Laporan Harian"], ["/p/pecah-proses.html", "Pecah Proses"], ["/p/mesin.html", "Mesin"]]],
   ["Keuangan", [["/p/invoice.html", "Invoice"], ["/p/kas.html", "Buku Kas"], ["/p/subkon.html", "Nota Subkon"], ["/p/upah.html", "Gaji"], ["/p/laporan-omset.html", "Omset & HPP"]]],
-  ["Lainnya", [["/p/master.html", "Data Master"], ["/p/dokumen-aturan.html", "Dokumen"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
+  ["Lainnya", [["/p/karyawan.html", "Karyawan"], ["/p/master.html", "Data Master"], ["/p/dokumen-aturan.html", "Dokumen"], ["/p/sop.html", "SOP Produksi"], ["/", "Beranda"], ["https://www.rjdapparel.id/", "Situs RJD"]]]
 ];
 /**
  * Boleh dibuka peran ini, tetapi tidak ditawarkan di MENU (26 Des 2026, Femri: Portal Klien disembunyikan untuk admin). Dari menu halaman itu hanya
@@ -3300,6 +3301,7 @@ var RJD_MENU_IKON = {
   "/p/cutting.html": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20.5 17M8.5 16.3 20.5 7"/>',
   "/p/jadwal.html": '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7M8 14h3M8 17.5h7"/>',
   "/p/pengiriman.html": '<path d="M5 17H2.5V6H14v11H9M14 10h4l3.5 3.5V17h-2M14 17h1.5"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  "/p/karyawan.html": '<circle cx="12" cy="7.5" r="4"/><path d="M4.5 21c0-4.2 3.3-7 7.5-7s7.5 2.8 7.5 7"/>',
   "/p/master.html": '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>',
   "/p/mesin.html": '<path d="M3 20h18M5 17h14v-6.5h-8V14H8V6.5A1.5 1.5 0 0 1 9.5 5H17a2 2 0 0 1 2 2v10M5 17v3M19 17v3M8 14v3"/><path d="M14 8.2h.01" stroke-width="2.6"/>',
   "/p/laporan-harian.html#daily": '<path d="M5 3.5h14v17H5zM8.5 8h7M8.5 12h7M8.5 16h4"/>',
@@ -3415,7 +3417,7 @@ function rjdRapikanMenu_() {
       k.style.display = n ? "" : "none"; jumlah += n; baris += k.querySelector(".rjd-menu-dua") ? Math.ceil(n / 2) : n;   // "Lainnya" berdua-dua
     });
     panel.classList.toggle("rjd-menu-sedikit", jumlah < 11);
-    panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 17);   // finance 15 halaman sejak Daily Report punya baris sendiri (29 Des 2026), 16 sejak Dokumen (1 Jan 2027)
+    panel.classList.toggle("rjd-menu-sedang", jumlah > 10 && jumlah < 18);   // finance 15 halaman sejak Daily Report punya baris sendiri (29 Des 2026), 16 sejak Dokumen (1 Jan 2027), 17 sejak Karyawan (2 Jan 2027)
     // Finance 13 baris sejak Harga & Penawaran pindah ke Order (27 Des 2026): tiga halaman di "Lainnya" tetap dua baris. Paling sedikit 12, supaya menu
     // yang lebih pendek (staf produksi) tingginya tetap.
     panel.style.setProperty("--jumlah-baris", String(Math.max(12, baris)));
@@ -3715,6 +3717,8 @@ var RJD_JAGA_HALAMAN = {
   "/p/pecah-proses.html": "produksi",
   // 1 Jan 2027: struktur, job desk, aturan, pengumuman. Dokumen mana yang terbaca siapa disaring server (dokumen.js); mengesahkan hanya pemilik.
   "/p/dokumen-aturan.html": "produksi",
+  // 2 Jan 2027: daftar karyawan, nol rupiah. Siapa yang boleh mengubah ditegakkan server (kyHak_ di karyawan.js).
+  "/p/karyawan.html":     "keuangan",
   // 17 Des 2026: Data Master (staf, line, klien). Siapa boleh mengubah apa ditegakkan server per data (dmHak_ di data-master.js); daftar staf hanya owner.
   "/p/master.html":       "keuangan",
   // 21 Des 2026: nota pembayaran subkon. Siapa boleh membuat, membayar, dan menyetujui ditegakkan server (nsHak_ di nota-subkon.js).
@@ -6904,6 +6908,7 @@ var RJD_CARI_TUJUAN = [
   ["hal-jadwal", "/p/jadwal.html", "Jadwal Produksi", "matriks, kalender, rencana, kapasitas line, beban line", []],
   ["hal-pengiriman", "/p/pengiriman.html", "Pengiriman", "surat jalan, kirim, sj, packing list", [], {"l": 1}],
   ["hal-mesin", "/p/mesin.html", "Mesin", "mesin jahit, inventaris mesin, daftar mesin, mesin rusak, lapor rusak, lokasi mesin, pindah mesin, cek fisik, foto mesin, jenis mesin, servis, obras, overdeck, bartack", []],
+  ["hal-karyawan", "/p/karyawan.html", "Karyawan", "daftar karyawan, karyawan baru, tambah karyawan, daftarkan karyawan, pendaftaran karyawan, nomor rjd, nomor karyawan, tanggal masuk, karyawan keluar, berhenti kerja, masuk lagi, belum terdaftar, pindah lokasi karyawan, master operator", []],
   ["hal-master", "/p/master.html", "Data Master", "tarif subkon, ongkos subkon, harga aksesoris, harga kancing, harga benang, harga kain, harga per meter, termin baru, daftar termin, syarat pembayaran, tambah staf, akun staf, akses staf, role staf, nonaktifkan staf, tambah line, kepala line, line baru, klien baru, tambah klien, kontak klien, email klien, termin klien, batas piutang, rekening kas, akun kas, tambah rekening, kategori kas, kategori baru, akun buku, aturan gaji, premi tepat waktu, kalender kerja, hari libur, libur gaji, grade karyawan, ketentuan gaji, jam masuk, ejaan nama, nama beda di HCM, data acuan", []],
   ["hal-laporan-harian", "/p/laporan-harian.html", "Laporan Harian", "isi laporan, mengisi laporan, pin operator, appsheet, arsip laporan, laporan karyawan, laporan operator, hasil kerja, output operator, belum lapor, siapa belum lapor, kurang dicatat, per hari, per order", [], {"l": 1}],
   ["laporan-daily", "/p/laporan-harian.html", "Daily Report", "daily report, dailyreport, tabel laporan, tambah laporan, edit laporan, hapus laporan, perbaiki laporan, batalkan laporan, saring laporan, unduh laporan, csv laporan, laporan dihapus, riwayat laporan", [["f", "lhBukaTab", "tabel"]], {"l": 1}],
