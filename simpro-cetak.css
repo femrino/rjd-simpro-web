@@ -293,6 +293,17 @@ body:has(#rkg-dok) .ck-scr-main { max-width: 1340px; }   /* tabelnya belasan kol
 .rkg-payroll { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .rkg-payroll > p:first-child { margin-top: 0; color: var(--ink); }
 .rkg-dok { max-width: none; margin: 0; }
+.rkg-lewat { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rkg-lewat h3 { margin: 0 0 6px; font-size: 13.5px; }
+.rkg-lewat ul { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+#rkg-tanda { display: none; }
+.rkg-tanda .rkg-tabel { margin: 10px 0; font-size: 12.5px; }
+.rkg-tanda p { margin: 6px 0; font-size: 12.5px; line-height: 1.5; }
+.rkg-potongan { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 14px 2px 16px; border-top: 1px dashed #8A8F99; break-inside: avoid; }
+.rkg-potongan > div:first-child { flex: 1 1 auto; align-self: flex-start; font-size: 12.5px; }
+.rkg-potongan-ttd { display: flex; flex: none; gap: 18px; }
+.rkg-potongan-ttd > div { width: 128px; font-size: 11px; color: var(--ink-soft, #5F6B7A); }
+.rkg-potongan-ttd i { display: block; height: 46px; border-bottom: 1px solid var(--ink); }
 .rkg-ringkas { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 0 0 14px; }
 .rkg-ringkas > div { display: flex; flex-direction: column; font-size: 11.5px; line-height: 1.4; color: var(--ink-soft, #5F6B7A); }
 .rkg-ringkas b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -314,6 +325,11 @@ body:has(#rkg-dok) .ck-scr-main { max-width: 1340px; }   /* tabelnya belasan kol
 .rkg-ttd { max-width: 520px; margin: 26px 0 0 auto; }
 @media print {
   body:has(#rkg-dok) .ck-scr-main { max-width: none; }
+  #rkg-tanda { display: block; }
+  body:has(#rkg-tanda) #rkg-dok { display: none; }
+  .rkg-tanda + .rkg-tanda { break-before: page; }
+  .rkg-tanda .rkg-tabel { font-size: 11px; }
+  .rkg-tanda .rkg-tabel :is(th, td) { padding: 4px 6px; }
   .rkg-dok .ck-dok-header { margin-bottom: 8px; padding-bottom: 8px; }
   .rkg-gulir { overflow: visible; }
   .rkg-tabel { font-size: 8.5px; line-height: 1.25; }

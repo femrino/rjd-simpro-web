@@ -3645,6 +3645,7 @@ function ckSgModel_(o){
   let cara = "Transfer bank", judul = o.belum ? "Gaji yang akan diterima" : "Gaji diterima";
   if (o.cara === "tunai") cara = "Tunai dari kas";
   else if (o.cara === "ditabung") { cara = "Ditabung (titipan gaji), tidak ditransfer"; judul = "Gaji ditabung"; }
+  else if (o.cara === "sebagian") cara = "Ditransfer Rp " + ckSgRp_(diterima - o.titipan) + ", ditabung Rp " + ckSgRp_(o.titipan);
   return {
     idSlip: o.idSlip, idGaji: o.idGaji, idGajian: o.idGajian, nama: o.nama, bagian: o.skema ? ckCgBagian_(o.skema.x, o.bagian) : o.bagian, periode: ckSgPeriodeTeks_(o),
     hadir: o.hadir === null || o.hadir === undefined ? "-" : o.hadir + " hari", tanggalBayar: tgl,
@@ -4203,12 +4204,17 @@ function ckRenderContohGaji(D){
  *   PDF    = dialog cetak peramban, kertas mendatar.
  *   Excel  = .xlsx yang ditulis di sini (pembungkus ZIP milik gambar slip, tanpa pustaka). Jumlahnya rumus, nilainya ikut disimpan.
  *   Payroll BCA (getPayrollGaji): disiapkan dulu dan disebut siapa yang TIDAK ikut, baru bisa diunduh. Nomor rekening lengkap hanya ada di berkasnya, tidak pernah digambar di halaman. Yang
- *            belum dan yang sudah dibayar tidak pernah satu berkas. Kolomnya yang diminta aplikasi konverter BCA; urutannya dicocokkan di aplikasi itu. Nomor transaksinya dari nomor slip (ckRkgNomorTrx_).
+ *            belum dan yang sudah dibayar tidak pernah satu berkas. Yang ditransfer sebagian masuk sebesar yang ditransfer.
+ *   Lewat rekening orang lain (Femri 2 Jan 2027, "gabung dengan Lestari"): ditandai server (b.lewat, cbgLewat_). Keterangan transfernya nama karyawannya, bukan periodenya, supaya pemilik rekening tahu uang siapa
+ *            yang masuk; dan ada tanda terima untuk dicetak: satu daftar untuk pemilik rekening, lalu satu potongan per orang. Potongannya terpisah karena jumlah gaji seseorang tidak untuk dibaca yang lain.
+ *            Kolomnya yang diminta aplikasi konverter BCA; urutannya dicocokkan di aplikasi itu. Nomor transaksinya dari nomor slip (ckRkgNomorTrx_).
  */
 const CK_RKG_URUT = ["Upah jahit", "Upah harian tugas lain", "Tambahan jaminan", "Tambahan sampai upah dasar", "Fee kepala line", "Upah harian", "Tunjangan penyesuaian", "Potongan jam", "Bagian omset", "Uang tepat waktu", "Lembur", "Cuti", "Bonus bersama",
   "Upah kehadiran", "Upah produktivitas", "Tunjangan", "Penyesuaian", "Tambahan", "Fee leader"];
 const CK_RKG_AKHIR = ["Lainnya", "Tanpa rincian", "Sudah dibayar sebelumnya"];
-const CK_RKG_CARA = ["Transfer", "Tunai", "Ditabung"];
+const CK_RKG_SEBAGIAN = "Transfer sebagian";
+const CK_RKG_CARA = ["Transfer", CK_RKG_SEBAGIAN, "Tunai", "Ditabung"];
+const CK_RKG_KET_MAKS = 18;   // batas kolom Remark di petunjuk aplikasi konverter BCA
 /** Divisi tiap jabatan, urut seperti tampilnya. Sama dengan UP_DIVISI di halaman Gaji dan GM_DIVISI di server (gaji-mandiri.js): ketiganya diubah bersama; jalan311 dan jalan312 membandingkannya. */
 const CK_RKG_DIVISI = {
   "Sewing": ["Operator jahit", "Kepala line", "Kepala line harian", "Asisten kepala line"], "Cutting": ["Potong", "Gelar kain, loading", "Pola dan sampel", "Kepala cutting"],
@@ -4237,7 +4243,9 @@ function ckRkgUrut_(R, apa){
   R.tingkat.slice().reverse().forEach(function(t){ R.baris = ckRkgGrup_(R.baris, t).reduce(function(s, g){ return s.concat(g.isi); }, []); }); return R;
 }
 
-function ckRkgCara_(o){ return o.belum ? (o.rencana || "belum dipilih") : o.cara === "tunai" ? "Tunai" : o.cara === "ditabung" ? "Ditabung" : "Transfer"; }
+function ckRkgCara_(o){ return o.belum ? (o.rencana || "belum dipilih") : o.cara === "tunai" ? "Tunai" : o.cara === "ditabung" ? "Ditabung" : o.cara === "sebagian" ? CK_RKG_SEBAGIAN : "Transfer"; }
+/** Bagian dari yang diterima yang ditabung, jadi tidak keluar dari bank. */
+function ckRkgTabung_(o, cara, terima){ return cara === "Ditabung" ? terima : cara === CK_RKG_SEBAGIAN ? Number(o.belum ? o.rencanaTabung : o.titipan) || 0 : 0; }
 function ckRkgBulat_(n){ return Math.round(n * 100) / 100; }
 function ckRkgSusun_(d){
   const ada = {}, letak = function(k){ const i = CK_RKG_URUT.indexOf(k), j = CK_RKG_AKHIR.indexOf(k); return i !== -1 ? i : j !== -1 ? 1000 + j : 500; };
@@ -4246,19 +4254,20 @@ function ckRkgSusun_(d){
     m.pendapatan.forEach(function(x){ if (!x.nilai) return; isi[x.label] = ckRkgBulat_((isi[x.label] || 0) + x.nilai); jml += x.nilai; });
     const sisa = ckRkgBulat_(m.bruto - jml); if (sisa) { const k = m.pendapatan.length ? "Lainnya" : "Tanpa rincian"; isi[k] = ckRkgBulat_((isi[k] || 0) + sisa); }
     Object.keys(isi).forEach(function(k){ ada[k] = true; });
-    return { idSlip: o.idSlip, idGajian: o.idGajian || "", nama: String(o.nama || ""), bagian: String(m.bagian || ""), divisi: ckRkgDivisi_(o), lokasi: String(o.lokasi || "").trim() || CK_RKG_TANPA, hadir: Number(o.hadir) || 0, isi: isi, bruto: m.bruto, potongan: m.potongan, bulat: m.pembulatan, terima: m.diterima, cara: ckRkgCara_(o), belum: !!o.belum, tanggal: o.belum ? "" : String(o.tanggalBayar || "") };
+    return { idSlip: o.idSlip, idGajian: o.idGajian || "", nama: String(o.nama || ""), bagian: String(m.bagian || ""), divisi: ckRkgDivisi_(o), lokasi: String(o.lokasi || "").trim() || CK_RKG_TANPA, hadir: Number(o.hadir) || 0, isi: isi, bruto: m.bruto, potongan: m.potongan, bulat: m.pembulatan, terima: m.diterima, cara: ckRkgCara_(o), tabung: ckRkgTabung_(o, ckRkgCara_(o), m.diterima), belum: !!o.belum, tanggal: o.belum ? "" : String(o.tanggalBayar || "") };
   });
   return { d: d, baris: baris, kolom: Object.keys(ada).sort(function(a, b){ return letak(a) - letak(b) || a.localeCompare(b, "id"); }), payroll: null, sibuk: false };
 }
 function ckRkgJumlah_(daftar, kolom){
-  const j = { orang: daftar.length, hadir: 0, isi: {}, bruto: 0, potongan: 0, bulat: 0, terima: 0 }; kolom.forEach(function(k){ j.isi[k] = 0; });
-  daftar.forEach(function(b){ kolom.forEach(function(k){ j.isi[k] = ckRkgBulat_(j.isi[k] + (b.isi[k] || 0)); }); ["hadir", "bruto", "potongan", "bulat", "terima"].forEach(function(k){ j[k] = ckRkgBulat_(j[k] + b[k]); }); }); return j;
+  const j = { orang: daftar.length, hadir: 0, isi: {}, bruto: 0, potongan: 0, bulat: 0, terima: 0, tabung: 0 }; kolom.forEach(function(k){ j.isi[k] = 0; });
+  daftar.forEach(function(b){ kolom.forEach(function(k){ j.isi[k] = ckRkgBulat_(j.isi[k] + (b.isi[k] || 0)); }); ["hadir", "bruto", "potongan", "bulat", "terima", "tabung"].forEach(function(k){ j[k] = ckRkgBulat_(j[k] + b[k]); }); }); return j;
 }
 /** Kolom tabel dan Excel: [judul, jenis, ambil(baris), kunci]. jenis: teks | angka. */
 function ckRkgKolom_(R){
   return [["Nama", "teks", function(b){ return b.nama; }], ["Bagian", "teks", function(b){ return b.bagian; }], ["Divisi", "teks", function(b){ return b.divisi; }], ["Lokasi", "teks", function(b){ return b.lokasi; }], ["Hari", "angka", function(b){ return b.hadir; }, "hadir"]]
     .concat(R.kolom.map(function(k){ return [k, "angka", function(b){ return b.isi[k] || 0; }, "isi:" + k]; }), [["Gaji", "angka", function(b){ return b.bruto; }, "bruto"], ["Potongan kasbon", "angka", function(b){ return -b.potongan; }, "potongan"]],
-      R.baris.some(function(b){ return b.bulat; }) ? [["Pembulatan", "angka", function(b){ return b.bulat; }, "bulat"]] : [], [["Diterima", "angka", function(b){ return b.terima; }, "terima"], ["Cara bayar", "teks", function(b){ return b.cara; }], ["Tanggal bayar", "teks", function(b){ return b.belum ? "belum dibayar" : ckTglIndo_(b.tanggal); }]]);
+      R.baris.some(function(b){ return b.bulat; }) ? [["Pembulatan", "angka", function(b){ return b.bulat; }, "bulat"]] : [], [["Diterima", "angka", function(b){ return b.terima; }, "terima"]],
+      R.baris.some(function(b){ return b.cara === CK_RKG_SEBAGIAN; }) ? [["Ditabung", "angka", function(b){ return b.tabung; }, "tabung"]] : [], [["Cara bayar", "teks", function(b){ return b.cara; }], ["Tanggal bayar", "teks", function(b){ return b.belum ? "belum dibayar" : ckTglIndo_(b.tanggal); }]]);
 }
 function ckRkgNilai_(j, k){ return k.slice(0, 4) === "isi:" ? j.isi[k.slice(4)] : k === "potongan" ? -j.potongan : j[k]; }
 function ckRkgTabelHtml_(R){
@@ -4274,11 +4283,11 @@ function ckRkgTabelHtml_(R){
 /** Jumlah per cara bayar: yang dicocokkan dengan uang keluar. */
 function ckRkgPerCara_(R){
   const cara = CK_RKG_CARA.concat(R.baris.map(function(b){ return b.cara; }).filter(function(c, i, a){ return CK_RKG_CARA.indexOf(c) === -1 && a.indexOf(c) === i; }));
-  return cara.map(function(c){ const isi = R.baris.filter(function(b){ return b.cara === c; }); return { cara: c, orang: isi.length, terima: ckRkgBulat_(isi.reduce(function(s, b){ return s + b.terima; }, 0)) }; }).filter(function(x){ return x.orang; });
+  return cara.map(function(c){ const isi = R.baris.filter(function(b){ return b.cara === c; }); return { cara: c, orang: isi.length, terima: ckRkgBulat_(isi.reduce(function(s, b){ return s + b.terima; }, 0)), tabung: ckRkgBulat_(isi.reduce(function(s, b){ return s + b.tabung; }, 0)) }; }).filter(function(x){ return x.orang; });
 }
 function ckRkgPilihan_(R){
-  const p = [], id = {}; if (R.baris.some(function(b){ return b.belum && b.cara === "Transfer"; })) p.push(["", "Yang belum dibayar"]);
-  R.baris.forEach(function(b){ if (!b.belum && b.cara === "Transfer" && b.idGajian && !id[b.idGajian]) { id[b.idGajian] = true; p.push([b.idGajian, "Sudah dibayar " + ckTglIndo_(b.tanggal) + " (" + b.idGajian + ")"]); } });
+  const p = [], id = {}, bank = function(b){ return b.cara === "Transfer" || b.cara === CK_RKG_SEBAGIAN; }; if (R.baris.some(function(b){ return b.belum && bank(b); })) p.push(["", "Yang belum dibayar"]);
+  R.baris.forEach(function(b){ if (!b.belum && bank(b) && b.idGajian && !id[b.idGajian]) { id[b.idGajian] = true; p.push([b.idGajian, "Sudah dibayar " + ckTglIndo_(b.tanggal) + " (" + b.idGajian + ")"]); } });
   return p;
 }
 function ckRenderRekapGaji(d){
@@ -4291,7 +4300,7 @@ function ckRenderRekapGaji(d){
       (P.length ? '<button type="button" class="sg-btn" id="rkg-bca" onclick="ckRkgSiapkan()">Siapkan berkas payroll BCA</button>' : '') + '<span class="sg-aksi-ket" id="rkg-ket" role="status"></span></div><div id="rkg-payroll"></div>' +
     (d.peringatan || []).map(function(x){ return '<div class="ck-ka-awas">' + e(x) + '</div>'; }).join("") + '</div>' +
     '<div class="ck-dok rkg-dok" id="rkg-dok">' + ckHeaderHtml("REKAP GAJI", "Periode " + e(periode), "Dicetak " + e(ckTglIndo_(d.dicetak || "")) + (belum === R.baris.length ? ", belum dibayar" : "")) +
-    '<div class="rkg-ringkas" id="rkg-ringkas">' + kotak("gaji", "Gaji", ckCgRp_(J.bruto), J.orang + " orang") + kotak("potongan", "Potongan kasbon", ckCgRp_(-J.potongan)) + kotak("terima", "Diterima", ckCgRp_(J.terima)) + cara.map(function(c){ return kotak("cara-" + c.cara, e(c.cara), ckCgRp_(c.terima), c.orang + " orang"); }).join("") + '</div>' +
+    '<div class="rkg-ringkas" id="rkg-ringkas">' + kotak("gaji", "Gaji", ckCgRp_(J.bruto), J.orang + " orang") + kotak("potongan", "Potongan kasbon", ckCgRp_(-J.potongan)) + kotak("terima", "Diterima", ckCgRp_(J.terima)) + cara.map(function(c){ const s = c.cara === CK_RKG_SEBAGIAN; return kotak("cara-" + c.cara, e(c.cara), ckCgRp_(s ? c.terima - c.tabung : c.terima), c.orang + " orang" + (s ? ", " + ckCgRp_(c.tabung) + " lagi ditabung" : "")); }).join("") + '</div>' +
     ckRkgTabelHtml_(R) + '<div class="ck-dok-ttd rkg-ttd"><div class="kolom">Disiapkan oleh,<div class="garis"></div><div class="nama-ttd">Keuangan</div></div><div class="kolom">Disetujui oleh,<div class="garis"></div><div class="nama-ttd">Pemilik</div></div></div></div>';
 }
 /** Hanya tabelnya yang digambar lagi: berkas payroll yang sudah disiapkan tetap di tempatnya. Alamatnya ikut, supaya pilihannya bertahan waktu halamannya dimuat ulang. */
@@ -4336,13 +4345,13 @@ function ckRkgXlsx_(lembar, kini){
   return new Blob([ckSgZip_(berkas, kini)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 function ckRkgExcelIsi_(R){
-  const G = CK_RKG_GAYA, K = ckRkgKolom_(R), J = ckRkgJumlah_(R.baris, R.kolom), awal = 5, akhir = awal + R.baris.length - 1, h = ckRkgHuruf_, letak = function(nama){ return K.findIndex(function(k){ return k[0] === nama; }); }, iGaji = letak("Gaji"), iTerima = letak("Diterima"), iCara = letak("Cara bayar"), iHari = letak("Hari");
+  const G = CK_RKG_GAYA, K = ckRkgKolom_(R), J = ckRkgJumlah_(R.baris, R.kolom), awal = 5, akhir = awal + R.baris.length - 1, h = ckRkgHuruf_, letak = function(nama){ return K.findIndex(function(k){ return k[0] === nama; }); }, iGaji = letak("Gaji"), iTerima = letak("Diterima"), iCara = letak("Cara bayar"), iHari = letak("Hari"), iTabung = letak("Ditabung");
   const isi = R.baris.map(function(b, n){ const r = awal + n; return K.map(function(k, i){ const v = k[2](b); return i === iGaji && iGaji > iHari + 1 ? [{ f: "SUM(" + h(iHari + 1) + r + ":" + h(iGaji - 1) + r + ")", v: v }, G.angka] : i === iTerima ? [{ f: "SUM(" + h(iGaji) + r + ":" + h(iTerima - 1) + r + ")", v: v }, G.angkaTebal] : [v, k[1] === "angka" ? G.angka : G.biasa]; }); });
   const total = K.map(function(k, i){ return i === 0 ? ["Jumlah", G.tebal] : k[1] === "angka" ? [{ f: "SUM(" + h(i) + awal + ":" + h(i) + akhir + ")", v: ckRkgNilai_(J, k[3]) }, G.angkaTebal] : null; });
   const rekap = { nama: "Rekap gaji", mendatar: true, beku: [1, awal - 1], saring: "A" + (awal - 1) + ":" + h(K.length - 1) + akhir, lebar: K.map(function(k, i){ return i === 0 ? 26 : i === 1 ? 24 : k[0] === "Divisi" ? 18 : k[1] === "angka" ? (i === iHari ? 7 : 13) : 14; }),
     baris: [[["Rekap gaji RJD Apparel, periode " + ckSgPeriodeTeks_(R.d.slip[0]), G.judul]], [["Dari SIMPRO " + ckTglIndo_(R.d.dicetak || "") + ". Jumlah dalam rupiah.", G.biasa]], [], K.map(function(k){ return [k[0], G.kepala]; })].concat(isi, [total]) };
   const rentang = function(i){ return "'Rekap gaji'!$" + h(i) + "$" + awal + ":$" + h(i) + "$" + akhir; }, kelompok = function(judul, kolom, daftar){
-    return [[[judul, G.kepala], ["Orang", G.kepala], ["Gaji", G.kepala], ["Potongan kasbon", G.kepala], ["Diterima", G.kepala]]].concat(daftar.map(function(x, n){ return [[x.nama, G.biasa], [{ f: "COUNTIF(" + rentang(kolom) + ",A" + x.baris + ")", v: x.orang }, G.angka]].concat([["bruto", iGaji], ["potongan", letak("Potongan kasbon")], ["terima", iTerima]].map(function(k){ return [{ f: "SUMIF(" + rentang(kolom) + ",A" + x.baris + "," + rentang(k[1]) + ")", v: ckRkgNilai_(x.jumlah, k[0]) }, G.angka]; })); }));
+    return [[[judul, G.kepala], ["Orang", G.kepala], ["Gaji", G.kepala], ["Potongan kasbon", G.kepala], ["Diterima", G.kepala]].concat(iTabung === -1 ? [] : [["Ditabung", G.kepala]])].concat(daftar.map(function(x, n){ return [[x.nama, G.biasa], [{ f: "COUNTIF(" + rentang(kolom) + ",A" + x.baris + ")", v: x.orang }, G.angka]].concat([["bruto", iGaji], ["potongan", letak("Potongan kasbon")], ["terima", iTerima]].concat(iTabung === -1 ? [] : [["tabung", iTabung]]).map(function(k){ return [{ f: "SUMIF(" + rentang(kolom) + ",A" + x.baris + "," + rentang(k[1]) + ")", v: ckRkgNilai_(x.jumlah, k[0]) }, G.angka]; })); }));
   };
   const satu = function(nama, isi, baris){ const j = ckRkgJumlah_(isi, []); return { nama: nama, orang: j.orang, jumlah: j, baris: baris }; };
   const perCara = ckRkgPerCara_(R).map(function(c, n){ return satu(c.cara, R.baris.filter(function(b){ return b.cara === c.cara; }), 4 + n); }), mulaiDivisi = 4 + perCara.length + 2, perDivisi = ckRkgGrup_(R.baris, "divisi").map(function(g, n){ return satu(g.nama, g.isi, mulaiDivisi + n); });
@@ -4353,7 +4362,7 @@ function ckRkgExcelIsi_(R){
   const gabung = { nama: "Divisi dan lokasi", beku: [0, 3], saring: "A3:F" + ujung, lebar: [22, 18, 10, 18, 18, 18], baris: [[["Gaji per divisi dan lokasi, periode " + R.d.periode, G.judul]], [], ["Divisi", "Lokasi", "Orang"].concat(NILAI.map(function(x){ return x[0]; })).map(function(x){ return [x, G.kepala]; })]
     .concat(pasang.map(function(x, n){ const r = 4 + n; return [[x.divisi, G.biasa], [x.lokasi, G.biasa], [{ f: "COUNTIFS(" + syarat(r) + ")", v: x.jumlah.orang }, G.angka]].concat(NILAI.map(function(k){ return [{ f: "SUMIFS(" + rentang(k[2]) + "," + syarat(r) + ")", v: ckRkgNilai_(x.jumlah, k[1]) }, G.angka]; })); }),
       [[["Jumlah", G.tebal], null].concat([J.orang].concat(NILAI.map(function(k){ return ckRkgNilai_(J, k[1]); })).map(function(v, i){ return [{ f: "SUM(" + h(i + 2) + "4:" + h(i + 2) + ujung + ")", v: v }, G.angkaTebal]; }))]) };
-  return [rekap, { nama: "Ringkasan", lebar: [26, 10, 18, 18, 18], baris: [[["Ringkasan gaji, periode " + R.d.periode, G.judul]], []].concat(kelompok("Cara bayar", iCara, perCara), [[]], kelompok("Divisi", letak("Divisi"), perDivisi), [[]], kelompok("Lokasi", letak("Lokasi"), perLokasi)) }, gabung];
+  return [rekap, { nama: "Ringkasan", lebar: [26, 10, 18, 18, 18, 18], baris: [[["Ringkasan gaji, periode " + R.d.periode, G.judul]], []].concat(kelompok("Cara bayar", iCara, perCara), [[]], kelompok("Divisi", letak("Divisi"), perDivisi), [[]], kelompok("Lokasi", letak("Lokasi"), perLokasi)) }, gabung];
 }
 function ckRkgNama_(awalan, ujung){ const aman = function(s){ return String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }; return awalan + aman(CK_RKG.d.periode) + (ujung ? "-" + aman(ujung) : "") + ".xlsx"; }
 function ckRkgExcel(){
@@ -4366,10 +4375,50 @@ function ckRkgPayrollHtml_(p){
   const e = rjdEscapeHtml_, siapa = function(d){ return d.map(function(x){ return e(x); }).join(", "); }, awas = [];
   if (p.tanpa.length) awas.push(["tanpa", '<b>' + p.tanpa.length + ' orang belum punya nomor rekening</b>, jadi tidak ikut: ' + siapa(p.tanpa.map(function(x){ return x[0] + " (" + ckCgRp_(x[1]) + ")"; })) + '. Isi di halaman Gaji, Pengaturan gaji, Rekening.']);
   if (p.lain.length) awas.push(["lain", '<b>' + p.lain.length + ' orang rekeningnya bukan BCA</b>, jadi ditransfer terpisah: ' + siapa(p.lain.map(function(x){ return x.nama + " (" + x.bank + ", " + ckCgRp_(x.jumlah) + ")"; })) + '.']);
+  (p.bentrok || []).forEach(function(x){ awas.push(["bentrok", '<b>Nomor rekening berakhiran ' + e(x[1]) + ' dipakai ' + siapa(x[0]) + ', tetapi nama pemiliknya ditulis berbeda</b>. Salah satunya keliru. Di halaman Gaji ketuk nama orangnya, tekan Ubah rekening, lalu tulis nama pemilik yang sebenarnya.']); });
   if (p.ditolak) awas.push(["ditolak", '<b>' + p.ditolak + ' slip belum bisa dibayar</b>, jadi tidak ikut. Sebabnya ada di halaman Gaji.']);
   return '<div class="rkg-payroll" data-dibayar="' + (p.dibayar ? 1 : 0) + '"><p><b id="rkg-pay-jumlah">' + p.baris.length + ' orang, ' + ckCgRp_(p.jumlah) + '</b> ' + (p.baris.length ? 'masuk berkas payroll' + (p.dibayar ? ', untuk gajian yang sudah dicatat dibayar' : '') + '.' : 'yang bisa masuk berkas payroll.') + '</p>' +
     (p.baris.length ? '<div class="sg-bilah-aksi"><button type="button" class="sg-btn sg-btn-utama" id="rkg-pay-unduh" onclick="ckRkgPayrollUnduh()">Unduh berkas (' + p.baris.length + ' orang)</button></div><p>Isinya Excel berisi nomor rekening lengkap. Buka lewat aplikasi konverter BCA untuk dijadikan berkas unggahan KlikBCA Bisnis, dan cocokkan jumlahnya sebelum disetujui. Nomor transaksinya dari nomor slip, jadi tetap sama walau diunduh lagi. Kalau BCA menolak karena nomornya sudah dipakai, slip itu sudah pernah dikirim. Slip yang dibuat ulang bernomor baru dan tidak akan ditolak, jadi periksa dulu Status Transaksi KlikBCA sebelum mengunggah lagi.</p>' : '') +
-    awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + '</div>';
+    awas.map(function(a){ return '<div class="ck-ka-awas" data-awas="' + a[0] + '">' + a[1] + '</div>'; }).join("") + ckRkgLewatHtml_(p) + '</div>';
+}
+/**
+ * Keterangan transfer tiap baris berkas, paling panjang 18 huruf: periodenya, atau nama karyawannya kalau uangnya masuk ke rekening orang lain. Dua nama yang sesudah dipotong jadi sama di satu rekening dibedakan
+ * dengan nomor; tanda terimanya menyebut keterangan yang sama.
+ */
+function ckRkgKetTrx_(p){
+  const ada = {}; return p.baris.map(function(b){
+    if (!b.lewat) return ("Gaji " + p.periode).slice(0, CK_RKG_KET_MAKS);
+    const t = ("Gaji " + String(b.nama).replace(/[^A-Za-z0-9 ]+/g, " ").replace(/ +/g, " ").trim()).slice(0, CK_RKG_KET_MAKS).trim(), k = b.no + "|" + t.toLowerCase(); ada[k] = (ada[k] || 0) + 1; return ada[k] === 1 ? t : t.slice(0, CK_RKG_KET_MAKS - 2).trim() + " " + ada[k];
+  });
+}
+/** Rekening yang menerima gaji orang lain: [{ bank, ujung, atasNama, isi: [{ nama, jumlah, ket }], jumlah, sendiri }]. sendiri = gaji pemiliknya yang masuk ke rekening yang sama. Yang pemiliknya belum pasti tidak ikut. */
+function ckRkgLewat_(p){
+  const ket = ckRkgKetTrx_(p), g = {}, urut = [], semua = p.baris.map(function(b, n){ return [b, ket[n]]; }).concat(p.lain.map(function(b){ return [b, ""]; })).filter(function(x){ return !x[0].ragu; });
+  semua.forEach(function(x){ const b = x[0], k = b.bank + "|" + b.no; if (!b.lewat) return; if (!g[k]) { g[k] = { bank: b.bank, ujung: String(b.no).slice(-4), atasNama: b.atasNama, isi: [], jumlah: 0, sendiri: 0 }; urut.push(k); } g[k].isi.push({ nama: b.nama, jumlah: b.jumlah, ket: x[1] }); g[k].jumlah = ckRkgBulat_(g[k].jumlah + b.jumlah); });
+  semua.forEach(function(x){ const b = x[0], k = b.bank + "|" + b.no; if (!b.lewat && g[k]) g[k].sendiri = ckRkgBulat_(g[k].sendiri + b.jumlah); }); return urut.map(function(k){ return g[k]; });
+}
+function ckRkgLewatHtml_(p){
+  const e = rjdEscapeHtml_, L = ckRkgLewat_(p); if (!L.length) return '';
+  return '<div class="rkg-lewat" id="rkg-lewat"><h3>Lewat rekening orang lain</h3><ul>' + L.map(function(x){
+    return '<li><b>' + e(x.bank) + ' berakhiran ' + e(x.ujung) + ', a.n. ' + e(x.atasNama) + '</b>: ' + ckCgRp_(x.jumlah) + ' milik ' + x.isi.map(function(i){ return e(i.nama) + (x.isi.length > 1 ? ' (' + ckCgRp_(i.jumlah) + ')' : ''); }).join(", ") + (x.sendiri ? '. Gaji pemiliknya sendiri ' + ckCgRp_(x.sendiri) + ' masuk terpisah' : '') + '.</li>'; }).join("") +
+    '</ul><p>Keterangan transfernya berisi nama karyawannya. Cetak tanda terimanya: satu daftar untuk pemilik rekening, dan satu potongan untuk ditandatangani tiap orang.</p><div class="sg-bilah-aksi"><button type="button" class="sg-btn" id="rkg-tanda-cetak" onclick="ckRkgTandaCetak()">Cetak tanda terima</button></div></div>';
+}
+/** Tanda terima satu rekening: daftar untuk pemiliknya, lalu satu potongan per orang. Potongannya tidak memuat nama atau jumlah orang lain. */
+function ckRkgTandaHtml_(p){
+  const e = rjdEscapeHtml_, per = "Periode " + e(CK_RKG && CK_RKG.d.slip[0] ? ckSgPeriodeTeks_(CK_RKG.d.slip[0]) : p.periode), tgl = "Dicetak " + e(ckTglIndo_((CK_RKG && CK_RKG.d.dicetak) || ""));
+  return ckRkgLewat_(p).map(function(x){
+    const rek = e(x.bank) + ' berakhiran ' + e(x.ujung) + ' atas nama ' + e(x.atasNama), garis = function(teks){ return '<div><span>' + teks + '</span><i></i></div>'; };
+    return '<section class="ck-dok rkg-tanda">' + ckHeaderHtml("TITIPAN GAJI", per, tgl) + '<p>Gaji karyawan di bawah ini ditransfer ke rekening ' + rek + ', untuk diserahkan kepada orangnya.</p>' +
+      '<table class="rkg-tabel"><thead><tr><th scope="col">Nama</th><th scope="col">Keterangan transfer</th><th scope="col" class="num">Jumlah</th></tr></thead><tbody>' + x.isi.map(function(i){ return '<tr><td>' + e(i.nama) + '</td><td>' + (i.ket ? e(i.ket) : 'ditransfer terpisah') + '</td><td class="num rkg-tebal">' + ckSgRp_(i.jumlah) + '</td></tr>'; }).join("") +
+      '<tr class="rkg-total"><th scope="row" colspan="2">Jumlah <span>' + x.isi.length + ' orang</span></th><td class="num">' + ckSgRp_(x.jumlah) + '</td></tr></tbody></table><p class="rkg-tanda-serah">Serahkan uangnya utuh, lalu minta potongan di bawah ini ditandatangani. Potongan yang sudah ditandatangani dikembalikan ke bagian keuangan.</p>' +
+      x.isi.map(function(i){ return '<div class="rkg-potongan"><div><b>Tanda terima gaji, ' + per.replace("P", "p") + '</b><p>Saya, <b>' + e(i.nama) + '</b>, sudah menerima uang gaji sebesar <b>Rp ' + ckSgRp_(i.jumlah) + '</b> dari ' + e(x.atasNama) + '.</p></div><div class="rkg-potongan-ttd">' + garis("Tanggal") + garis("Tanda tangan") + '</div></div>'; }).join("") + '</section>';
+  }).join("");
+}
+/** Hanya tanda terimanya yang keluar di kertas, tegak; sesudahnya halamannya kembali seperti semula. */
+function ckRkgTandaCetak(){
+  const p = CK_RKG && CK_RKG.payroll; if (!p || !ckRkgLewat_(p).length) return; let w = document.getElementById("rkg-tanda"); if (w) w.remove();
+  w = document.createElement("div"); w.id = "rkg-tanda"; w.innerHTML = ckRkgTandaHtml_(p); document.getElementById("ck-isi").appendChild(w); ckLcfHalaman_(false);
+  const lepas = function(){ w.remove(); ckLcfHalaman_(true); window.removeEventListener("afterprint", lepas); }; window.addEventListener("afterprint", lepas); try { window.print(); } catch (err) { lepas(); }
 }
 /** Pilihannya diganti: hasil yang lama milik pilihan lain, jadi dibuang. */
 function ckRkgGanti(){ CK_RKG.payroll = null; document.getElementById("rkg-payroll").innerHTML = ""; ckRkgKet_(""); }
@@ -4390,12 +4439,12 @@ function ckRkgSiapkan(){
  */
 function ckRkgNomorTrx_(idSlip){ const a = String(idSlip || "").replace(/\D/g, ""); return /^\d{14,18}$/.test(a) ? a : ""; }
 function ckRkgPayrollIsi_(p){
-  const G = CK_RKG_GAYA, ket = "Gaji " + p.periode, milik = {};
+  const G = CK_RKG_GAYA, ket = ckRkgKetTrx_(p), milik = {};
   const nomor = p.baris.map(function(b){
     const t = ckRkgNomorTrx_(b.idSlip); if (!t) throw new Error("nomor slip " + b.nama + " (" + (b.idSlip || "kosong") + ") tidak bisa dijadikan nomor transaksi BCA.");
     if (milik[t]) throw new Error("nomor slip " + b.nama + " sama dengan nomor slip " + milik[t] + "."); milik[t] = b.nama; return t;
   });
-  return [{ nama: "Payroll", beku: [0, 1], lebar: [21, 13, 19, 30, 15, 18], baris: [["Transaction ID", "Transfer Type", "Credited Account", "Receiver Name", "Amount", "Remark"].map(function(k){ return [k, G.kepala]; })].concat(p.baris.map(function(b, n){ return [[nomor[n], G.teks], ["BCA", G.teks], [b.no, G.teks], [b.atasNama, G.teks], [b.jumlah, G.angka], [ket, G.teks]]; })) }];
+  return [{ nama: "Payroll", beku: [0, 1], lebar: [21, 13, 19, 30, 15, 18], baris: [["Transaction ID", "Transfer Type", "Credited Account", "Receiver Name", "Amount", "Remark"].map(function(k){ return [k, G.kepala]; })].concat(p.baris.map(function(b, n){ return [[nomor[n], G.teks], ["BCA", G.teks], [b.no, G.teks], [b.atasNama, G.teks], [b.jumlah, G.angka], [ket[n], G.teks]]; })) }];
 }
 function ckRkgPayrollUnduh(){
   const p = CK_RKG && CK_RKG.payroll; if (!p || !p.baris.length || CK_RKG.sibuk) return;
