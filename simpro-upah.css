@@ -230,6 +230,7 @@ body:has(#up-hal) header.hero { display: none; }
 .up-jb b { font-weight: 600; }
 .up-jb small { display: block; color: var(--ink-soft); font-size: 12.5px; }
 .up-wrap .up-jb select { width: 100%; border-radius: 9px; text-overflow: ellipsis; }
+.up-jb .up-jb-nanti { color: var(--navy); }
 .up-jb-upah { text-align: right; font-variant-numeric: tabular-nums; }
 .up-jb-upah.kosong { grid-column: 3 / -1; }
 .up-rekening > div { grid-template-columns: minmax(0, 1fr) auto; }

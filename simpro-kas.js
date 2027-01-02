@@ -151,7 +151,7 @@ function ksKirim_(action, muatan) {
       let d; try { d = JSON.parse(teks); } catch (e) { throw new Error("jawaban server tidak terbaca: " + String(teks).replace(/<[^>]*>/g, " ").trim().slice(0, 80)); }
       // v443: penolakan server DITANDAI (.server) -- dibedakan dari jaringan putus & jawaban tak terbaca, yang keadaannya tidak
       // diketahui. Pemakainya ksBeliKirim_: hanya yang bertanda ini yang boleh melepas kunci kiriman (pola crKirim_).
-      if (!d || !d.success) { const g = new Error((d && d.error) || "Permintaan ditolak server."); g.server = true; throw g; }
+      if (!d || !d.success) { const g = new Error((d && d.error) || "Permintaan ditolak server."); g.server = true; if (d && d.tanya) g.tanya = true; throw g; }   // tanya: boleh diteruskan kalau orangnya menjawab ya
       return d;
     });
 }
@@ -2363,9 +2363,13 @@ function ksTombolRekon_(sibuk) {
   });
 }
 function ksTutupBulan() {
-  if (!window.confirm("Tutup " + ksNamaBulan(KS_BULAN) + "? Setelah ditutup, transaksi bertanggal di bulan ini tidak bisa ditambah; koreksi dicatat di bulan berjalan.")) return;
+  const bulan = KS_BULAN;   // jawabannya bisa belasan detik; bulan yang dibuka bisa sudah diganti orang sebelum ia datang
+  if (!window.confirm("Tutup " + ksNamaBulan(bulan) + "? Setelah ditutup, transaksi bertanggal di bulan ini tidak bisa ditambah; koreksi dicatat di bulan berjalan. Pastikan gaji periode yang berakhir di bulan ini sudah dibayar semua: slipnya tidak bisa dibuat atau diperbarui lagi sesudahnya.")) return;
   ksTombolRekon_(true);   // v308 (KF-6)
-  ksKirim_("tutupBulanKas", { bulan: KS_BULAN }).then(function () { ksMuat(KS_BULAN); }).catch(function (e) { window.alert(e.message); ksTombolRekon_(false); });
+  const kirim = function (tambah) { return ksKirim_("tutupBulanKas", Object.assign({ bulan: bulan }, tambah)); };
+  // masih ada yang belum digaji: servernya menyebut siapa, dan bukunya baru ditutup sesudah dijawab ya
+  kirim().catch(function (e) { if (!e.tanya) throw e; return window.confirm(e.message + " Tetap tutup " + ksNamaBulan(bulan) + "?") ? kirim({ tanpaGaji: true }) : null; })
+    .then(function (d) { if (d) ksMuat(KS_BULAN); else ksTombolRekon_(false); }).catch(function (e) { window.alert(e.message); ksTombolRekon_(false); });
 }
 
 /* ============================================================
