@@ -131,7 +131,7 @@ function tabel(a, isi) {
   const akhir = x => klr ? tg(x.k) || '<span class="mn-lun">tidak tercatat</span>' : !x.a ? sisi(x) : x.x ? "" : !S.lihat ? S.galatL ? "" : '<span class="mn-lun">...</span>' : tg(terakhir(x)) || (lengkap() ? '<span class="mn-kun">Tidak terlihat</span>' : "");
   return `<table class="dm-tb ky-tb"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:20%"><col style="width:20%"><col style="width:18%"></colgroup><thead><tr><th>Nama</th><th>Nomor</th><th>Bagian</th><th>Tanggal masuk</th><th>${klr ? "Tanggal keluar" : "Terakhir terlihat"}</th></tr></thead>${perLokasi(a).map(g => `<tbody><tr class="mn-gt"><td colspan="5"><b>${e(g[0])}</b> <span class="mn-lun">${g[1].length} orang</span></td></tr>${g[1].map(x => `<tr${x.a ? "" : ' class="dm-redup"'}>${sel(x)}<td>${x.x === "nomor" ? "" : e(x.id)}</td><td>${e(x.d)}</td><td>${isi ? isianTgl(x) + bc(x.id, S.isi[x.id]) : tg(x.m) || '<span class="mn-lun">belum ada</span>'}</td><td>${akhir(x)}</td></tr>`).join("")}</tbody>`).join("")}</table>`;
 }
-function daftar() {
+function kyDaftar_() {
   const a = S.cari ? S.data.orang.filter(cocok) : S.data.orang.filter(PIL.find(p => p[0] === S.pil)[2]), isi = !S.cari && S.pil === "tanpa" && ubahkah();
   if (!a.length) return `<div class="mn-ksg"><b>${S.cari ? "Tidak ada yang cocok" : "Tidak ada"}</b>${S.cari ? `"${e(S.cari)}" tidak ada di daftar, juga tidak di antara yang sudah keluar.` : { aktif: "Belum ada karyawan aktif.", hilang: "Semua yang aktif terlihat " + S.lihat.hari + " hari terakhir.", tanpa: "Semua yang aktif sudah punya tanggal masuk.", keluar: "Belum ada yang ditandai keluar." }[S.pil]}</div>`;
   const ket = S.cari ? "" : { hilang: `Aktif, tetapi tidak absen dan tidak melapor sejak ${tg(S.lihat && S.lihat.dari)}. Kalau memang sudah berhenti, buka namanya lalu tandai keluar.`, tanpa: isi ? "Isi yang sudah pasti. Yang belum diketahui biarkan kosong." : "" }[S.pil] || "";
@@ -177,7 +177,7 @@ function kakiKartu(K, x) {
   if (K.mode === "baca") return !ubahkah() ? "" : x.a ? `<div class="mn-kaki ky-kaki"><button type="button" class="mn-tt dm-mt" data-ky="mode" data-v="keluar">Tandai keluar</button><button type="button" class="mn-btn" data-ky="mode" data-v="ubah">Ubah</button></div>` : `<div class="mn-kaki"><button type="button" class="mn-btn" data-ky="mode" data-v="kembali">Masuk lagi</button></div>`;
   return `<div class="mn-kaki">${K.mode === "tambah" ? t("tutup", "Batal") : t("mundur", K.mode === "tanya" ? "Kembali" : "Batal")}${K.mode === "tambah" ? smp("Daftarkan") : K.mode === "tanya" ? smp("Bukan, orang baru") : K.mode === "ubah" ? smp("Simpan") : K.mode === "keluar" ? smp("Tandai keluar", !K.f.tahu) : smp("Simpan", !K.f.cara)}</div>`;
 }
-function kartuHtml() {
+function kyKartuHtml_() {
   const K = S.kartu, x = K.id && orang(K.id), j = KARTU[K.mode](x);
   if (K.tanya) return `<div class="mn-ov" data-ky="luar"><div class="mn-md dm-tanya" role="alertdialog" aria-modal="true" aria-label="Tutup tanpa menyimpan?"><header><div><h2>Tutup tanpa menyimpan?</h2></div></header><div class="mn-bd"><p>Yang sudah diisi akan hilang.</p></div><div class="mn-kaki"><button type="button" class="mn-btn mn-ttp" data-ky="bataltanya">Lanjut mengisi</button><button type="button" class="mn-btn mn-ut" data-ky="buang">Ya, tutup</button></div></div></div>`;
   return `<div class="mn-ov" data-ky="luar"><div class="mn-md mn-frm dm-frm" role="dialog" aria-modal="true" aria-label="${e(j[0])}"><header><div><h2>${e(j[0])}</h2>${j[1] ? `<p>${e(j[1])}</p>` : ""}</div><button type="button" class="mn-ttp" data-ky="tutup" aria-label="Tutup">${ik("tutup", 20, 1.8)}</button></header><div class="mn-bd">${isiKartu[K.mode](K, x)}</div>${K.psn ? `<p class="mn-psn" role="alert">${e(K.psn)}</p>` : ""}${kakiKartu(K, x)}</div></div>`;
@@ -186,52 +186,52 @@ function kartuHtml() {
 /* ---------- menggambar ---------- */
 /** Hanya kalau isinya berubah: menggambar ulang yang sama menutup papan ketik. */
 function bacakan(k, v) { const z = [...document.querySelectorAll("[data-bc]")].find(x => x.dataset.bc === k); if (z) z.textContent = bacaTgl(v); }
-function pasang(el, html) { if (el && el.__ky !== html) { el.innerHTML = html; el.__ky = html; } }
-function gambarLayar() {
+function kyPasang_(el, html) { if (el && el.__ky !== html) { el.innerHTML = html; el.__ky = html; } }
+function kyGambarLayar_() {
   const w = kyEl_("mn-app");
-  if (!S.data) { pasang(w, S.galat ? `<div class="mn-kartu mn-ksg"><b>Daftar karyawan belum bisa dimuat</b>${e(S.galat)}<div><button type="button" class="mn-btn mn-ut" data-ky="muat">Coba lagi</button></div></div>` : '<div class="mn-kartu mn-ksg" role="status">Memuat daftar karyawan...</div>'); return; }
-  if (S.pil === "hilang" && !lengkap()) S.pil = "aktif"; pasang(w, KERANGKA()); pasang(kyEl_("ky-terlihat"), terlihat()); pasang(kyEl_("ky-pils"), pils()); pasang(kyEl_("ky-daftar"), daftar()); pasang(kyEl_("ky-bar"), bar());
+  if (!S.data) { kyPasang_(w, S.galat ? `<div class="mn-kartu mn-ksg"><b>Daftar karyawan belum bisa dimuat</b>${e(S.galat)}<div><button type="button" class="mn-btn mn-ut" data-ky="muat">Coba lagi</button></div></div>` : '<div class="mn-kartu mn-ksg" role="status">Memuat daftar karyawan...</div>'); return; }
+  if (S.pil === "hilang" && !lengkap()) S.pil = "aktif"; kyPasang_(w, KERANGKA()); kyPasang_(kyEl_("ky-terlihat"), terlihat()); kyPasang_(kyEl_("ky-pils"), pils()); kyPasang_(kyEl_("ky-daftar"), kyDaftar_()); kyPasang_(kyEl_("ky-bar"), bar());
   const c = kyEl_("ky-cari"); if (c.value !== S.cari) c.value = S.cari; kyEl_("ky-hapus").hidden = !S.cari;
 }
-function gambarKartu() {
+function kyGambarKartu_() {
   const w = kyEl_("mn-lapis"), K = S.kartu, kunci = K ? [K.mode, K.id || "", K.tanya ? 1 : 0].join("|") : "", sama = w.dataset.k === kunci, g = w.querySelector(".mn-bd"), y = g && sama ? g.scrollTop : 0;
-  pasang(w, K && S.data ? kartuHtml() : ""); w.dataset.k = kunci; const b = w.querySelector(".mn-bd"); if (b && y && b.scrollTop !== y) b.scrollTop = y; if (!!K !== terkunci) { terkunci = !!K; document.body.style.overflow = terkunci ? "hidden" : ""; }
+  kyPasang_(w, K && S.data ? kyKartuHtml_() : ""); w.dataset.k = kunci; const b = w.querySelector(".mn-bd"); if (b && y && b.scrollTop !== y) b.scrollTop = y; if (!!K !== terkunci) { terkunci = !!K; document.body.style.overflow = terkunci ? "hidden" : ""; }
   if (K && !sama) { const t = (lebar() || K.mode === "tambah" && !K.f.nama) && !K.tanya && w.querySelector(".mn-bd :is(input, select):not(:disabled)") || w.querySelector(".mn-ttp"); if (t) t.focus({ preventScroll: true }); }
 }
-function gambar() {
-  gambarLayar(); gambarKartu();
+function kyGambar_() {
+  kyGambarLayar_(); kyGambarKartu_();
   // satu entri riwayat peramban selama ada yang terbuka: tombol Kembali di HP menutup kartu atau pencarian, bukan meninggalkan halaman
   if (!jejak && (S.kartu || S.cari)) try { history.pushState({ kyKaryawan: 1 }, ""); jejak = true; } catch (x) { /* Kembali meninggalkan halaman */ }
 }
-function kabar(t) { clearTimeout(jam); kyEl_("mn-pesan").innerHTML = t ? `<span>${e(t)}</span>` : ""; if (t) jam = setTimeout(() => kabar(""), 5000); }
+function kyKabar_(t) { clearTimeout(jam); kyEl_("mn-pesan").innerHTML = t ? `<span>${e(t)}</span>` : ""; if (t) jam = setTimeout(() => kyKabar_(""), 5000); }
 
 /* ---------- server ---------- */
-function terima(d) { S.data = d; S.galat = ""; S.waktu = Date.now(); Object.keys(S.isi).forEach(id => { const x = orang(id); if (!x || !belumIsi(x)) delete S.isi[id]; }); if (S.kartu && S.kartu.id && !orang(S.kartu.id)) S.kartu = null; }
-function muat(diam) {
-  const s = S, n = ++S.urut; if (!diam) { S.galat = ""; gambar(); }
-  kyKirim_("getKaryawan").then(d => { if (s !== S || n !== S.urut || diam && (S.kartu || S.sibuk)) return; terima(d); gambar(); }, g => { if (s !== S || n !== S.urut || diam) return; S.galat = g.message; gambar(); });
+function kyTerima_(d) { S.data = d; S.galat = ""; S.waktu = Date.now(); Object.keys(S.isi).forEach(id => { const x = orang(id); if (!x || !belumIsi(x)) delete S.isi[id]; }); if (S.kartu && S.kartu.id && !orang(S.kartu.id)) S.kartu = null; }
+function kyMuat_(diam) {
+  const s = S, n = ++S.urut; if (!diam) { S.galat = ""; kyGambar_(); }
+  kyKirim_("getKaryawan").then(d => { if (s !== S || n !== S.urut || diam && (S.kartu || S.sibuk)) return; kyTerima_(d); kyGambar_(); }, g => { if (s !== S || n !== S.urut || diam) return; S.galat = g.message; kyGambar_(); });
   muatLihat();
 }
 function muatLihat() {
   const s = S; if (S.muatL) { S.muatL = "lagi"; return; } S.muatL = true; S.galatL = ""; const usai = () => { const lagi = s.muatL === "lagi"; s.muatL = false; if (s !== S) return true; if (lagi) { muatLihat(); return true; } };
-  kyKirim_("getKaryawanTerlihat").then(d => { if (usai()) return; S.lihat = d; if (S.data) gambar(); }, g => { if (usai()) return; S.galatL = g.message; if (S.data) gambar(); });
+  kyKirim_("getKaryawanTerlihat").then(d => { if (usai()) return; S.lihat = d; if (S.data) kyGambar_(); }, g => { if (usai()) return; S.galatL = g.message; if (S.data) kyGambar_(); });
 }
 /** Satu pintu semua tulisan. Jawaban yang hilang di jalan: kunci kirimannya dipertahankan, jadi menekan lagi tidak mendaftarkan dua orang. */
-function simpan(muatan, gagal, usai) {
-  if (S.sibuk) return; const s = S, kunci = rjdKunciIsian_("karyawan", muatan); S.sibuk = muatan.aksi === "masukBanyak" ? "banyak" : "kartu"; gagal(""); kabar(""); gambar();
-  kyKirim_("simpanKaryawan", Object.assign({ idPermintaan: kunci }, muatan)).then(d => { rjdKunciLepas_("karyawan"); if (s !== S) return; S.sibuk = ""; S.urut++; if (!d.tanya) terima(d); usai(d); gambar(); if (!d.tanya) muatLihat(); },
-    g => { if (!g.jaringan) rjdKunciLepas_("karyawan"); if (s !== S) return; S.sibuk = ""; gagal(g.jaringan ? g.message + " Tekan lagi; tidak akan tercatat dua kali." : g.message); gambar(); });
+function kySimpan_(muatan, gagal, usai) {
+  if (S.sibuk) return; const s = S, kunci = rjdKunciIsian_("karyawan", muatan); S.sibuk = muatan.aksi === "masukBanyak" ? "banyak" : "kartu"; gagal(""); kyKabar_(""); kyGambar_();
+  kyKirim_("simpanKaryawan", Object.assign({ idPermintaan: kunci }, muatan)).then(d => { rjdKunciLepas_("karyawan"); if (s !== S) return; S.sibuk = ""; S.urut++; if (!d.tanya) kyTerima_(d); usai(d); kyGambar_(); if (!d.tanya) muatLihat(); },
+    g => { if (!g.jaringan) rjdKunciLepas_("karyawan"); if (s !== S) return; S.sibuk = ""; gagal(g.jaringan ? g.message + " Tekan lagi; tidak akan tercatat dua kali." : g.message); kyGambar_(); });
 }
 
 /* ---------- pekerjaan ---------- */
 const kartu = (mode, id, f, dari) => { S.kartu = { mode, id: id || "", f: f || {}, awal: JSON.stringify(f || {}), dari: dari || null, psn: "" }; }, berubah = K => !!K && K.mode !== "baca" && (K.mode === "tanya" || JSON.stringify(K.f) !== K.awal), ISIAN = { ubah: x => ({ lokasi: x.l, bagian: x.d, masuk: x.m }), keluar: () => ({ tahu: "", tanggal: "", alasan: "" }), kembali: () => ({ cara: "", masuk: "" }) };
-function periksa(K) {
+function kyPeriksa_(K) {
   const f = K.f, t = (v, maks, sebut) => !v ? `${sebut} belum diisi.` : v < "2000-01-01" || v > maks ? `${sebut} keliru. Periksa tahunnya.` : "";
   if (K.mode === "tambah") return !f.nama.trim() ? "Namanya belum diisi." : !f.lokasi ? "Lokasinya belum dipilih." : !f.bagian ? "Bagiannya belum dipilih." : t(f.masuk, maksMasuk(), "Tanggal masuk");
   if (K.mode === "ubah") return !berubah(K) ? "Belum ada yang diubah." : f.masuk || orang(K.id).m ? t(f.masuk, maksMasuk(), "Tanggal masuk") : ""; if (K.mode === "keluar") return f.tahu === "ya" ? t(f.tanggal, S.data.hariIni, "Hari terakhir bekerja") : ""; if (K.mode === "kembali") return f.cara === "lagi" ? t(f.masuk, maksMasuk(), "Tanggal masuk") : ""; return "";
 }
 const AK = {
-  muat: () => muat(), muatlihat: () => { S.lihat = null; muatLihat(); }, semua: () => { S.semua = true; }, hapuscari: () => { S.cari = ""; const c = kyEl_("ky-cari"); if (c) { c.value = ""; c.focus(); } }, pil: v => { S.pil = v; S.psnIsi = ""; },
+  muat: () => kyMuat_(), muatlihat: () => { S.lihat = null; muatLihat(); }, semua: () => { S.semua = true; }, hapuscari: () => { S.cari = ""; const c = kyEl_("ky-cari"); if (c) { c.value = ""; c.focus(); } }, pil: v => { S.pil = v; S.psnIsi = ""; },
   buka: v => { if (orang(v)) kartu("baca", v); }, tambah: () => kartu("tambah", "", { nama: "", lokasi: "", bagian: "", masuk: "" }),
   daftarkan: v => { const d = S.lihat.belum.find(x => !x.id && x.n === v), ada = (a, t) => a.find(x => N(x) === N(t)) || ""; kartu("tambah", "", { nama: d.n, lokasi: ada(S.data.lokasi, d.l), bagian: ada(S.data.bagian, d.d), masuk: "" }, d); },
   mode: v => { const x = orang(S.kartu.id); kartu(v, x.id, ISIAN[v](x)); }, pilih: (v, b) => { S.kartu.f[b.dataset.k] = v; },
@@ -239,42 +239,42 @@ const AK = {
   sama: v => { const K = S.kartu, lain = K.dari && N(K.dari.n) !== N(orang(v).n) ? K.dari.n : ""; kartu("baca", v); S.kartu.ejaan = lain; },
   tutup: () => { const K = S.kartu; if (S.sibuk) return false; if (K.tanya) { K.tanya = false; return; } if (berubah(K)) K.tanya = true; else S.kartu = null; }, luar: (v, b, ev) => ev.target !== b || turun !== b ? false : AK.tutup(), bataltanya: () => { S.kartu.tanya = false; }, buang: () => { S.kartu = null; },
   simpan: () => {
-    const K = S.kartu, f = K.f, x = K.id && orang(K.id); K.psn = periksa(K); if (K.psn) return;
+    const K = S.kartu, f = K.f, x = K.id && orang(K.id); K.psn = kyPeriksa_(K); if (K.psn) return;
     const muatan = K.mode === "tambah" || K.mode === "tanya" ? { aksi: "tambah", nama: f.nama.trim(), lokasi: f.lokasi, bagian: f.bagian, masuk: f.masuk, tetap: K.mode === "tanya" } : K.mode === "keluar" ? { aksi: "keluar", id: x.id, tanda: x.t, tanggal: f.tahu === "ya" ? f.tanggal : "", alasan: f.alasan.trim() } : K.mode === "kembali" ? { aksi: "kembali", id: x.id, tanda: x.t, masuk: f.cara === "lagi" ? f.masuk : "" } : { aksi: "ubah", id: x.id, tanda: x.t, isi: {} };
     if (K.mode === "ubah") { const a = JSON.parse(K.awal); Object.keys(f).forEach(k => { if (f[k] !== a[k]) muatan.isi[k] = f[k]; }); }
-    simpan(muatan, t => { K.psn = t; }, d => {
+    kySimpan_(muatan, t => { K.psn = t; }, d => {
       if (S.kartu !== K) return; if (d.tanya) { K.mirip = d.tanya; K.mode = "tanya"; return; } const baru = muatan.aksi === "tambah", id = d.id || (S.data.orang.find(y => baru && N(y.n) === N(f.nama)) || {}).id || K.id, dari = K.dari;
-      if (id && orang(id)) { kartu("baca", id); S.kartu.baru = baru; S.kartu.dari = dari; } else S.kartu = null; if (!baru) kabar(d.pin === "gagal" ? "Tersimpan, tetapi PIN laporannya belum mati. Matikan di Laporan Harian." : muatan.aksi === "keluar" ? "Ditandai keluar." + (d.pin === "mati" ? " PIN laporannya ikut dimatikan." : "") : "Tersimpan."); });
+      if (id && orang(id)) { kartu("baca", id); S.kartu.baru = baru; S.kartu.dari = dari; } else S.kartu = null; if (!baru) kyKabar_(d.pin === "gagal" ? "Tersimpan, tetapi PIN laporannya belum mati. Matikan di Laporan Harian." : muatan.aksi === "keluar" ? "Ditandai keluar." + (d.pin === "mati" ? " PIN laporannya ikut dimatikan." : "") : "Tersimpan."); });
   },
-  simpanbanyak: () => { const a = terisi(), salah = a.find(id => salahTgl(S.isi[id])); if (salah) { S.psnIsi = `Tanggal masuk ${orang(salah).n} keliru. Periksa tahunnya.`; return; } simpan({ aksi: "masukBanyak", isi: a.slice(0, 150).map(id => [id, S.isi[id]]) }, t => { S.psnIsi = t && t + (/Tekan lagi/.test(t) ? "" : " Belum ada yang tersimpan."); }, d => { kabar(`${d.jumlah || a.length} tanggal masuk tersimpan.`); }); }
+  simpanbanyak: () => { const a = terisi(), salah = a.find(id => salahTgl(S.isi[id])); if (salah) { S.psnIsi = `Tanggal masuk ${orang(salah).n} keliru. Periksa tahunnya.`; return; } kySimpan_({ aksi: "masukBanyak", isi: a.slice(0, 150).map(id => [id, S.isi[id]]) }, t => { S.psnIsi = t && t + (/Tekan lagi/.test(t) ? "" : " Belum ada yang tersimpan."); }, d => { kyKabar_(`${d.jumlah || a.length} tanggal masuk tersimpan.`); }); }
 };
 
 /* ---------- pendengar ---------- */
 const diSini = t => !!(t && t.closest && t.closest(".mn-app"));
 document.addEventListener("pointerdown", ev => { turun = ev.target; }, true);
 document.addEventListener("click", ev => {
-  if (!diSini(ev.target)) return; const t = ev.target.closest("[data-ky]"); if (!t || t.disabled || S.sibuk) return; if (S.kartu && t.dataset.ky !== "luar") S.kartu.psn = ""; const lama = S.kartu; if (AK[t.dataset.ky](t.dataset.v, t, ev) === false) return; gambar();
+  if (!diSini(ev.target)) return; const t = ev.target.closest("[data-ky]"); if (!t || t.disabled || S.sibuk) return; if (S.kartu && t.dataset.ky !== "luar") S.kartu.psn = ""; const lama = S.kartu; if (AK[t.dataset.ky](t.dataset.v, t, ev) === false) return; kyGambar_();
   if (!document.contains(t) && lama === S.kartu) { const z = $(`[data-ky="${t.dataset.ky}"][data-v="${CSS.escape(t.dataset.v || "")}"]`); if (z) z.focus({ preventScroll: true }); }
 });
 document.addEventListener("input", ev => {
-  const t = ev.target; if (!diSini(t)) return; if (t.id === "ky-cari") { S.cari = t.value.trim() ? t.value : ""; gambar(); return; }
-  if (t.dataset.h) { S.isi[t.dataset.h] = t.value; S.psnIsi = ""; t.classList.toggle("ky-ada", !!t.value && !salahTgl(t.value)); t.classList.remove("ky-slh"); bacakan(t.dataset.h, t.value); pasang(kyEl_("ky-bar"), bar()); kyEl_("ky-daftar").__ky = daftar(); return; }   // kotaknya sudah menampilkan isinya: daftarnya dicatat saja, tidak digambar ulang selama diketik
+  const t = ev.target; if (!diSini(t)) return; if (t.id === "ky-cari") { S.cari = t.value.trim() ? t.value : ""; kyGambar_(); return; }
+  if (t.dataset.h) { S.isi[t.dataset.h] = t.value; S.psnIsi = ""; t.classList.toggle("ky-ada", !!t.value && !salahTgl(t.value)); t.classList.remove("ky-slh"); bacakan(t.dataset.h, t.value); kyPasang_(kyEl_("ky-bar"), bar()); kyEl_("ky-daftar").__ky = kyDaftar_(); return; }   // kotaknya sudah menampilkan isinya: daftarnya dicatat saja, tidak digambar ulang selama diketik
   if (t.dataset.i && S.kartu) { S.kartu.f[t.dataset.i] = t.value; if (t.type === "date") bacakan("i-" + t.dataset.i, t.value); if (S.kartu.psn) { S.kartu.psn = ""; const z = $("#mn-lapis .mn-psn"); if (z) z.remove(); } }
 });
 document.addEventListener("focusout", ev => { const t = ev.target; if (diSini(t) && t.dataset.h && t.value) t.classList.toggle("ky-slh", salahTgl(t.value)); });
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape" && S.kartu && !(window.RJD_CARI && window.RJD_CARI.buka)) { if (AK.tutup() !== false) gambar(); return; } if (ev.key === "Escape" && S.cari && ev.target.id === "ky-cari") { ev.preventDefault(); AK.hapuscari(); gambar(); return; }
+  if (ev.key === "Escape" && S.kartu && !(window.RJD_CARI && window.RJD_CARI.buka)) { if (AK.tutup() !== false) kyGambar_(); return; } if (ev.key === "Escape" && S.cari && ev.target.id === "ky-cari") { ev.preventDefault(); AK.hapuscari(); kyGambar_(); return; }
   if (ev.key !== "Enter" || ev.isComposing || !S.kartu || S.kartu.tanya || ev.target.tagName !== "INPUT" || !diSini(ev.target)) return; const x = $('#mn-lapis [data-ky="simpan"]'); if (x) { ev.preventDefault(); x.click(); }
 });
-addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.kartu) { AK.tutup(); gambar(); } else if (S.cari) { S.cari = ""; gambar(); } else history.back(); });
-let lb = lebar(); addEventListener("resize", () => { if (lebar() !== lb) { lb = lebar(); if (S.data) gambar(); } });
+addEventListener("popstate", () => { if (!jejak) return; jejak = false; if (S.kartu) { AK.tutup(); kyGambar_(); } else if (S.cari) { S.cari = ""; kyGambar_(); } else history.back(); });
+let lb = lebar(); addEventListener("resize", () => { if (lebar() !== lb) { lb = lebar(); if (S.data) kyGambar_(); } });
 addEventListener("beforeunload", ev => { if (S.data && (terisi().length || berubah(S.kartu))) ev.preventDefault(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && KY_ID_TOKEN && Date.now() - S.waktu > 180000 && !S.kartu && !S.sibuk && !terisi().length) muat(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && KY_ID_TOKEN && Date.now() - S.waktu > 180000 && !S.kartu && !S.sibuk && !terisi().length) kyMuat_(true); });
 const layarHp = window.visualViewport, ukur = () => { const w = kyEl_("mn-lapis"); if (w) { w.style.setProperty("--mn-t", Math.round(layarHp.height) + "px"); w.style.setProperty("--mn-y", Math.round(layarHp.offsetTop) + "px"); } }; if (layarHp) { layarHp.addEventListener("resize", ukur); layarHp.addEventListener("scroll", ukur); }
 
-window.kyBuka_ = () => { if (layarHp) ukur(); if (!S.data) muat(); else gambar(); };
+window.kyBuka_ = () => { if (layarHp) ukur(); if (!S.data) kyMuat_(); else kyGambar_(); };
 /** Keluar: data orang sebelumnya tidak boleh tertinggal di layar maupun di ingatan halaman. */
-window.kyKosongkan_ = () => { S = AWAL(); kabar(""); gambarKartu(); pasang(kyEl_("ky-bar"), ""); kyEl_("mn-app").innerHTML = ""; kyEl_("mn-app").__ky = ""; };
+window.kyKosongkan_ = () => { S = AWAL(); kyKabar_(""); kyGambarKartu_(); kyPasang_(kyEl_("ky-bar"), ""); kyEl_("mn-app").innerHTML = ""; kyEl_("mn-app").__ky = ""; };
 })();
 
 (function () {
