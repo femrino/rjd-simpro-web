@@ -164,6 +164,16 @@
         "simpro-nota-subkon.js"
       ]
     },
+    "/p/karyawan.html": {
+      "css": [
+        "simpro-mesin.css",
+        "simpro-master.css",
+        "simpro-karyawan.css"
+      ],
+      "js": [
+        "simpro-karyawan.js"
+      ]
+    },
     "/p/master.html": {
       "css": [
         "simpro-mesin.css",
