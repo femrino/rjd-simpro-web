@@ -306,8 +306,10 @@ body:has(#rkg-dok) .ck-scr-main { max-width: 1340px; }   /* tabelnya belasan kol
 .rkg-tabel tbody td:first-child { min-width: 150px; }
 .rkg-tabel tbody td:nth-child(2) { white-space: nowrap; }
 .rkg-tabel .rkg-tebal { font-weight: 700; }
+.rkg-tabel tr.rkg-sub > * { background: #FBF9F4; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rkg-tabel tr.rkg-sub th { padding-left: 18px; }
 .rkg-tabel tr:is(.rkg-grup, .rkg-total) > * { background: #F4F0E7; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.rkg-tabel tr:is(.rkg-grup, .rkg-total) th span { font-weight: 400; color: var(--ink-soft, #5F6B7A); }
+.rkg-tabel tr:is(.rkg-grup, .rkg-sub, .rkg-total) th span { font-weight: 400; color: var(--ink-soft, #5F6B7A); }
 .rkg-tabel tr.rkg-total > * { border-top: 1.5px solid var(--ink); }
 .rkg-ttd { max-width: 520px; margin: 26px 0 0 auto; }
 @media print {
@@ -320,7 +322,8 @@ body:has(#rkg-dok) .ck-scr-main { max-width: 1340px; }   /* tabelnya belasan kol
   .rkg-tabel tr[data-slip] td:nth-child(2) { min-width: 84px; white-space: normal; }   /* nama jabatan yang panjang turun baris: satu baris utuh mendorong kolom terakhir keluar dari kertas */
   .rkg-tabel thead { display: table-header-group; }
   .rkg-tabel tr { break-inside: avoid; }
-  .rkg-tabel tr.rkg-grup { break-after: avoid; }
+  .rkg-tabel tr:is(.rkg-grup, .rkg-sub) { break-after: avoid; }
+  .rkg-tabel tr.rkg-sub th { padding-left: 10px; }
   .rkg-ringkas { gap: 4px 22px; margin-bottom: 8px; }
   .rkg-ringkas b { font-size: 12px; }
   .rkg-ringkas > div, .rkg-ringkas small { font-size: 9px; }
