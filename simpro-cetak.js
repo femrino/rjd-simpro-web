@@ -4009,10 +4009,10 @@ function ckQrSvg_(teks){
 }
 
 function ckKaRapi_(s){ return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
-/** Yang dicetak = yang tampil. Kotak cari boleh berisi beberapa nama atau nomor dipisah koma: "ratna, RJD.014". */
+/** Yang dicetak = yang tampil. Kotak cari boleh berisi beberapa nama atau nomor dipisah koma: "ratna, RJD.014". Nomor berbentuk baru (RJD-0014-x) tetap ketemu dari yang lama. */
 function ckKaTampil_(){
   const kata = CK_KA.cari.split(",").map(ckKaRapi_).filter(Boolean);
-  return ckKaOrang_().filter(function(x){ return (!CK_KA.lokasi || ckKaRapi_(x.l) === ckKaRapi_(CK_KA.lokasi)) && (!kata.length || kata.some(function(k){ return ckKaRapi_(x.n + " " + x.id).indexOf(k) !== -1; })); });
+  return ckKaOrang_().filter(function(x){ return (!CK_KA.lokasi || ckKaRapi_(x.l) === ckKaRapi_(CK_KA.lokasi)) && (!kata.length || kata.some(function(k){ return ckKaRapi_(x.n + " " + x.id + " " + x.id.replace(/^RJD-0?(\d{3,4})-\d$/, "RJD.$1")).indexOf(k) !== -1; })); });
 }
 /** Yang tidak absen lama disisihkan sampai diminta (x.a dari gs >= @602; jawaban lama tanpa itu = semuanya tampil). */
 function ckKaOrang_(){ return CK_KA.semua ? CK_KA.data.orang : CK_KA.data.orang.filter(function(x){ return x.a !== 0; }); }
