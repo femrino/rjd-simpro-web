@@ -46,6 +46,9 @@ body:has(#up-hal) header.hero { display: none; }
 .up-kosong { padding: 22px 18px; color: var(--ink-soft); }
 .up-redup { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .up-kurang { color: #8A5A00; }
+.up-sebagian { display: block; color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+#up-k-cara .rjd-beli-field[hidden], .up-cara-sisa:empty { display: none; }
+.up-cara-sisa { margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; }
 .up-rek { font: 500 12.5px 'IBM Plex Mono', monospace; white-space: nowrap; }
 /* kartu Catat sudah dibayar: semua yang tidak ada di berkas payroll BCA, satu baris satu orang. Semuanya <span>, karena tempatnya di dalam <p> kartu bersama */
 .up-luar { display: block; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; }
